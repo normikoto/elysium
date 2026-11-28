@@ -170,10 +170,10 @@ class SettingsController {
         model.addAttribute("fields", rows);
         model.addAttribute("blankFields", blankRows);
         model.addAttribute("maxFields", profiles.maxFields());
-        model.addAttribute("avatar", saved.avatar() == null ? null : instance.resolve(saved.avatar().staticPath()));
-        model.addAttribute("header", saved.header() == null ? null : instance.resolve(saved.header().staticPath()));
+        model.addAttribute("avatar", saved.avatar() == null ? null : saved.avatar().url(instance, true));
+        model.addAttribute("header", saved.header() == null ? null : saved.header().url(instance, true));
         model.addAttribute("background",
-                saved.background() == null ? null : instance.resolve(saved.background().staticPath()));
+                saved.background() == null ? null : saved.background().url(instance, true));
         model.addAttribute("maxDisplayName", ProfileService.MAX_DISPLAY_NAME);
         model.addAttribute("maxNote", ProfileService.MAX_NOTE);
         model.addAttribute("maxFieldName", ProfileService.MAX_FIELD_NAME);
