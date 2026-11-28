@@ -153,9 +153,8 @@ class DeliveryTask {
             // It was queued before the block. This comes before backing off, which could end with it failing.
             return new Checked.Finished(Jobs.done());
         }
-        var signer = activity.get().isSignedByInstance()
-                ? Optional.<Actor>empty()
-                : actors.findAnyLocalById(activity.get().actorId());
+        var signerId = activity.get().actorId();
+        var signer = signerId == null ? Optional.<Actor>empty() : actors.findAnyLocalById(signerId);
         var whileSuspended = activity.get().whileSuspended();
         if (whileSuspended != WhileSuspended.SEND && signer.filter(found -> !found.isActive()).isPresent()) {
             // It was queued before a suspension or deletion.
