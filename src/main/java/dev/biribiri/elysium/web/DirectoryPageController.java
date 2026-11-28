@@ -6,6 +6,7 @@ import dev.biribiri.elysium.actor.Profile;
 import dev.biribiri.elysium.actor.ProfileService;
 import dev.biribiri.elysium.content.AccountDirectory;
 import dev.biribiri.elysium.text.EmojiHtml;
+import org.jspecify.annotations.Nullable;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
@@ -53,8 +54,8 @@ class DirectoryPageController {
 
     @GetMapping("/directory")
     String directory(
-            @RequestParam(required = false) String order,
-            @RequestParam(required = false) String page,
+            @RequestParam(required = false) @Nullable String order,
+            @RequestParam(required = false) @Nullable String page,
             Model model) {
         var sort = AccountDirectory.Order.parse(order).orElseThrow(DirectoryPageController::notFound);
         var pageNumber = pageNumber(page);
@@ -73,7 +74,7 @@ class DirectoryPageController {
         return "directory";
     }
 
-    private static int pageNumber(String value) {
+    private static int pageNumber(@Nullable String value) {
         if (value == null || value.isEmpty()) {
             return 1;
         }

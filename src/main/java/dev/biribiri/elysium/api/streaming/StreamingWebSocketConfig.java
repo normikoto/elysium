@@ -1,5 +1,6 @@
 package dev.biribiri.elysium.api.streaming;
 
+import org.jspecify.annotations.Nullable;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.web.socket.WebSocketHandler;
 import org.springframework.web.socket.config.annotation.EnableWebSocket;
@@ -41,7 +42,7 @@ class StreamingWebSocketConfig implements WebSocketConfigurer {
      */
     private static final class TokenProtocolHandshakeHandler extends DefaultHandshakeHandler {
         @Override
-        protected String selectProtocol(List<String> requestedProtocols, WebSocketHandler webSocketHandler) {
+        protected @Nullable String selectProtocol(List<String> requestedProtocols, WebSocketHandler webSocketHandler) {
             return requestedProtocols.isEmpty() ? null : requestedProtocols.getFirst();
         }
     }

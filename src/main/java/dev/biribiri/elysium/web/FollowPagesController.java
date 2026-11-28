@@ -17,6 +17,7 @@ import dev.biribiri.elysium.ratelimit.ClientAddresses;
 import dev.biribiri.elysium.ratelimit.RateLimiter;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
+import org.jspecify.annotations.Nullable;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Controller;
@@ -88,7 +89,7 @@ class FollowPagesController {
     }
 
     @PostMapping("/follow")
-    String follow(@RequestParam String account, Principal principal, Model model, HttpServletResponse response) {
+    String follow(@RequestParam String account, @Nullable Principal principal, Model model, HttpServletResponse response) {
         var follower = viewerAccount(principal);
         var followed = followable(account);
         if (followed.id().equals(follower.id())) {
@@ -107,7 +108,7 @@ class FollowPagesController {
      * Also withdraws a request that's waiting. An account can be unfollowed whatever its state, as through the API.
      */
     @PostMapping("/unfollow")
-    String unfollow(@RequestParam String account, Principal principal) {
+    String unfollow(@RequestParam String account, @Nullable Principal principal) {
         var follower = viewerAccount(principal);
         var followed = Ids.parse(account).flatMap(actors::findById).orElseThrow(FollowPagesController::notFound);
         follows.unfollow(follower, followed.id());
@@ -156,7 +157,8 @@ class FollowPagesController {
      */
     @GetMapping(AUTHORIZE_INTERACTION_PATH)
     String authorizeInteraction(
-            @RequestParam(defaultValue = "") String uri, Principal principal, Model model, HttpServletResponse response) {
+            @RequestParam(defaultValue = "") String uri, @Nullable Principal principal, Model model,
+            HttpServletResponse response) {
         var viewer = viewerAccount(principal);
         Optional<Actor> found;
         try {
@@ -198,7 +200,7 @@ class FollowPagesController {
         return page(model, found.get(), Optional.of(viewer.id()), null);
     }
 
-    private String page(Model model, Actor account, Optional<UUID> viewer, String error) {
+    private String page(Model model, Actor account, Optional<UUID> viewer, @Nullable String error) {
         var profile = profiles.find(account.id());
         var controls = FollowControls.of(viewer, account, follows);
         model.addAttribute("follow", controls);
@@ -239,7 +241,7 @@ class FollowPagesController {
                 .toUriString();
     }
 
-    private Actor viewerAccount(Principal principal) {
+    private Actor viewerAccount(@Nullable Principal principal) {
         return Optional.ofNullable(principal).map(Principal::getName).flatMap(Ids::parse).flatMap(actors::findLocalById)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.FORBIDDEN));
     }
