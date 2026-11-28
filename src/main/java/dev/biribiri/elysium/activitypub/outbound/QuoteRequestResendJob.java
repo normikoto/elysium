@@ -1,6 +1,7 @@
 package dev.biribiri.elysium.activitypub.outbound;
 
 import dev.biribiri.elysium.jobs.QueuedJob;
+import org.jspecify.annotations.Nullable;
 
 import java.time.Instant;
 import java.util.UUID;
@@ -15,7 +16,8 @@ import java.util.UUID;
  * @param requestUri       the request to send again, which its author can have replaced by asking again, or null for a job
  *                         queued before they could
  */
-record QuoteRequestResendJob(UUID statusId, UUID authorId, Instant queuedAt, boolean waitedForSending, String requestUri)
+record QuoteRequestResendJob(
+        UUID statusId, UUID authorId, Instant queuedAt, boolean waitedForSending, @Nullable String requestUri)
         implements QueuedJob {
 
     QuoteRequestResendJob waitingForSending(boolean waiting) {

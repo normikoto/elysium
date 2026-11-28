@@ -54,7 +54,8 @@ public class PinDeliveries {
         var actor = actors.findAnyLocalById(event.actorId()).filter(found -> !found.isDeleted()).orElse(null);
         if (actor == null) return;
         var pin = pins.findAndHold(event.pinId()).orElse(null);
-        var status = pin == null ? null : statuses.findVisible(pin.statusId(), Optional.of(actor.id())).orElse(null);
+        if (pin == null) return;
+        var status = statuses.findVisible(pin.statusId(), Optional.of(actor.id())).orElse(null);
         if (status == null || status.localOnly()) return;
         var inboxes = inboxes(actor.id(), status.visibility(), status.publishedAt());
         if (inboxes.isEmpty()) return;

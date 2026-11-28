@@ -19,6 +19,7 @@ import dev.biribiri.elysium.content.StatusService;
 import dev.biribiri.elysium.content.Visibility;
 import dev.biribiri.elysium.graph.FollowService;
 import dev.biribiri.elysium.jobs.EventRetries;
+import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -1017,7 +1018,7 @@ class StatusDeliveryIntegrationTests {
                 "Hello @" + username + "@" + host, null, null, visibility, false, null));
     }
 
-    private Status post(Visibility visibility, UUID inReplyTo) {
+    private Status post(Visibility visibility, @Nullable UUID inReplyTo) {
         return statuses.create(author.id(), new NewStatus("Hello", null, null, visibility, false, inReplyTo));
     }
 
@@ -1135,7 +1136,7 @@ class StatusDeliveryIntegrationTests {
                 .single();
     }
 
-    private String publicationStatus(Status status) {
+    private @Nullable String publicationStatus(Status status) {
         return jdbc.sql("SELECT status FROM event_publication WHERE serialized_event LIKE :id")
                 .param("id", "%" + status.id() + "%")
                 .query(String.class)

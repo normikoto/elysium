@@ -4,6 +4,7 @@ import dev.biribiri.elysium.actor.Actor;
 import dev.biribiri.elysium.actor.ActorService;
 import dev.biribiri.elysium.content.Visibility;
 import dev.biribiri.elysium.graph.FollowService;
+import org.jspecify.annotations.Nullable;
 import org.springframework.stereotype.Component;
 
 import java.net.URI;
@@ -29,7 +30,7 @@ class Recipients {
      * The inboxes of an account's followers for something of this visibility. Someone who follows after something
      * followers-only was posted gets neither it nor its withdrawal, so that the withdrawal can't tell them it existed.
      */
-    void addFollowers(UUID actorId, Visibility visibility, Instant publishedAt, Collection<URI> inboxes) {
+    void addFollowers(UUID actorId, Visibility visibility, @Nullable Instant publishedAt, Collection<URI> inboxes) {
         switch (visibility) {
             case PUBLIC, UNLISTED -> inboxes.addAll(follows.followerInboxes(actorId));
             case PRIVATE -> inboxes.addAll(follows.followerInboxesAsOf(actorId, publishedAt));

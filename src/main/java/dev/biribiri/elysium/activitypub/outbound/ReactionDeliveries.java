@@ -14,6 +14,7 @@ import dev.biribiri.elysium.content.ReactionService;
 import dev.biribiri.elysium.content.StatusReacted;
 import dev.biribiri.elysium.content.StatusService;
 import dev.biribiri.elysium.content.StatusUnreacted;
+import org.jspecify.annotations.Nullable;
 import org.springframework.modulith.events.ApplicationModuleListener;
 import org.springframework.stereotype.Service;
 import tools.jackson.databind.json.JsonMapper;
@@ -79,7 +80,7 @@ public class ReactionDeliveries {
     /**
      * A custom emoji that's been removed since is still named, without its image.
      */
-    private EmojiReact react(String id, URI actor, URI status, URI author, String name, UUID emojiId) {
+    private EmojiReact react(String id, URI actor, URI status, URI author, String name, @Nullable UUID emojiId) {
         if (emojiId == null) {
             return EmojiReact.of(id, actor, status, author, name, null);
         }

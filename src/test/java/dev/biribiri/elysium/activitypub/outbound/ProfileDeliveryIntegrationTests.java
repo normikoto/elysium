@@ -160,7 +160,7 @@ class ProfileDeliveryIntegrationTests {
         return jdbc.sql("SELECT body FROM outbound_activity WHERE actor_id = :id AND activity_id LIKE :pattern")
                 .param("id", actor.id())
                 .param("pattern", idPattern)
-                .query(String.class)
+                .query((rs, _) -> rs.getString(1))
                 .list();
     }
 

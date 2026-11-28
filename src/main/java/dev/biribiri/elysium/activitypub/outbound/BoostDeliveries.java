@@ -14,6 +14,7 @@ import dev.biribiri.elysium.content.StatusService;
 import dev.biribiri.elysium.content.StatusUnreblogged;
 import dev.biribiri.elysium.content.Visibility;
 import dev.biribiri.elysium.graph.FollowService;
+import org.jspecify.annotations.Nullable;
 import org.springframework.modulith.events.ApplicationModuleListener;
 import org.springframework.stereotype.Service;
 import tools.jackson.databind.json.JsonMapper;
@@ -112,7 +113,8 @@ public class BoostDeliveries {
      * @param sending whether this is for the {@code Announce}, which only goes to those who still follow
      */
     private List<URI> inboxes(
-            UUID boostId, UUID boosterId, Actor author, Visibility visibility, Instant publishedAt, boolean sending) {
+            UUID boostId, UUID boosterId, @Nullable Actor author, Visibility visibility, Instant publishedAt,
+            boolean sending) {
         var inboxes = new LinkedHashSet<URI>();
         if (visibility == Visibility.PRIVATE) {
             inboxes.addAll(followersOnly.inboxes(boostId, follows.remoteFollowerIdsAsOf(boosterId, publishedAt),
