@@ -1,6 +1,7 @@
 package dev.biribiri.elysium.graph;
 
 import dev.biribiri.elysium.graph.internal.AccountMemoRepository;
+import org.jspecify.annotations.Nullable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -30,7 +31,7 @@ public class AccountMemos {
      * @throws IllegalArgumentException if the memo {@link #isTooLong}, or isn't {@link #isStorable}
      */
     @Transactional
-    public void set(UUID accountId, UUID targetId, String memo) {
+    public void set(UUID accountId, UUID targetId, @Nullable String memo) {
         if (memo == null || memo.isBlank()) {
             memos.delete(accountId, targetId);
             return;

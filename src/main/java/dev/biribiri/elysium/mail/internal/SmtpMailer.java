@@ -3,6 +3,7 @@ package dev.biribiri.elysium.mail.internal;
 import dev.biribiri.elysium.mail.MailNotSentException;
 import dev.biribiri.elysium.mail.MailProperties;
 import dev.biribiri.elysium.mail.Mailer;
+import org.jspecify.annotations.Nullable;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.mail.MailException;
 import org.springframework.mail.SimpleMailMessage;
@@ -16,8 +17,8 @@ import org.springframework.stereotype.Service;
 @Service
 class SmtpMailer implements Mailer {
 
-    private final JavaMailSender sender;
-    private final String from;
+    private final @Nullable JavaMailSender sender;
+    private final @Nullable String from;
 
     SmtpMailer(ObjectProvider<JavaMailSender> sender, MailProperties properties) {
         this.sender = sender.getIfAvailable();

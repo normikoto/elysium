@@ -4,6 +4,9 @@ import dev.biribiri.elysium.actor.AccountFilter;
 import dev.biribiri.elysium.actor.Actor;
 import dev.biribiri.elysium.actor.ActorSql;
 import dev.biribiri.elysium.actor.RemoteActorProfile;
+import org.jspecify.annotations.Nullable;
+import org.springframework.jdbc.core.RowMapper;
+import org.springframework.jdbc.core.SimplePropertyRowMapper;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;
 import org.springframework.transaction.annotation.Transactional;
@@ -18,6 +21,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
@@ -48,6 +52,8 @@ public class ActorRepository {
      */
     private static final String SELECT_ANY_LOCAL = "SELECT " + COLUMNS + "FROM actor WHERE is_local AND ";
 
+    private static final RowMapper<Actor> ACTOR = new SimplePropertyRowMapper<>(Actor.class);
+
     private final JdbcClient jdbc;
 
     ActorRepository(JdbcClient jdbc) {
@@ -58,14 +64,14 @@ public class ActorRepository {
         return jdbc.sql(SELECT_ACTIVE_LOCAL + "lower(username) = lower(:username) AND domain = :domain AND is_local")
                 .param("username", username)
                 .param("domain", domain)
-                .query(Actor.class)
+                .query(ACTOR)
                 .optional();
     }
 
     public Optional<Actor> findLocalByUri(URI uri) {
         return jdbc.sql(SELECT_ACTIVE_LOCAL + "uri = :uri")
                 .param("uri", uri.toString())
-                .query(Actor.class)
+                .query(ACTOR)
                 .optional();
     }
 
@@ -73,23 +79,23 @@ public class ActorRepository {
         return jdbc.sql(SELECT_ANY_LOCAL + "lower(username) = lower(:username) AND domain = :domain")
                 .param("username", username)
                 .param("domain", domain)
-                .query(Actor.class)
+                .query(ACTOR)
                 .optional();
     }
 
     public Optional<Actor> findAnyLocalByUri(URI uri) {
-        return jdbc.sql(SELECT_ANY_LOCAL + "uri = :uri").param("uri", uri.toString()).query(Actor.class).optional();
+        return jdbc.sql(SELECT_ANY_LOCAL + "uri = :uri").param("uri", uri.toString()).query(ACTOR).optional();
     }
 
     public Optional<Actor> findAnyLocalById(UUID id) {
-        return jdbc.sql(SELECT_ANY_LOCAL + "id = :id").param("id", id).query(Actor.class).optional();
+        return jdbc.sql(SELECT_ANY_LOCAL + "id = :id").param("id", id).query(ACTOR).optional();
     }
 
     /**
      * Finds a local or remote actor in any state.
      */
     public Optional<Actor> findById(UUID id) {
-        return jdbc.sql("SELECT " + COLUMNS + "FROM actor WHERE id = :id").param("id", id).query(Actor.class).optional();
+        return jdbc.sql("SELECT " + COLUMNS + "FROM actor WHERE id = :id").param("id", id).query(ACTOR).optional();
     }
 
     public boolean isInactive(URI uri) {
@@ -122,7 +128,7 @@ public class ActorRepository {
                                 AND (o.inbox_uri = s.inbox_uri OR o.shared_inbox_uri = s.inbox_uri))
                         """)
                 .param("inboxes", inboxes)
-                .query(String.class)
+                .query((rs, _) -> rs.getString(1))
                 .list();
     }
 
@@ -151,7 +157,7 @@ public class ActorRepository {
         }
         return Set.copyOf(jdbc.sql("SELECT id FROM actor WHERE id IN (:ids) AND media_rejected_at IS NOT NULL")
                 .param("ids", ids)
-                .query(UUID.class)
+                .query((rs, _) -> rs.getObject(1, UUID.class))
                 .list());
     }
 
@@ -211,7 +217,9 @@ public class ActorRepository {
      * @return the domain of every remote actor
      */
     public List<String> findRemoteDomains() {
-        return jdbc.sql("SELECT DISTINCT domain FROM actor WHERE NOT is_local").query(String.class).list();
+        return jdbc.sql("SELECT DISTINCT domain FROM actor WHERE NOT is_local")
+                .query((rs, _) -> rs.getString(1))
+                .list();
     }
 
     /**
@@ -264,7 +272,7 @@ public class ActorRepository {
         }
         sql.append(ascending ? " ORDER BY id ASC" : " ORDER BY id DESC").append(" LIMIT :limit");
         parameters.put("limit", filter.limit());
-        var found = jdbc.sql(sql.toString()).params(parameters).query(Actor.class).list();
+        var found = jdbc.sql(sql.toString()).params(parameters).query(ACTOR).list();
         return ascending ? found.reversed() : found;
     }
 
@@ -277,14 +285,14 @@ public class ActorRepository {
                 .param("prefix", ActorSql.usernamePrefixPattern(prefix))
                 .param("limit", limit)
                 .param("offset", offset)
-                .query(Actor.class)
+                .query(ACTOR)
                 .list();
     }
 
     public Optional<Actor> findByUri(URI uri) {
         return jdbc.sql("SELECT " + COLUMNS + "FROM actor WHERE uri = :uri")
                 .param("uri", uri.toString())
-                .query(Actor.class)
+                .query(ACTOR)
                 .optional();
     }
 
@@ -297,7 +305,7 @@ public class ActorRepository {
         }
         return jdbc.sql("SELECT " + COLUMNS + "FROM actor WHERE uri = ANY(:uris)")
                 .param("uris", uris.toArray(String[]::new))
-                .query(Actor.class)
+                .query(ACTOR)
                 .list();
     }
 
@@ -337,7 +345,7 @@ public class ActorRepository {
                 .param("followersUri", text(profile.followersUri()), Types.VARCHAR)
                 .param("featuredUri", text(profile.featuredUri()), Types.VARCHAR)
                 .param("featuredTagsUri", text(profile.featuredTagsUri()), Types.VARCHAR)
-                .query(Actor.class)
+                .query(ACTOR)
                 .optional()
                 .or(() -> findByUri(profile.uri()))
                 .orElseThrow();
@@ -373,14 +381,14 @@ public class ActorRepository {
                 .optional();
     }
 
-    private static String text(URI uri) {
+    private static @Nullable String text(@Nullable URI uri) {
         return uri == null ? null : uri.toString();
     }
 
     public Optional<Actor> findLocalById(UUID id) {
         return jdbc.sql(SELECT_ACTIVE_LOCAL + "id = :id")
                 .param("id", id)
-                .query(Actor.class)
+                .query(ACTOR)
                 .optional();
     }
 
@@ -388,7 +396,7 @@ public class ActorRepository {
         if (ids.isEmpty()) {
             return List.of();
         }
-        return jdbc.sql(SELECT_ACTIVE_LOCAL + "id IN (:ids)").param("ids", ids).query(Actor.class).list();
+        return jdbc.sql(SELECT_ACTIVE_LOCAL + "id IN (:ids)").param("ids", ids).query(ACTOR).list();
     }
 
     /**
@@ -401,7 +409,7 @@ public class ActorRepository {
         }
         return jdbc.sql(SELECT_ACTIVE_LOCAL + "uri = ANY(:uris)")
                 .param("uris", uris.toArray(String[]::new))
-                .query(Actor.class)
+                .query(ACTOR)
                 .list();
     }
 
@@ -420,7 +428,7 @@ public class ActorRepository {
                         """)
                 .param("username", username)
                 .param("domain", domain)
-                .query(Actor.class)
+                .query(ACTOR)
                 .optional();
     }
 
@@ -431,7 +439,7 @@ public class ActorRepository {
         if (ids.isEmpty()) {
             return List.of();
         }
-        return jdbc.sql("SELECT " + COLUMNS + " FROM actor WHERE id IN (:ids)").param("ids", ids).query(Actor.class).list();
+        return jdbc.sql("SELECT " + COLUMNS + " FROM actor WHERE id IN (:ids)").param("ids", ids).query(ACTOR).list();
     }
 
     /**
@@ -443,7 +451,7 @@ public class ActorRepository {
         }
         return jdbc.sql("SELECT actor_id FROM local_account WHERE hide_collections AND actor_id IN (:ids)")
                 .param("ids", actorIds)
-                .query(UUID.class)
+                .query((rs, _) -> rs.getObject(1, UUID.class))
                 .list();
     }
 
@@ -560,7 +568,7 @@ public class ActorRepository {
                 .param("username", actor.username())
                 .param("domain", actor.domain())
                 .param("inboxUri", actor.inboxUri().toString())
-                .param("outboxUri", actor.outboxUri().toString())
+                .param("outboxUri", Objects.requireNonNull(actor.outboxUri(), "A local actor has an outbox").toString())
                 .param("sharedInboxUri", actor.sharedInboxUri() == null ? null : actor.sharedInboxUri().toString(),
                         java.sql.Types.VARCHAR)
                 .param("publicKeyPem", actor.publicKeyPem())

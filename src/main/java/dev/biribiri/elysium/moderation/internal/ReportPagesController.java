@@ -9,6 +9,7 @@ import dev.biribiri.elysium.content.StatusService;
 import dev.biribiri.elysium.moderation.Report;
 import dev.biribiri.elysium.moderation.ReportFilter;
 import dev.biribiri.elysium.moderation.Reports;
+import org.jspecify.annotations.Nullable;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.core.Authentication;
 import org.springframework.stereotype.Controller;
@@ -22,6 +23,7 @@ import org.springframework.web.server.ResponseStatusException;
 import java.time.temporal.ChronoUnit;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.UUID;
 import java.util.function.Function;
 import java.util.function.Predicate;
@@ -51,8 +53,8 @@ class ReportPagesController {
     }
 
     @GetMapping(PATH)
-    String list(@RequestParam(required = false) String resolved, @RequestParam(name = "max_id", required = false) String maxId,
-                Model model) {
+    String list(@RequestParam(required = false) @Nullable String resolved,
+                @RequestParam(name = "max_id", required = false) @Nullable String maxId, Model model) {
         var showResolved = resolved != null;
         var page = new IdPage(PAGE_SIZE, Ids.parse(maxId).orElse(null), null, null);
         var found = reports.list(new ReportFilter(showResolved, null, null), page);
@@ -132,12 +134,13 @@ class ReportPagesController {
      */
     record Summary(UUID id, String createdAt, String reporter, boolean fromOtherServer, String target,
                    String targetSearch, boolean targetLocal, boolean targetSuspended, String category, String comment,
-                   boolean forwarded, int statusCount, String assignedTo, boolean resolved, String resolvedBy) {
+                   boolean forwarded, int statusCount, @Nullable String assignedTo, boolean resolved,
+                   @Nullable String resolvedBy) {
 
         static Summary from(Report report, Map<UUID, Actor> accounts, Function<Actor, String> handle,
                             Predicate<Actor> isLocal) {
-            var reporter = accounts.get(report.reporterId());
-            var target = accounts.get(report.targetId());
+            var reporter = Objects.requireNonNull(accounts.get(report.reporterId()), "The reporter was found");
+            var target = Objects.requireNonNull(accounts.get(report.targetId()), "The target was found");
             var assigned = accounts.get(report.assignedTo());
             var resolver = accounts.get(report.resolvedBy());
             return new Summary(

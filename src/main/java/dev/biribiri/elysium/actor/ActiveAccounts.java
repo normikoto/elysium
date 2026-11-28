@@ -1,6 +1,7 @@
 package dev.biribiri.elysium.actor;
 
 import dev.biribiri.elysium.actor.internal.AccountUseRepository;
+import org.jspecify.annotations.Nullable;
 import org.springframework.stereotype.Service;
 
 import java.time.Duration;
@@ -35,7 +36,7 @@ public class ActiveAccounts {
 
     private final AccountUseRepository uses;
 
-    private volatile Counted counted;
+    private volatile @Nullable Counted counted;
 
     /**
      * The day each account's use was last recorded by this node, so that an account writes once a day rather than on each
