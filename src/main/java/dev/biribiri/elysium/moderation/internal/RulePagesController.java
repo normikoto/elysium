@@ -4,6 +4,7 @@ import dev.biribiri.elysium.actor.Ids;
 import dev.biribiri.elysium.moderation.InvalidRuleException;
 import dev.biribiri.elysium.moderation.Rules;
 import jakarta.servlet.http.HttpServletResponse;
+import org.jspecify.annotations.Nullable;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
@@ -38,8 +39,8 @@ class RulePagesController {
 
     @PostMapping(PATH)
     String add(
-            @RequestParam(required = false) String text,
-            @RequestParam(required = false) String hint,
+            @RequestParam(required = false) @Nullable String text,
+            @RequestParam(required = false) @Nullable String hint,
             Model model,
             HttpServletResponse response) {
         try {
@@ -61,8 +62,8 @@ class RulePagesController {
     @PostMapping(PATH + "/{id}")
     String change(
             @PathVariable String id,
-            @RequestParam(required = false) String text,
-            @RequestParam(required = false) String hint,
+            @RequestParam(required = false) @Nullable String text,
+            @RequestParam(required = false) @Nullable String hint,
             Model model,
             HttpServletResponse response) {
         try {

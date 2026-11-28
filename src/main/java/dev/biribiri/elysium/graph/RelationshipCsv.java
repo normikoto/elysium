@@ -6,6 +6,7 @@ import org.apache.commons.csv.CSVFormat;
 import org.apache.commons.csv.CSVParser;
 import org.apache.commons.csv.CSVPrinter;
 import org.apache.commons.csv.CSVRecord;
+import org.jspecify.annotations.Nullable;
 
 import java.io.IOException;
 import java.io.OutputStream;
@@ -150,7 +151,7 @@ final class RelationshipCsv {
     /**
      * @return null when the file has no such column or leaves it empty, so the default stays
      */
-    private static Boolean bool(CSVRecord record, Map<String, Integer> columns, String column) {
+    private static @Nullable Boolean bool(CSVRecord record, Map<String, Integer> columns, String column) {
         var value = cell(record, columns, column);
         if (value == null || value.isEmpty()) {
             return null;
@@ -166,7 +167,7 @@ final class RelationshipCsv {
     /**
      * Mastodon separates them with commas, in one quoted column. An empty column means every language.
      */
-    private static List<String> languages(CSVRecord record, Map<String, Integer> columns) {
+    private static @Nullable List<String> languages(CSVRecord record, Map<String, Integer> columns) {
         var value = cell(record, columns, LANGUAGES);
         if (value == null) {
             return null;
@@ -174,7 +175,7 @@ final class RelationshipCsv {
         return Arrays.stream(value.split(",")).map(String::strip).filter(language -> !language.isEmpty()).toList();
     }
 
-    private static String cell(CSVRecord record, Map<String, Integer> columns, String column) {
+    private static @Nullable String cell(CSVRecord record, Map<String, Integer> columns, String column) {
         var index = columns.get(column);
         return index == null || index >= record.size() ? null : record.get(index);
     }

@@ -4,6 +4,8 @@
  * federation.
  */
 @ApplicationModule(allowedDependencies = {"actor", "content", "jobs"})
+@NullMarked
 package dev.biribiri.elysium.moderation;
 
+import org.jspecify.annotations.NullMarked;
 import org.springframework.modulith.ApplicationModule;

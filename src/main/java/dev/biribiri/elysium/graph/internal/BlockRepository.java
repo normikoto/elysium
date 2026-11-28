@@ -161,7 +161,7 @@ public class BlockRepository {
                         """.formatted(GraphSql.domainBlocked("o.id", "v")))
                 .param("viewer", viewerId)
                 .param("accounts", accountIds)
-                .query(UUID.class)
+                .query((rs, _) -> rs.getObject(1, UUID.class))
                 .list());
     }
 
@@ -180,7 +180,7 @@ public class BlockRepository {
                         """.formatted(GraphSql.domainBlocked("o.id", "v")))
                 .param("sender", senderUri.toString())
                 .param("accounts", accountIds)
-                .query(UUID.class)
+                .query((rs, _) -> rs.getObject(1, UUID.class))
                 .list());
     }
 
@@ -245,7 +245,7 @@ public class BlockRepository {
         return new HashSet<>(jdbc.sql("SELECT o.id FROM actor o WHERE o.id IN (:others) AND " + GraphSql.domainBlocked(":viewer", "o"))
                 .param("viewer", viewerId)
                 .param("others", otherIds)
-                .query(UUID.class)
+                .query((rs, _) -> rs.getObject(1, UUID.class))
                 .list());
     }
 
@@ -261,7 +261,7 @@ public class BlockRepository {
                         + HiddenAccounts.visibleInTimelines("a"))
                 .param("viewer", viewerId)
                 .param("accounts", accountIds)
-                .query(UUID.class)
+                .query((rs, _) -> rs.getObject(1, UUID.class))
                 .list());
     }
 
@@ -396,7 +396,7 @@ public class BlockRepository {
                         WHERE b.target_id = :target
                         """)
                 .param("target", targetId)
-                .query(UUID.class)
+                .query((rs, _) -> rs.getObject(1, UUID.class))
                 .list();
     }
 }

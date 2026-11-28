@@ -4,6 +4,7 @@ import dev.biribiri.elysium.actor.IdPage;
 import dev.biribiri.elysium.actor.Ids;
 import dev.biribiri.elysium.actor.InstanceProperties;
 import dev.biribiri.elysium.moderation.internal.DomainBlockRepository;
+import org.jspecify.annotations.Nullable;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -47,7 +48,7 @@ public class DomainBlocks {
      * @throws DomainBlockConflictException if it's already blocked
      */
     @Transactional
-    public DomainBlock create(String domain, String comment) {
+    public DomainBlock create(@Nullable String domain, @Nullable String comment) {
         return create(domain, DomainBlock.Severity.SUSPEND, false, comment);
     }
 
@@ -59,7 +60,8 @@ public class DomainBlocks {
      * @throws DomainBlockConflictException if it's already blocked, or a broader block does as much
      */
     @Transactional
-    public DomainBlock create(String domain, DomainBlock.Severity severity, boolean rejectMedia, String comment) {
+    public DomainBlock create(@Nullable String domain, DomainBlock.Severity severity, boolean rejectMedia,
+                              @Nullable String comment) {
         var name = DomainName.parse(domain);
         // Empty for an IP address, which parse has already refused to block.
         var ownHost = DomainName.normalizeHost(instance.baseUrl().getHost());
@@ -95,7 +97,8 @@ public class DomainBlocks {
      * @return the block, if there is one with this ID
      */
     @Transactional
-    public Optional<DomainBlock> update(UUID id, DomainBlock.Severity severity, boolean rejectMedia, String comment) {
+    public Optional<DomainBlock> update(UUID id, DomainBlock.Severity severity, boolean rejectMedia,
+                                         @Nullable String comment) {
         var cleaned = cleanComment(comment);
         return blocks.findAndLock(id).flatMap(old -> blocks.update(id, severity, rejectMedia, cleaned).map(updated -> {
             if (old.severity() != DomainBlock.Severity.SUSPEND && updated.severity() == DomainBlock.Severity.SUSPEND) {
@@ -114,7 +117,7 @@ public class DomainBlocks {
      * @param comment a note for admins, or null or empty for none
      * @return the block, if there is one with this ID
      */
-    public Optional<DomainBlock> updateComment(UUID id, String comment) {
+    public Optional<DomainBlock> updateComment(UUID id, @Nullable String comment) {
         return blocks.updateComment(id, cleanComment(comment));
     }
 
@@ -145,16 +148,16 @@ public class DomainBlocks {
      *             still have to deal with it the way they would anyway.
      * @return whether this host is covered by a suspension. A block that only limits a server doesn't count
      */
-    public boolean isBlocked(String host) {
-        return !blockedHosts(Collections.singleton(host)).isEmpty();
+    public boolean isBlocked(@Nullable String host) {
+        return host != null && !blockedHosts(Collections.singleton(host)).isEmpty();
     }
 
     /**
      * @param host as for {@link #isBlocked}
      * @return whether this host's attachments are rejected, by a block that rejects them or by a suspension
      */
-    public boolean rejectsMedia(String host) {
-        return !covered(Collections.singleton(host), blocks::findMediaRejected).isEmpty();
+    public boolean rejectsMedia(@Nullable String host) {
+        return host != null && !covered(Collections.singleton(host), blocks::findMediaRejected).isEmpty();
     }
 
     /**
@@ -182,7 +185,7 @@ public class DomainBlocks {
                 .collect(Collectors.toSet());
     }
 
-    private static String cleanComment(String comment) {
+    private static @Nullable String cleanComment(@Nullable String comment) {
         if (comment == null || comment.isBlank()) {
             return null;
         }

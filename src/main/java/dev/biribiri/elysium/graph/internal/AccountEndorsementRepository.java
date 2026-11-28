@@ -60,7 +60,7 @@ public class AccountEndorsementRepository {
                         """)
                 .param("account", accountId)
                 .param("targets", targetIds)
-                .query(UUID.class)
+                .query((rs, _) -> rs.getObject(1, UUID.class))
                 .list());
     }
 

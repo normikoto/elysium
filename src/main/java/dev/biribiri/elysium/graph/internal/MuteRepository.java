@@ -2,6 +2,7 @@ package dev.biribiri.elysium.graph.internal;
 
 import dev.biribiri.elysium.actor.IdPage;
 import dev.biribiri.elysium.graph.FollowEntry;
+import org.jspecify.annotations.Nullable;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;
 
@@ -29,7 +30,7 @@ public class MuteRepository {
     /**
      * Mutes the target, or changes the mute if there's one already, which counts as new for when it was made.
      */
-    public void save(UUID accountId, UUID targetId, boolean notifications, Instant expiresAt) {
+    public void save(UUID accountId, UUID targetId, boolean notifications, @Nullable Instant expiresAt) {
         jdbc.sql("""
                         INSERT INTO account_mute (id, account_id, target_id, notifications, expires_at)
                         VALUES (:id, :account, :target, :notifications, :expiresAt)
@@ -90,7 +91,7 @@ public class MuteRepository {
     /**
      * @param expiresAt when it stops, or null if it doesn't
      */
-    public record Mute(boolean notifications, Instant expiresAt) {
+    public record Mute(boolean notifications, @Nullable Instant expiresAt) {
     }
 
     /**
