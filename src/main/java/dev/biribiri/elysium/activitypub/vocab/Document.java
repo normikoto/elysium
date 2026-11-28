@@ -16,7 +16,7 @@ import java.util.List;
  * @param focalPoint where to keep in view when it's cropped, as x and y from -1 to 1, or null for the middle
  */
 @JsonInclude(JsonInclude.Include.NON_NULL)
-public record Document(String type, String mediaType, URI url, @Nullable String name, @Nullable String blurhash,
+public record Document(String type, @Nullable String mediaType, URI url, @Nullable String name, @Nullable String blurhash,
                        @Nullable Integer width, @Nullable Integer height, @Nullable List<Double> focalPoint) {
 
     public static Document of(MediaAttachment attachment, InstanceProperties instance) {
