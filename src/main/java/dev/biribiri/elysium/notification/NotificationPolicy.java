@@ -1,5 +1,7 @@
 package dev.biribiri.elysium.notification;
 
+import org.jspecify.annotations.Nullable;
+
 import java.util.Arrays;
 import java.util.Optional;
 
@@ -46,8 +48,9 @@ public record NotificationPolicy(Treatment forNotFollowing, Treatment forNotFoll
     /**
      * Each one that's null stays as it is.
      */
-    public record Change(Treatment forNotFollowing, Treatment forNotFollowers, Treatment forNewAccounts,
-                         Treatment forPrivateMentions, Treatment forLimitedAccounts, Treatment forBots) {
+    public record Change(@Nullable Treatment forNotFollowing, @Nullable Treatment forNotFollowers,
+                         @Nullable Treatment forNewAccounts, @Nullable Treatment forPrivateMentions,
+                         @Nullable Treatment forLimitedAccounts, @Nullable Treatment forBots) {
     }
 
     NotificationPolicy with(Change change) {

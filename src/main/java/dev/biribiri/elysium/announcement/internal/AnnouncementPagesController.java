@@ -5,6 +5,7 @@ import dev.biribiri.elysium.announcement.Announcement;
 import dev.biribiri.elysium.announcement.Announcements;
 import dev.biribiri.elysium.announcement.InvalidAnnouncementException;
 import jakarta.servlet.http.HttpServletResponse;
+import org.jspecify.annotations.Nullable;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
@@ -48,11 +49,11 @@ class AnnouncementPagesController {
 
     @PostMapping(PATH)
     String add(
-            @RequestParam(required = false) String text,
-            @RequestParam(required = false) String startsAt,
-            @RequestParam(required = false) String endsAt,
-            @RequestParam(required = false) String allDay,
-            @RequestParam(required = false) String publish,
+            @RequestParam(required = false) @Nullable String text,
+            @RequestParam(required = false) @Nullable String startsAt,
+            @RequestParam(required = false) @Nullable String endsAt,
+            @RequestParam(required = false) @Nullable String allDay,
+            @RequestParam(required = false) @Nullable String publish,
             Model model,
             HttpServletResponse response) {
         try {
@@ -73,10 +74,10 @@ class AnnouncementPagesController {
     @PostMapping(PATH + "/{id}")
     String change(
             @PathVariable String id,
-            @RequestParam(required = false) String text,
-            @RequestParam(required = false) String startsAt,
-            @RequestParam(required = false) String endsAt,
-            @RequestParam(required = false) String allDay,
+            @RequestParam(required = false) @Nullable String text,
+            @RequestParam(required = false) @Nullable String startsAt,
+            @RequestParam(required = false) @Nullable String endsAt,
+            @RequestParam(required = false) @Nullable String allDay,
             Model model,
             HttpServletResponse response) {
         try {
@@ -124,7 +125,7 @@ class AnnouncementPagesController {
      * @return null for an empty field
      * @throws InvalidAnnouncementException if it isn't a date and time as the browser's field sends one
      */
-    private static Instant time(String value) {
+    private static @Nullable Instant time(@Nullable String value) {
         if (value == null || value.isBlank()) {
             return null;
         }
@@ -135,14 +136,14 @@ class AnnouncementPagesController {
         }
     }
 
-    private static String input(Instant time) {
+    private static String input(@Nullable Instant time) {
         return time == null ? "" : INPUT.format(time.atOffset(ZoneOffset.UTC).truncatedTo(ChronoUnit.MINUTES));
     }
 
     /**
      * What the form for a new announcement holds, kept as it was entered when it's refused.
      */
-    record Form(String text, String startsAt, String endsAt, boolean allDay, boolean publish) {
+    record Form(@Nullable String text, @Nullable String startsAt, @Nullable String endsAt, boolean allDay, boolean publish) {
     }
 
     record Row(UUID id, String text, String startsAt, String endsAt, boolean allDay, boolean published) {

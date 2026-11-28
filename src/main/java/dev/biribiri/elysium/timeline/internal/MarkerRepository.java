@@ -80,7 +80,7 @@ public class MarkerRepository {
 
     private Optional<UUID> lockedPosition(UUID owner, String timeline) {
         return jdbc.sql("SELECT last_read_id FROM marker WHERE owner_id = :owner AND timeline = :timeline FOR UPDATE")
-                .param("owner", owner).param("timeline", timeline).query(UUID.class).optional();
+                .param("owner", owner).param("timeline", timeline).query((rs, _) -> rs.getObject(1, UUID.class)).optional();
     }
 
     public void removeForOwner(UUID owner) {

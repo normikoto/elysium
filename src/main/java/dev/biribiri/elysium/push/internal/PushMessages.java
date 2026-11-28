@@ -10,6 +10,7 @@ import dev.biribiri.elysium.content.StatusService;
 import dev.biribiri.elysium.content.Visibility;
 import dev.biribiri.elysium.notification.Notification;
 import dev.biribiri.elysium.text.RemoteHtml;
+import org.jspecify.annotations.Nullable;
 import org.springframework.stereotype.Component;
 import tools.jackson.databind.json.JsonMapper;
 
@@ -99,7 +100,7 @@ public class PushMessages {
         };
     }
 
-    private String reaction(UUID reactionId) {
+    private String reaction(@Nullable UUID reactionId) {
         if (reactionId == null) {
             return "an emoji";
         }
