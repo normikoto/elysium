@@ -1,6 +1,7 @@
 package dev.biribiri.elysium.content;
 
 import dev.biribiri.elysium.content.internal.PostFilterRepository;
+import org.jspecify.annotations.Nullable;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -150,7 +151,8 @@ public class PostFilters {
      * @throws InvalidPostFilterException if the keyword is refused
      */
     @Transactional
-    public Optional<PostFilter.Keyword> addKeyword(UUID accountId, UUID filterId, String keyword, Boolean wholeWord) {
+    public Optional<PostFilter.Keyword> addKeyword(UUID accountId, UUID filterId, String keyword,
+                                                   @Nullable Boolean wholeWord) {
         repository.lockAccount(accountId);
         var filter = repository.find(accountId, filterId);
         if (filter.isEmpty()) return Optional.empty();
@@ -167,7 +169,8 @@ public class PostFilters {
      * @throws InvalidPostFilterException if the keyword is refused
      */
     @Transactional
-    public Optional<PostFilter.Keyword> updateKeyword(UUID accountId, UUID keywordId, String keyword, Boolean wholeWord) {
+    public Optional<PostFilter.Keyword> updateKeyword(UUID accountId, UUID keywordId, @Nullable String keyword,
+                                                      @Nullable Boolean wholeWord) {
         repository.lockAccount(accountId);
         var old = keyword(accountId, keywordId);
         if (old.isEmpty()) return Optional.empty();
@@ -261,8 +264,8 @@ public class PostFilters {
      * @throws InvalidPostFilterException if the filter is refused
      */
     @Transactional
-    public LegacyFilter legacyCreate(UUID accountId, String phrase, Set<PostFilter.Context> contexts,
-                                     PostFilter.Action action, PostFilterChange.Expiry expiry, boolean wholeWord) {
+    public LegacyFilter legacyCreate(UUID accountId, @Nullable String phrase, @Nullable Set<PostFilter.Context> contexts,
+                                     PostFilter.Action action, PostFilterChange.@Nullable Expiry expiry, boolean wholeWord) {
         if (phrase == null || phrase.isBlank()) throw new InvalidPostFilterException("Phrase can't be blank");
         var filter = create(accountId, new PostFilterChange(titleFrom(phrase), contexts, action, expiry,
                 List.of(new PostFilterChange.KeywordEdit(null, phrase, wholeWord, false))));
@@ -281,14 +284,14 @@ public class PostFilters {
      * @throws InvalidPostFilterException if the change is refused
      */
     @Transactional
-    public Optional<LegacyFilter> legacyUpdate(UUID accountId, UUID keywordId, String phrase,
-                                               Set<PostFilter.Context> contexts, Boolean irreversible,
-                                               PostFilterChange.Expiry expiry, Boolean wholeWord) {
+    public Optional<LegacyFilter> legacyUpdate(UUID accountId, UUID keywordId, @Nullable String phrase,
+                                               @Nullable Set<PostFilter.Context> contexts, @Nullable Boolean irreversible,
+                                               PostFilterChange.@Nullable Expiry expiry, @Nullable Boolean wholeWord) {
         repository.lockAccount(accountId);
         var found = legacyFind(accountId, keywordId);
         if (found.isEmpty()) return Optional.empty();
         var filter = found.get().filter();
-        PostFilter.Action action = null;
+        PostFilter.@Nullable Action action = null;
         if (irreversible != null) {
             action = irreversible ? PostFilter.Action.HIDE
                     : filter.action() == PostFilter.Action.BLUR ? null : PostFilter.Action.WARN;
@@ -355,7 +358,7 @@ public class PostFilters {
                     count--;
                 }
             } else if (!removed.contains(edit.id())) {
-                var current = byId.get(edit.id());
+                var current = Objects.requireNonNull(byId.get(edit.id()), "Edits of keywords it doesn't hold are refused");
                 repository.updateKeyword(edit.id(), edit.keyword() == null ? current.keyword() : keyword(edit.keyword()),
                         edit.wholeWord() == null ? current.wholeWord() : edit.wholeWord());
             }
@@ -384,7 +387,7 @@ public class PostFilters {
         return stripped;
     }
 
-    private static String keyword(String keyword) {
+    private static String keyword(@Nullable String keyword) {
         var stripped = keyword == null ? "" : keyword.strip();
         if (stripped.isEmpty()) throw new InvalidPostFilterException("Keyword can't be blank");
         if (stripped.codePointCount(0, stripped.length()) > MAX_KEYWORD_LENGTH) {

@@ -15,6 +15,7 @@ import io.swagger.v3.oas.annotations.parameters.RequestBody;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.servlet.http.HttpServletRequest;
+import org.jspecify.annotations.Nullable;
 import org.springframework.http.MediaType;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
@@ -140,7 +141,7 @@ public class ReportsController {
     /**
      * An ID that isn't a UUID can't be a status, so it gets a 404, the same as one that isn't found.
      */
-    private static List<UUID> statusIds(Object value) {
+    private static List<UUID> statusIds(@Nullable Object value) {
         var ids = new LinkedHashSet<UUID>();
         for (var id : ReportParameters.ids(value, "status_ids")) {
             ids.add(RequestParameters.uuid(id).orElseThrow(RecordNotFoundException::new));

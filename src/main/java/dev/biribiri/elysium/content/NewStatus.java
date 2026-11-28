@@ -1,5 +1,7 @@
 package dev.biribiri.elysium.content;
 
+import org.jspecify.annotations.Nullable;
+
 import java.util.List;
 import java.util.UUID;
 
@@ -19,19 +21,19 @@ import java.util.UUID;
  * @param quoteOthers what happens to everyone else's quotes of it, or null for the author's default
  */
 public record NewStatus(
-        String text,
-        String spoilerText,
-        String language,
+        @Nullable String text,
+        @Nullable String spoilerText,
+        @Nullable String language,
         Visibility visibility,
         boolean sensitive,
-        UUID inReplyToId,
+        @Nullable UUID inReplyToId,
         List<UUID> mediaIds,
-        UUID quotedStatusId,
-        QuotePolicy quotePolicy,
-        NewPoll poll,
+        @Nullable UUID quotedStatusId,
+        @Nullable QuotePolicy quotePolicy,
+        @Nullable NewPoll poll,
         boolean localOnly,
         ContentType contentType,
-        OtherQuotes quoteOthers
+        @Nullable OtherQuotes quoteOthers
 ) {
 
     public NewStatus {
@@ -42,9 +44,9 @@ public record NewStatus(
     /**
      * A status whose quotes are approved as its author's default says.
      */
-    public NewStatus(String text, String spoilerText, String language, Visibility visibility, boolean sensitive,
-                     UUID inReplyToId, List<UUID> mediaIds, UUID quotedStatusId, QuotePolicy quotePolicy, NewPoll poll,
-                     boolean localOnly, ContentType contentType) {
+    public NewStatus(@Nullable String text, @Nullable String spoilerText, @Nullable String language, Visibility visibility,
+                     boolean sensitive, @Nullable UUID inReplyToId, List<UUID> mediaIds, @Nullable UUID quotedStatusId,
+                     @Nullable QuotePolicy quotePolicy, @Nullable NewPoll poll, boolean localOnly, ContentType contentType) {
         this(text, spoilerText, language, visibility, sensitive, inReplyToId, mediaIds, quotedStatusId, quotePolicy, poll,
                 localOnly, contentType, null);
     }
@@ -52,36 +54,38 @@ public record NewStatus(
     /**
      * A status written in plain text.
      */
-    public NewStatus(String text, String spoilerText, String language, Visibility visibility, boolean sensitive,
-                     UUID inReplyToId, List<UUID> mediaIds, UUID quotedStatusId, QuotePolicy quotePolicy, NewPoll poll,
-                     boolean localOnly) {
+    public NewStatus(@Nullable String text, @Nullable String spoilerText, @Nullable String language, Visibility visibility,
+                     boolean sensitive, @Nullable UUID inReplyToId, List<UUID> mediaIds, @Nullable UUID quotedStatusId,
+                     @Nullable QuotePolicy quotePolicy, @Nullable NewPoll poll, boolean localOnly) {
         this(text, spoilerText, language, visibility, sensitive, inReplyToId, mediaIds, quotedStatusId, quotePolicy, poll,
                 localOnly, ContentType.PLAIN);
     }
 
-    public NewStatus(String text, String spoilerText, String language, Visibility visibility, boolean sensitive,
-                     UUID inReplyToId) {
+    public NewStatus(@Nullable String text, @Nullable String spoilerText, @Nullable String language, Visibility visibility,
+                     boolean sensitive, @Nullable UUID inReplyToId) {
         this(text, spoilerText, language, visibility, sensitive, inReplyToId, List.of());
     }
 
-    public NewStatus(String text, String spoilerText, String language, Visibility visibility, boolean sensitive,
-                     UUID inReplyToId, List<UUID> mediaIds) {
+    public NewStatus(@Nullable String text, @Nullable String spoilerText, @Nullable String language, Visibility visibility,
+                     boolean sensitive, @Nullable UUID inReplyToId, List<UUID> mediaIds) {
         this(text, spoilerText, language, visibility, sensitive, inReplyToId, mediaIds, null, null);
     }
 
     /**
      * A status with no poll.
      */
-    public NewStatus(String text, String spoilerText, String language, Visibility visibility, boolean sensitive,
-                     UUID inReplyToId, List<UUID> mediaIds, UUID quotedStatusId, QuotePolicy quotePolicy) {
+    public NewStatus(@Nullable String text, @Nullable String spoilerText, @Nullable String language, Visibility visibility,
+                     boolean sensitive, @Nullable UUID inReplyToId, List<UUID> mediaIds, @Nullable UUID quotedStatusId,
+                     @Nullable QuotePolicy quotePolicy) {
         this(text, spoilerText, language, visibility, sensitive, inReplyToId, mediaIds, quotedStatusId, quotePolicy, null);
     }
 
     /**
      * A status that federates.
      */
-    public NewStatus(String text, String spoilerText, String language, Visibility visibility, boolean sensitive,
-                     UUID inReplyToId, List<UUID> mediaIds, UUID quotedStatusId, QuotePolicy quotePolicy, NewPoll poll) {
+    public NewStatus(@Nullable String text, @Nullable String spoilerText, @Nullable String language, Visibility visibility,
+                     boolean sensitive, @Nullable UUID inReplyToId, List<UUID> mediaIds, @Nullable UUID quotedStatusId,
+                     @Nullable QuotePolicy quotePolicy, @Nullable NewPoll poll) {
         this(text, spoilerText, language, visibility, sensitive, inReplyToId, mediaIds, quotedStatusId, quotePolicy, poll,
                 false);
     }

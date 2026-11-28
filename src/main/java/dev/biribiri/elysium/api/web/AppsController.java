@@ -14,6 +14,7 @@ import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.security.SecurityRequirement;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.servlet.http.HttpServletRequest;
+import org.jspecify.annotations.Nullable;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
@@ -141,13 +142,13 @@ class AppsController {
                 .toList();
     }
 
-    private static void addAll(List<String> target, List<String> values) {
+    private static void addAll(List<String> target, @Nullable List<String> values) {
         if (values != null) {
             target.addAll(values);
         }
     }
 
-    private static String string(Object value) {
+    private static @Nullable String string(@Nullable Object value) {
         return value instanceof String string ? string : null;
     }
 

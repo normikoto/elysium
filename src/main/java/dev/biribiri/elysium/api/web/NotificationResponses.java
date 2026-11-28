@@ -81,7 +81,7 @@ class NotificationResponses {
                     var reaction = n.reactionId() == null ? null : reactionMap.get(n.reactionId());
                     var emoji = reaction == null || reaction.emojiId() == null ? null : emojiMap.get(reaction.emojiId());
                     return new NotificationResponse(n.id().toString(), n.type(), ApiTimestamps.format(n.createdAt()),
-                            accountMap.get(n.accountId()), statusMap.get(n.statusId()),
+                            Objects.requireNonNull(accountMap.get(n.accountId())), statusMap.get(n.statusId()),
                             n.groupKey() == null ? "ungrouped-" + n.id() : n.groupKey(),
                             n.reportId() == null ? null : reportMap.get(n.reportId()),
                             reaction == null ? null : ReactionService.nameOf(reaction.name(), emoji),
@@ -100,7 +100,7 @@ class NotificationResponses {
                 .distinct().toList(), NOTIFICATIONS);
         return found.stream().filter(r -> accountMap.containsKey(r.senderId()))
                 .map(r -> new NotificationRequestResponse(r.id().toString(), ApiTimestamps.format(r.createdAt()),
-                        ApiTimestamps.format(r.updatedAt()), accountMap.get(r.senderId()),
+                        ApiTimestamps.format(r.updatedAt()), Objects.requireNonNull(accountMap.get(r.senderId())),
                         Long.toString(r.notificationsCount()),
                         r.lastStatusId() == null ? null : statusMap.get(r.lastStatusId())))
                 .toList();
@@ -139,7 +139,8 @@ class NotificationResponses {
         return found.stream().filter(c -> statusMap.containsKey(c.lastStatusId())).map(c -> {
             var people = c.accountIds().stream().map(accountMap::get).filter(Objects::nonNull).toList();
             if (people.isEmpty() && accountMap.containsKey(viewer)) people = List.of(accountMap.get(viewer));
-            return new ConversationResponse(c.id().toString(), c.unread(), people, statusMap.get(c.lastStatusId()));
+            return new ConversationResponse(
+                    c.id().toString(), c.unread(), people, Objects.requireNonNull(statusMap.get(c.lastStatusId())));
         }).toList();
     }
 
@@ -162,7 +163,8 @@ class NotificationResponses {
         var found = reports.findByIds(ids);
         var targets = accounts.byId(actors.findByIds(found.stream().map(r -> r.targetId()).distinct().toList()));
         return found.stream().filter(report -> targets.containsKey(report.targetId()))
-                .collect(Collectors.toMap(r -> r.id(), r -> ReportResponse.from(r, targets.get(r.targetId()))));
+                .collect(Collectors.toMap(
+                        r -> r.id(), r -> ReportResponse.from(r, Objects.requireNonNull(targets.get(r.targetId())))));
     }
 
     /**

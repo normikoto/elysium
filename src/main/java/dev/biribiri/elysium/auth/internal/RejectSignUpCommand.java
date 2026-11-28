@@ -13,6 +13,8 @@ import java.util.concurrent.Callable;
         mixinStandardHelpOptions = true,
         description = "Removes a sign-up that's waiting for approval, and emails them to say so. Their username and email "
                 + "address become free again.")
+// picocli sets the spec and parameters before call().
+@SuppressWarnings("NullAway.Init")
 class RejectSignUpCommand implements Callable<Integer> {
 
     private SignUps signUps;

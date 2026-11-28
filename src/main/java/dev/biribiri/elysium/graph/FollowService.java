@@ -22,6 +22,7 @@ import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.UUID;
 import java.util.stream.Stream;
@@ -95,8 +96,9 @@ public class FollowService {
         if (existing.isPresent()) {
             follows.updateOptions(follower.id(), followed.id(), options);
             if (!existing.get().accepted() && !local && options.equals(FollowOptions.NONE)) {
-                events.publishEvent(new FollowRequested(
-                        follower.id(), followed.id(), existing.get().activityUri(), Instant.now()));
+                var activityUri = Objects.requireNonNull(existing.get().activityUri(),
+                        "A local account's follow of a remote one has a Follow behind it");
+                events.publishEvent(new FollowRequested(follower.id(), followed.id(), activityUri, Instant.now()));
             }
             return;
         }
@@ -165,8 +167,8 @@ public class FollowService {
     boolean unfollowLocked(UUID followerId, UUID followedId) {
         var removed = follows.deletePair(followerId, followedId);
         // Only follows of remote accounts have an activity behind them, when the follower is local.
-        removed.filter(row -> row.activityUri() != null).ifPresent(row ->
-                events.publishEvent(new FollowWithdrawn(followerId, followedId, row.activityUri())));
+        removed.map(FollowRepository.Row::activityUri).ifPresent(activityUri ->
+                events.publishEvent(new FollowWithdrawn(followerId, followedId, activityUri)));
         return removed.isPresent();
     }
 

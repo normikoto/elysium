@@ -2,6 +2,7 @@ package dev.biribiri.elysium.api.web;
 
 import com.fasterxml.jackson.annotation.JsonProperty;
 import io.swagger.v3.oas.annotations.media.Schema;
+import org.jspecify.annotations.Nullable;
 
 import java.util.List;
 
@@ -16,11 +17,11 @@ import java.util.List;
 record AnnouncementResponse(
         String id,
         String content,
-        @JsonProperty("starts_at") String startsAt,
-        @JsonProperty("ends_at") String endsAt,
+        @JsonProperty("starts_at") @Nullable String startsAt,
+        @JsonProperty("ends_at") @Nullable String endsAt,
         boolean published,
         @JsonProperty("all_day") boolean allDay,
-        @JsonProperty("published_at") String publishedAt,
+        @JsonProperty("published_at") @Nullable String publishedAt,
         @JsonProperty("updated_at") String updatedAt,
         @Schema(description = "Whether the user has dismissed it.") boolean read,
         List<Object> mentions,

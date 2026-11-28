@@ -24,6 +24,7 @@ import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
 
+import static java.util.Objects.requireNonNull;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.awaitility.Awaitility.await;
@@ -134,7 +135,7 @@ class UnauthorizedClientCleanupIntegrationTests {
     }
 
     private OAuth2Authorization authorization(String clientId, boolean withToken) {
-        var builder = OAuth2Authorization.withRegisteredClient(clients.findById(clientId))
+        var builder = OAuth2Authorization.withRegisteredClient(requireNonNull(clients.findById(clientId)))
                 .id(UUID.randomUUID().toString())
                 .principalName("someone")
                 .authorizationGrantType(AuthorizationGrantType.AUTHORIZATION_CODE);

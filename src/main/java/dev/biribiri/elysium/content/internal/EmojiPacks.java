@@ -5,6 +5,7 @@ import dev.biribiri.elysium.content.CustomEmoji;
 import dev.biribiri.elysium.content.CustomEmojis;
 import dev.biribiri.elysium.content.InvalidCustomEmojiException;
 import dev.biribiri.elysium.text.Shortcodes;
+import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
@@ -16,6 +17,7 @@ import java.io.UncheckedIOException;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Objects;
 
 /**
  * Imports emoji packs as this server's custom emoji, and exports them as one. See {@link EmojiPackReader} for what can be
@@ -56,8 +58,8 @@ class EmojiPacks {
      * @param limited          whether the admin page's limit on files applies, which the command line's imports don't have
      * @throws InvalidCustomEmojiException if the archive can't be read, the category isn't valid, or it has too many files
      */
-    ImportResult importPack(Path archive, String archiveName, String categoryOverride, boolean replace, boolean limited)
-            throws IOException {
+    ImportResult importPack(Path archive, @Nullable String archiveName, @Nullable String categoryOverride, boolean replace,
+                            boolean limited) throws IOException {
         var override = CustomEmojis.checkCategory(categoryOverride);
         var limit = emojis.maxImageSize().toBytes();
         var maxFiles = limited ? emojis.maxPackFiles() : Integer.MAX_VALUE;
@@ -88,7 +90,7 @@ class EmojiPacks {
                         added.add(shortcode);
                     }
                 } catch (InvalidCustomEmojiException e) {
-                    failed.add(new EmojiPackReader.Problem(entry.shortcode(), e.getMessage()));
+                    failed.add(new EmojiPackReader.Problem(entry.shortcode(), Objects.requireNonNull(e.getMessage())));
                 }
             }
             return new ImportResult(added, replaced, skipped, failed);
@@ -99,7 +101,7 @@ class EmojiPacks {
      * A pack's name, or a Misskey emoji's category, only becomes a category if it can be one, so that a pack called
      * "Uncategorized", or a category longer than this server allows, is still imported.
      */
-    private static String packCategory(String name) {
+    private static @Nullable String packCategory(@Nullable String name) {
         try {
             return CustomEmojis.checkCategory(name);
         } catch (InvalidCustomEmojiException e) {
@@ -126,7 +128,7 @@ class EmojiPacks {
      * An image that's missing from the media directory, such as one lost from a backup, leaves its emoji out of the export
      * rather than stopping it.
      */
-    private byte[] image(CustomEmoji emoji) {
+    private byte @Nullable [] image(CustomEmoji emoji) {
         try {
             return emojis.readImage(emoji);
         } catch (UncheckedIOException | IllegalArgumentException e) {

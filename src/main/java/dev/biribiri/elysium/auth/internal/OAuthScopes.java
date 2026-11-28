@@ -1,5 +1,7 @@
 package dev.biribiri.elysium.auth.internal;
 
+import org.jspecify.annotations.Nullable;
+
 import java.util.Arrays;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -70,7 +72,7 @@ public final class OAuthScopes {
      *
      * @return the scopes in the order given, or {@link #DEFAULT_SCOPE} if there are none
      */
-    public static Set<String> parse(String scopes) {
+    public static Set<String> parse(@Nullable String scopes) {
         var parsed = scopes == null ? Stream.<String>empty()
                 : Arrays.stream(scopes.trim().split("\\s+")).filter(scope -> !scope.isEmpty());
         var result = parsed.collect(Collectors.toCollection(LinkedHashSet::new));

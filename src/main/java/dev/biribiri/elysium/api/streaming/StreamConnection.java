@@ -1,5 +1,6 @@
 package dev.biribiri.elysium.api.streaming;
 
+import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -31,7 +32,7 @@ public final class StreamConnection {
      * How a transport writes what the connection sends.
      */
     public interface Transport {
-        void event(String event, List<String> stream, String payload) throws IOException;
+        void event(String event, List<String> stream, @Nullable String payload) throws IOException;
 
         void error(String message, int status) throws IOException;
 
@@ -43,7 +44,7 @@ public final class StreamConnection {
     }
 
     private sealed interface Message {
-        record Event(String event, List<String> stream, String payload) implements Message {
+        record Event(String event, List<String> stream, @Nullable String payload) implements Message {
         }
 
         // Always named as Message.Error, so it can't be mistaken for java.lang.Error.
@@ -116,7 +117,7 @@ public final class StreamConnection {
     /**
      * @param payload null for an event that has none
      */
-    public void send(StreamKey key, String event, String payload) {
+    public void send(StreamKey key, String event, @Nullable String payload) {
         offer(new Message.Event(event, key.wireName(), payload));
     }
 

@@ -3,6 +3,7 @@ package dev.biribiri.elysium.content.internal;
 import dev.biribiri.elysium.actor.ActorSql;
 import dev.biribiri.elysium.content.CustomEmoji;
 import dev.biribiri.elysium.content.RemoteEmojiSource;
+import org.jspecify.annotations.Nullable;
 import org.springframework.jdbc.core.RowMapper;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;
@@ -113,7 +114,7 @@ public class CustomEmojiRepository {
                 .optional();
     }
 
-    public boolean updateLocal(UUID id, String category, boolean visibleInPicker) {
+    public boolean updateLocal(UUID id, @Nullable String category, boolean visibleInPicker) {
         return jdbc.sql("""
                         UPDATE custom_emoji SET category = :category, visible_in_picker = :visibleInPicker, updated_at = now()
                         WHERE id = :id AND domain IS NULL
@@ -124,7 +125,7 @@ public class CustomEmojiRepository {
                 .update() == 1;
     }
 
-    public int renameLocalCategory(String from, String to) {
+    public int renameLocalCategory(String from, @Nullable String to) {
         return jdbc.sql("""
                         UPDATE custom_emoji SET category = :to, updated_at = now()
                         WHERE domain IS NULL AND category = :from
@@ -134,7 +135,7 @@ public class CustomEmojiRepository {
                 .update();
     }
 
-    public int updateLocalCategory(Collection<UUID> ids, String category) {
+    public int updateLocalCategory(Collection<UUID> ids, @Nullable String category) {
         if (ids.isEmpty()) {
             return 0;
         }
@@ -160,7 +161,7 @@ public class CustomEmojiRepository {
      *
      * @return whether it was changed, whose old files are then queued for removal. False if it's been removed meanwhile
      */
-    public boolean replaceLocalImage(UUID id, String imageName, String staticName, String category) {
+    public boolean replaceLocalImage(UUID id, String imageName, String staticName, @Nullable String category) {
         return jdbc.sql("""
                         WITH old AS (
                             SELECT id, image_name, static_name FROM custom_emoji
@@ -216,7 +217,7 @@ public class CustomEmojiRepository {
      * one wait. A different image replaces the one kept, unless its server says it's older, as an old status that's
      * fetched again can name an old image.
      */
-    public Stored upsertRemote(UUID newId, String shortcode, String domain, URI uri, URI url, Instant updated) {
+    public Stored upsertRemote(UUID newId, String shortcode, String domain, URI uri, URI url, @Nullable Instant updated) {
         var inserted = jdbc.sql("""
                         INSERT INTO custom_emoji (id, shortcode, domain, uri, remote_url, remote_updated)
                         VALUES (:id, :shortcode, :domain, :uri, :url, :updated)
@@ -280,7 +281,7 @@ public class CustomEmojiRepository {
     /**
      * @param uncached whether it has no copy, and one can still be downloaded
      */
-    private record UpsertRow(UUID id, String url, Instant updated, boolean uncached) {
+    private record UpsertRow(UUID id, String url, @Nullable Instant updated, boolean uncached) {
     }
 
     public Optional<RemoteEmojiSource> findForDownload(UUID id) {
@@ -330,7 +331,7 @@ public class CustomEmojiRepository {
                         """.formatted(ON_DOMAIN))
                 .param("domain", domain)
                 .param("limit", BATCH_SIZE)
-                .query(UUID.class)
+                .query((rs, _) -> rs.getObject(1, UUID.class))
                 .list();
     }
 
@@ -533,7 +534,7 @@ public class CustomEmojiRepository {
                 rs.getBoolean("visible_in_picker"));
     }
 
-    private static Instant instant(ResultSet rs, String column) throws SQLException {
+    private static @Nullable Instant instant(ResultSet rs, String column) throws SQLException {
         var value = rs.getObject(column, java.time.OffsetDateTime.class);
         return value == null ? null : value.toInstant();
     }

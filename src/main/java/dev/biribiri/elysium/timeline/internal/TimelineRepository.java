@@ -8,6 +8,7 @@ import dev.biribiri.elysium.graph.Following;
 import dev.biribiri.elysium.graph.HiddenAccounts;
 import dev.biribiri.elysium.graph.ListMembers;
 import dev.biribiri.elysium.graph.TagFollows;
+import org.jspecify.annotations.Nullable;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;
 
@@ -46,18 +47,18 @@ public class TimelineRepository {
     /**
      * @param viewer who's looking, from whom what they've hidden is left out, or null
      */
-    public List<UUID> findPublic(StatusOrigin origin, IdPage page, boolean onlyMedia, UUID viewer) {
+    public List<UUID> findPublic(StatusOrigin origin, IdPage page, boolean onlyMedia, @Nullable UUID viewer) {
         return findPage(publicFilter(origin, onlyMedia, viewer), page);
     }
 
     /**
      * Whether {@link #findPublic} would list this status, so that a stream shows what the timeline does.
      */
-    public boolean inPublic(UUID statusId, StatusOrigin origin, boolean onlyMedia, UUID viewer) {
+    public boolean inPublic(UUID statusId, StatusOrigin origin, boolean onlyMedia, @Nullable UUID viewer) {
         return matches(publicFilter(origin, onlyMedia, viewer), statusId);
     }
 
-    private static Filter publicFilter(StatusOrigin origin, boolean onlyMedia, UUID viewer) {
+    private static Filter publicFilter(StatusOrigin origin, boolean onlyMedia, @Nullable UUID viewer) {
         var filter = "s.visibility = 'public' AND s.reblog_of_id IS NULL AND " + NOT_A_REPLY_TO_OTHERS + origin(origin)
                 + (onlyMedia ? HAS_MEDIA : "") + (viewer == null ? NOT_LOCAL_ONLY : NOT_HIDDEN);
         return new Filter(filter, viewer == null ? Map.of() : Map.of("viewer", viewer));
@@ -66,18 +67,19 @@ public class TimelineRepository {
     /**
      * Replies are listed too, as on Mastodon, since someone following a tag wants every status that uses it.
      */
-    public List<UUID> findTagged(TagFilter tags, StatusOrigin origin, IdPage page, boolean onlyMedia, UUID viewer) {
+    public List<UUID> findTagged(
+            TagFilter tags, StatusOrigin origin, IdPage page, boolean onlyMedia, @Nullable UUID viewer) {
         return findPage(taggedFilter(tags, origin, onlyMedia, viewer), page);
     }
 
     /**
      * Whether {@link #findTagged} would list this status.
      */
-    public boolean inTagged(UUID statusId, TagFilter tags, StatusOrigin origin, boolean onlyMedia, UUID viewer) {
+    public boolean inTagged(UUID statusId, TagFilter tags, StatusOrigin origin, boolean onlyMedia, @Nullable UUID viewer) {
         return matches(taggedFilter(tags, origin, onlyMedia, viewer), statusId);
     }
 
-    private static Filter taggedFilter(TagFilter tags, StatusOrigin origin, boolean onlyMedia, UUID viewer) {
+    private static Filter taggedFilter(TagFilter tags, StatusOrigin origin, boolean onlyMedia, @Nullable UUID viewer) {
         var parameters = new HashMap<String, Object>();
         var filter = new StringBuilder("s.visibility = 'public' AND s.reblog_of_id IS NULL AND ")
                 .append(taggedWith(tags, parameters))
@@ -136,7 +138,7 @@ public class TimelineRepository {
                         + FROM_ACTIVE + "WHERE s.id = :statusId AND " + filter + ")")
                 .param("candidates", array(candidates))
                 .param("statusId", statusId)
-                .query(UUID.class)
+                .query((rs, _) -> rs.getObject(1, UUID.class))
                 .list();
     }
 
@@ -207,7 +209,7 @@ public class TimelineRepository {
                 .param("owners", array(all.stream().map(AccountList::ownerId).toList()))
                 .param("policies", all.stream().map(list -> list.repliesPolicy().value()).toArray(String[]::new))
                 .param("statusId", statusId)
-                .query(UUID.class)
+                .query((rs, _) -> rs.getObject(1, UUID.class))
                 .list();
     }
 
@@ -256,6 +258,6 @@ public class TimelineRepository {
         var parameters = new HashMap<String, Object>(filter.parameters());
         var sql = "SELECT s.id " + FROM_ACTIVE + "WHERE " + filter.sql() + page.cursors("s.id", parameters)
                 + page.orderAndLimit("s.id", parameters);
-        return page.newestFirst(jdbc.sql(sql).params(parameters).query(UUID.class).list());
+        return page.newestFirst(jdbc.sql(sql).params(parameters).query((rs, _) -> rs.getObject(1, UUID.class)).list());
     }
 }

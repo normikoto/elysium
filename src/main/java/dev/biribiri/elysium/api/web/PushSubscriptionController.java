@@ -12,6 +12,7 @@ import io.swagger.v3.oas.annotations.parameters.RequestBody;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.servlet.http.HttpServletRequest;
+import org.jspecify.annotations.Nullable;
 import org.springframework.http.MediaType;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
@@ -58,8 +59,13 @@ public class PushSubscriptionController {
      * @param alerts null if none were given
      * @param policy null if none was given
      */
-    private record Input(String endpoint, String p256dh, String auth, boolean standard, Map<String, Boolean> alerts,
-                         String policy) {
+    private record Input(
+            @Nullable String endpoint,
+            @Nullable String p256dh,
+            @Nullable String auth,
+            boolean standard,
+            @Nullable Map<String, Boolean> alerts,
+            @Nullable String policy) {
     }
 
     @PostMapping(consumes = {MediaType.APPLICATION_FORM_URLENCODED_VALUE, MediaType.MULTIPART_FORM_DATA_VALUE})
@@ -217,7 +223,7 @@ public class PushSubscriptionController {
     }
 
     @SuppressWarnings("unchecked")
-    private static Map<String, Object> object(Object value, String name) {
+    private static Map<String, Object> object(@Nullable Object value, String name) {
         return switch (value) {
             case null -> Map.of();
             case Map<?, ?> map -> (Map<String, Object>) map;
@@ -225,11 +231,11 @@ public class PushSubscriptionController {
         };
     }
 
-    private static String string(Object value) {
+    private static @Nullable String string(@Nullable Object value) {
         return value == null ? null : value.toString();
     }
 
-    private static boolean isTrue(Object value) {
+    private static boolean isTrue(@Nullable Object value) {
         return switch (value) {
             case null -> false;
             case Boolean bool -> bool;

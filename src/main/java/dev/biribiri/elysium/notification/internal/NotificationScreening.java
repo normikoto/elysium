@@ -4,6 +4,7 @@ import dev.biribiri.elysium.notification.Notification;
 import dev.biribiri.elysium.notification.NotificationPolicy;
 import dev.biribiri.elysium.notification.NotificationPolicy.Treatment;
 import org.springframework.jdbc.core.simple.JdbcClient;
+import org.jspecify.annotations.Nullable;
 import org.springframework.stereotype.Component;
 
 import java.util.Set;
@@ -72,7 +73,7 @@ public class NotificationScreening {
     /**
      * @param statusId the status the notification is about, or null
      */
-    public Treatment decide(UUID recipient, UUID sender, String type, UUID statusId) {
+    public Treatment decide(UUID recipient, UUID sender, String type, @Nullable UUID statusId) {
         if (recipient.equals(sender) || !FILTERABLE.contains(type)) return Treatment.ACCEPT;
         var mention = type.equals("mention");
         var found = jdbc.sql("""
@@ -118,7 +119,7 @@ public class NotificationScreening {
      * A direct status counts as a response, as on Mastodon, when it's below a direct status of the recipient's in its
      * thread that mentioned the sender, so that the sender can always answer what the recipient sent them.
      */
-    private boolean privateMentionNotInResponse(UUID recipient, UUID sender, UUID statusId) {
+    private boolean privateMentionNotInResponse(UUID recipient, UUID sender, @Nullable UUID statusId) {
         if (statusId == null) return false;
         return jdbc.sql("""
                         WITH RECURSIVE ancestor (id, in_reply_to_id, depth, found) AS (

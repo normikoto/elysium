@@ -4,6 +4,7 @@ import com.jayway.jsonpath.JsonPath;
 import dev.biribiri.elysium.TestOAuth;
 import dev.biribiri.elysium.TestcontainersConfiguration;
 import dev.biribiri.elysium.actor.ActorService;
+import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -20,6 +21,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 
+import static java.util.Objects.requireNonNull;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.matchesPattern;
@@ -105,8 +107,8 @@ class AuthorizedAppsIntegrationTests {
         var token = TestOAuth.userToken(mockMvc, app, session, "read");
 
         mockMvc.perform(post("/oauth/revoke")
-                        .param("client_id", app.get("client_id"))
-                        .param("client_secret", app.get("client_secret"))
+                        .param("client_id", requireNonNull(app.get("client_id")))
+                        .param("client_secret", requireNonNull(app.get("client_secret")))
                         .param("token", token))
                 .andExpect(status().isOk());
 
@@ -214,7 +216,7 @@ class AuthorizedAppsIntegrationTests {
         return "App " + UUID.randomUUID();
     }
 
-    private Map<String, String> register(String name, String website, String scopes) throws Exception {
+    private Map<String, String> register(String name, @Nullable String website, String scopes) throws Exception {
         return TestOAuth.registerApp(mockMvc, name, website, scopes);
     }
 
@@ -226,8 +228,8 @@ class AuthorizedAppsIntegrationTests {
     private String appToken(Map<String, String> app) throws Exception {
         var body = mockMvc.perform(post("/oauth/token")
                         .param("grant_type", "client_credentials")
-                        .param("client_id", app.get("client_id"))
-                        .param("client_secret", app.get("client_secret"))
+                        .param("client_id", requireNonNull(app.get("client_id")))
+                        .param("client_secret", requireNonNull(app.get("client_secret")))
                         .param("scope", "read"))
                 .andExpect(status().isOk())
                 .andReturn().getResponse().getContentAsString();

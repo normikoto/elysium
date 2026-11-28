@@ -1,6 +1,7 @@
 package dev.biribiri.elysium.auth;
 
 import jakarta.servlet.http.HttpServletRequest;
+import org.jspecify.annotations.Nullable;
 
 import java.time.Instant;
 import java.util.Set;
@@ -28,12 +29,12 @@ public interface AppSignUps {
      * @param agreement whether they accepted the server's rules
      */
     record Form(
-            String username,
-            String email,
-            String password,
+            @Nullable String username,
+            @Nullable String email,
+            @Nullable String password,
             boolean agreement,
-            String reason,
-            String inviteCode) {
+            @Nullable String reason,
+            @Nullable String inviteCode) {
 
         @Override
         public String toString() {

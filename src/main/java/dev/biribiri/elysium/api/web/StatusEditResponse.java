@@ -3,6 +3,7 @@ package dev.biribiri.elysium.api.web;
 import com.fasterxml.jackson.annotation.JsonProperty;
 import dev.biribiri.elysium.content.StatusVersion;
 import io.swagger.v3.oas.annotations.media.Schema;
+import org.jspecify.annotations.Nullable;
 
 import java.util.List;
 
@@ -21,7 +22,7 @@ record StatusEditResponse(
         boolean sensitive,
         @JsonProperty("created_at") String createdAt,
         AccountResponse account,
-        PollResponse.Version poll,
+        PollResponse.@Nullable Version poll,
         @JsonProperty("media_attachments") List<MediaAttachmentResponse> mediaAttachments,
         List<CustomEmojiResponse> emojis
 ) {

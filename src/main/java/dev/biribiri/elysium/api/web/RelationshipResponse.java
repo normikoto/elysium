@@ -3,6 +3,7 @@ package dev.biribiri.elysium.api.web;
 import com.fasterxml.jackson.annotation.JsonProperty;
 import dev.biribiri.elysium.graph.Relationship;
 import io.swagger.v3.oas.annotations.media.Schema;
+import org.jspecify.annotations.Nullable;
 
 import java.util.List;
 
@@ -16,7 +17,7 @@ record RelationshipResponse(
         boolean notifying,
         @Schema(description = """
                 The only languages whose statuses by the account reach the user's feeds, or null for every language.""")
-        List<String> languages,
+        @Nullable List<String> languages,
         @JsonProperty("followed_by") boolean followedBy,
         boolean blocking,
         @JsonProperty("blocked_by") boolean blockedBy,

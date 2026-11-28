@@ -12,6 +12,7 @@ import dev.biribiri.elysium.push.internal.P256;
 import dev.biribiri.elysium.push.internal.PushHttpClient;
 import dev.biribiri.elysium.push.internal.WebPushDecryption;
 import org.apache.hc.client5.http.DnsResolver;
+import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -48,6 +49,7 @@ import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.Executors;
 import java.util.concurrent.atomic.AtomicInteger;
 
+import static java.util.Objects.requireNonNull;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.awaitility.Awaitility.await;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
@@ -250,8 +252,8 @@ class PushIntegrationTests {
         var body = mockMvc.perform(post("/oauth/token")
                         .param("grant_type", "client_credentials")
                         .param("scope", "push")
-                        .param("client_id", app.get("client_id"))
-                        .param("client_secret", app.get("client_secret")))
+                        .param("client_id", requireNonNull(app.get("client_id")))
+                        .param("client_secret", requireNonNull(app.get("client_secret"))))
                 .andExpect(status().isOk())
                 .andReturn().getResponse().getContentAsString();
         String appToken = JsonPath.read(body, "$.access_token");
@@ -396,8 +398,8 @@ class PushIntegrationTests {
         var subscriber = subscriber();
         var id = subscribe(alice, subscriber, true, Map.of("mention", true), null);
         mockMvc.perform(post("/oauth/revoke")
-                        .param("client_id", app.get("client_id"))
-                        .param("client_secret", app.get("client_secret"))
+                        .param("client_id", requireNonNull(app.get("client_id")))
+                        .param("client_secret", requireNonNull(app.get("client_secret")))
                         .param("token", alice))
                 .andExpect(status().isOk());
 
@@ -450,7 +452,7 @@ class PushIntegrationTests {
     }
 
     private String subscribe(String token, Subscriber subscriber, boolean standard, Map<String, Boolean> alerts,
-                             String policy) throws Exception {
+                             @Nullable String policy) throws Exception {
         return JsonPath.read(subscribing(token, subscriber, standard, alerts, policy), "$.id");
     }
 
@@ -460,7 +462,7 @@ class PushIntegrationTests {
     }
 
     private String subscribing(String token, Subscriber subscriber, boolean standard, Map<String, Boolean> alerts,
-                               String policy) throws Exception {
+                               @Nullable String policy) throws Exception {
         return mockMvc.perform(withToken(post(SUBSCRIPTION), token)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(subscribeJson(subscriber, standard, alerts, policy)))
@@ -469,7 +471,7 @@ class PushIntegrationTests {
     }
 
     private static String subscribeJson(Subscriber subscriber, boolean standard, Map<String, Boolean> alerts,
-                                        String policy) {
+                                        @Nullable String policy) {
         var alertJson = new StringBuilder();
         alerts.forEach((type, on) -> alertJson.append(alertJson.isEmpty() ? "" : ",")
                 .append('"').append(type).append("\":").append(on));
@@ -480,7 +482,7 @@ class PushIntegrationTests {
                 policy == null ? "" : ", \"policy\": \"" + policy + "\"");
     }
 
-    private void invalid(String token, String endpoint, String p256dh, String auth, String policy) throws Exception {
+    private void invalid(String token, @Nullable String endpoint, String p256dh, String auth, String policy) throws Exception {
         var fields = new HashMap<String, String>();
         if (endpoint != null) fields.put("subscription[endpoint]", endpoint);
         fields.put("subscription[keys][p256dh]", p256dh);

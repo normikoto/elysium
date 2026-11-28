@@ -5,6 +5,7 @@ import dev.biribiri.elysium.actor.InstanceProperties;
 import dev.biribiri.elysium.actor.RegistrationProperties;
 import dev.biribiri.elysium.mail.MailNotSentException;
 import dev.biribiri.elysium.mail.Mailer;
+import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.jdbc.core.simple.JdbcClient;
@@ -79,7 +80,7 @@ class SignUps {
         this.instance = instance;
     }
 
-    static boolean isValidEmail(String email) {
+    static boolean isValidEmail(@Nullable String email) {
         return email != null && email.length() <= MAX_EMAIL_LENGTH && EMAIL.matcher(email).matches();
     }
 
@@ -110,14 +111,14 @@ class SignUps {
      * @throws MailNotSentException         if the email couldn't be sent, in which case nothing is stored
      * @throws PasswordHashingBusyException if too many passwords are being hashed already
      */
-    Requested request(String username, String email, String password, String reason) {
+    Requested request(String username, String email, String password, @Nullable String reason) {
         return request(UUID.randomUUID(), username, email, password, reason);
     }
 
     /**
      * Stores a sign-up as {@link #request(String, String, String, String)} does, under the ID its account will get.
      */
-    Requested request(UUID id, String username, String email, String password, String reason) {
+    Requested request(UUID id, String username, String email, String password, @Nullable String reason) {
         var hash = accounts.hash(password);
         var token = SecretCodes.generate();
         var result = transaction.execute(status -> {
@@ -160,7 +161,7 @@ class SignUps {
     /**
      * Finds the sign-up that an emailed link is for, if it still works.
      */
-    Optional<Pending> findUnconfirmed(String token) {
+    Optional<Pending> findUnconfirmed(@Nullable String token) {
         if (token == null || token.isBlank()) {
             return Optional.empty();
         }
@@ -179,7 +180,7 @@ class SignUps {
      *
      * @throws FirstAccountRefusedException if no other account exists
      */
-    Confirmed confirm(String token) {
+    Confirmed confirm(@Nullable String token) {
         var found = findUnconfirmed(token);
         if (found.isEmpty()) {
             return Confirmed.NOT_FOUND;
@@ -374,9 +375,9 @@ class SignUps {
             String username,
             String email,
             String passwordHash,
-            String reason,
+            @Nullable String reason,
             Instant createdAt,
-            Instant confirmedAt) {
+            @Nullable Instant confirmedAt) {
 
         boolean confirmed() {
             return confirmedAt != null;

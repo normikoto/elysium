@@ -12,6 +12,8 @@ import java.util.concurrent.Callable;
         name = "list-invites",
         mixinStandardHelpOptions = true,
         description = "Lists invites, newest first. Their links can't be shown again.")
+// picocli sets the spec before call().
+@SuppressWarnings("NullAway.Init")
 class ListInvitesCommand implements Callable<Integer> {
 
     private Invites invites;

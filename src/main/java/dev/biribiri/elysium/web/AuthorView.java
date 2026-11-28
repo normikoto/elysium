@@ -3,6 +3,7 @@ package dev.biribiri.elysium.web;
 import dev.biribiri.elysium.actor.Actor;
 import dev.biribiri.elysium.actor.InstanceProperties;
 import dev.biribiri.elysium.actor.Profile;
+import org.jspecify.annotations.Nullable;
 
 import java.util.Locale;
 
@@ -12,7 +13,7 @@ import java.util.Locale;
  * @param displayName the profile's name, or the username if it has none
  * @param avatar      the avatar, or null to show {@link #initial} instead
  */
-record AuthorView(String displayName, String avatar) {
+record AuthorView(String displayName, @Nullable String avatar) {
 
     static AuthorView of(Actor actor) {
         return new AuthorView(actor.username(), null);

@@ -13,6 +13,7 @@ import io.swagger.v3.oas.annotations.parameters.RequestBody;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.servlet.http.HttpServletRequest;
+import org.jspecify.annotations.Nullable;
 import org.springframework.http.MediaType;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
@@ -88,7 +89,7 @@ public class NotificationPolicyController {
         return NotificationPolicyResponse.from(notifications.changePolicy(viewer, change), notifications.requestSummary(viewer));
     }
 
-    private static Treatment treatment(Map<String, ?> parameters, String name) {
+    private static @Nullable Treatment treatment(Map<String, ?> parameters, String name) {
         var value = RequestParameters.string(parameters, name);
         if (value == null) return null;
         return Treatment.fromValue(value).orElseThrow(() ->

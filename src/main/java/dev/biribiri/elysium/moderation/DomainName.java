@@ -1,5 +1,7 @@
 package dev.biribiri.elysium.moderation;
 
+import org.jspecify.annotations.Nullable;
+
 import java.net.IDN;
 import java.text.Normalizer;
 import java.util.ArrayList;
@@ -43,7 +45,7 @@ public final class DomainName {
      * @return the domain in the form that's stored
      * @throws InvalidDomainBlockException if it isn't a domain that can be blocked
      */
-    public static String parse(String value) {
+    public static String parse(@Nullable String value) {
         if (value == null || value.isBlank()) {
             throw new InvalidDomainBlockException("Enter a domain to block.");
         }
@@ -90,7 +92,7 @@ public final class DomainName {
      *
      * @return the host in the form that's stored, or empty if a block can't apply to it, such as for an IP address
      */
-    public static Optional<String> normalizeHost(String host) {
+    public static Optional<String> normalizeHost(@Nullable String host) {
         if (host == null || host.isEmpty() || host.startsWith("[")) {
             return Optional.empty();
         }

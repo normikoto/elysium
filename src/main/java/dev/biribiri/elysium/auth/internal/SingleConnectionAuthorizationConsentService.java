@@ -1,5 +1,6 @@
 package dev.biribiri.elysium.auth.internal;
 
+import org.jspecify.annotations.Nullable;
 import org.springframework.security.oauth2.server.authorization.OAuth2AuthorizationConsent;
 import org.springframework.security.oauth2.server.authorization.OAuth2AuthorizationConsentService;
 import org.springframework.transaction.support.TransactionTemplate;
@@ -37,7 +38,7 @@ class SingleConnectionAuthorizationConsentService implements OAuth2Authorization
     }
 
     @Override
-    public OAuth2AuthorizationConsent findById(String registeredClientId, String principalName) {
+    public @Nullable OAuth2AuthorizationConsent findById(String registeredClientId, String principalName) {
         return transaction.execute(status -> delegate.findById(registeredClientId, principalName));
     }
 }

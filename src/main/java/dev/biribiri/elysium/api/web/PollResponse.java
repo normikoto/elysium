@@ -4,6 +4,7 @@ import com.fasterxml.jackson.annotation.JsonInclude;
 import com.fasterxml.jackson.annotation.JsonProperty;
 import dev.biribiri.elysium.content.Poll;
 import io.swagger.v3.oas.annotations.media.Schema;
+import org.jspecify.annotations.Nullable;
 
 import java.time.Instant;
 import java.util.List;
@@ -19,19 +20,19 @@ import java.util.List;
         open. Only user requests get `voted` and `own_votes`.""")
 record PollResponse(
         String id,
-        @JsonProperty("expires_at") String expiresAt,
+        @JsonProperty("expires_at") @Nullable String expiresAt,
         boolean expired,
         boolean multiple,
         @JsonProperty("votes_count") int votesCount,
-        @JsonProperty("voters_count") Integer votersCount,
+        @JsonProperty("voters_count") @Nullable Integer votersCount,
         List<Option> options,
         List<CustomEmojiResponse> emojis,
-        @JsonInclude(JsonInclude.Include.NON_NULL) Boolean voted,
-        @JsonProperty("own_votes") @JsonInclude(JsonInclude.Include.NON_NULL) List<Integer> ownVotes
+        @JsonInclude(JsonInclude.Include.NON_NULL) @Nullable Boolean voted,
+        @JsonProperty("own_votes") @JsonInclude(JsonInclude.Include.NON_NULL) @Nullable List<Integer> ownVotes
 ) {
 
     @Schema(name = "PollOption")
-    record Option(String title, @JsonProperty("votes_count") Integer votesCount) {
+    record Option(String title, @JsonProperty("votes_count") @Nullable Integer votesCount) {
     }
 
     /**

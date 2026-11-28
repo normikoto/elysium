@@ -11,6 +11,7 @@ import io.swagger.v3.oas.annotations.headers.Header;
 import io.swagger.v3.oas.annotations.media.Schema;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.tags.Tag;
+import org.jspecify.annotations.Nullable;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
@@ -69,7 +70,7 @@ public class TrendsController {
             responses = @ApiResponse(responseCode = "200", description = "The ranked tags.",
                     headers = @Header(name = HttpHeaders.LINK, description = PAGE_LINKS)))
     public ResponseEntity<List<TagResponse>> tags(
-            @AuthenticationPrincipal TokenPrincipal token,
+            @AuthenticationPrincipal @Nullable TokenPrincipal token,
             @Parameter(description = "Number of tags to return, clamped to 1 through 20.",
                     schema = @Schema(type = "integer", defaultValue = "" + PageLimits.TREND_TAGS_AND_LINKS))
             @RequestParam(required = false) String limit,
@@ -91,7 +92,7 @@ public class TrendsController {
             responses = @ApiResponse(responseCode = "200", description = "The ranked statuses.",
                     headers = @Header(name = HttpHeaders.LINK, description = PAGE_LINKS)))
     public ResponseEntity<List<StatusResponse>> statuses(
-            @AuthenticationPrincipal TokenPrincipal token,
+            @AuthenticationPrincipal @Nullable TokenPrincipal token,
             @Parameter(description = "Number of statuses to return, clamped to 1 through 40.",
                     schema = @Schema(type = "integer", defaultValue = "" + PageLimits.STATUSES))
             @RequestParam(required = false) String limit,
@@ -112,7 +113,7 @@ public class TrendsController {
             responses = @ApiResponse(responseCode = "200", description = "The ranked links.",
                     headers = @Header(name = HttpHeaders.LINK, description = PAGE_LINKS)))
     public ResponseEntity<List<TrendLinkResponse>> links(
-            @AuthenticationPrincipal TokenPrincipal token,
+            @AuthenticationPrincipal @Nullable TokenPrincipal token,
             @Parameter(description = "Number of links to return, clamped to 1 through 20.",
                     schema = @Schema(type = "integer", defaultValue = "" + PageLimits.TREND_TAGS_AND_LINKS))
             @RequestParam(required = false) String limit,
@@ -127,9 +128,15 @@ public class TrendsController {
      * Pages are linked by how many were found, before they become responses, since post filters can remove
      * statuses from a full page.
      */
-    private <T, R> ResponseEntity<List<R>> respond(String path, TokenPrincipal token, String limit, String offset,
-                                                   int defaultLimit, int maxLimit, Query<T> query,
-                                                   BiFunction<List<T>, Optional<UUID>, List<R>> toResponses) {
+    private <T, R> ResponseEntity<List<R>> respond(
+            String path,
+            @Nullable TokenPrincipal token,
+            @Nullable String limit,
+            @Nullable String offset,
+            int defaultLimit,
+            int maxLimit,
+            Query<T> query,
+            BiFunction<List<T>, Optional<UUID>, List<R>> toResponses) {
         var pageLimit = Math.clamp(RequestParameters.number("limit", limit, defaultLimit), 1, maxLimit);
         var pageOffset = Math.max(0, RequestParameters.number("offset", offset, 0));
         if (!trends.enabled()) {
