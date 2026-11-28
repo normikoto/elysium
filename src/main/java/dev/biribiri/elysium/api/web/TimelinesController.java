@@ -12,6 +12,7 @@ import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.media.Schema;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.tags.Tag;
+import org.jspecify.annotations.Nullable;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
@@ -203,7 +204,7 @@ public class TimelinesController {
                     @ApiResponse(responseCode = "200", description = "The statuses, newest first.")
             })
     public ResponseEntity<List<StatusResponse>> publicTimeline(
-            @AuthenticationPrincipal TokenPrincipal token,
+            @AuthenticationPrincipal @Nullable TokenPrincipal token,
             @RequestParam(required = false) String limit,
             @RequestParam(name = "max_id", required = false) String maxId,
             @RequestParam(name = "since_id", required = false) String sinceId,
@@ -265,7 +266,7 @@ public class TimelinesController {
                     @ApiResponse(responseCode = "200", description = "The statuses, newest first.")
             })
     public ResponseEntity<List<StatusResponse>> tagTimeline(
-            @AuthenticationPrincipal TokenPrincipal token,
+            @AuthenticationPrincipal @Nullable TokenPrincipal token,
             @PathVariable String hashtag,
             @RequestParam(required = false) String limit,
             @RequestParam(name = "max_id", required = false) String maxId,
@@ -305,7 +306,7 @@ public class TimelinesController {
                 Optional.of(PostFilter.Context.PUBLIC));
     }
 
-    private static List<String> first(List<String> names) {
+    private static List<String> first(@Nullable List<String> names) {
         return names == null ? List.of() : names.stream().limit(TAGS_PER_MODE).toList();
     }
 }

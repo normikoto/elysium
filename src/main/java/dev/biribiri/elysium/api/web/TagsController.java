@@ -8,6 +8,7 @@ import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.tags.Tag;
+import org.jspecify.annotations.Nullable;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -55,7 +56,7 @@ public class TagsController {
                     @ApiResponse(responseCode = "200", description = "The tag."),
                     @ApiResponse(responseCode = "404", description = "The name isn't a valid tag name.")
             })
-    public TagResponse tag(@AuthenticationPrincipal TokenPrincipal token, @PathVariable String id) {
+    public TagResponse tag(@AuthenticationPrincipal @Nullable TokenPrincipal token, @PathVariable String id) {
         var name = Hashtags.parse(id).orElseThrow(RecordNotFoundException::new);
         return tags.build(List.of(name), RequestParameters.viewer(token)).getFirst();
     }

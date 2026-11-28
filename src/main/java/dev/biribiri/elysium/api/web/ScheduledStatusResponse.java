@@ -5,6 +5,7 @@ import dev.biribiri.elysium.actor.InstanceProperties;
 import dev.biribiri.elysium.content.NewPoll;
 import dev.biribiri.elysium.content.ScheduledStatus;
 import io.swagger.v3.oas.annotations.media.Schema;
+import org.jspecify.annotations.Nullable;
 
 import java.util.List;
 import java.util.UUID;
@@ -25,22 +26,22 @@ record ScheduledStatusResponse(
     @Schema(name = "ScheduledStatusParams")
     record Params(
             String text,
-            PollParams poll,
-            @JsonProperty("media_ids") List<String> mediaIds,
+            @Nullable PollParams poll,
+            @JsonProperty("media_ids") @Nullable List<String> mediaIds,
             Boolean sensitive,
-            @JsonProperty("spoiler_text") String spoilerText,
+            @JsonProperty("spoiler_text") @Nullable String spoilerText,
             String visibility,
-            @JsonProperty("in_reply_to_id") String inReplyToId,
-            String language,
-            @JsonProperty("application_id") String applicationId,
-            @JsonProperty("scheduled_at") String scheduledAt,
-            String idempotency,
+            @JsonProperty("in_reply_to_id") @Nullable String inReplyToId,
+            @Nullable String language,
+            @JsonProperty("application_id") @Nullable String applicationId,
+            @JsonProperty("scheduled_at") @Nullable String scheduledAt,
+            @Nullable String idempotency,
             @JsonProperty("with_rate_limit") boolean withRateLimit,
-            @JsonProperty("quoted_status_id") String quotedStatusId,
-            @JsonProperty("quote_approval_policy") String quoteApprovalPolicy,
+            @JsonProperty("quoted_status_id") @Nullable String quotedStatusId,
+            @JsonProperty("quote_approval_policy") @Nullable String quoteApprovalPolicy,
             @JsonProperty("local_only") boolean localOnly,
             @JsonProperty("content_type") String contentType,
-            @JsonProperty("quote_others") String quoteOthers
+            @JsonProperty("quote_others") @Nullable String quoteOthers
     ) {
     }
 
@@ -52,7 +53,7 @@ record ScheduledStatusResponse(
             @JsonProperty("hide_totals") boolean hideTotals
     ) {
 
-        static PollParams from(NewPoll poll) {
+        static @Nullable PollParams from(@Nullable NewPoll poll) {
             return poll == null ? null
                     : new PollParams(poll.options(), Long.toString(poll.expiresIn()), poll.multiple(), poll.hideTotals());
         }

@@ -13,6 +13,7 @@ import io.swagger.v3.oas.annotations.parameters.RequestBody;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.servlet.http.HttpServletRequest;
+import org.jspecify.annotations.Nullable;
 import org.springframework.http.MediaType;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
@@ -407,7 +408,7 @@ public class FiltersController {
     /**
      * @param required whether a missing keyword is refused, rather than kept
      */
-    private static String keyword(Map<String, ?> parameters, boolean required) {
+    private static @Nullable String keyword(Map<String, ?> parameters, boolean required) {
         var keyword = RequestParameters.string(parameters, "keyword");
         if (keyword == null && required) throw new InvalidRequestException("Validation failed: Keyword can't be blank");
         return keyword;

@@ -17,6 +17,7 @@ import io.swagger.v3.oas.annotations.parameters.RequestBody;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.servlet.http.HttpServletRequest;
+import org.jspecify.annotations.Nullable;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
@@ -291,7 +292,7 @@ public class ListsController {
     /**
      * An empty value is the same as a missing one, as in Rails.
      */
-    private static AccountList.RepliesPolicy repliesPolicy(Map<String, ?> parameters) {
+    private static AccountList.@Nullable RepliesPolicy repliesPolicy(Map<String, ?> parameters) {
         var value = RequestParameters.string(parameters, "replies_policy");
         if (value == null) return null;
         return AccountList.RepliesPolicy.parse(value)

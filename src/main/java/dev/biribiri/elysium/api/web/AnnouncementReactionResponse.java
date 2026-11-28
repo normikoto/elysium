@@ -5,6 +5,7 @@ import com.fasterxml.jackson.annotation.JsonProperty;
 import dev.biribiri.elysium.actor.InstanceProperties;
 import dev.biribiri.elysium.announcement.AnnouncementReaction;
 import io.swagger.v3.oas.annotations.media.Schema;
+import org.jspecify.annotations.Nullable;
 
 /**
  * Mastodon's Reaction entity, for announcements.
@@ -17,8 +18,8 @@ record AnnouncementReactionResponse(
         String name,
         long count,
         boolean me,
-        String url,
-        @JsonProperty("static_url") String staticUrl
+        @Nullable String url,
+        @JsonProperty("static_url") @Nullable String staticUrl
 ) {
 
     static AnnouncementReactionResponse of(AnnouncementReaction reaction, InstanceProperties instance) {

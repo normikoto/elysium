@@ -15,6 +15,7 @@ import io.swagger.v3.oas.annotations.parameters.RequestBody;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.servlet.http.HttpServletRequest;
+import org.jspecify.annotations.Nullable;
 import org.springframework.http.MediaType;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
@@ -76,7 +77,8 @@ public class PollsController {
                             Not found, the status has no poll, or the user can't see it.""")
             })
     public PollResponse get(
-            @AuthenticationPrincipal TokenPrincipal token, @Parameter(description = ApiDocs.ID) @PathVariable String id) {
+            @AuthenticationPrincipal @Nullable TokenPrincipal token,
+            @Parameter(description = ApiDocs.ID) @PathVariable String id) {
         var viewer = RequestParameters.viewer(token);
         var statusId = visible(id, viewer);
         var poll = polls.find(statusId, viewer).orElseThrow(RecordNotFoundException::new);

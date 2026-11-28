@@ -143,7 +143,7 @@ class ApiDocs {
         var body = operation.getRequestBody();
         var content = body == null ? null : body.getContent();
         var json = content == null ? null : content.get(APPLICATION_JSON_VALUE);
-        if (json != null) {
+        if (content != null && json != null) {
             content
                     .addMediaType(APPLICATION_FORM_URLENCODED_VALUE, json)
                     .addMediaType(MULTIPART_FORM_DATA_VALUE, json);
