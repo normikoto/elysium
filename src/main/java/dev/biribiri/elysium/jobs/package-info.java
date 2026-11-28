@@ -5,6 +5,8 @@
  * {@link dev.biribiri.elysium.jobs.EventRetries} reruns every module's failed event listeners.
  */
 @ApplicationModule(allowedDependencies = {})
+@NullMarked
 package dev.biribiri.elysium.jobs;
 
+import org.jspecify.annotations.NullMarked;
 import org.springframework.modulith.ApplicationModule;
