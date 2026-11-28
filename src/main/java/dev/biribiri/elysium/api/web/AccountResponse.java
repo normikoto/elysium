@@ -10,6 +10,7 @@ import dev.biribiri.elysium.actor.ProfileImage;
 import dev.biribiri.elysium.content.AccountStats;
 import dev.biribiri.elysium.graph.FollowCounts;
 import io.swagger.v3.oas.annotations.media.Schema;
+import org.jspecify.annotations.Nullable;
 
 import java.time.LocalDate;
 import java.time.ZoneOffset;
@@ -69,18 +70,18 @@ record AccountResponse(
         @Schema(description = "For an account on another server, only the accounts on this server that it follows.")
         @JsonProperty("following_count") long followingCount,
         @JsonProperty("statuses_count") long statusesCount,
-        @JsonProperty("last_status_at") String lastStatusAt,
+        @JsonProperty("last_status_at") @Nullable String lastStatusAt,
         List<CustomEmojiResponse> emojis,
         List<Field> fields,
         @Schema(description = """
                 Whether the account hides who's in its followers and following, or null for an account on another \
                 server.""")
-        @JsonProperty("hide_collections") Boolean hideCollections,
+        @JsonProperty("hide_collections") @Nullable Boolean hideCollections,
         @Schema(description = """
                 The account this one has moved to, which is omitted if it hasn't moved, or that account is \
                 suspended, deleted, or on a blocked server. That account's own `moved` is always left out. A local \
                 account that's moved keeps working.""")
-        @JsonInclude(JsonInclude.Include.NON_NULL) AccountResponse moved,
+        @JsonInclude(JsonInclude.Include.NON_NULL) @Nullable AccountResponse moved,
         Pleroma pleroma
 ) {
 
@@ -97,7 +98,7 @@ record AccountResponse(
             @Schema(description = """
                     The profile's background, or null if it has none. Only a local account can have one, since \
                     backgrounds aren't sent to other servers.""")
-            @JsonProperty("background_image") String backgroundImage) {
+            @JsonProperty("background_image") @Nullable String backgroundImage) {
     }
 
     /**
@@ -112,7 +113,7 @@ record AccountResponse(
             String value,
             @Schema(description = "When the linked page was found to link back to the account with `rel=\"me\"`. "
                     + "Remote fields are checked after the actor document is stored and can be null until then.")
-            @JsonProperty("verified_at") String verifiedAt) {
+            @JsonProperty("verified_at") @Nullable String verifiedAt) {
 
         static Field of(ProfileField field, String value) {
             return new Field(
@@ -132,7 +133,7 @@ record AccountResponse(
             Profile profile,
             AccountStats stats,
             FollowCounts follows,
-            Boolean hideCollections,
+            @Nullable Boolean hideCollections,
             List<CustomEmojiResponse> emojis,
             InstanceProperties instance) {
         var placeholder = instance.resolve(PLACEHOLDER_IMAGE_PATH).toString();
@@ -177,7 +178,7 @@ record AccountResponse(
                 lastStatusAt, emojis, fields, hideCollections, moved, pleroma);
     }
 
-    private static String url(ProfileImage image, boolean still, String placeholder, InstanceProperties instance) {
+    private static String url(@Nullable ProfileImage image, boolean still, String placeholder, InstanceProperties instance) {
         if (image == null) {
             return placeholder;
         }
@@ -187,7 +188,7 @@ record AccountResponse(
     /**
      * Mastodon shows when an account on another server says it was created, at midnight, as it does for its own.
      */
-    private static String createdAt(Actor actor, Profile.Remote remote) {
+    private static String createdAt(Actor actor, Profile.@Nullable Remote remote) {
         if (remote == null || remote.published() == null) {
             return actor.createdAt().toString();
         }

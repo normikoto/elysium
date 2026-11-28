@@ -1,5 +1,6 @@
 package dev.biribiri.elysium.api.streaming;
 
+import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.security.core.Authentication;
@@ -20,6 +21,7 @@ import java.nio.charset.StandardCharsets;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 
 /**
  * Mastodon's WebSocket streaming: one connection, subscribed to streams by the query it opens with and by
@@ -90,7 +92,7 @@ class StreamingWebSocketHandler extends TextWebSocketHandler {
                 try {
                     registry.unsubscribe(connection, StreamKey.parse(stream, tag, list));
                 } catch (StreamKey.InvalidStreamException e) {
-                    connection.error(e.getMessage(), e.status());
+                    connection.error(Objects.requireNonNull(e.getMessage()), e.status());
                 }
             }
             default -> connection.error("Unknown message type", 400);
@@ -100,13 +102,14 @@ class StreamingWebSocketHandler extends TextWebSocketHandler {
     /**
      * @return whether it subscribed
      */
-    private boolean subscribe(StreamConnection connection, String stream, String tag, String list) {
+    private boolean subscribe(StreamConnection connection, @Nullable String stream, @Nullable String tag,
+                              @Nullable String list) {
         try {
             var refusal = registry.subscribe(connection, StreamKey.parse(stream, tag, list));
             refusal.ifPresent(reason -> connection.error(reason.message(), reason.status()));
             return refusal.isEmpty();
         } catch (StreamKey.InvalidStreamException e) {
-            connection.error(e.getMessage(), e.status());
+            connection.error(Objects.requireNonNull(e.getMessage()), e.status());
             return false;
         }
     }
@@ -124,7 +127,7 @@ class StreamingWebSocketHandler extends TextWebSocketHandler {
         afterConnectionClosed(session, CloseStatus.SERVER_ERROR);
     }
 
-    private static String text(JsonNode body, String field) {
+    private static @Nullable String text(JsonNode body, String field) {
         var value = body.get(field);
         return value != null && value.isString() ? value.asString() : null;
     }
@@ -150,7 +153,7 @@ class StreamingWebSocketHandler extends TextWebSocketHandler {
     private record Transport(WebSocketSession session, JsonMapper json) implements StreamConnection.Transport {
 
         @Override
-        public void event(String event, List<String> stream, String payload) throws IOException {
+        public void event(String event, List<String> stream, @Nullable String payload) throws IOException {
             var message = new LinkedHashMap<String, Object>();
             message.put("stream", stream);
             message.put("event", event);

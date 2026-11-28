@@ -4,6 +4,7 @@ import com.fasterxml.jackson.annotation.JsonInclude;
 import com.fasterxml.jackson.annotation.JsonProperty;
 import dev.biribiri.elysium.content.Trends;
 import io.swagger.v3.oas.annotations.media.Schema;
+import org.jspecify.annotations.Nullable;
 
 import java.net.URI;
 import java.util.List;
@@ -14,7 +15,7 @@ record TrendLinkResponse(
         String url,
         String title,
         String description,
-        String language,
+        @Nullable String language,
         String type,
         @JsonProperty("author_name") String authorName,
         @JsonProperty("author_url") String authorUrl,
@@ -23,13 +24,13 @@ record TrendLinkResponse(
         String html,
         int width,
         int height,
-        String image,
+        @Nullable String image,
         @JsonProperty("image_description") String imageDescription,
         @JsonProperty("embed_url") String embedUrl,
-        String blurhash,
-        @JsonProperty("published_at") String publishedAt,
+        @Nullable String blurhash,
+        @JsonProperty("published_at") @Nullable String publishedAt,
         List<Author> authors,
-        @JsonInclude(JsonInclude.Include.NON_NULL) @JsonProperty("missing_attribution") Boolean missingAttribution,
+        @JsonInclude(JsonInclude.Include.NON_NULL) @JsonProperty("missing_attribution") @Nullable Boolean missingAttribution,
         List<TagResponse.History> history) {
 
     @Schema(name = "PreviewCardAuthor")

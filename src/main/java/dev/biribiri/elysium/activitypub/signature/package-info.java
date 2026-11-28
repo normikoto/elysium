@@ -15,4 +15,7 @@
  * understand its format refuse it, because some are reported to answer with a 200 instead. That's why requests are signed
  * with cavage first, which is also the order Mastodon sends in.
  */
+@NullMarked
 package dev.biribiri.elysium.activitypub.signature;
+
+import org.jspecify.annotations.NullMarked;

@@ -12,6 +12,7 @@ import dev.biribiri.elysium.content.TagDay;
 import dev.biribiri.elysium.content.Visibility;
 import dev.biribiri.elysium.graph.HiddenAccounts;
 import dev.biribiri.elysium.text.SharedLinks;
+import org.jspecify.annotations.Nullable;
 import org.springframework.jdbc.core.RowMapper;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;
@@ -167,7 +168,7 @@ public class StatusRepository {
      * @return whether it was inserted, which it isn't if a status with its URI is already stored, or if it's a boost and
      * its actor has already boosted the same status
      */
-    public boolean insert(Status status, Instant activityAt) {
+    public boolean insert(Status status, @Nullable Instant activityAt) {
         var inserted = jdbc.sql("""
                         INSERT INTO status (id, uri, actor_id, text, content, spoiler_text, language, visibility, sensitive,
                                             reply, in_reply_to_id, in_reply_to_account_id, in_reply_to_uri, url,
@@ -287,8 +288,8 @@ public class StatusRepository {
      * or later already, or if it was published at this time or later, so this isn't an edit
      */
     public Optional<UUID> updateRemote(
-            URI uri, UUID actorId, String text, String content, String spoilerText, String language, boolean sensitive,
-            Instant editedAt) {
+            URI uri, UUID actorId, String text, String content, String spoilerText, @Nullable String language,
+            boolean sensitive, Instant editedAt) {
         return edit("""
                         uri = :uri AND actor_id = :actorId AND reblog_of_id IS NULL
                         AND (edited_at IS NULL OR edited_at < :editedAt)
@@ -305,7 +306,7 @@ public class StatusRepository {
      */
     public boolean editLocal(
             UUID id, UUID actorId, String text, String content, ContentType contentType, String spoilerText,
-            String language, boolean sensitive, Instant editedAt) {
+            @Nullable String language, boolean sensitive, Instant editedAt) {
         return edit("""
                         id = :id AND actor_id = :actorId AND reblog_of_id IS NULL
                         AND EXISTS (SELECT 1 FROM actor a WHERE a.id = :actorId AND a.is_local)""",
@@ -322,8 +323,8 @@ public class StatusRepository {
      * @param contentType what the new text is written in, or null to keep it, as for a status from another server
      */
     private Optional<UUID> edit(
-            String condition, Map<String, Object> parameters, String text, String content, ContentType contentType,
-            String spoilerText, String language, boolean sensitive, Instant editedAt) {
+            String condition, Map<String, Object> parameters, String text, String content, @Nullable ContentType contentType,
+            String spoilerText, @Nullable String language, boolean sensitive, Instant editedAt) {
         var edited = jdbc.sql("""
                         WITH old AS (
                             SELECT id, text, content, spoiler_text, language, sensitive,
@@ -415,7 +416,7 @@ public class StatusRepository {
                         rs.getObject("created_at", OffsetDateTime.class).toInstant(),
                         rs.getArray("poll_options") == null ? null
                                 : List.of((String[]) rs.getArray("poll_options").getArray()),
-                        rs.getArray("emoji_ids") == null ? null
+                        rs.getArray("emoji_ids") == null ? List.of()
                                 : List.of((UUID[]) rs.getArray("emoji_ids").getArray())))
                 .list();
     }
@@ -673,7 +674,7 @@ public class StatusRepository {
      *
      * @param after only those newer than this, or null to start from the status itself
      */
-    public List<Status> findOpenThread(UUID id, int maxDepth, UUID after, int limit) {
+    public List<Status> findOpenThread(UUID id, int maxDepth, @Nullable UUID after, int limit) {
         var parameters = new HashMap<String, Object>(Map.of("id", id, "maxDepth", maxDepth, "limit", limit));
         var cursor = "";
         if (after != null) {
@@ -811,8 +812,8 @@ public class StatusRepository {
      * @param viewer       who's looking, who can also see the followers-only and direct statuses that mention them, or null
      */
     public List<Status> findByAccount(
-            UUID actorId, Collection<Visibility> visibilities, UUID viewer, boolean excludeReplies,
-            boolean excludeReblogs, boolean onlyMedia, String tag, IdPage page) {
+            UUID actorId, Collection<Visibility> visibilities, @Nullable UUID viewer, boolean excludeReplies,
+            boolean excludeReblogs, boolean onlyMedia, @Nullable String tag, IdPage page) {
         var parameters = new HashMap<String, Object>();
         parameters.put("actorId", actorId);
         parameters.put("visibilities", visibilities.stream().map(Visibility::value).toList());
@@ -900,7 +901,7 @@ public class StatusRepository {
                         """)
                 .param("statusId", statusId)
                 .param("ids", ids)
-                .query(UUID.class)
+                .query((rs, _) -> rs.getObject(1, UUID.class))
                 .list();
     }
 
@@ -991,7 +992,7 @@ public class StatusRepository {
                 .param("pattern", pattern)
                 .param("limit", limit)
                 .param("offset", offset)
-                .query(String.class)
+                .query((rs, _) -> rs.getString(1))
                 .list();
     }
 
@@ -1004,7 +1005,7 @@ public class StatusRepository {
      *                  nothing rather than failing
      * @param accountId only find this account's statuses, or null for anyone's
      */
-    public List<Status> search(UUID viewer, String query, UUID accountId, IdPage page, int offset) {
+    public List<Status> search(UUID viewer, String query, @Nullable UUID accountId, IdPage page, int offset) {
         var parameters = new HashMap<String, Object>();
         parameters.put("viewer", viewer);
         parameters.put("query", query);
@@ -1059,7 +1060,7 @@ public class StatusRepository {
     public List<UUID> findAllMentioned(UUID statusId) {
         return jdbc.sql("SELECT actor_id FROM status_mention WHERE status_id = :statusId")
                 .param("statusId", statusId)
-                .query(UUID.class)
+                .query((rs, _) -> rs.getObject(1, UUID.class))
                 .list();
     }
 

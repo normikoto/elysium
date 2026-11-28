@@ -2,6 +2,7 @@ package dev.biribiri.elysium.jobs;
 
 import dev.biribiri.elysium.TestcontainersConfiguration;
 import dev.biribiri.elysium.jobs.JobBacklog.State;
+import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -10,6 +11,7 @@ import org.springframework.jdbc.core.simple.JdbcClient;
 
 import java.util.Map;
 
+import static java.util.Objects.requireNonNull;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
@@ -36,14 +38,15 @@ class JobBacklogIntegrationTests {
         job("retrying", "now() + interval '1 hour'", false, 2, "now()");
         job("parked", "now() + interval '30 days'", false, 5, "now()");
 
-        var counts = backlog.read().get(TASK);
+        var counts = requireNonNull(backlog.read().get(TASK));
 
         assertThat(counts.byState()).isEqualTo(Map.of(
                 State.RUNNING, 1L, State.DUE, 1L, State.SCHEDULED, 2L, State.RETRYING, 1L, State.PARKED, 1L));
         assertThat(counts.oldestDue().toMinutes()).isEqualTo(10);
     }
 
-    private void job(String instance, String executionTime, boolean picked, Integer failures, String lastFailure) {
+    private void job(String instance, String executionTime, boolean picked, @Nullable Integer failures,
+                     @Nullable String lastFailure) {
         jdbc.sql("""
                         INSERT INTO scheduled_tasks
                             (task_name, task_instance, execution_time, picked, consecutive_failures, last_failure, version)

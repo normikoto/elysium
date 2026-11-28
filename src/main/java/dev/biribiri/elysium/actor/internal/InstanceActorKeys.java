@@ -1,5 +1,6 @@
 package dev.biribiri.elysium.actor.internal;
 
+import org.jspecify.annotations.Nullable;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.PlatformTransactionManager;
@@ -17,7 +18,7 @@ public class InstanceActorKeys {
 
     private final JdbcClient jdbc;
     private final TransactionTemplate ownTransaction;
-    private volatile Keys keys;
+    private volatile @Nullable Keys keys;
 
     InstanceActorKeys(JdbcClient jdbc, PlatformTransactionManager transactionManager) {
         this.jdbc = jdbc;

@@ -1,5 +1,8 @@
 package dev.biribiri.elysium.content;
 
+import dev.biribiri.elysium.content.PostFilter.Action;
+import org.jspecify.annotations.Nullable;
+
 import java.time.Instant;
 import java.util.List;
 import java.util.Set;
@@ -12,10 +15,10 @@ import java.util.UUID;
  * @param keywords keywords to add, change, or remove, in order
  */
 public record PostFilterChange(
-        String title,
-        Set<PostFilter.Context> contexts,
-        PostFilter.Action action,
-        Expiry expiry,
+        @Nullable String title,
+        @Nullable Set<PostFilter.Context> contexts,
+        @Nullable Action action,
+        @Nullable Expiry expiry,
         List<KeywordEdit> keywords) {
 
     public PostFilterChange {
@@ -25,7 +28,7 @@ public record PostFilterChange(
     /**
      * @param at when it expires, or null for never
      */
-    public record Expiry(Instant at) {
+    public record Expiry(@Nullable Instant at) {
     }
 
     /**
@@ -34,6 +37,6 @@ public record PostFilterChange(
      * @param wholeWord null to keep it, or for a new keyword, to use the default
      * @param remove    whether to remove the keyword
      */
-    public record KeywordEdit(UUID id, String keyword, Boolean wholeWord, boolean remove) {
+    public record KeywordEdit(@Nullable UUID id, @Nullable String keyword, @Nullable Boolean wholeWord, boolean remove) {
     }
 }

@@ -1,6 +1,7 @@
 package dev.biribiri.elysium.activitypub.vocab;
 
 import com.fasterxml.jackson.annotation.JsonInclude;
+import org.jspecify.annotations.Nullable;
 
 import java.net.URI;
 import java.util.List;
@@ -19,7 +20,7 @@ public record NodeInfo(
         Map<String, Object> metadata) {
 
     @JsonInclude(JsonInclude.Include.NON_NULL)
-    public record Software(String name, String version, URI repository) {
+    public record Software(String name, String version, @Nullable URI repository) {
     }
 
     public record Services(List<String> inbound, List<String> outbound) {
@@ -33,6 +34,6 @@ public record NodeInfo(
      * @param activeHalfyear null in the same case
      */
     @JsonInclude(JsonInclude.Include.NON_NULL)
-    public record Users(long total, Long activeMonth, Long activeHalfyear) {
+    public record Users(long total, @Nullable Long activeMonth, @Nullable Long activeHalfyear) {
     }
 }

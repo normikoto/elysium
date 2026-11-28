@@ -33,6 +33,7 @@ import io.swagger.v3.oas.annotations.parameters.RequestBody;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.servlet.http.HttpServletRequest;
+import org.jspecify.annotations.Nullable;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
@@ -312,7 +313,7 @@ public class AccountsController {
                     @ApiResponse(responseCode = "429", description = "The user has made too many lookups.")
             })
     public AccountResponse lookup(
-            @AuthenticationPrincipal TokenPrincipal token,
+            @AuthenticationPrincipal @Nullable TokenPrincipal token,
             @RequestParam(required = false) String acct) {
         if (acct == null || acct.isEmpty()) {
             throw new RecordNotFoundException();
@@ -353,7 +354,7 @@ public class AccountsController {
      * @return the active accounts among those asked about by {@code id[]} and {@code id}, in the order asked, leaving out
      * unknown and malformed IDs as Mastodon does
      */
-    private List<UUID> activeAmong(List<String> ids, List<String> plainIds) {
+    private List<UUID> activeAmong(@Nullable List<String> ids, @Nullable List<String> plainIds) {
         var requested = new ArrayList<String>();
         Optional.ofNullable(ids).ifPresent(requested::addAll);
         Optional.ofNullable(plainIds).ifPresent(requested::addAll);
@@ -446,7 +447,7 @@ public class AccountsController {
                     @ApiResponse(responseCode = "429", description = "The user has made too many lookups.")
             })
     public List<AccountResponse> search(
-            @AuthenticationPrincipal TokenPrincipal token,
+            @AuthenticationPrincipal @Nullable TokenPrincipal token,
             @RequestParam(required = false) String q,
             @RequestParam(required = false) String resolve,
             @RequestParam(required = false) String following,
@@ -730,7 +731,7 @@ public class AccountsController {
     /**
      * Zero or nothing is a mute that doesn't end, as on Mastodon.
      */
-    private static Optional<Duration> muteDuration(Object value) {
+    private static Optional<Duration> muteDuration(@Nullable Object value) {
         long seconds;
         try {
             seconds = switch (value) {
@@ -962,7 +963,7 @@ public class AccountsController {
                     @ApiResponse(responseCode = "404", description = ApiDocs.NOT_FOUND)
             })
     public ResponseEntity<List<AccountResponse>> followers(
-            @AuthenticationPrincipal TokenPrincipal token,
+            @AuthenticationPrincipal @Nullable TokenPrincipal token,
             @Parameter(description = ApiDocs.ID) @PathVariable String id,
             @RequestParam(required = false) String limit,
             @RequestParam(name = "max_id", required = false) String maxId,
@@ -987,7 +988,7 @@ public class AccountsController {
                     @ApiResponse(responseCode = "404", description = ApiDocs.NOT_FOUND)
             })
     public ResponseEntity<List<AccountResponse>> following(
-            @AuthenticationPrincipal TokenPrincipal token,
+            @AuthenticationPrincipal @Nullable TokenPrincipal token,
             @Parameter(description = ApiDocs.ID) @PathVariable String id,
             @RequestParam(required = false) String limit,
             @RequestParam(name = "max_id", required = false) String maxId,
@@ -1001,7 +1002,7 @@ public class AccountsController {
      * lists only have the accounts on this server.
      */
     private ResponseEntity<List<AccountResponse>> follows(
-            TokenPrincipal token, String id, boolean followers, IdPage page) {
+            @Nullable TokenPrincipal token, String id, boolean followers, IdPage page) {
         var account = activeAccount(id);
         var viewer = RequestParameters.viewer(token);
         var hidden = actors.isLocal(account) && actors.hidesCollections(account.id())
@@ -1062,7 +1063,7 @@ public class AccountsController {
                     @ApiResponse(responseCode = "404", description = "Not found.")
             })
     public ResponseEntity<List<StatusResponse>> statuses(
-            @AuthenticationPrincipal TokenPrincipal token,
+            @AuthenticationPrincipal @Nullable TokenPrincipal token,
             @Parameter(description = ApiDocs.ID) @PathVariable String id,
             @RequestParam(required = false) String limit,
             @RequestParam(name = "max_id", required = false) String maxId,

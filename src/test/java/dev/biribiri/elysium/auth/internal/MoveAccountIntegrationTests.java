@@ -277,6 +277,6 @@ class MoveAccountIntegrationTests {
 
     private List<String> outbound(UUID actorId) {
         return jdbc.sql("SELECT body FROM outbound_activity WHERE actor_id = :id ORDER BY created_at")
-                .param("id", actorId).query(String.class).list();
+                .param("id", actorId).query((rs, _) -> rs.getString(1)).list();
     }
 }

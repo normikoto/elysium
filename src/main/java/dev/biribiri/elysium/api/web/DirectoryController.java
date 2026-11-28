@@ -8,6 +8,7 @@ import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.media.Schema;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.tags.Tag;
+import org.jspecify.annotations.Nullable;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -64,7 +65,7 @@ public class DirectoryController {
                             `limit` or `offset` isn't a number, or `order` isn't `active` or `new`.""")
             })
     public List<AccountResponse> list(
-            @AuthenticationPrincipal TokenPrincipal token,
+            @AuthenticationPrincipal @Nullable TokenPrincipal token,
             @RequestParam(required = false) String offset,
             @RequestParam(required = false) String limit,
             @RequestParam(required = false) String order,

@@ -4,6 +4,7 @@ import dev.biribiri.elysium.graph.InvalidRelationshipFileException;
 import dev.biribiri.elysium.graph.RelationshipFiles;
 import dev.biribiri.elysium.graph.RelationshipKind;
 import jakarta.servlet.http.HttpServletResponse;
+import org.jspecify.annotations.Nullable;
 import org.springframework.http.ContentDisposition;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
@@ -39,15 +40,15 @@ class RelationshipFilesPagesController {
     }
 
     @GetMapping(IMPORTS_PATH)
-    String show(@RequestParam(required = false) String started, Authentication authentication, Model model) {
+    String show(@RequestParam(required = false) @Nullable String started, Authentication authentication, Model model) {
         model.addAttribute("started", started != null);
         return page(accountId(authentication), RelationshipKind.FOLLOWS.key(), model);
     }
 
     @PostMapping(IMPORTS_PATH)
     String start(
-            @RequestParam(required = false) String kind,
-            @RequestParam(required = false) MultipartFile file,
+            @RequestParam(required = false) @Nullable String kind,
+            @RequestParam(required = false) @Nullable MultipartFile file,
             Authentication authentication,
             Model model,
             HttpServletResponse response) throws IOException {
@@ -101,7 +102,7 @@ class RelationshipFilesPagesController {
         files.export(accountId(authentication), kind, response.getOutputStream());
     }
 
-    private String page(UUID accountId, String kind, Model model) {
+    private String page(UUID accountId, @Nullable String kind, Model model) {
         model.addAttribute("kinds", List.of(RelationshipKind.values()));
         model.addAttribute("kind", kind);
         model.addAttribute("maxRows", RelationshipFiles.MAX_ROWS);

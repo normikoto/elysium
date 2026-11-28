@@ -1,6 +1,7 @@
 package dev.biribiri.elysium.activitypub.delivery;
 
 import dev.biribiri.elysium.jobs.QueuedJob;
+import org.jspecify.annotations.Nullable;
 
 import java.time.Instant;
 
@@ -15,10 +16,11 @@ import java.time.Instant;
  *                          retries, doesn't give up the moment its host is busy.
  */
 record DeliveryJob(
-        String activityId, String inbox, Instant queuedAt, String staysBehind, String staysBehindPrefix, Instant busySince)
+        String activityId, String inbox, Instant queuedAt, @Nullable String staysBehind, @Nullable String staysBehindPrefix,
+        @Nullable Instant busySince)
         implements QueuedJob {
 
-    DeliveryJob withBusySince(Instant time) {
+    DeliveryJob withBusySince(@Nullable Instant time) {
         return new DeliveryJob(activityId, inbox, queuedAt, staysBehind, staysBehindPrefix, time);
     }
 

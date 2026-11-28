@@ -6,6 +6,7 @@ import dev.biribiri.elysium.ratelimit.ClientAddresses;
 import dev.biribiri.elysium.ratelimit.RateLimiter;
 import dev.biribiri.elysium.ratelimit.RateLimiter.Slot;
 import jakarta.servlet.http.HttpServletRequest;
+import org.jspecify.annotations.Nullable;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 
@@ -206,9 +207,11 @@ public class AuthRateLimits {
         if (request.getAttribute(LOGIN_ATTEMPT_ATTRIBUTE) instanceof LoginAttempt attempt) {
             request.removeAttribute(LOGIN_ATTEMPT_ATTRIBUTE);
             attempt.address().release();
-            if (attempt.username() != null) {
-                finishPair.accept(attempt.usernameAndAddress());
-                attempt.username().release();
+            var pair = attempt.usernameAndAddress();
+            var username = attempt.username();
+            if (pair != null && username != null) {
+                finishPair.accept(pair);
+                username.release();
             }
         }
     }
@@ -236,6 +239,6 @@ public class AuthRateLimits {
     /**
      * The slots of a login in progress. The last two are null if the username can't belong to an account.
      */
-    private record LoginAttempt(Slot address, Slot usernameAndAddress, Slot username) {
+    private record LoginAttempt(Slot address, @Nullable Slot usernameAndAddress, @Nullable Slot username) {
     }
 }

@@ -4,6 +4,7 @@ import dev.biribiri.elysium.actor.ActiveAccounts;
 import dev.biribiri.elysium.actor.ActorService;
 import dev.biribiri.elysium.actor.InstanceProperties;
 import jakarta.servlet.DispatcherType;
+import org.jspecify.annotations.Nullable;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.core.annotation.Order;
@@ -43,6 +44,7 @@ import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
 import tools.jackson.databind.json.JsonMapper;
 
 import java.util.List;
+import java.util.Objects;
 import java.util.Set;
 import java.util.UUID;
 
@@ -240,7 +242,7 @@ class SecurityConfig {
                         .authenticationEntryPoint((_, response, failure) -> {
                             var pending = pendingSignUp(failure);
                             if (pending != null) {
-                                responses.pendingSignUp(response, pending.getMessage());
+                                responses.pendingSignUp(response, Objects.requireNonNull(pending.getMessage()));
                             } else {
                                 responses.invalidToken(response);
                             }
@@ -252,7 +254,7 @@ class SecurityConfig {
     /**
      * Spring wraps what the introspector throws in its own exception, so the reason has to be found among the causes.
      */
-    private static PendingSignUpTokenException pendingSignUp(Throwable failure) {
+    private static @Nullable PendingSignUpTokenException pendingSignUp(Throwable failure) {
         for (var cause = failure; cause != null; cause = cause.getCause()) {
             if (cause instanceof PendingSignUpTokenException pending) {
                 return pending;

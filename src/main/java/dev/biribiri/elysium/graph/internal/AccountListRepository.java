@@ -128,7 +128,10 @@ public class AccountListRepository {
         return jdbc.sql("""
                         SELECT target_id FROM account_list_member
                         WHERE list_id = :list AND target_id = ANY (CAST(:accounts AS uuid[]))""")
-                .param("list", listId).param("accounts", accountIds.toArray(UUID[]::new)).query(UUID.class).list();
+                .param("list", listId)
+                .param("accounts", accountIds.toArray(UUID[]::new))
+                .query((rs, _) -> rs.getObject(1, UUID.class))
+                .list();
     }
 
     /**

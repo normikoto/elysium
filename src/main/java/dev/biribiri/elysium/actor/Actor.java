@@ -1,5 +1,7 @@
 package dev.biribiri.elysium.actor;
 
+import org.jspecify.annotations.Nullable;
+
 import java.net.URI;
 import java.time.Instant;
 import java.util.UUID;
@@ -23,13 +25,13 @@ public record Actor(
         String username,
         String domain,
         URI inboxUri,
-        URI outboxUri,
-        URI sharedInboxUri,
-        String publicKeyPem,
+        @Nullable URI outboxUri,
+        @Nullable URI sharedInboxUri,
+        @Nullable String publicKeyPem,
         Instant createdAt,
         Instant updatedAt,
-        Instant suspendedAt,
-        Instant deletedAt
+        @Nullable Instant suspendedAt,
+        @Nullable Instant deletedAt
 ) {
 
     private static final Pattern VALID_LOCAL_USERNAME = Pattern.compile("[A-Za-z0-9_]{1,30}");
@@ -43,9 +45,9 @@ public record Actor(
             String username,
             String domain,
             URI inboxUri,
-            URI outboxUri,
-            URI sharedInboxUri,
-            String publicKeyPem,
+            @Nullable URI outboxUri,
+            @Nullable URI sharedInboxUri,
+            @Nullable String publicKeyPem,
             Instant createdAt,
             Instant updatedAt) {
         this(id, uri, username, domain, inboxUri, outboxUri, sharedInboxUri, publicKeyPem, createdAt, updatedAt, null, null);

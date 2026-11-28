@@ -18,6 +18,7 @@ import java.net.URI;
 import java.time.Instant;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -54,11 +55,13 @@ public class PinDeliveries {
         var actor = actors.findAnyLocalById(event.actorId()).filter(found -> !found.isDeleted()).orElse(null);
         if (actor == null) return;
         var pin = pins.findAndHold(event.pinId()).orElse(null);
-        var status = pin == null ? null : statuses.findVisible(pin.statusId(), Optional.of(actor.id())).orElse(null);
+        if (pin == null) return;
+        var status = statuses.findVisible(pin.statusId(), Optional.of(actor.id())).orElse(null);
         if (status == null || status.localOnly()) return;
         var inboxes = inboxes(actor.id(), status.visibility(), status.publishedAt());
         if (inboxes.isEmpty()) return;
-        var add = CollectionChange.pin(pin.activityUri(), actor, status.uri(), status.visibility());
+        var activityUri = Objects.requireNonNull(pin.activityUri(), "A local pin has an activity URI");
+        var add = CollectionChange.pin(activityUri, actor, status.uri(), status.visibility());
         deliveries.enqueue(new OutboundActivity(add.id(), actor.id(), json.writeValueAsString(add), WhileSuspended.WAIT),
                 inboxes);
     }

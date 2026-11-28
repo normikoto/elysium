@@ -1,9 +1,11 @@
 package dev.biribiri.elysium.activitypub.signature;
 
 import dev.biribiri.elysium.activitypub.http.FederationHttpClient.Response;
+import org.jspecify.annotations.Nullable;
 
 import java.io.IOException;
 import java.util.List;
+import java.util.Objects;
 import java.util.Set;
 
 /**
@@ -32,14 +34,14 @@ final class SignerFallback {
      * @return the first response that wasn't a refusal, or else the last refusal
      */
     <E extends Exception> Response firstNotRefused(Attempt<E> attempt) throws IOException, E {
-        Response response = null;
+        @Nullable Response response = null;
         for (var signer : signers) {
             response = attempt.send(signer);
             if (!REFUSALS.contains(response.status())) {
                 return response;
             }
         }
-        return response;
+        return Objects.requireNonNull(response, "The constructor refuses an empty list of signers");
     }
 
     interface Attempt<E extends Exception> {

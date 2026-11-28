@@ -8,6 +8,7 @@ import dev.biribiri.elysium.activitypub.http.ResponseTooLargeException;
 import dev.biribiri.elysium.jobs.Jobs;
 import dev.biribiri.elysium.activitypub.vocab.ActivityStreams;
 import dev.biribiri.elysium.actor.Actor;
+import org.jspecify.annotations.Nullable;
 import org.springframework.http.InvalidMediaTypeException;
 import org.springframework.http.MediaType;
 import org.springframework.stereotype.Component;
@@ -193,7 +194,7 @@ public class ActivityDocuments {
         return type.isString() && ACTOR_TYPES.contains(type.stringValue());
     }
 
-    private static boolean isActivityPubType(String contentType) {
+    private static boolean isActivityPubType(@Nullable String contentType) {
         if (contentType == null) {
             return false;
         }

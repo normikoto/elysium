@@ -1,5 +1,6 @@
 package dev.biribiri.elysium.auth.internal;
 
+import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.Test;
 import org.springframework.security.crypto.password.PasswordEncoder;
 
@@ -36,12 +37,12 @@ class ConcurrencyLimitedPasswordEncoderTests {
     void releasesItsPermitWhenHashingFails() {
         var failing = new PasswordEncoder() {
             @Override
-            public String encode(CharSequence password) {
+            public String encode(@Nullable CharSequence password) {
                 throw new IllegalStateException("failed");
             }
 
             @Override
-            public boolean matches(CharSequence password, String encoded) {
+            public boolean matches(@Nullable CharSequence password, @Nullable String encoded) {
                 return true;
             }
         };
@@ -55,7 +56,7 @@ class ConcurrencyLimitedPasswordEncoderTests {
     private record BlockingEncoder(CountDownLatch hashing, CountDownLatch finish) implements PasswordEncoder {
 
         @Override
-        public String encode(CharSequence password) {
+        public String encode(@Nullable CharSequence password) {
             hashing.countDown();
             try {
                 finish.await();
@@ -66,7 +67,7 @@ class ConcurrencyLimitedPasswordEncoderTests {
         }
 
         @Override
-        public boolean matches(CharSequence password, String encoded) {
+        public boolean matches(@Nullable CharSequence password, @Nullable String encoded) {
             return true;
         }
     }

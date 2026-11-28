@@ -9,6 +9,7 @@ import dev.biribiri.elysium.content.OtherQuotes;
 import dev.biribiri.elysium.content.QuotePolicy;
 import dev.biribiri.elysium.content.ScheduledStatus;
 import dev.biribiri.elysium.content.Visibility;
+import org.jspecify.annotations.Nullable;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;
 import tools.jackson.databind.json.JsonMapper;
@@ -43,9 +44,9 @@ public class ScheduledStatusRepository {
      * {@link NewStatus} can't make what's already stored unreadable.
      */
     private record Params(
-            String text, String spoilerText, String language, String visibility, boolean sensitive, UUID inReplyToId,
-            UUID quotedStatusId, String quotePolicy, Poll poll, boolean localOnly, String contentType,
-            String quoteOthers) {
+            @Nullable String text, @Nullable String spoilerText, @Nullable String language, String visibility,
+            boolean sensitive, @Nullable UUID inReplyToId, @Nullable UUID quotedStatusId, @Nullable String quotePolicy,
+            @Nullable Poll poll, boolean localOnly, String contentType, @Nullable String quoteOthers) {
 
         record Poll(List<String> options, long expiresIn, boolean multiple, boolean hideTotals) {
         }
@@ -128,7 +129,7 @@ public class ScheduledStatusRepository {
                         ORDER BY s.scheduled_at, s.id LIMIT :limit
                         """.formatted(ActorSql.active("a")))
                 .param("limit", limit)
-                .query(UUID.class)
+                .query((rs, _) -> rs.getObject(1, UUID.class))
                 .list();
     }
 
@@ -143,7 +144,7 @@ public class ScheduledStatusRepository {
      * @param except one not to count, which is being moved to that day, or null
      * @return how many of an account's are due on a day, in UTC
      */
-    public int countOn(UUID actorId, LocalDate day, UUID except) {
+    public int countOn(UUID actorId, LocalDate day, @Nullable UUID except) {
         var start = day.atStartOfDay(ZoneOffset.UTC).toInstant();
         return jdbc.sql("""
                         SELECT count(*) FROM scheduled_status

@@ -19,6 +19,7 @@ import dev.biribiri.elysium.content.StatusService;
 import dev.biribiri.elysium.content.Visibility;
 import dev.biribiri.elysium.graph.BlockService;
 import dev.biribiri.elysium.graph.FollowService;
+import org.jspecify.annotations.Nullable;
 import org.springframework.modulith.events.ApplicationModuleListener;
 import org.springframework.stereotype.Service;
 import tools.jackson.databind.json.JsonMapper;
@@ -228,7 +229,7 @@ public class StatusDeliveries {
      * @param mentioned every account it mentions, silently or not
      */
     private List<URI> everyoneSent(
-            UUID statusId, UUID authorId, Visibility visibility, Instant publishedAt, UUID parentAuthorId,
+            UUID statusId, UUID authorId, Visibility visibility, Instant publishedAt, @Nullable UUID parentAuthorId,
             Collection<Actor> mentioned, List<UUID> boosters, boolean withoutBlocked) {
         var inboxes = new LinkedHashSet<>(
                 inboxes(statusId, authorId, visibility, publishedAt, parentAuthorId, mentioned, withoutBlocked));
@@ -266,7 +267,7 @@ public class StatusDeliveries {
      *                       mentioned accounts in a block with the author, and former followers
      */
     private List<URI> inboxes(
-            UUID statusId, UUID authorId, Visibility visibility, Instant publishedAt, UUID parentAuthorId,
+            UUID statusId, UUID authorId, Visibility visibility, Instant publishedAt, @Nullable UUID parentAuthorId,
             Collection<Actor> mentioned, boolean withoutBlocked) {
         var inboxes = new LinkedHashSet<URI>();
         if (visibility == Visibility.PRIVATE) {

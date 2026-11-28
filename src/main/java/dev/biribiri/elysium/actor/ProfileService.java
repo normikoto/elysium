@@ -6,6 +6,7 @@ import dev.biribiri.elysium.media.ImageKind;
 import dev.biribiri.elysium.media.Images;
 import dev.biribiri.elysium.media.InvalidImageException;
 import dev.biribiri.elysium.media.StoredImage;
+import org.jspecify.annotations.Nullable;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
@@ -56,7 +57,7 @@ public class ProfileService {
     private static final int REMOVAL_BATCH = 500;
     private static final Duration REMOTE_LINK_CHECK_INTERVAL = Duration.ofMinutes(1);
 
-    private record RemoteFieldValue(String text, String html) {
+    private record RemoteFieldValue(String text, @Nullable String html) {
     }
 
     ProfileService(
@@ -140,6 +141,15 @@ public class ProfileService {
         var removed = new ArrayList<StoredImage>();
         var avatar = keptImage(old.avatar(), oldRemote == null ? null : oldRemote.avatarUrl(), profile.avatarUrl(), removed);
         var header = keptImage(old.header(), oldRemote == null ? null : oldRemote.headerUrl(), profile.headerUrl(), removed);
+        var remote = new ProfileRepository.Remote(
+                profile.noteHtml(),
+                profile.avatarUrl(),
+                givenUp(oldRemote, false, profile.avatarUrl()),
+                profile.headerUrl(),
+                givenUp(oldRemote, true, profile.headerUrl()),
+                profile.url(),
+                profile.group(),
+                profile.published());
         var row = new ProfileRepository.Row(
                 actorId,
                 profile.displayName(),
@@ -153,15 +163,7 @@ public class ProfileService {
                 profile.bot(),
                 profile.cat(),
                 old.updatedAt(),
-                new ProfileRepository.Remote(
-                        profile.noteHtml(),
-                        profile.avatarUrl(),
-                        givenUp(oldRemote, false, profile.avatarUrl()),
-                        profile.headerUrl(),
-                        givenUp(oldRemote, true, profile.headerUrl()),
-                        profile.url(),
-                        profile.group(),
-                        profile.published()),
+                remote,
                 profile.alsoKnownAs(),
                 profile.movedTo());
         if (!row.equals(old)) {
@@ -195,8 +197,8 @@ public class ProfileService {
         if (!removed.isEmpty()) {
             afterCommit(() -> removed.forEach(images::delete));
         }
-        var downloadAvatar = needsDownload(row.avatar(), row.remote().avatarUrl(), row.remote().avatarGivenUp());
-        var downloadHeader = needsDownload(row.header(), row.remote().headerUrl(), row.remote().headerGivenUp());
+        var downloadAvatar = needsDownload(row.avatar(), remote.avatarUrl(), remote.avatarGivenUp());
+        var downloadHeader = needsDownload(row.header(), remote.headerUrl(), remote.headerGivenUp());
         // Published each time until it's kept, so that an image whose server was over its budget is tried again.
         if (downloadAvatar || downloadHeader) {
             events.publishEvent(new RemoteProfileImageAdded(actorId, downloadAvatar, downloadHeader));
@@ -451,7 +453,7 @@ public class ProfileService {
      * @return whether the field was marked while the checked value and profile URL still applied
      */
     @Transactional
-    public boolean markVerified(UUID actorId, int position, ProfileField field, URI profileUrl, Instant at) {
+    public boolean markVerified(UUID actorId, int position, ProfileField field, @Nullable URI profileUrl, Instant at) {
         // Serialize with field replacement so it can carry this timestamp forward, and check that the backlink target
         // didn't change while the site was being fetched.
         var row = profiles.lockExisting(actorId);
@@ -494,7 +496,8 @@ public class ProfileService {
      * @param removed gets the old copy, if the image's URL changed
      * @return the copy that's still the image at {@code newUrl}, or null
      */
-    private static StoredImage keptImage(StoredImage old, URI oldUrl, URI newUrl, List<StoredImage> removed) {
+    private static @Nullable StoredImage keptImage(
+            @Nullable StoredImage old, @Nullable URI oldUrl, @Nullable URI newUrl, List<StoredImage> removed) {
         if (old == null || Objects.equals(oldUrl, newUrl)) {
             return old;
         }
@@ -505,7 +508,7 @@ public class ProfileService {
     /**
      * Giving up lasts until the image's URL changes, which is a new image.
      */
-    private static boolean givenUp(ProfileRepository.Remote old, boolean header, URI newUrl) {
+    private static boolean givenUp(ProfileRepository.@Nullable Remote old, boolean header, @Nullable URI newUrl) {
         if (old == null) {
             return false;
         }
@@ -514,7 +517,7 @@ public class ProfileService {
                 : old.avatarGivenUp() && Objects.equals(old.avatarUrl(), newUrl);
     }
 
-    private static boolean needsDownload(StoredImage copy, URI url, boolean givenUp) {
+    private static boolean needsDownload(@Nullable StoredImage copy, @Nullable URI url, boolean givenUp) {
         return copy == null && url != null && !givenUp;
     }
 
@@ -602,7 +605,7 @@ public class ProfileService {
         return new InvalidProfileException("Validation failed: " + name + ": " + e.getMessage(), e);
     }
 
-    private StoredImage store(ProfileChange.Image change, ImageKind kind, List<StoredImage> stored) {
+    private @Nullable StoredImage store(ProfileChange.Image change, ImageKind kind, List<StoredImage> stored) {
         if (!(change instanceof ProfileChange.Image.Upload(var file))) {
             return null;
         }
@@ -619,8 +622,8 @@ public class ProfileService {
      * @param removed gets the old image, if it's being replaced or removed
      * @return the image the profile should have, or null for none
      */
-    private static StoredImage choose(
-            ProfileChange.Image change, StoredImage uploaded, StoredImage old, List<StoredImage> removed) {
+    private static @Nullable StoredImage choose(ProfileChange.Image change, @Nullable StoredImage uploaded,
+            @Nullable StoredImage old, List<StoredImage> removed) {
         if (change instanceof ProfileChange.Image.Keep) {
             return old;
         }
@@ -634,7 +637,8 @@ public class ProfileService {
      * One that isn't kept here, but can be, is served through the proxy, which downloads it, so that browsers don't fetch
      * it from its server, even after its copy has been removed to save space. With copies turned off, it's a link.
      */
-    private ProfileImage remoteImage(UUID actorId, boolean header, StoredImage image, URI remoteUrl, boolean givenUp) {
+    private @Nullable ProfileImage remoteImage(
+            UUID actorId, boolean header, @Nullable StoredImage image, @Nullable URI remoteUrl, boolean givenUp) {
         if (image != null || remoteUrl == null || givenUp || !remoteCopies) {
             return image(image, remoteUrl);
         }
@@ -645,7 +649,7 @@ public class ProfileService {
     /**
      * @param remoteUrl where an account on another server has the image, or null
      */
-    private static ProfileImage image(StoredImage image, URI remoteUrl) {
+    private static @Nullable ProfileImage image(@Nullable StoredImage image, @Nullable URI remoteUrl) {
         if (image == null) {
             return remoteUrl == null ? null : new ProfileImage(null, null, remoteUrl);
         }

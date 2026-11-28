@@ -14,6 +14,7 @@ import dev.biribiri.elysium.content.StatusEdit;
 import dev.biribiri.elysium.content.StatusPinService;
 import dev.biribiri.elysium.content.StatusService;
 import dev.biribiri.elysium.content.Visibility;
+import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -120,7 +121,7 @@ class LocalOnlyIntegrationTests {
         assertThat(likes.count(status.id())).isZero();
     }
 
-    private static NewStatus localOnly(String text, UUID inReplyToId) {
+    private static NewStatus localOnly(String text, @Nullable UUID inReplyToId) {
         return new NewStatus(text, null, null, Visibility.PUBLIC, false, inReplyToId, List.of(), null, null, null, true);
     }
 
@@ -158,7 +159,7 @@ class LocalOnlyIntegrationTests {
     private List<String> activities(Actor actor) {
         return jdbc.sql("SELECT activity_id FROM outbound_activity WHERE actor_id = :id")
                 .param("id", actor.id())
-                .query(String.class)
+                .query((rs, _) -> rs.getString(1))
                 .list();
     }
 

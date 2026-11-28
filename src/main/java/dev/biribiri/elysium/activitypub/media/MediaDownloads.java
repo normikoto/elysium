@@ -284,7 +284,7 @@ public class MediaDownloads {
             return Optional.empty();
         }
         var url = found.get().remoteUrl();
-        if (!found.get().isProxied() || !properties.remoteCacheEnabled() || url.getHost() == null
+        if (url == null || !found.get().isProxied() || !properties.remoteCacheEnabled() || url.getHost() == null
                 || rejections.isRejected(author.get().id(), author.get().uri())) {
             return found;
         }

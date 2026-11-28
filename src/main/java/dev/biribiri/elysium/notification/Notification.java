@@ -1,5 +1,7 @@
 package dev.biribiri.elysium.notification;
 
+import org.jspecify.annotations.Nullable;
+
 import java.time.Instant;
 import java.util.UUID;
 
@@ -8,8 +10,9 @@ import java.util.UUID;
  * @param reactionId the reaction a {@code pleroma:emoji_reaction} is about, or null
  * @param targetId   the account that the {@code accountId} of a {@code move} moved to, or null
  */
-public record Notification(UUID id, String type, Instant createdAt, UUID accountId, UUID statusId, String groupKey,
-                           UUID reportId, UUID reactionId, UUID targetId) {
+public record Notification(UUID id, String type, Instant createdAt, UUID accountId, @Nullable UUID statusId,
+                           @Nullable String groupKey, @Nullable UUID reportId, @Nullable UUID reactionId,
+                           @Nullable UUID targetId) {
 
     /**
      * Pleroma's name for it, which clients that show reactions look for.

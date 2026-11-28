@@ -7,6 +7,7 @@ import dev.biribiri.elysium.activitypub.signature.ProofKeys;
 import dev.biribiri.elysium.actor.ActorService;
 import dev.biribiri.elysium.actor.signing.ActorSigningKeys;
 import dev.biribiri.elysium.actor.signing.SigningKey;
+import org.jspecify.annotations.Nullable;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 import tools.jackson.databind.JsonNode;
@@ -76,7 +77,7 @@ public class ActivityProofs {
      * @return the activity with its proof, or as it was if the actor's keys are gone, as they are once it's been deleted
      *         long enough
      */
-    public String sign(String body, UUID actorId) {
+    public String sign(String body, @Nullable UUID actorId) {
         var key = keyFor(actorId);
         if (key.isEmpty()) {
             return body;
@@ -125,14 +126,14 @@ public class ActivityProofs {
         }
     }
 
-    private Optional<SigningKey> keyFor(UUID actorId) {
+    private Optional<SigningKey> keyFor(@Nullable UUID actorId) {
         if (actorId == null) {
             return Optional.of(signingKeys.proofKeyForInstance());
         }
         return actors.findById(actorId).flatMap(signingKeys::proofKeyFor);
     }
 
-    private ArrayNode withDataIntegrity(JsonNode context) {
+    private ArrayNode withDataIntegrity(@Nullable JsonNode context) {
         var array = json.createArrayNode();
         if (context instanceof ArrayNode existing) {
             array.addAll(existing);

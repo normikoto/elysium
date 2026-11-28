@@ -1,6 +1,7 @@
 package dev.biribiri.elysium.content;
 
 import dev.biribiri.elysium.content.internal.FollowersOnlyRecipientRepository;
+import org.jspecify.annotations.Nullable;
 import org.springframework.stereotype.Service;
 
 import java.net.URI;
@@ -38,7 +39,7 @@ public class FollowersOnlyRecipients {
      * @param others    actors to include whether or not they're recorded
      * @param onlyThese if not null, leaves out every actor not among these
      */
-    public List<URI> inboxes(UUID statusId, Collection<UUID> others, Collection<UUID> onlyThese) {
+    public List<URI> inboxes(UUID statusId, Collection<UUID> others, @Nullable Collection<UUID> onlyThese) {
         return recipients.inboxes(statusId, others, onlyThese);
     }
 

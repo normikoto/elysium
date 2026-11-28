@@ -1,6 +1,7 @@
 package dev.biribiri.elysium.timeline;
 
 import dev.biribiri.elysium.timeline.internal.MarkerRepository;
+import org.jspecify.annotations.Nullable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
@@ -42,7 +43,7 @@ public class Markers {
     /**
      * @param from where the marker was before it moved, or null if it didn't move or there wasn't one
      */
-    public record Advance(boolean moved, UUID from) {
+    public record Advance(boolean moved, @Nullable UUID from) {
     }
 
     @Transactional

@@ -1,5 +1,7 @@
 package dev.biribiri.elysium.content;
 
+import org.jspecify.annotations.Nullable;
+
 import java.net.URI;
 import java.time.Instant;
 import java.util.UUID;
@@ -14,6 +16,6 @@ import java.util.UUID;
  * @param localOnly  whether it boosts a local-only status, so it's never sent anywhere
  */
 public record StatusBoost(
-        UUID id, URI uri, UUID actorId, UUID statusId, Visibility visibility, Instant publishedAt, Instant activityAt,
-        boolean localOnly) {
+        UUID id, URI uri, UUID actorId, UUID statusId, Visibility visibility, Instant publishedAt,
+        @Nullable Instant activityAt, boolean localOnly) {
 }

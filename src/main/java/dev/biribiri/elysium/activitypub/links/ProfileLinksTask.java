@@ -9,6 +9,7 @@ import dev.biribiri.elysium.actor.ActorService;
 import dev.biribiri.elysium.actor.ProfileService;
 import dev.biribiri.elysium.moderation.DomainBlocks;
 import dev.biribiri.elysium.ratelimit.RateLimiter;
+import org.jspecify.annotations.Nullable;
 import org.jsoup.Jsoup;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -96,7 +97,7 @@ class ProfileLinksTask {
         return Jobs.done();
     }
 
-    private boolean linksBack(URI page, Predicate<URI> acceptsBacklink, String remoteHost) {
+    private boolean linksBack(URI page, Predicate<URI> acceptsBacklink, @Nullable String remoteHost) {
         var uri = page;
         try {
             for (var redirects = 0; redirects <= MAX_REDIRECTS; redirects++) {
@@ -158,9 +159,10 @@ class ProfileLinksTask {
     /**
      * Only the actor's origin can speak for its profile page. A document can claim any URL on a different site.
      */
-    static Predicate<URI> remoteBacklink(URI actor, URI profile) {
-        var useProfile = profile != null && sameOrigin(actor, profile);
-        return link -> sameOrigin(actor, link) && (samePage(actor, link) || useProfile && samePage(profile, link));
+    static Predicate<URI> remoteBacklink(URI actor, @Nullable URI profile) {
+        var usedProfile = profile != null && sameOrigin(actor, profile) ? profile : null;
+        return link -> sameOrigin(actor, link)
+                && (samePage(actor, link) || usedProfile != null && samePage(usedProfile, link));
     }
 
     private static boolean sameOrigin(URI actor, URI link) {
@@ -179,7 +181,7 @@ class ProfileLinksTask {
                 && Objects.equals(profile.getRawFragment(), link.getRawFragment());
     }
 
-    private static String stripSlash(String path) {
+    private static String stripSlash(@Nullable String path) {
         var p = path == null ? "" : path;
         return p.endsWith("/") ? p.substring(0, p.length() - 1) : p;
     }

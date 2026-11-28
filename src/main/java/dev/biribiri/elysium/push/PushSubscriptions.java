@@ -4,6 +4,7 @@ import dev.biribiri.elysium.push.internal.P256;
 import dev.biribiri.elysium.push.internal.PushHttpClient;
 import dev.biribiri.elysium.push.internal.PushSubscriptionRepository;
 import dev.biribiri.elysium.push.internal.ServerKeys;
+import org.jspecify.annotations.Nullable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -56,8 +57,9 @@ public class PushSubscriptions {
      * @throws InvalidPushSubscriptionException if anything is missing or malformed
      */
     // Not transactional, since checking the endpoint looks up its host, and the write is a single statement.
-    public PushSubscription subscribe(UUID actorId, String authorizationId, String endpoint, String p256dh, String auth,
-                                      boolean standard, Map<String, Boolean> alerts, String policy) {
+    public PushSubscription subscribe(UUID actorId, String authorizationId, @Nullable String endpoint,
+                                      @Nullable String p256dh, @Nullable String auth, boolean standard,
+                                      @Nullable Map<String, Boolean> alerts, @Nullable String policy) {
         var uri = endpoint(endpoint);
         var key = decode(p256dh, "subscription[keys][p256dh]");
         try {
@@ -87,7 +89,8 @@ public class PushSubscriptions {
      * @return the subscription as it is now, or empty if the token has none
      */
     @Transactional
-    public Optional<PushSubscription> update(String authorizationId, Map<String, Boolean> alerts, String policy) {
+    public Optional<PushSubscription> update(
+            String authorizationId, @Nullable Map<String, Boolean> alerts, @Nullable String policy) {
         var existing = find(authorizationId);
         if (existing.isEmpty()) {
             return Optional.empty();
@@ -102,7 +105,7 @@ public class PushSubscriptions {
         subscriptions.removeForAuthorization(authorizationId);
     }
 
-    private URI endpoint(String value) {
+    private URI endpoint(@Nullable String value) {
         if (value == null || value.isBlank()) {
             throw new InvalidPushSubscriptionException("subscription[endpoint] is required");
         }
@@ -126,7 +129,7 @@ public class PushSubscriptions {
     /**
      * Browsers give keys in base64url without padding, but some clients pass them on as plain base64.
      */
-    private static byte[] decode(String value, String name) {
+    private static byte[] decode(@Nullable String value, String name) {
         if (value == null || value.isBlank()) {
             throw new InvalidPushSubscriptionException(name + " is required");
         }

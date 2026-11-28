@@ -2,6 +2,7 @@ package dev.biribiri.elysium.announcement.internal;
 
 import dev.biribiri.elysium.actor.ActorSql;
 import dev.biribiri.elysium.announcement.Announcement;
+import org.jspecify.annotations.Nullable;
 import org.springframework.jdbc.core.RowMapper;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;
@@ -13,6 +14,7 @@ import java.time.Instant;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
 import java.util.Collection;
+import java.util.Objects;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Optional;
@@ -37,8 +39,8 @@ public class AnnouncementRepository {
             instant(rs, "ends_at"),
             rs.getBoolean("all_day"),
             instant(rs, "published_at"),
-            instant(rs, "created_at"),
-            instant(rs, "updated_at"));
+            Objects.requireNonNull(instant(rs, "created_at")),
+            Objects.requireNonNull(instant(rs, "updated_at")));
 
     private final JdbcClient jdbc;
 
@@ -51,7 +53,7 @@ public class AnnouncementRepository {
      *
      * @param emojiId the custom emoji, or null for a Unicode one
      */
-    public record Summary(UUID announcementId, String name, UUID emojiId, long count, boolean me) {
+    public record Summary(UUID announcementId, String name, @Nullable UUID emojiId, long count, boolean me) {
     }
 
     public List<Announcement> findAll() {
@@ -77,8 +79,8 @@ public class AnnouncementRepository {
                 .optional();
     }
 
-    public Announcement insert(UUID id, String text, Instant startsAt, Instant endsAt, boolean allDay,
-                               Instant publishedAt, Instant now) {
+    public Announcement insert(UUID id, String text, @Nullable Instant startsAt, @Nullable Instant endsAt,
+                               boolean allDay, @Nullable Instant publishedAt, Instant now) {
         return jdbc.sql("""
                         INSERT INTO announcement (id, text, starts_at, ends_at, all_day, published_at, created_at,
                                                   updated_at)
@@ -96,8 +98,8 @@ public class AnnouncementRepository {
                 .single();
     }
 
-    public Optional<Announcement> update(UUID id, String text, Instant startsAt, Instant endsAt, boolean allDay,
-                                         Instant now) {
+    public Optional<Announcement> update(UUID id, String text, @Nullable Instant startsAt,
+                                         @Nullable Instant endsAt, boolean allDay, Instant now) {
         return jdbc.sql("""
                         UPDATE announcement
                         SET text = :text, starts_at = :startsAt, ends_at = :endsAt, all_day = :allDay, updated_at = :now
@@ -152,11 +154,11 @@ public class AnnouncementRepository {
                         """)
                 .param("actorId", actorId)
                 .param("ids", announcementIds)
-                .query(UUID.class)
+                .query((rs, _) -> rs.getObject(1, UUID.class))
                 .list());
     }
 
-    public boolean hasReaction(UUID announcementId, String name, UUID emojiId) {
+    public boolean hasReaction(UUID announcementId, String name, @Nullable UUID emojiId) {
         return jdbc.sql("""
                         SELECT EXISTS (SELECT 1 FROM announcement_reaction
                                        WHERE announcement_id = :announcementId AND name = :name
@@ -183,7 +185,7 @@ public class AnnouncementRepository {
                 .single();
     }
 
-    public void insertReaction(UUID announcementId, UUID actorId, String name, UUID emojiId, Instant now) {
+    public void insertReaction(UUID announcementId, UUID actorId, String name, @Nullable UUID emojiId, Instant now) {
         jdbc.sql("""
                         INSERT INTO announcement_reaction (announcement_id, actor_id, name, emoji_id, created_at)
                         VALUES (:announcementId, :actorId, :name, :emojiId, :now)
@@ -197,7 +199,7 @@ public class AnnouncementRepository {
                 .update();
     }
 
-    public void deleteReaction(UUID announcementId, UUID actorId, String name, UUID emojiId) {
+    public void deleteReaction(UUID announcementId, UUID actorId, String name, @Nullable UUID emojiId) {
         jdbc.sql("""
                         DELETE FROM announcement_reaction
                         WHERE announcement_id = :announcementId AND actor_id = :actorId AND name = :name
@@ -242,12 +244,12 @@ public class AnnouncementRepository {
         jdbc.sql("DELETE FROM announcement_reaction WHERE actor_id = :actorId").param("actorId", actorId).update();
     }
 
-    private static Instant instant(ResultSet rs, String column) throws SQLException {
+    private static @Nullable Instant instant(ResultSet rs, String column) throws SQLException {
         var timestamp = rs.getTimestamp(column);
         return timestamp == null ? null : timestamp.toInstant();
     }
 
-    private static OffsetDateTime offset(Instant instant) {
+    private static @Nullable OffsetDateTime offset(@Nullable Instant instant) {
         return instant == null ? null : instant.atOffset(ZoneOffset.UTC);
     }
 }

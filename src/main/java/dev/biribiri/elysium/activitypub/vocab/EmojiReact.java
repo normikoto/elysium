@@ -2,6 +2,7 @@ package dev.biribiri.elysium.activitypub.vocab;
 
 import com.fasterxml.jackson.annotation.JsonInclude;
 import com.fasterxml.jackson.annotation.JsonProperty;
+import org.jspecify.annotations.Nullable;
 
 import java.net.URI;
 import java.util.LinkedHashMap;
@@ -13,8 +14,8 @@ import java.util.Map;
  * {@link Like} is. A custom emoji is {@code :shortcode:} in {@code content}, with an {@link Emoji} in {@code tag}.
  */
 @JsonInclude(JsonInclude.Include.NON_NULL)
-public record EmojiReact(@JsonProperty("@context") List<Object> context, String id, String type, URI actor,
-                         URI object, String content, List<Emoji> tag, List<URI> to) {
+public record EmojiReact(@JsonProperty("@context") @Nullable List<Object> context, String id, String type, URI actor,
+                         URI object, String content, @Nullable List<Emoji> tag, List<URI> to) {
 
     private static final List<Object> CONTEXT = List.of(ActivityStreams.CONTEXT, terms());
 
@@ -29,7 +30,7 @@ public record EmojiReact(@JsonProperty("@context") List<Object> context, String 
     /**
      * @param emoji the custom emoji, or null for a Unicode one
      */
-    public static EmojiReact of(String id, URI actor, URI status, URI author, String content, Emoji emoji) {
+    public static EmojiReact of(String id, URI actor, URI status, URI author, String content, @Nullable Emoji emoji) {
         return new EmojiReact(CONTEXT, id, "EmojiReact", actor, status, content, emoji == null ? null : List.of(emoji),
                 List.of(author));
     }

@@ -19,6 +19,7 @@ import dev.biribiri.elysium.content.StatusService;
 import dev.biribiri.elysium.content.Visibility;
 import dev.biribiri.elysium.graph.FollowService;
 import dev.biribiri.elysium.jobs.EventRetries;
+import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -61,6 +62,7 @@ import java.util.concurrent.TimeoutException;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
 
+import static java.util.Objects.requireNonNull;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.awaitility.Awaitility.await;
 import static org.mockito.ArgumentMatchers.any;
@@ -190,7 +192,7 @@ class StatusDeliveryIntegrationTests {
         var updateBody = update.body();
         assertThat(updateBody.path("@context").path(1).path("sensitive").stringValue()).isEqualTo("as:sensitive");
         assertThat(updateBody.path("id").stringValue())
-                .isEqualTo(status.uri() + "#updates/" + edited.editedAt().toEpochMilli());
+                .isEqualTo(status.uri() + "#updates/" + requireNonNull(edited.editedAt()).toEpochMilli());
         assertThat(updateBody.path("type").stringValue()).isEqualTo("Update");
         assertThat(updateBody.path("actor").stringValue()).isEqualTo(author.uri().toString());
         assertThat(strings(updateBody.path("to"))).containsExactly(PUBLIC);
@@ -1017,7 +1019,7 @@ class StatusDeliveryIntegrationTests {
                 "Hello @" + username + "@" + host, null, null, visibility, false, null));
     }
 
-    private Status post(Visibility visibility, UUID inReplyTo) {
+    private Status post(Visibility visibility, @Nullable UUID inReplyTo) {
         return statuses.create(author.id(), new NewStatus("Hello", null, null, visibility, false, inReplyTo));
     }
 
@@ -1135,7 +1137,7 @@ class StatusDeliveryIntegrationTests {
                 .single();
     }
 
-    private String publicationStatus(Status status) {
+    private @Nullable String publicationStatus(Status status) {
         return jdbc.sql("SELECT status FROM event_publication WHERE serialized_event LIKE :id")
                 .param("id", "%" + status.id() + "%")
                 .query(String.class)

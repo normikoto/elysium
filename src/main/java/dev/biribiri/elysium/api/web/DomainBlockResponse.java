@@ -3,6 +3,7 @@ package dev.biribiri.elysium.api.web;
 import com.fasterxml.jackson.annotation.JsonProperty;
 import dev.biribiri.elysium.moderation.DomainBlock;
 import io.swagger.v3.oas.annotations.media.Schema;
+import org.jspecify.annotations.Nullable;
 
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
@@ -26,8 +27,8 @@ record DomainBlockResponse(
         String severity,
         @JsonProperty("reject_media") boolean rejectMedia,
         @JsonProperty("reject_reports") boolean rejectReports,
-        @JsonProperty("private_comment") String privateComment,
-        @JsonProperty("public_comment") String publicComment,
+        @JsonProperty("private_comment") @Nullable String privateComment,
+        @JsonProperty("public_comment") @Nullable String publicComment,
         boolean obfuscate
 ) {
 

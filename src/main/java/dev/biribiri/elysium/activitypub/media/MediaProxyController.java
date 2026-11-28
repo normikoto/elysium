@@ -16,6 +16,7 @@ import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RestController;
 
 import java.net.URI;
+import java.util.Objects;
 
 /**
  * Serves other servers' attachments, avatars, and headers that aren't kept here, by downloading them while the browser
@@ -62,7 +63,8 @@ class MediaProxyController {
             return ResponseEntity.notFound().build();
         }
         var attachment = found.get();
-        return redirect(attachment.keptUrl(instance, small).orElse(attachment.remoteUrl()));
+        return redirect(attachment.keptUrl(instance, small).orElseGet(() ->
+                Objects.requireNonNull(attachment.remoteUrl(), "An attachment from another server has its URL")));
     }
 
     @GetMapping(ProfileImage.PROXY_PATH + "{actorId}/{image}")
