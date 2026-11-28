@@ -3,6 +3,7 @@ package dev.biribiri.elysium.actor;
 import dev.biribiri.elysium.text.PlainText;
 import dev.biribiri.elysium.text.RemoteHtml;
 import dev.biribiri.elysium.text.Urls;
+import org.jspecify.annotations.Nullable;
 
 import java.net.URI;
 import java.time.Instant;
@@ -16,12 +17,12 @@ import java.util.Optional;
  * @param html       the value as another server sent it, sanitized, or null for a local account's, which is rendered from
  *                   its text
  */
-public record ProfileField(String name, String value, Instant verifiedAt, String html) {
+public record ProfileField(String name, String value, @Nullable Instant verifiedAt, @Nullable String html) {
 
     /**
      * A local account's.
      */
-    public ProfileField(String name, String value, Instant verifiedAt) {
+    public ProfileField(String name, String value, @Nullable Instant verifiedAt) {
         this(name, value, verifiedAt, null);
     }
 

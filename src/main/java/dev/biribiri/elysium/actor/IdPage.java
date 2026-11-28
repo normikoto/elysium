@@ -1,5 +1,7 @@
 package dev.biribiri.elysium.actor;
 
+import org.jspecify.annotations.Nullable;
+
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -17,7 +19,7 @@ import java.util.UUID;
  * @param minId   only those newer than this, starting from the closest to it, or null. Takes priority over
  *                {@code sinceId}, and the page is still newest first.
  */
-public record IdPage(int limit, UUID maxId, UUID sinceId, UUID minId) {
+public record IdPage(int limit, @Nullable UUID maxId, @Nullable UUID sinceId, @Nullable UUID minId) {
 
     public IdPage {
         if (limit < 1) {
@@ -36,7 +38,7 @@ public record IdPage(int limit, UUID maxId, UUID sinceId, UUID minId) {
     /**
      * What the page has to be newer than, or null.
      */
-    public UUID after() {
+    public @Nullable UUID after() {
         return minId != null ? minId : sinceId;
     }
 
