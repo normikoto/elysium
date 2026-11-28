@@ -447,19 +447,16 @@ public class MediaDownloads {
             }
 
             @Override
-
             public FederationHttpClient.BodyReader<ReceivedMedia> reader() {
                 return (contentType, body) -> attachments.receive(body);
             }
 
             @Override
-
             public long size(ReceivedMedia body) {
                 return body.size();
             }
 
             @Override
-
             public void giveUp() {
                 attachments.giveUpCaching(id);
             }
@@ -470,13 +467,11 @@ public class MediaDownloads {
             }
 
             @Override
-
             public void keep(ReceivedMedia body) {
                 attachments.cacheRemote(id, body);
             }
 
             @Override
-
             public void release(ReceivedMedia body) {
                 body.close();
             }
@@ -492,19 +487,16 @@ public class MediaDownloads {
             }
 
             @Override
-
             public FederationHttpClient.BodyReader<byte[]> reader() {
                 return (contentType, body) -> body.readAllBytes();
             }
 
             @Override
-
             public long size(byte[] body) {
                 return body.length;
             }
 
             @Override
-
             public void giveUp() {
                 emojis.giveUpCaching(id);
             }
@@ -516,13 +508,11 @@ public class MediaDownloads {
             }
 
             @Override
-
             public void keep(byte[] body) {
                 emojis.cacheRemote(id, url, body);
             }
 
             @Override
-
             public void release(byte[] body) {
             }
         });
@@ -536,19 +526,16 @@ public class MediaDownloads {
             }
 
             @Override
-
             public FederationHttpClient.BodyReader<byte[]> reader() {
                 return (contentType, body) -> body.readAllBytes();
             }
 
             @Override
-
             public long size(byte[] body) {
                 return body.length;
             }
 
             @Override
-
             public void giveUp() {
                 profiles.giveUpCaching(actorId, header, url);
             }
@@ -559,13 +546,11 @@ public class MediaDownloads {
             }
 
             @Override
-
             public void keep(byte[] body) {
                 profiles.cacheRemoteImage(actorId, header, url, body);
             }
 
             @Override
-
             public void release(byte[] body) {
             }
         };

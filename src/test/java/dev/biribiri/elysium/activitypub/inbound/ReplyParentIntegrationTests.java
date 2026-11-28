@@ -227,8 +227,9 @@ class ReplyParentIntegrationTests {
                 scheduler.cancel(execution.getTaskInstance());
                 ReplyParentJob next = runOnce(checks.run(execution.getData()));
                 if (next != null) {
-                    scheduler.scheduleIfNotExists(ReplyParentChecks.TASK.instance(execution.getTaskInstance().getId())
-                            .data(next).scheduledTo(Instant.now()));
+                    var instance = ReplyParentChecks.TASK.instance(execution.getTaskInstance().getId())
+                            .data(next).scheduledTo(Instant.now());
+                    assertThat(scheduler.scheduleIfNotExists(instance)).isTrue();
                 }
             }
         }
