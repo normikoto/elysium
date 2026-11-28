@@ -12,7 +12,6 @@ import dev.biribiri.elysium.content.QuoteState;
 import dev.biribiri.elysium.content.RemoteQuote;
 import dev.biribiri.elysium.content.RemoteStatus;
 import dev.biribiri.elysium.content.RemoteStatuses;
-import dev.biribiri.elysium.content.StatusService;
 import dev.biribiri.elysium.content.Visibility;
 import dev.biribiri.elysium.graph.BlockService;
 import org.junit.jupiter.api.BeforeEach;
@@ -73,8 +72,6 @@ class QuotesIntegrationTests {
     private JdbcClient jdbc;
     @Autowired
     private ActorService actors;
-    @Autowired
-    private StatusService statuses;
     @Autowired
     private RemoteStatuses remoteStatuses;
     @Autowired

@@ -157,9 +157,9 @@ class BoostIntegrationTests {
 
         var post = createPost(PUBLIC);
         mvc.perform(post(api(post) + "/reblog").with(user(bob)).param("visibility", "direct"))
-                .andExpect(status().isUnprocessableEntity());
+                .andExpect(status().isUnprocessableContent());
         mvc.perform(post(api(post) + "/reblog").with(user(bob)).param("visibility", "nobody"))
-                .andExpect(status().isUnprocessableEntity());
+                .andExpect(status().isUnprocessableContent());
         mvc.perform(post(api(post) + "/reblog").with(user(bob))
                         .contentType(MediaType.APPLICATION_JSON).content("{\"visibility\":\"unlisted\"}"))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.visibility").value("unlisted"));
@@ -170,7 +170,7 @@ class BoostIntegrationTests {
             mvc.perform(post(api(post) + "/" + action).with(scoped(bob.id(), Set.of("write:favourites"))))
                     .andExpect(status().isForbidden());
             mvc.perform(post(api(post) + "/" + action).with(scoped(null, Set.of("write:statuses"))))
-                    .andExpect(status().isUnprocessableEntity());
+                    .andExpect(status().isUnprocessableContent());
             mvc.perform(post("/api/v1/statuses/" + UUID.randomUUID() + "/" + action).with(user(bob)))
                     .andExpect(status().isNotFound());
         }

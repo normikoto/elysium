@@ -101,16 +101,16 @@ class EndorsementsIntegrationTests {
 
     @Test
     void needsAnAcceptedFollow() throws Exception {
-        endorse(alice, bob, "endorse").andExpect(status().isUnprocessableEntity());
-        endorse(alice, alice, "pin").andExpect(status().isUnprocessableEntity());
+        endorse(alice, bob, "endorse").andExpect(status().isUnprocessableContent());
+        endorse(alice, alice, "pin").andExpect(status().isUnprocessableContent());
         follow(bob, alice);
-        endorse(alice, bob, "endorse").andExpect(status().isUnprocessableEntity());
+        endorse(alice, bob, "endorse").andExpect(status().isUnprocessableContent());
 
         var remote = remote();
         follow(alice, remote);
         mvc.perform(get("/api/v1/accounts/relationships").param("id[]", remote.id().toString()).with(user(alice)))
                 .andExpect(jsonPath("$[0].requested").value(true));
-        endorse(alice, remote, "endorse").andExpect(status().isUnprocessableEntity());
+        endorse(alice, remote, "endorse").andExpect(status().isUnprocessableContent());
 
         assertThat(endorsementCount()).isZero();
     }
@@ -191,7 +191,7 @@ class EndorsementsIntegrationTests {
         mvc.perform(get(prev).with(user(alice)))
                 .andExpect(jsonPath("$", hasSize(0)));
         mvc.perform(get("/api/v1/endorsements").param("max_id", "nope").with(user(alice)))
-                .andExpect(status().isUnprocessableEntity());
+                .andExpect(status().isUnprocessableContent());
     }
 
     @Test
@@ -205,9 +205,9 @@ class EndorsementsIntegrationTests {
         mvc.perform(get("/api/v1/endorsements").with(token(alice.id(), Set.of("write"))))
                 .andExpect(status().isForbidden());
         mvc.perform(post("/api/v1/accounts/" + bob.id() + "/endorse").with(token(null, SCOPES)))
-                .andExpect(status().isUnprocessableEntity());
+                .andExpect(status().isUnprocessableContent());
         mvc.perform(get("/api/v1/endorsements").with(token(null, SCOPES)))
-                .andExpect(status().isUnprocessableEntity());
+                .andExpect(status().isUnprocessableContent());
     }
 
     private ResultActions endorse(Actor actor, Actor target, String action) throws Exception {

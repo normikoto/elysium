@@ -3,6 +3,8 @@
  * Statuses and profiles both use it, so that their links look and count the same.
  */
 @ApplicationModule(allowedDependencies = {})
+@NullMarked
 package dev.biribiri.elysium.text;
 
+import org.jspecify.annotations.NullMarked;
 import org.springframework.modulith.ApplicationModule;

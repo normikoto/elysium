@@ -10,6 +10,7 @@ import com.sksamuel.scrimage.webp.WebpImageReader;
 import com.sksamuel.scrimage.webp.WebpWriter;
 import dev.biribiri.elysium.media.ImageKind;
 import dev.biribiri.elysium.media.InvalidImageException;
+import org.jspecify.annotations.Nullable;
 
 import java.io.IOException;
 import java.io.UncheckedIOException;
@@ -59,7 +60,8 @@ public final class WebpEncoder {
      * An encoded image. {@code still} is the first frame of an animation, and null for a still image. {@code preview} is
      * a still at the preview's size, and null if none was asked for.
      */
-    public record Encoded(byte[] image, byte[] still, int width, int height, byte[] preview, int previewWidth,
+    public record Encoded(byte[] image, byte @Nullable [] still, int width, int height, byte @Nullable [] preview,
+                          int previewWidth,
                           int previewHeight) {
     }
 
@@ -70,7 +72,7 @@ public final class WebpEncoder {
     /**
      * @param previewKind the size of a still to make as well, or null for none
      */
-    public Encoded encode(byte[] bytes, ImageKind kind, ImageKind previewKind) {
+    public Encoded encode(byte[] bytes, ImageKind kind, @Nullable ImageKind previewKind) {
         var header = ImageHeader.read(bytes);
         if (header.pixels() > MAX_PIXELS) {
             throw new InvalidImageException("The image is larger than " + MAX_PIXELS / 1_000_000 + " megapixels");
@@ -97,7 +99,7 @@ public final class WebpEncoder {
         }
     }
 
-    private static Encoded encodeStill(byte[] bytes, ImageHeader header, ImageKind kind, ImageKind previewKind) {
+    private static Encoded encodeStill(byte[] bytes, ImageHeader header, ImageKind kind, @Nullable ImageKind previewKind) {
         var image = decode(() -> {
             var loader = ImmutableImage.loader().detectOrientation(true);
             if (header.format() == ImageHeader.ImageFormat.WEBP) {
@@ -123,7 +125,8 @@ public final class WebpEncoder {
         }
     }
 
-    private static Encoded encodeAnimation(byte[] bytes, ImageHeader header, ImageKind kind, ImageKind previewKind) {
+    private static Encoded encodeAnimation(
+            byte[] bytes, ImageHeader header, ImageKind kind, @Nullable ImageKind previewKind) {
         var animation = decode(() -> {
             if (header.format() == ImageHeader.ImageFormat.GIF) {
                 var gif = AnimatedGifReader.read(ImageSource.of(bytes));
@@ -165,19 +168,21 @@ public final class WebpEncoder {
      * play once. Each frame is fitted as it's written, so that only one is held at the size it's shown at, which can be
      * larger than the upload's.
      */
-    private static Encoded writeAnimation(Animation animation, ImageKind kind, ImageKind previewKind) {
+    private static Encoded writeAnimation(Animation animation, ImageKind kind, @Nullable ImageKind previewKind) {
         Path directory = null;
         try {
             directory = Files.createTempDirectory("elysium-animation");
             var inputs = new ArrayList<Path>();
-            byte[] still = null;
-            ImmutableImage first = null;
-            byte[] preview = null;
-            ImmutableImage previewImage = null;
+            byte @Nullable [] still = null;
+            var width = 0;
+            var height = 0;
+            byte @Nullable [] preview = null;
+            @Nullable ImmutableImage previewImage = null;
             for (var i = 0; i < animation.frames().size(); i++) {
                 var fitted = fit(animation.frames().get(i), kind);
                 if (i == 0) {
-                    first = fitted;
+                    width = fitted.width;
+                    height = fitted.height;
                     still = write(fitted);
                     if (previewKind != null) {
                         previewImage = fit(fitted, previewKind);
@@ -193,7 +198,7 @@ public final class WebpEncoder {
                     .mapToInt(delay -> (int) (delay.compareTo(SHORTEST_FRAME) < 0 ? DEFAULT_FRAME : delay).toMillis())
                     .toArray();
             new Img2WebpHandler().convert(inputs, milliseconds, output, Math.max(animation.loops(), 0), QUALITY, -1, false);
-            return new Encoded(Files.readAllBytes(output), still, first.width, first.height, preview,
+            return new Encoded(Files.readAllBytes(output), still, width, height, preview,
                     previewImage == null ? 0 : previewImage.width, previewImage == null ? 0 : previewImage.height);
         } catch (IOException e) {
             throw new UncheckedIOException(e);

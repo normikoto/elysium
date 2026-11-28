@@ -1,5 +1,6 @@
 package dev.biribiri.elysium.text;
 
+import org.jspecify.annotations.Nullable;
 import org.springframework.web.util.UriUtils;
 
 import java.net.URI;
@@ -111,7 +112,7 @@ public final class Hashtags {
      *
      * @return the normalized name, or empty if it isn't one
      */
-    public static Optional<String> parse(String name) {
+    public static Optional<String> parse(@Nullable String name) {
         if (name == null) {
             return Optional.empty();
         }

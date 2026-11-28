@@ -118,7 +118,7 @@ class PublicKeyResolver {
         if (keyId.local()) {
             return resolveLocal(keyId);
         }
-        return found(keyId, await(cache.get(keyId.value(), (ignored, unused) -> fetch(keyId, budget))));
+        return found(keyId, await(cache.get(keyId.value(), (_, _) -> fetch(keyId, budget))));
     }
 
     /**
@@ -153,7 +153,7 @@ class PublicKeyResolver {
         }
 
         var refresh = refreshes.computeIfAbsent(keyId.value(), ignored -> fetch(keyId, budget));
-        refresh.whenComplete((lookup, failure) -> {
+        var _ = refresh.whenComplete((lookup, failure) -> {
             // Before it stops being in progress, so that a request arriving in between can't start another one.
             switch (lookup) {
                 case Found ignored -> cache.put(keyId.value(), CompletableFuture.completedFuture(lookup));

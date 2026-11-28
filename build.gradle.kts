@@ -1,7 +1,11 @@
+import net.ltgt.gradle.errorprone.CheckSeverity
+import net.ltgt.gradle.errorprone.errorprone
+
 plugins {
     java
     id("org.springframework.boot") version "4.1.3"
     id("io.spring.dependency-management") version "1.1.7"
+    id("net.ltgt.errorprone") version "5.2.0"
 }
 
 group = "dev.biribiri"
@@ -34,6 +38,8 @@ dependencies {
     implementation("org.springframework.boot:spring-boot-starter-webmvc")
     implementation("org.springframework.boot:spring-boot-starter-websocket")
     implementation("com.github.ben-manes.caffeine:caffeine")
+    // @NullMarked and @Nullable, which NullAway checks. Spring Framework's own APIs are annotated with them too.
+    implementation("org.jspecify:jspecify")
     // Spring Boot doesn't manage these versions. Both need their Spring Boot 4 artifacts, not the ones without "4" in the name.
     implementation("com.github.kagkarlsson:db-scheduler-spring-boot-4-starter:17.0.0")
     implementation("info.picocli:picocli:4.7.7")
@@ -70,6 +76,8 @@ dependencies {
     runtimeOnly("org.postgresql:postgresql")
     runtimeOnly("org.springframework.modulith:spring-modulith-observability-core")
     annotationProcessor("org.springframework.boot:spring-boot-configuration-processor")
+    errorprone("com.google.errorprone:error_prone_core:2.53.0")
+    errorprone("com.uber.nullaway:nullaway:0.14.4")
     testImplementation("com.networknt:json-schema-validator:3.0.8")
     // Spring Boot turns metrics export off in tests, and ManagementPortIntegrationTests turns it back on with this.
     testImplementation("org.springframework.boot:spring-boot-micrometer-metrics-test")
@@ -91,6 +99,46 @@ dependencies {
 dependencyManagement {
     imports {
         mavenBom("org.springframework.modulith:spring-modulith-bom:${property("springModulithVersion")}")
+    }
+}
+
+tasks.withType<JavaCompile>().configureEach {
+    // serial only flags exceptions, which are never serialized. classfile is commons-csv referring to SpotBugs'
+    // annotations, which aren't on the classpath, and processing is annotations that no processor claims.
+    options.compilerArgs.addAll(listOf("-Xlint:all,-serial,-classfile,-processing", "-Werror"))
+    options.errorprone {
+        disableWarningsInGeneratedCode = true
+        // Javadoc here often starts with why, or has only tags, rather than a summary line.
+        disable("MissingSummary")
+        // A text block that ends in \s before being joined to a constant keeps the space that javac would strip.
+        disable("MisleadingEscapedSpace")
+        // Records of bytes only carry them between methods, and none of them is compared or used as a key.
+        disable("ArrayRecordComponent")
+        // && binding tighter than || is relied on, and parentheses for it would only add noise.
+        disable("OperatorPrecedence")
+        // Its fix is Guava's Splitter, which isn't a dependency. Where split's dropping of empty strings matters, a test
+        // should catch it.
+        disable("StringSplitter")
+        check("NullAway", CheckSeverity.ERROR)
+        // Only packages marked @NullMarked are checked, so modules can be annotated one at a time.
+        option("NullAway:OnlyNullMarked", "true")
+        option("NullAway:JSpecifyMode", "true")
+    }
+}
+
+tasks.compileTestJava {
+    options.errorprone {
+        // Tests call orElseThrow to fail when setup didn't do what it should, and ignore what it returns.
+        disable("ReturnValueIgnored")
+        // Test data is ASCII, so neither the default charset nor the locale changes it.
+        disable("DefaultCharset")
+        disable("StringCaseLocaleUsage")
+        // DatabaseStreamsTests has classes that only ArchUnit reads.
+        disable("UnusedMethod")
+        // Helpers that read a JSON path return whatever type the assertion wants.
+        disable("TypeParameterUnusedInFormals")
+        // Calling a stubbed method on a mock is how a test gets back the value it stubbed.
+        disable("DirectInvocationOnMock")
     }
 }
 

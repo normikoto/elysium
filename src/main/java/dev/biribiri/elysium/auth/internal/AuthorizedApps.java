@@ -13,6 +13,7 @@ import java.time.temporal.ChronoUnit;
 import java.util.Comparator;
 import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.TreeSet;
 import java.util.UUID;
@@ -67,7 +68,7 @@ class AuthorizedApps {
                 .toList();
     }
 
-    private void addConsents(String principal, HashMap<String, Grant> grants) {
+    private void addConsents(String principal, Map<String, Grant> grants) {
         var clientIds = jdbc.sql("""
                         SELECT registered_client_id FROM oauth2_authorization_consent WHERE principal_name = :principalName
                         """)
@@ -88,7 +89,7 @@ class AuthorizedApps {
      * Loads each authorization rather than filtering in SQL, so that "active" means what it does to {@link TokenIntrospector},
      * and doesn't depend on how Spring serializes a token's metadata.
      */
-    private void addTokens(String principal, HashMap<String, Grant> grants) {
+    private void addTokens(String principal, Map<String, Grant> grants) {
         var ids = jdbc.sql("""
                         SELECT id FROM oauth2_authorization
                         WHERE principal_name = :principalName AND access_token_value IS NOT NULL

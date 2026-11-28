@@ -129,7 +129,7 @@ public class PushHttpClient implements AutoCloseable {
         request.setEntity(new ByteArrayEntity(body, null));
         // The read timeout only limits the gap between packets, so a server could otherwise keep a request open forever.
         var timer = new CompletableFuture<Void>().orTimeout(DEADLINE.toMillis(), TimeUnit.MILLISECONDS);
-        timer.exceptionallyAsync(timedOut -> {
+        var _ = timer.exceptionallyAsync(timedOut -> {
             request.cancel();
             return null;
         });

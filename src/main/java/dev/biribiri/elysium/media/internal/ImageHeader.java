@@ -39,11 +39,12 @@ record ImageHeader(ImageFormat format, int width, int height, int frames) {
             if (bytes.length >= 3 && (bytes[0] & 0xFF) == 0xFF && (bytes[1] & 0xFF) == 0xD8 && (bytes[2] & 0xFF) == 0xFF) {
                 return viaImageIo(ImageFormat.JPEG, bytes);
             }
-            if (startsWith(bytes, "GIF87a".getBytes()) || startsWith(bytes, "GIF89a".getBytes())) {
+            if (startsWith(bytes, "GIF87a".getBytes(StandardCharsets.US_ASCII))
+                    || startsWith(bytes, "GIF89a".getBytes(StandardCharsets.US_ASCII))) {
                 return gif(bytes);
             }
-            if (bytes.length >= 12 && startsWith(bytes, "RIFF".getBytes())
-                    && Arrays.equals(bytes, 8, 12, "WEBP".getBytes(), 0, 4)) {
+            if (bytes.length >= 12 && startsWith(bytes, "RIFF".getBytes(StandardCharsets.US_ASCII))
+                    && Arrays.equals(bytes, 8, 12, "WEBP".getBytes(StandardCharsets.US_ASCII), 0, 4)) {
                 return webp(bytes);
             }
         } catch (IOException | RuntimeException e) {

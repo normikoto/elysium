@@ -1,5 +1,6 @@
 package dev.biribiri.elysium.text;
 
+import org.jspecify.annotations.Nullable;
 import org.jsoup.Jsoup;
 
 import java.net.URI;
@@ -43,7 +44,7 @@ public final class SharedLinks {
         return urls;
     }
 
-    private static String normalized(String href) {
+    private static @Nullable String normalized(String href) {
         if (href.length() > MAX_URL_LENGTH) {
             return null;
         }

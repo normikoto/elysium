@@ -1,5 +1,7 @@
 package dev.biribiri.elysium.text;
 
+import org.jspecify.annotations.Nullable;
+
 import java.util.ArrayList;
 import java.util.List;
 import java.util.regex.Pattern;
@@ -32,7 +34,7 @@ public final class Mentions {
      *
      * @param domain the domain as written, or null if there was none
      */
-    public record Match(int start, int end, String username, String domain) {
+    public record Match(int start, int end, String username, @Nullable String domain) {
     }
 
     /**

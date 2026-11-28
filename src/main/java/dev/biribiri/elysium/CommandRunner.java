@@ -82,7 +82,7 @@ final class CommandRunner {
         var command = parsed.asCommandLineList().getLast().getCommand();
         try (var context = startSpring.apply(springArgs)) {
             context.getAutowireCapableBeanFactory().autowireBean(command);
-            return ((Callable<Integer>) command).call();
+            return (Integer) ((Callable<?>) command).call();
         }
     }
 

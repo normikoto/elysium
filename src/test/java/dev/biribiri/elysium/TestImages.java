@@ -27,6 +27,8 @@ public final class TestImages {
     /**
      * Each frame is a different color, so that none of them can be merged.
      */
+    // GifStream.close() declares InterruptedException, which javac warns about in a try-with-resources.
+    @SuppressWarnings("try")
     public static byte[] animatedGif(int frames, int width, int height) throws IOException {
         var out = new ByteArrayOutputStream();
         try (var stream = new StreamingGifWriter(Duration.ofMillis(100), true, false)

@@ -165,7 +165,7 @@ record CredentialsRequest(ProfileChange profile, Boolean hideCollections, QuoteP
         change = change.withAvatar(image(files.get("avatar"))).withHeader(image(files.get("header")));
         var background = image(files.get(BACKGROUND));
         change = change.withBackground(
-                background == ProfileChange.Image.KEEP && removeBackground ? ProfileChange.Image.REMOVE : background);
+                ProfileChange.Image.KEEP.equals(background) && removeBackground ? ProfileChange.Image.REMOVE : background);
         if (source.discoverable() != null && change.discoverable().isEmpty()) {
             change = change.withDiscoverable(source.discoverable());
         }

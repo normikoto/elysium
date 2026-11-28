@@ -133,7 +133,7 @@ public class V1FiltersController {
             description = """
                     Changes the keyword, and what its filter applies to. What's left out stays as it is, and an empty \
                     `expires_in` makes the filter never expire. A new phrase also renames a filter that has only this \
-                    keyword. """ + IRREVERSIBLE + """
+                    keyword.\s""" + IRREVERSIBLE + """
                      The context, `irreversible`, and expiry of a filter with more than one keyword can't be changed \
                     here, as on Mastodon, since that would change its other keywords too.
 

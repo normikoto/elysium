@@ -441,30 +441,37 @@ public class MediaDownloads {
 
     private Target<ReceivedMedia> attachmentTarget(UUID id) {
         return new Target<>() {
+            @Override
             public long maxBytes() {
                 return properties.largest().toBytes();
             }
 
+            @Override
             public FederationHttpClient.BodyReader<ReceivedMedia> reader() {
                 return (contentType, body) -> attachments.receive(body);
             }
 
+            @Override
             public long size(ReceivedMedia body) {
                 return body.size();
             }
 
+            @Override
             public void giveUp() {
                 attachments.giveUpCaching(id);
             }
 
             // Left to the proxy, which downloads it when it's next viewed, rather than linked for good.
+            @Override
             public void overBudget() {
             }
 
+            @Override
             public void keep(ReceivedMedia body) {
                 attachments.cacheRemote(id, body);
             }
 
+            @Override
             public void release(ReceivedMedia body) {
                 body.close();
             }
@@ -474,31 +481,38 @@ public class MediaDownloads {
     private CompletionHandler<EmojiDownloadJob> downloadEmoji(EmojiDownloadJob job, URI url, String host, String server) {
         var id = job.emojiId();
         return download(url, host, server, new Target<byte[]>() {
+            @Override
             public long maxBytes() {
                 return emojis.maxImageSize().toBytes();
             }
 
+            @Override
             public FederationHttpClient.BodyReader<byte[]> reader() {
                 return (contentType, body) -> body.readAllBytes();
             }
 
+            @Override
             public long size(byte[] body) {
                 return body.length;
             }
 
+            @Override
             public void giveUp() {
                 emojis.giveUpCaching(id);
             }
 
             // An emoji is shared by many statuses, so it's tried again the next time one uses it, rather than linked for
             // good.
+            @Override
             public void overBudget() {
             }
 
+            @Override
             public void keep(byte[] body) {
                 emojis.cacheRemote(id, url, body);
             }
 
+            @Override
             public void release(byte[] body) {
             }
         });
@@ -506,30 +520,37 @@ public class MediaDownloads {
 
     private Target<byte[]> profileImageTarget(UUID actorId, boolean header, URI url) {
         return new Target<>() {
+            @Override
             public long maxBytes() {
                 return profiles.maxImageSize().toBytes();
             }
 
+            @Override
             public FederationHttpClient.BodyReader<byte[]> reader() {
                 return (contentType, body) -> body.readAllBytes();
             }
 
+            @Override
             public long size(byte[] body) {
                 return body.length;
             }
 
+            @Override
             public void giveUp() {
                 profiles.giveUpCaching(actorId, header, url);
             }
 
             // Tried again the next time the profile is refreshed or viewed, rather than linked for good.
+            @Override
             public void overBudget() {
             }
 
+            @Override
             public void keep(byte[] body) {
                 profiles.cacheRemoteImage(actorId, header, url, body);
             }
 
+            @Override
             public void release(byte[] body) {
             }
         };

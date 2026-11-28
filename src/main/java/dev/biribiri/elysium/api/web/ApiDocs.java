@@ -117,7 +117,7 @@ class ApiDocs {
     }
 
     private static void addErrorSchema(OpenAPI openApi) {
-        var schema = new ObjectSchema()
+        Schema<?> schema = new ObjectSchema()
                 .addProperty("error", new StringSchema().description("Why the request failed."))
                 .description("Mastodon's Error entity.");
         schema.setRequired(List.of("error"));

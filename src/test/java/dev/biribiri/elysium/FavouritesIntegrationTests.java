@@ -115,7 +115,7 @@ class FavouritesIntegrationTests {
     void favouritesNeedTheScopeAndAUser() throws Exception {
         mockMvc.perform(withToken(get(FAVOURITES), token("fav_dave", "write"))).andExpect(status().isForbidden());
         mockMvc.perform(withToken(get(FAVOURITES), token("fav_dave", "read:favourites"))).andExpect(status().isOk());
-        mockMvc.perform(withToken(get(FAVOURITES), appToken())).andExpect(status().isUnprocessableEntity());
+        mockMvc.perform(withToken(get(FAVOURITES), appToken())).andExpect(status().isUnprocessableContent());
         mockMvc.perform(get(FAVOURITES)).andExpect(status().isUnauthorized());
     }
 

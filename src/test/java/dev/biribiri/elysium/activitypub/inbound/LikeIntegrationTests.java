@@ -126,7 +126,7 @@ class LikeIntegrationTests {
             mvc.perform(post(api(post) + "/" + action).with(scoped(bob.id(), Set.of("write:statuses"))))
                     .andExpect(status().isForbidden());
             mvc.perform(post(api(post) + "/" + action).with(scoped(null, Set.of("write:favourites"))))
-                    .andExpect(status().isUnprocessableEntity());
+                    .andExpect(status().isUnprocessableContent());
             mvc.perform(post(api(post) + "/" + action).with(user(bob))).andExpect(status().isNotFound());
             mvc.perform(post("/api/v1/statuses/not-an-id/" + action).with(user(bob))).andExpect(status().isNotFound());
             mvc.perform(post("/api/v1/statuses/" + UUID.randomUUID() + "/" + action).with(user(bob)))

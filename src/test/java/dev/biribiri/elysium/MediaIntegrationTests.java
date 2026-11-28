@@ -5,7 +5,6 @@ import dev.biribiri.elysium.content.AttachmentType;
 import dev.biribiri.elysium.content.Focus;
 import dev.biribiri.elysium.content.RemoteAttachment;
 import dev.biribiri.elysium.content.RemoteStatus;
-import dev.biribiri.elysium.content.StatusService;
 import dev.biribiri.elysium.content.Visibility;
 import java.time.Instant;
 import com.jayway.jsonpath.JsonPath;
@@ -84,8 +83,6 @@ class MediaIntegrationTests {
     private MediaAttachments attachments;
     @Autowired
     private MediaProperties media;
-    @Autowired
-    private StatusService statuses;
     @Autowired
     private RemoteStatuses remoteStatuses;
 

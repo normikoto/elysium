@@ -65,7 +65,8 @@ final class ProofVerifier {
         while (zeros < text.length() && text.charAt(zeros) == '1') {
             zeros++;
         }
-        for (var c : text.toCharArray()) {
+        for (var i = 0; i < text.length(); i++) {
+            var c = text.charAt(i);
             value = value.multiply(BigInteger.valueOf(58)).add(BigInteger.valueOf(alphabet.indexOf(c)));
         }
         var bytes = value.toByteArray();

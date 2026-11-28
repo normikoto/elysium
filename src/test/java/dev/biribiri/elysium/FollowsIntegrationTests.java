@@ -238,7 +238,7 @@ class FollowsIntegrationTests {
     @Test
     void languagesKeepOtherLanguagesOutOfHome() throws Exception {
         var dave = account("dave");
-        var erin = account("erin");
+        account("erin");
         mockMvc.perform(withToken(post("/api/v1/accounts/" + dave.id() + "/follow"), token("alice"))
                         .contentType(MediaType.APPLICATION_FORM_URLENCODED)
                         .param("languages[]", "en"))
@@ -1025,7 +1025,7 @@ class FollowsIntegrationTests {
         mockMvc.perform(get("/api/v1/accounts/search"))
                 .andExpect(jsonPath("$", empty()));
         mockMvc.perform(get("/api/v1/accounts/search").param("q", "ali").param("limit", "many"))
-                .andExpect(status().isUnprocessableEntity());
+                .andExpect(status().isUnprocessableContent());
     }
 
     @Test

@@ -22,6 +22,7 @@ import org.commonmark.renderer.html.HtmlRenderer;
 import org.jsoup.Jsoup;
 import org.jsoup.nodes.Element;
 import org.jsoup.nodes.TextNode;
+import org.jspecify.annotations.Nullable;
 
 import java.net.URI;
 import java.util.ArrayList;
@@ -72,7 +73,8 @@ public final class Markdown {
      * @param mentions where each mention links to, or null to leave it as text, as for an account that doesn't exist
      * @param tagBase  the base URL that hashtags link under, or null to leave them as text
      */
-    public static String render(String text, Function<Mentions.Match, PlainText.MentionLink> mentions, URI tagBase) {
+    public static String render(
+            String text, Function<Mentions.Match, ? extends PlainText.@Nullable MentionLink> mentions, @Nullable URI tagBase) {
         var renderer = HtmlRenderer.builder()
                 .extensions(EXTENSIONS)
                 .escapeHtml(true)
@@ -249,7 +251,7 @@ public final class Markdown {
                 .filter(element -> CONTAINERS.contains(element.normalName()))
                 .flatMap(element -> element.textNodes().stream())
                 .toList()) {
-            if (node.isBlank() && (!node.parent().nameIs("li") || nextToBlock(node))) {
+            if (node.isBlank() && (!node.parentNameIs("li") || nextToBlock(node))) {
                 node.remove();
             } else if (node.nextSibling() instanceof Element next && BLOCKS.contains(next.normalName())) {
                 // A list item's text before a list inside it, as in "- a" with "  - b" under it.
@@ -305,8 +307,9 @@ public final class Markdown {
         }
     }
 
-    private record LinkingRenderer(HtmlNodeRendererContext context, Function<Mentions.Match, PlainText.MentionLink> mentions,
-                                   URI tagBase) implements NodeRenderer {
+    private record LinkingRenderer(HtmlNodeRendererContext context,
+                                   Function<Mentions.Match, ? extends PlainText.@Nullable MentionLink> mentions,
+                                   @Nullable URI tagBase) implements NodeRenderer {
 
         @Override
         public Set<Class<? extends Node>> getNodeTypes() {

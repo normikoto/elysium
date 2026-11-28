@@ -100,19 +100,19 @@ class StatusPinIntegrationTests {
     @Test
     void refusesWhatMastodonRefuses() throws Exception {
         var direct = createPost(DIRECT);
-        mvc.perform(post(api(direct) + "/pin").with(user(alice))).andExpect(status().isUnprocessableEntity())
+        mvc.perform(post(api(direct) + "/pin").with(user(alice))).andExpect(status().isUnprocessableContent())
                 .andExpect(jsonPath("$.error", containsString("only visible to mentioned users")));
         var others = statuses.create(bob.id(), new NewStatus("bob's", null, null, PUBLIC, false, null));
-        mvc.perform(post(api(others) + "/pin").with(user(alice))).andExpect(status().isUnprocessableEntity())
+        mvc.perform(post(api(others) + "/pin").with(user(alice))).andExpect(status().isUnprocessableContent())
                 .andExpect(jsonPath("$.error", containsString("Someone else's post")));
         var boost = boosts.reblog(others.id(), alice.id(), PUBLIC).orElseThrow();
-        mvc.perform(post(api(boost) + "/pin").with(user(alice))).andExpect(status().isUnprocessableEntity())
+        mvc.perform(post(api(boost) + "/pin").with(user(alice))).andExpect(status().isUnprocessableContent())
                 .andExpect(jsonPath("$.error", containsString("A boost cannot be pinned")));
         for (int i = 0; i < StatusPinService.MAX_PER_ACCOUNT; i++) {
             mvc.perform(post(api(createPost(i % 2 == 0 ? PUBLIC : PRIVATE)) + "/pin").with(user(alice)))
                     .andExpect(status().isOk());
         }
-        mvc.perform(post(api(createPost(PUBLIC)) + "/pin").with(user(alice))).andExpect(status().isUnprocessableEntity())
+        mvc.perform(post(api(createPost(PUBLIC)) + "/pin").with(user(alice))).andExpect(status().isUnprocessableContent())
                 .andExpect(jsonPath("$.error", containsString("maximum number")));
     }
 
@@ -124,7 +124,7 @@ class StatusPinIntegrationTests {
             mvc.perform(post(api(post) + "/" + action).with(scoped(alice.id(), Set.of("write:statuses"))))
                     .andExpect(status().isForbidden());
             mvc.perform(post(api(post) + "/" + action).with(scoped(null, Set.of("write:accounts"))))
-                    .andExpect(status().isUnprocessableEntity());
+                    .andExpect(status().isUnprocessableContent());
             mvc.perform(post(api(post) + "/" + action).with(user(alice))).andExpect(status().isNotFound());
             mvc.perform(post("/api/v1/statuses/not-an-id/" + action).with(user(alice))).andExpect(status().isNotFound());
             mvc.perform(post("/api/v1/statuses/" + UUID.randomUUID() + "/" + action).with(user(alice)))

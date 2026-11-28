@@ -15,7 +15,7 @@ public record PushJob(UUID notificationId, UUID subscriptionId, Instant queuedAt
      * How long push services are asked to keep a message, and so how long it's worth trying to send one. A notification
      * that arrives days late is only noise, since the client has had it from the API by then.
      */
-    static final Duration TIME_TO_LIVE = Duration.ofHours(48);
+    static final Duration TIME_TO_LIVE = Duration.ofDays(2);
 
     @Override
     public boolean isOverdue(Instant now) {

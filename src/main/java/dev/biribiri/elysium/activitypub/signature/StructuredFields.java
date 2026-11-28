@@ -101,7 +101,7 @@ final class StructuredFields {
                 position++;
                 member = peek('(') ? innerList() : item();
             } else {
-                member = new Item(Boolean.TRUE, parameters());
+                member = new Item(true, parameters());
             }
             if (members.putIfAbsent(key, member) != null) {
                 throw malformed("Field has more than one " + key);
@@ -145,7 +145,7 @@ final class StructuredFields {
             position++;
             skipSpaces();
             var key = key();
-            Object value = Boolean.TRUE;
+            Object value = true;
             if (peek('=')) {
                 position++;
                 value = bareItem();
@@ -280,7 +280,8 @@ final class StructuredFields {
             case Long integer -> text.append(integer);
             case String string -> {
                 text.append('"');
-                for (var character : string.toCharArray()) {
+                for (var i = 0; i < string.length(); i++) {
+                    var character = string.charAt(i);
                     if (character == '"' || character == '\\') {
                         text.append('\\');
                     }

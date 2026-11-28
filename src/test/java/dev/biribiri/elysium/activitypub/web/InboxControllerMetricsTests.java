@@ -66,7 +66,7 @@ class InboxControllerMetricsTests {
      * @return the only outcome counted, which also checks that the request was counted once
      */
     private String outcomeAfterPosting() {
-        catchThrowable(() -> mockMvc.perform(post("/inbox").contentType(ACTIVITY_JSON).content("{}")));
+        var _ = catchThrowable(() -> mockMvc.perform(post("/inbox").contentType(ACTIVITY_JSON).content("{}")));
         var counters = meters.find("elysium.federation.inbox.requests").counters();
         assertThat(counters).hasSize(1);
         var counter = counters.iterator().next();

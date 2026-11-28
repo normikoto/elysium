@@ -4,6 +4,7 @@ import dev.biribiri.elysium.media.Images;
 import dev.biribiri.elysium.media.MediaProperties;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
+import org.jspecify.annotations.Nullable;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.core.io.Resource;
 import org.springframework.http.CacheControl;
@@ -63,7 +64,7 @@ class MediaWebConfig implements WebMvcConfigurer {
     private static final class StoredFileResolver extends PathResourceResolver {
 
         @Override
-        protected Resource getResource(String resourcePath, Resource location) throws IOException {
+        protected @Nullable Resource getResource(String resourcePath, Resource location) throws IOException {
             return FileNames.isValid(resourcePath) ? super.getResource(resourcePath, location) : null;
         }
     }

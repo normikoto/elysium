@@ -45,9 +45,11 @@ interface PasswordReader {
         }
 
         @Override
+        @SuppressWarnings("SystemConsoleNull")
         public String read() {
             var console = System.console();
-            // Depending on the JDK, there can be a console even when stdin is redirected.
+            // Depending on the JDK, there can be a console even when stdin is redirected. -Djdk.console=java.base can
+            // still make it null.
             if (console == null || !console.isTerminal()) {
                 if (isTerminalDevice(stdinDevice())) {
                     throw new IllegalArgumentException("Can't hide the password while output is redirected. "

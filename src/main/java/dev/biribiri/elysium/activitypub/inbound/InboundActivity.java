@@ -7,7 +7,8 @@ import java.time.Instant;
 import java.time.temporal.ChronoUnit;
 
 /**
- * An activity from another server, whose signature has already been checked.
+ * An activity from another server, whose signature has already been checked. An ID that's too long is refused: IDs
+ * come from other servers, and they're stored in an index, which has a limit. No real ID comes close to it.
  *
  * @param id              the activity's {@code id}
  * @param actorUri        the actor who signed the request
@@ -15,8 +16,6 @@ import java.time.temporal.ChronoUnit;
  * @param body            the activity's JSON
  * @param firstReceivedAt when it first arrived
  * @param receivedAt      when it last arrived. Jobs have no order, so this is the only way to tell which of two came first.
- * @throws IllegalArgumentException if the ID is too long. IDs come from other servers, and they're stored in an index,
- *                                  which has a limit. No real ID comes close to it, so this activity can be refused.
  */
 public record InboundActivity(String id, String actorUri, String type, String body, Instant firstReceivedAt, Instant receivedAt) {
 

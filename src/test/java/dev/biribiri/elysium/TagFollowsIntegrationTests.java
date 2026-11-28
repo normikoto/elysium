@@ -127,9 +127,9 @@ class TagFollowsIntegrationTests {
         mvc.perform(get("/api/v1/followed_tags").with(token(alice.id(), Set.of("write:follows"))))
                 .andExpect(status().isForbidden());
         mvc.perform(post("/api/v1/tags/cats/follow").with(token(null, SCOPES)))
-                .andExpect(status().isUnprocessableEntity());
+                .andExpect(status().isUnprocessableContent());
         mvc.perform(get("/api/v1/followed_tags").with(token(null, SCOPES)))
-                .andExpect(status().isUnprocessableEntity());
+                .andExpect(status().isUnprocessableContent());
     }
 
     @Test
@@ -155,7 +155,7 @@ class TagFollowsIntegrationTests {
                 .andExpect(jsonPath("$[*].name").value(contains("cats")));
         mvc.perform(get(prev).with(user(alice))).andExpect(jsonPath("$", hasSize(0)));
         mvc.perform(get("/api/v1/followed_tags").param("max_id", "nope").with(user(alice)))
-                .andExpect(status().isUnprocessableEntity());
+                .andExpect(status().isUnprocessableContent());
     }
 
     @Test

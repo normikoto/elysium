@@ -84,7 +84,7 @@ class DeliveryTaskMetricsTests {
      * @return the only outcome recorded, which also checks that the attempt was counted once
      */
     private String outcomeAfterSending() {
-        catchThrowable(() -> task.send(ACTIVITY, Optional.of(actor), INBOX, "remote.test"));
+        var _ = catchThrowable(() -> task.send(ACTIVITY, Optional.of(actor), INBOX, "remote.test"));
         var timers = meters.find("elysium.federation.deliveries").timers();
         assertThat(timers).hasSize(1);
         var timer = timers.iterator().next();
