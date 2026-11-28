@@ -2,6 +2,7 @@ package dev.biribiri.elysium.actor;
 
 import dev.biribiri.elysium.text.Hashtags;
 import dev.biribiri.elysium.text.PlainText;
+import org.jspecify.annotations.Nullable;
 
 import java.net.URI;
 import java.time.Instant;
@@ -33,19 +34,19 @@ import java.util.SequencedSet;
 public record Profile(
         String displayName,
         String note,
-        ProfileImage avatar,
-        ProfileImage header,
-        ProfileImage background,
+        @Nullable ProfileImage avatar,
+        @Nullable ProfileImage header,
+        @Nullable ProfileImage background,
         List<ProfileField> fields,
         boolean manuallyApprovesFollowers,
         boolean indexable,
         boolean discoverable,
         boolean bot,
         boolean cat,
-        Instant updatedAt,
-        Remote remote,
+        @Nullable Instant updatedAt,
+        @Nullable Remote remote,
         List<URI> alsoKnownAs,
-        URI movedTo) {
+        @Nullable URI movedTo) {
 
     public static final Profile EMPTY =
             new Profile("", "", null, null, null, List.of(), false, false, false, false, false, null);
@@ -58,7 +59,7 @@ public record Profile(
      * @param group     whether it's a group, as a {@code Group} is
      * @param published when its server says it was created, or null if it doesn't
      */
-    public record Remote(String noteHtml, URI url, boolean group, Instant published) {
+    public record Remote(String noteHtml, @Nullable URI url, boolean group, @Nullable Instant published) {
     }
 
     public Profile {
@@ -72,16 +73,16 @@ public record Profile(
     public Profile(
             String displayName,
             String note,
-            ProfileImage avatar,
-            ProfileImage header,
-            ProfileImage background,
+            @Nullable ProfileImage avatar,
+            @Nullable ProfileImage header,
+            @Nullable ProfileImage background,
             List<ProfileField> fields,
             boolean manuallyApprovesFollowers,
             boolean indexable,
             boolean discoverable,
             boolean bot,
             boolean cat,
-            Instant updatedAt) {
+            @Nullable Instant updatedAt) {
         this(displayName, note, avatar, header, background, fields, manuallyApprovesFollowers, indexable, discoverable,
                 bot, cat, updatedAt, null, List.of(), null);
     }

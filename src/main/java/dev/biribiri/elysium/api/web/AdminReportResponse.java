@@ -2,6 +2,7 @@ package dev.biribiri.elysium.api.web;
 
 import com.fasterxml.jackson.annotation.JsonProperty;
 import io.swagger.v3.oas.annotations.media.Schema;
+import org.jspecify.annotations.Nullable;
 
 import java.util.List;
 
@@ -12,7 +13,7 @@ import java.util.List;
 record AdminReportResponse(
         String id,
         @JsonProperty("action_taken") boolean actionTaken,
-        @JsonProperty("action_taken_at") String actionTakenAt,
+        @JsonProperty("action_taken_at") @Nullable String actionTakenAt,
         @Schema(allowableValues = {"spam", "legal", "other"}) String category,
         String comment,
         boolean forwarded,
@@ -21,9 +22,9 @@ record AdminReportResponse(
         AdminAccountResponse account,
         @JsonProperty("target_account") AdminAccountResponse targetAccount,
         @Schema(description = "Null if no admin is handling it.")
-        @JsonProperty("assigned_account") AdminAccountResponse assignedAccount,
+        @JsonProperty("assigned_account") @Nullable AdminAccountResponse assignedAccount,
         @Schema(description = "Null while it's open, or once that admin's account is gone.")
-        @JsonProperty("action_taken_by_account") AdminAccountResponse actionTakenByAccount,
+        @JsonProperty("action_taken_by_account") @Nullable AdminAccountResponse actionTakenByAccount,
         List<StatusResponse> statuses,
         List<Object> rules) {
 }

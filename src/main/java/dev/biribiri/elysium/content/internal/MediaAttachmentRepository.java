@@ -6,6 +6,7 @@ import dev.biribiri.elysium.content.AttachmentType;
 import dev.biribiri.elysium.content.Focus;
 import dev.biribiri.elysium.content.MediaAttachment;
 import dev.biribiri.elysium.content.RemoteMediaSource;
+import org.jspecify.annotations.Nullable;
 import org.springframework.jdbc.core.RowMapper;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;
@@ -61,14 +62,14 @@ public class MediaAttachmentRepository {
     /**
      * @param removableAfter when it's removed if it hasn't been attached to a status
      */
-    public void insert(MediaAttachment attachment, Instant removableAfter) {
+    public void insert(MediaAttachment attachment, @Nullable Instant removableAfter) {
         insert(attachment, removableAfter, 0);
     }
 
     /**
      * @param position where it comes among its status's attachments
      */
-    public void insert(MediaAttachment attachment, Instant removableAfter, int position) {
+    public void insert(MediaAttachment attachment, @Nullable Instant removableAfter, int position) {
         jdbc.sql("""
                         INSERT INTO media_attachment (id, account_id, status_id, position, type, file_name, preview_name,
                             content_type, file_size, width, height, preview_width, preview_height, description, focus_x,
@@ -315,8 +316,8 @@ public class MediaAttachmentRepository {
      * Replaces what another server says about one of its attachments, which an edit can change, keeping any copy of it.
      * A copied image keeps its own size, since it's been scaled and the copy is what's served.
      */
-    public void updateRemote(UUID id, int position, String description, Focus focus, String blurhash, Integer width,
-                             Integer height) {
+    public void updateRemote(UUID id, int position, @Nullable String description, @Nullable Focus focus,
+                             @Nullable String blurhash, @Nullable Integer width, @Nullable Integer height) {
         jdbc.sql("""
                         UPDATE media_attachment
                         SET position = :position, description = :description, focus_x = :focusX, focus_y = :focusY,
@@ -336,7 +337,7 @@ public class MediaAttachmentRepository {
                 .update();
     }
 
-    public void updateDescription(UUID id, String description, Focus focus) {
+    public void updateDescription(UUID id, @Nullable String description, @Nullable Focus focus) {
         jdbc.sql("""
                         UPDATE media_attachment SET description = :description, focus_x = :focusX, focus_y = :focusY
                         WHERE id = :id
@@ -474,8 +475,9 @@ public class MediaAttachmentRepository {
      *
      * @return whether it was recorded. If not, the caller removes the files
      */
-    public boolean cache(UUID id, AttachmentType type, String fileName, String previewName, String contentType,
-                         long fileSize, Integer width, Integer height, Integer previewWidth, Integer previewHeight) {
+    public boolean cache(UUID id, AttachmentType type, String fileName, @Nullable String previewName, String contentType,
+                         long fileSize, @Nullable Integer width, @Nullable Integer height, @Nullable Integer previewWidth,
+                         @Nullable Integer previewHeight) {
         return jdbc.sql("""
                         UPDATE media_attachment
                         SET type = :type, file_name = :fileName, preview_name = :previewName, content_type = :contentType,
@@ -502,7 +504,7 @@ public class MediaAttachmentRepository {
      *
      * @param type what it turned out to be, or null to keep what its server said
      */
-    public void giveUpCaching(UUID id, AttachmentType type) {
+    public void giveUpCaching(UUID id, @Nullable AttachmentType type) {
         jdbc.sql("""
                         UPDATE media_attachment SET cached_at = now(), type = coalesce(:type, type), file_size = NULL
                         WHERE id = :id AND file_name IS NULL AND cached_at IS NULL
@@ -631,7 +633,7 @@ public class MediaAttachmentRepository {
     public List<String> findFilesToDelete() {
         return jdbc.sql("SELECT name FROM media_file_deletion ORDER BY queued_at LIMIT :limit")
                 .param("limit", BATCH_SIZE)
-                .query(String.class)
+                .query((rs, _) -> rs.getString(1))
                 .list();
     }
 
@@ -642,7 +644,7 @@ public class MediaAttachmentRepository {
         jdbc.sql("DELETE FROM media_file_deletion WHERE name IN (:names)").param("names", names).update();
     }
 
-    private static Timestamp timestamp(Instant instant) {
+    private static @Nullable Timestamp timestamp(@Nullable Instant instant) {
         return instant == null ? null : Timestamp.from(instant);
     }
 

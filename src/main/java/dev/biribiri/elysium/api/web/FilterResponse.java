@@ -5,6 +5,7 @@ import com.fasterxml.jackson.annotation.JsonProperty;
 import dev.biribiri.elysium.content.PostFilter;
 import dev.biribiri.elysium.content.PostFilterMatch;
 import io.swagger.v3.oas.annotations.media.Schema;
+import org.jspecify.annotations.Nullable;
 
 import java.util.List;
 import java.util.UUID;
@@ -21,18 +22,18 @@ record FilterResponse(
         String title,
         @Schema(allowableValues = {"home", "notifications", "public", "thread", "account"}) List<String> context,
         @JsonProperty("expires_at") @Schema(nullable = true, description = "When it stops applying, or null if it doesn't.")
-        String expiresAt,
+        @Nullable String expiresAt,
         @JsonProperty("filter_action") @Schema(allowableValues = {"warn", "hide", "blur"}) String filterAction,
-        @JsonInclude(JsonInclude.Include.NON_NULL) List<KeywordResponse> keywords,
-        @JsonInclude(JsonInclude.Include.NON_NULL) List<FilteredStatusResponse> statuses) {
+        @JsonInclude(JsonInclude.Include.NON_NULL) @Nullable List<KeywordResponse> keywords,
+        @JsonInclude(JsonInclude.Include.NON_NULL) @Nullable List<FilteredStatusResponse> statuses) {
 
     static FilterResponse from(PostFilter filter) {
         return of(filter, filter.keywords().stream().map(KeywordResponse::from).toList(),
                 filter.statuses().stream().map(FilteredStatusResponse::from).toList());
     }
 
-    private static FilterResponse of(PostFilter filter, List<KeywordResponse> keywords,
-                                     List<FilteredStatusResponse> statuses) {
+    private static FilterResponse of(PostFilter filter, @Nullable List<KeywordResponse> keywords,
+                                     @Nullable List<FilteredStatusResponse> statuses) {
         return new FilterResponse(filter.id().toString(), filter.title(), contexts(filter),
                 filter.expiresAt() == null ? null : ApiTimestamps.format(filter.expiresAt()), filter.action().value(),
                 keywords, statuses);
@@ -66,10 +67,10 @@ record FilterResponse(
             FilterResponse filter,
             @JsonProperty("keyword_matches") @Schema(nullable = true, description = """
                     The text that the filter's keywords matched, or null if none did.""")
-            List<String> keywordMatches,
+            @Nullable List<String> keywordMatches,
             @JsonProperty("status_matches") @Schema(nullable = true, description = """
                     The IDs of the filter's statuses that matched, or null if none did.""")
-            List<String> statusMatches) {
+            @Nullable List<String> statusMatches) {
 
         static ResultResponse from(PostFilterMatch match) {
             return new ResultResponse(of(match.filter(), null, null),
@@ -86,7 +87,7 @@ record FilterResponse(
             @Schema(description = "The keyword's ID.") String id,
             String phrase,
             @Schema(allowableValues = {"home", "notifications", "public", "thread", "account"}) List<String> context,
-            @JsonProperty("expires_at") @Schema(nullable = true) String expiresAt,
+            @JsonProperty("expires_at") @Schema(nullable = true) @Nullable String expiresAt,
             @Schema(description = "Whether the filter's action is `hide`.") boolean irreversible,
             @JsonProperty("whole_word") boolean wholeWord) {
 

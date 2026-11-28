@@ -12,6 +12,7 @@ import java.nio.charset.StandardCharsets;
 import java.util.LinkedHashMap;
 import java.util.List;
 
+import static java.util.Objects.requireNonNull;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
@@ -23,11 +24,11 @@ class StructuredFieldsTests {
                 "sig1=(\"@method\" \"@target-uri\");created=1618884475;keyid=\"test-key\", sig2=();alg=tok");
 
         assertThat(dictionary.sequencedKeySet()).containsExactly("sig1", "sig2");
-        var first = (InnerList) dictionary.get("sig1");
+        var first = (InnerList) requireNonNull(dictionary.get("sig1"));
         assertThat(first.items()).extracting(Item::value).containsExactly("@method", "@target-uri");
         assertThat(first.parameters()).containsExactly(
                 java.util.Map.entry("created", 1618884475L), java.util.Map.entry("keyid", "test-key"));
-        var second = (InnerList) dictionary.get("sig2");
+        var second = (InnerList) requireNonNull(dictionary.get("sig2"));
         assertThat(second.items()).isEmpty();
         assertThat(second.parameters().get("alg")).isEqualTo(new Token("tok"));
     }
@@ -36,17 +37,18 @@ class StructuredFieldsTests {
     void readsByteSequencesBooleansAndBareKeys() {
         var dictionary = StructuredFields.parseDictionary("a=:aGVsbG8=:, b=?0, c, d=-42;x");
 
-        assertThat((byte[]) ((Item) dictionary.get("a")).value()).isEqualTo("hello".getBytes(StandardCharsets.US_ASCII));
-        assertThat(((Item) dictionary.get("b")).value()).isEqualTo(false);
-        assertThat(((Item) dictionary.get("c")).value()).isEqualTo(true);
-        var d = (Item) dictionary.get("d");
+        assertThat((byte[]) ((Item) requireNonNull(dictionary.get("a"))).value())
+                .isEqualTo("hello".getBytes(StandardCharsets.US_ASCII));
+        assertThat(((Item) requireNonNull(dictionary.get("b"))).value()).isEqualTo(false);
+        assertThat(((Item) requireNonNull(dictionary.get("c"))).value()).isEqualTo(true);
+        var d = (Item) requireNonNull(dictionary.get("d"));
         assertThat(d.value()).isEqualTo(-42L);
         assertThat(d.parameters().get("x")).isEqualTo(true);
     }
 
     @Test
     void readsEscapesInStrings() {
-        var item = (Item) StructuredFields.parseDictionary("a=\"say \\\"hi\\\" \\\\ there\"").get("a");
+        var item = (Item) requireNonNull(StructuredFields.parseDictionary("a=\"say \\\"hi\\\" \\\\ there\"").get("a"));
 
         assertThat(item.value()).isEqualTo("say \"hi\" \\ there");
     }
@@ -55,8 +57,9 @@ class StructuredFieldsTests {
     void allowsSpacesAndTabsAroundCommasAndSpacesInsideInnerLists() {
         var dictionary = StructuredFields.parseDictionary("  a=(  1   2 ) ,\tb=3  ");
 
-        assertThat(((InnerList) dictionary.get("a")).items()).extracting(Item::value).containsExactly(1L, 2L);
-        assertThat(((Item) dictionary.get("b")).value()).isEqualTo(3L);
+        assertThat(((InnerList) requireNonNull(dictionary.get("a"))).items())
+                .extracting(Item::value).containsExactly(1L, 2L);
+        assertThat(((Item) requireNonNull(dictionary.get("b"))).value()).isEqualTo(3L);
     }
 
     @Test
@@ -114,8 +117,8 @@ class StructuredFieldsTests {
 
     @Test
     void serializingWhatWasReadGivesTheCanonicalForm() {
-        var list = (InnerList) StructuredFields.parseDictionary(
-                "sig1=(  \"@method\"    \"@path\" );created=1;keyid=\"k\"").get("sig1");
+        var list = (InnerList) requireNonNull(StructuredFields.parseDictionary(
+                "sig1=(  \"@method\"    \"@path\" );created=1;keyid=\"k\"").get("sig1"));
 
         assertThat(StructuredFields.serialize(list)).isEqualTo("(\"@method\" \"@path\");created=1;keyid=\"k\"");
     }

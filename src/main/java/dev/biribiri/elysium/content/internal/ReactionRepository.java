@@ -2,6 +2,7 @@ package dev.biribiri.elysium.content.internal;
 
 import dev.biribiri.elysium.actor.Ids;
 import dev.biribiri.elysium.content.StatusReaction;
+import org.jspecify.annotations.Nullable;
 import org.springframework.jdbc.core.RowMapper;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;
@@ -35,7 +36,7 @@ public class ReactionRepository {
     /**
      * @param emojiId null for a Unicode emoji
      */
-    public void lockReaction(String actorUri, UUID statusId, String name, UUID emojiId) {
+    public void lockReaction(String actorUri, UUID statusId, String name, @Nullable UUID emojiId) {
         lock("reaction\n" + actorUri + "\n" + statusId + "\n" + name + "\n" + emojiId);
     }
 
@@ -59,7 +60,7 @@ public class ReactionRepository {
         return jdbc.sql("SELECT * FROM status_reaction WHERE id = :id").param("id", id).query(MAPPER).optional();
     }
 
-    public Optional<StatusReaction> findOne(UUID actorId, UUID statusId, String name, UUID emojiId) {
+    public Optional<StatusReaction> findOne(UUID actorId, UUID statusId, String name, @Nullable UUID emojiId) {
         return jdbc.sql("""
                         SELECT * FROM status_reaction WHERE actor_id = :actor AND status_id = :status AND name = :name
                         AND emoji_id IS NOT DISTINCT FROM :emoji
@@ -88,7 +89,7 @@ public class ReactionRepository {
                         """).param("actor", actorUri).param("activity", activityUri).query(MAPPER).optional();
     }
 
-    public StatusReaction insert(UUID actorId, UUID statusId, String name, UUID emojiId, String activityUri,
+    public StatusReaction insert(UUID actorId, UUID statusId, String name, @Nullable UUID emojiId, String activityUri,
                                  Instant activityAt) {
         var reaction = new StatusReaction(Ids.timeOrdered(Instant.now()), actorId, statusId, name, emojiId, activityUri,
                 activityAt);
@@ -143,7 +144,7 @@ public class ReactionRepository {
      * One row for each emoji, from actors that can be shown, with the most recent of them first in {@code actor_ids} up
      * to a limit.
      */
-    public record Summary(UUID statusId, String name, UUID emojiId, long count, boolean me, List<UUID> actorIds) {
+    public record Summary(UUID statusId, String name, @Nullable UUID emojiId, long count, boolean me, List<UUID> actorIds) {
     }
 
     /**

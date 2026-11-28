@@ -1,5 +1,7 @@
 package dev.biribiri.elysium.content;
 
+import org.jspecify.annotations.Nullable;
+
 import java.util.UUID;
 
 /**
@@ -13,5 +15,5 @@ import java.util.UUID;
  *                   event stored before this was added
  */
 public record QuoteRevoked(
-        UUID statusId, UUID authorId, UUID quotedAuthorId, UUID stampId, boolean localOnly, boolean unanswered) {
+        UUID statusId, UUID authorId, UUID quotedAuthorId, @Nullable UUID stampId, boolean localOnly, boolean unanswered) {
 }

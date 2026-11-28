@@ -127,7 +127,7 @@ public class TrendsRepository {
                 StatusSql.FROM_ACTIVE, WITHOUT_WARNING, AUTHOR_ELIGIBLE + visible(viewer),
                 LikeRepository.eligible("qa"), LikeRepository.hiddenFrom(viewer, "qa"));
         return statuses.findByIdsInOrder(page(sql, viewer, limit, offset, now)
-                .param("first", now.minusDays(HISTORY_DAYS)).query(UUID.class).list());
+                .param("first", now.minusDays(HISTORY_DAYS)).query((rs, _) -> rs.getObject(1, UUID.class)).list());
     }
 
     private JdbcClient.StatementSpec page(String sql, Optional<UUID> viewer, int limit, int offset, OffsetDateTime now) {

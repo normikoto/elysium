@@ -15,6 +15,8 @@ import java.util.concurrent.Callable;
         name = "unsuspend-account",
         mixinStandardHelpOptions = true,
         description = "Ends the suspension of a local or remote account. Takes effect without restarting the server.")
+// picocli sets the spec and parameters before call().
+@SuppressWarnings("NullAway.Init")
 class UnsuspendAccountCommand implements Callable<Integer> {
 
     private ActorService actors;

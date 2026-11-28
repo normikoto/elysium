@@ -1,5 +1,6 @@
 package dev.biribiri.elysium.actor;
 
+import org.jspecify.annotations.Nullable;
 import org.springframework.boot.context.properties.ConfigurationProperties;
 import org.springframework.boot.context.properties.bind.DefaultValue;
 
@@ -11,7 +12,7 @@ import org.springframework.boot.context.properties.bind.DefaultValue;
 @ConfigurationProperties("elysium.registration")
 public record RegistrationProperties(
         @DefaultValue("closed") Mode mode,
-        Boolean enabled) {
+        @Nullable Boolean enabled) {
 
     public RegistrationProperties {
         if (enabled != null) {

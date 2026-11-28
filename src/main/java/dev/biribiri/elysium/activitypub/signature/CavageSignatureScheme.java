@@ -14,6 +14,7 @@ import java.util.Base64;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 import java.util.regex.Pattern;
 
@@ -72,7 +73,7 @@ class CavageSignatureScheme implements SignatureScheme {
 
     @Override
     public SignatureClaim parse(HttpRequestData request) {
-        var values = request.headers().get(SIGNATURE);
+        var values = Objects.requireNonNull(request.headers().get(SIGNATURE), "appliesTo found a Signature header");
         if (values.size() != 1) {
             throw malformed("Request has more than one Signature header");
         }

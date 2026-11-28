@@ -1,6 +1,7 @@
 package dev.biribiri.elysium.activitypub.signature;
 
 import dev.biribiri.elysium.activitypub.vocab.Multikey;
+import org.jspecify.annotations.Nullable;
 import org.springframework.stereotype.Component;
 import tools.jackson.databind.JsonNode;
 
@@ -192,7 +193,7 @@ class KeyDocuments {
     /**
      * @return the Ed25519 key in a {@code Multikey}, or null if it doesn't have one that can be read
      */
-    static PublicKey multikey(JsonNode entry) {
+    static @Nullable PublicKey multikey(JsonNode entry) {
         var multibase = entry.path("publicKeyMultibase").stringValue(null);
         if (multibase == null) {
             return null;
@@ -204,19 +205,19 @@ class KeyDocuments {
         }
     }
 
-    private static String controllerId(JsonNode key) {
+    private static @Nullable String controllerId(JsonNode key) {
         var controller = key.path("controller");
         return controller.isObject() ? controller.path("id").stringValue(null) : controller.stringValue(null);
     }
 
-    static String entryId(JsonNode entry) {
+    static @Nullable String entryId(JsonNode entry) {
         return entry.isString() ? entry.stringValue() : entry.path("id").stringValue(null);
     }
 
     /**
      * @return the ID of a key's owner, which can be an ID or an object, or null if it doesn't have one
      */
-    private static String ownerId(JsonNode key) {
+    private static @Nullable String ownerId(JsonNode key) {
         var owner = key.path("owner");
         return owner.isObject() ? owner.path("id").stringValue(null) : owner.stringValue(null);
     }

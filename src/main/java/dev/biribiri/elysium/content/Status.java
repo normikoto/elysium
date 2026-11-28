@@ -1,5 +1,7 @@
 package dev.biribiri.elysium.content;
 
+import org.jspecify.annotations.Nullable;
+
 import java.net.URI;
 import java.time.Instant;
 import java.util.Optional;
@@ -40,20 +42,20 @@ public record Status(
         String text,
         String content,
         String spoilerText,
-        String language,
+        @Nullable String language,
         Visibility visibility,
         boolean sensitive,
         boolean reply,
-        UUID inReplyToId,
-        UUID inReplyToAccountId,
-        URI inReplyToUri,
-        URI url,
+        @Nullable UUID inReplyToId,
+        @Nullable UUID inReplyToAccountId,
+        @Nullable URI inReplyToUri,
+        @Nullable URI url,
         Instant publishedAt,
-        Instant editedAt,
-        UUID reblogOfId,
+        @Nullable Instant editedAt,
+        @Nullable UUID reblogOfId,
         long repliesCount,
-        QuoteApproval quoteApproval,
-        Instant noteUpdatedAt,
+        @Nullable QuoteApproval quoteApproval,
+        @Nullable Instant noteUpdatedAt,
         boolean localOnly,
         ContentType contentType
 ) {

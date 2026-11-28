@@ -3,6 +3,7 @@ package dev.biribiri.elysium.activitypub.vocab;
 import com.fasterxml.jackson.annotation.JsonInclude;
 import com.fasterxml.jackson.annotation.JsonProperty;
 import dev.biribiri.elysium.activitypub.signature.Digests;
+import org.jspecify.annotations.Nullable;
 
 import java.net.URI;
 import java.util.List;
@@ -22,7 +23,7 @@ public record QuoteRequestAnswer(
         URI actor,
         List<String> to,
         Request object,
-        URI result
+        @Nullable URI result
 ) {
 
     private static final List<Object> CONTEXT = List.of(ActivityStreams.CONTEXT,
@@ -48,7 +49,7 @@ public record QuoteRequestAnswer(
      * @param authorization the approval, for an {@code Accept}, or null for a {@code Reject}
      */
     public static QuoteRequestAnswer of(
-            URI quotedAuthor, String requestId, URI requester, URI quoted, URI quote, URI authorization) {
+            URI quotedAuthor, String requestId, URI requester, URI quoted, URI quote, @Nullable URI authorization) {
         return authorization == null ? reject(quotedAuthor, requestId, requester, quoted, quote)
                 : accept(quotedAuthor, requestId, requester, quoted, quote, authorization);
     }
@@ -58,7 +59,8 @@ public record QuoteRequestAnswer(
     }
 
     private static QuoteRequestAnswer answer(
-            String type, String segment, URI quotedAuthor, String requestId, URI requester, URI quoted, URI quote, URI result) {
+            String type, String segment, URI quotedAuthor, String requestId, URI requester, URI quoted, URI quote,
+            @Nullable URI result) {
         return new QuoteRequestAnswer(CONTEXT, URI.create(quotedAuthor + "#" + segment + "/quote_requests/"
                 + Digests.sha256Hex(requestId)), type, quotedAuthor, List.of(requester.toString()),
                 new Request(requestId, "QuoteRequest", requester, quoted, quote), result);

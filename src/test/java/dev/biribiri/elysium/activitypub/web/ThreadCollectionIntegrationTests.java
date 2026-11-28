@@ -11,6 +11,7 @@ import dev.biribiri.elysium.content.Status;
 import dev.biribiri.elysium.content.StatusService;
 import dev.biribiri.elysium.content.Visibility;
 import dev.biribiri.elysium.moderation.DomainBlocks;
+import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -139,7 +140,7 @@ class ThreadCollectionIntegrationTests {
         return mockMvc.perform(get(path).accept(ACTIVITY_JSON));
     }
 
-    private Status post(Actor author, UUID inReplyTo, Visibility visibility, boolean localOnly) {
+    private Status post(Actor author, @Nullable UUID inReplyTo, Visibility visibility, boolean localOnly) {
         return statuses.create(author.id(), new NewStatus("hello", null, null, visibility, false, inReplyTo, List.of(),
                 null, null, null, localOnly));
     }

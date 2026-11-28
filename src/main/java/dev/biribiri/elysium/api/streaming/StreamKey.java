@@ -3,6 +3,7 @@ package dev.biribiri.elysium.api.streaming;
 import dev.biribiri.elysium.actor.Ids;
 import dev.biribiri.elysium.content.StatusOrigin;
 import dev.biribiri.elysium.text.Hashtags;
+import org.jspecify.annotations.Nullable;
 
 import java.util.List;
 import java.util.Optional;
@@ -15,7 +16,7 @@ import java.util.UUID;
  * @param tag    the hashtag's normalized name, for a hashtag stream, or null
  * @param listId the list, for a list stream, or null
  */
-public record StreamKey(Kind kind, StatusOrigin origin, boolean onlyMedia, String tag, UUID listId) {
+public record StreamKey(Kind kind, StatusOrigin origin, boolean onlyMedia, @Nullable String tag, @Nullable UUID listId) {
 
     public enum Kind {
         /** The home timeline, and notifications if the token can read them. */
@@ -61,7 +62,7 @@ public record StreamKey(Kind kind, StatusOrigin origin, boolean onlyMedia, Strin
      *
      * @throws InvalidStreamException if the name is unknown, or a hashtag stream has no valid tag
      */
-    public static StreamKey parse(String name, String tag) {
+    public static StreamKey parse(@Nullable String name, @Nullable String tag) {
         return parse(name, tag, null);
     }
 
@@ -72,7 +73,7 @@ public record StreamKey(Kind kind, StatusOrigin origin, boolean onlyMedia, Strin
      * @throws InvalidStreamException if the name is unknown, a hashtag stream has no valid tag, or a list stream no list.
      *                                A list ID that isn't a UUID is refused as Mastodon refuses someone else's list.
      */
-    public static StreamKey parse(String name, String tag, String list) {
+    public static StreamKey parse(@Nullable String name, @Nullable String tag, @Nullable String list) {
         if (name == null) {
             throw new InvalidStreamException("Unknown stream type");
         }
@@ -93,7 +94,7 @@ public record StreamKey(Kind kind, StatusOrigin origin, boolean onlyMedia, Strin
         };
     }
 
-    private static StreamKey hashtag(StatusOrigin origin, String tag) {
+    private static StreamKey hashtag(StatusOrigin origin, @Nullable String tag) {
         if (tag == null || tag.isBlank()) {
             throw new InvalidStreamException("Missing tag name parameter");
         }
@@ -102,7 +103,7 @@ public record StreamKey(Kind kind, StatusOrigin origin, boolean onlyMedia, Strin
         return new StreamKey(Kind.HASHTAG, origin, false, parsed, null);
     }
 
-    private static StreamKey list(String list) {
+    private static StreamKey list(@Nullable String list) {
         if (list == null || list.isEmpty()) {
             throw new InvalidStreamException("Missing list name parameter");
         }

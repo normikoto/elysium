@@ -2,6 +2,7 @@ package dev.biribiri.elysium.activitypub.vocab;
 
 import com.fasterxml.jackson.annotation.JsonInclude;
 import com.fasterxml.jackson.annotation.JsonProperty;
+import org.jspecify.annotations.Nullable;
 
 import java.net.URI;
 import java.util.List;
@@ -18,8 +19,8 @@ public record OrderedCollection(
         URI id,
         String type,
         long totalItems,
-        URI first,
-        List<?> orderedItems
+        @Nullable URI first,
+        @Nullable List<?> orderedItems
 ) {
 
     public static OrderedCollection ofSize(URI id, long totalItems) {

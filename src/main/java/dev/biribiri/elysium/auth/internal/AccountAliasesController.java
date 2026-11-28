@@ -4,6 +4,7 @@ import dev.biribiri.elysium.actor.AccountMigrations;
 import dev.biribiri.elysium.actor.InvalidMigrationException;
 import dev.biribiri.elysium.actor.RemoteActorResolver;
 import jakarta.servlet.http.HttpServletResponse;
+import org.jspecify.annotations.Nullable;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.core.Authentication;
 import org.springframework.stereotype.Controller;
@@ -41,7 +42,7 @@ class AccountAliasesController {
 
     @PostMapping(SecurityConfig.ALIASES_PATH)
     String add(
-            @RequestParam(required = false) String address,
+            @RequestParam(required = false) @Nullable String address,
             Authentication authentication,
             Model model,
             HttpServletResponse response) {
@@ -61,7 +62,7 @@ class AccountAliasesController {
     }
 
     @PostMapping(SecurityConfig.ALIASES_REMOVE_PATH)
-    String remove(@RequestParam(required = false) String uri, Authentication authentication) {
+    String remove(@RequestParam(required = false) @Nullable String uri, Authentication authentication) {
         if (uri != null) {
             try {
                 migrations.removeAlias(accountId(authentication), new URI(uri));

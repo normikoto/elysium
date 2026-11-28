@@ -6,6 +6,7 @@ import dev.biribiri.elysium.actor.InstanceProperties;
 import dev.biribiri.elysium.ratelimit.RateLimiter;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
+import org.jspecify.annotations.Nullable;
 import org.springframework.http.CacheControl;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
@@ -58,7 +59,7 @@ class TwoFactorSettingsController {
 
     @GetMapping(SecurityConfig.TWO_FACTOR_SETTINGS_PATH)
     String overview(
-            @RequestParam(required = false) String disabled,
+            @RequestParam(required = false) @Nullable String disabled,
             Authentication authentication,
             Model model) {
         model.addAttribute("disabled", disabled != null);
@@ -67,7 +68,7 @@ class TwoFactorSettingsController {
 
     @PostMapping(SecurityConfig.TWO_FACTOR_SETUP_PATH)
     String setUp(
-            @RequestParam(required = false) String password,
+            @RequestParam(required = false) @Nullable String password,
             Authentication authentication,
             Model model,
             HttpServletRequest request,
@@ -87,7 +88,7 @@ class TwoFactorSettingsController {
 
     @PostMapping(SecurityConfig.TWO_FACTOR_CONFIRM_PATH)
     String confirm(
-            @RequestParam(required = false) String code,
+            @RequestParam(required = false) @Nullable String code,
             Authentication authentication,
             Model model,
             HttpServletRequest request,
@@ -132,7 +133,7 @@ class TwoFactorSettingsController {
 
     @PostMapping(SecurityConfig.TWO_FACTOR_DISABLE_PATH)
     String disable(
-            @RequestParam(required = false) String password,
+            @RequestParam(required = false) @Nullable String password,
             Authentication authentication,
             Model model,
             HttpServletRequest request,
@@ -148,7 +149,7 @@ class TwoFactorSettingsController {
 
     @PostMapping(SecurityConfig.RECOVERY_CODES_PATH)
     String replaceRecoveryCodes(
-            @RequestParam(required = false) String password,
+            @RequestParam(required = false) @Nullable String password,
             Authentication authentication,
             Model model,
             HttpServletRequest request,
@@ -175,7 +176,11 @@ class TwoFactorSettingsController {
      * @return the page to show instead, if the password is wrong or can't be checked
      */
     private Optional<String> checkPassword(
-            Actor account, String password, Model model, HttpServletRequest request, HttpServletResponse response) {
+            Actor account,
+            @Nullable String password,
+            Model model,
+            HttpServletRequest request,
+            HttpServletResponse response) {
         var wait = limits.beginPasswordCheck(request, account.username());
         if (wait.isPresent()) {
             response.setHeader(HttpHeaders.RETRY_AFTER, RateLimiter.retryAfterSeconds(wait.get()));

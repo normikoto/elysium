@@ -17,6 +17,7 @@ import org.apache.hc.core5.http.HttpHeaders;
 import org.apache.hc.core5.http.io.entity.ByteArrayEntity;
 import org.apache.hc.core5.util.TimeValue;
 import org.apache.hc.core5.util.Timeout;
+import org.jspecify.annotations.Nullable;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.info.BuildProperties;
 import org.springframework.stereotype.Component;
@@ -164,7 +165,7 @@ public class PushHttpClient implements AutoCloseable {
     /**
      * @param retryAfter the {@code Retry-After} header, or null if it was missing
      */
-    public record Response(int status, String retryAfter) {
+    public record Response(int status, @Nullable String retryAfter) {
 
         /**
          * @return how long the push service asks this server to wait, or zero if it doesn't say

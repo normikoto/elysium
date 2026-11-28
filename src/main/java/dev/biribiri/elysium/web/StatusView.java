@@ -3,6 +3,7 @@ package dev.biribiri.elysium.web;
 import dev.biribiri.elysium.text.EmojiHtml;
 import dev.biribiri.elysium.actor.Actor;
 import dev.biribiri.elysium.content.Status;
+import org.jspecify.annotations.Nullable;
 
 import java.time.ZoneOffset;
 import java.time.format.DateTimeFormatter;
@@ -25,9 +26,9 @@ import java.util.Map;
  * @param boosts      how many times the status was boosted
  * @param likes       how many times the status was liked
  */
-record StatusView(Status status, String authorName, String authorUrl, String url, String publishedAt, String boostedBy,
-                  List<AttachmentView> attachments, PollView poll, Map<String, String> emojis, AuthorView author,
-                  long boosts, long likes) {
+record StatusView(Status status, String authorName, String authorUrl, String url, String publishedAt,
+                  @Nullable String boostedBy, List<AttachmentView> attachments, @Nullable PollView poll,
+                  Map<String, String> emojis, AuthorView author, long boosts, long likes) {
 
     static final DateTimeFormatter DISPLAY =
             DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm 'UTC'").withZone(ZoneOffset.UTC);

@@ -16,6 +16,7 @@ import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.security.SecurityRequirement;
 import io.swagger.v3.oas.annotations.tags.Tag;
+import org.jspecify.annotations.Nullable;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.DeleteMapping;
@@ -185,7 +186,7 @@ public class AnnouncementsController {
                 announcement.isPublished(),
                 announcement.allDay(),
                 format(announcement.publishedAt()),
-                format(announcement.updatedAt()),
+                ApiTimestamps.format(announcement.updatedAt()),
                 read,
                 List.of(),
                 List.of(),
@@ -195,7 +196,7 @@ public class AnnouncementsController {
                 reactions);
     }
 
-    private static String format(Instant time) {
+    private static @Nullable String format(@Nullable Instant time) {
         return time == null ? null : ApiTimestamps.format(time);
     }
 }

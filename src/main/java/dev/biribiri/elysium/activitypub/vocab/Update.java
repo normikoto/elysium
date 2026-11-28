@@ -5,6 +5,7 @@ import com.fasterxml.jackson.annotation.JsonProperty;
 import java.net.URI;
 import java.time.Instant;
 import java.util.List;
+import java.util.Objects;
 
 /**
  * Tells other servers that an actor has changed, its profile or whether it's suspended, or that a status has been edited.
@@ -28,7 +29,7 @@ public record Update(
      */
     public static Update of(Person person, String occasion, Instant at) {
         return new Update(
-                person.context(),
+                Objects.requireNonNull(person.context(), "The document is a whole one, not part of an activity"),
                 URI.create(person.id() + "#" + occasion + "/" + at.toEpochMilli()),
                 "Update",
                 person.id(),

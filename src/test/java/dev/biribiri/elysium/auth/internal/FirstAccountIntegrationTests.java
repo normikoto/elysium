@@ -296,7 +296,7 @@ class FirstAccountIntegrationTests {
                         JOIN actor a ON a.id = c.actor_id
                         WHERE c.role = 'ADMIN'
                         """)
-                .query(String.class)
+                .query((rs, _) -> rs.getString(1))
                 .list();
     }
 

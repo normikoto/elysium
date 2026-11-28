@@ -1,5 +1,7 @@
 package dev.biribiri.elysium.announcement;
 
+import org.jspecify.annotations.Nullable;
+
 import java.time.Instant;
 import java.util.UUID;
 
@@ -15,10 +17,10 @@ import java.util.UUID;
 public record Announcement(
         UUID id,
         String text,
-        Instant startsAt,
-        Instant endsAt,
+        @Nullable Instant startsAt,
+        @Nullable Instant endsAt,
         boolean allDay,
-        Instant publishedAt,
+        @Nullable Instant publishedAt,
         Instant createdAt,
         Instant updatedAt) {
 

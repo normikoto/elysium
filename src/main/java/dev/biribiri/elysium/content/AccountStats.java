@@ -1,5 +1,7 @@
 package dev.biribiri.elysium.content;
 
+import org.jspecify.annotations.Nullable;
+
 import java.time.Instant;
 
 /**
@@ -7,7 +9,7 @@ import java.time.Instant;
  *
  * @param lastStatusAt when the latest status was published, or null if there are none
  */
-public record AccountStats(long statusesCount, Instant lastStatusAt) {
+public record AccountStats(long statusesCount, @Nullable Instant lastStatusAt) {
 
     public static final AccountStats EMPTY = new AccountStats(0, null);
 }

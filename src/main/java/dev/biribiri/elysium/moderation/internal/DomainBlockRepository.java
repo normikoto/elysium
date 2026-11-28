@@ -2,6 +2,7 @@ package dev.biribiri.elysium.moderation.internal;
 
 import dev.biribiri.elysium.actor.IdPage;
 import dev.biribiri.elysium.moderation.DomainBlock;
+import org.jspecify.annotations.Nullable;
 import org.springframework.jdbc.core.RowMapper;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;
@@ -52,7 +53,7 @@ public class DomainBlockRepository {
                 .update() == 1;
     }
 
-    public Optional<DomainBlock> updateComment(UUID id, String comment) {
+    public Optional<DomainBlock> updateComment(UUID id, @Nullable String comment) {
         return jdbc.sql("""
                         UPDATE domain_block SET private_comment = :comment WHERE id = :id
                         RETURNING %s
@@ -63,7 +64,8 @@ public class DomainBlockRepository {
                 .optional();
     }
 
-    public Optional<DomainBlock> update(UUID id, DomainBlock.Severity severity, boolean rejectMedia, String comment) {
+    public Optional<DomainBlock> update(UUID id, DomainBlock.Severity severity, boolean rejectMedia,
+                                         @Nullable String comment) {
         return jdbc.sql("""
                         UPDATE domain_block SET severity = :severity, reject_media = :rejectMedia, private_comment = :comment
                         WHERE id = :id
@@ -135,7 +137,7 @@ public class DomainBlockRepository {
     public Set<String> findBlocked(Collection<String> domains) {
         return new HashSet<>(jdbc.sql("SELECT domain FROM domain_block WHERE domain = ANY(:domains) AND severity = 'suspend'")
                 .param("domains", domains.toArray(String[]::new))
-                .query(String.class)
+                .query((rs, _) -> rs.getString(1))
                 .list());
     }
 
@@ -148,7 +150,7 @@ public class DomainBlockRepository {
                         WHERE domain = ANY(:domains) AND (severity = 'suspend' OR reject_media)
                         """)
                 .param("domains", domains.toArray(String[]::new))
-                .query(String.class)
+                .query((rs, _) -> rs.getString(1))
                 .list());
     }
 

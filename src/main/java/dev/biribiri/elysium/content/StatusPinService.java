@@ -89,8 +89,9 @@ public class StatusPinService {
         var found = repository.findById(statusId).filter(status -> statuses.isVisible(status, Optional.of(actorId)));
         found.ifPresent(status -> pins.findPair(actorId, statusId).ifPresent(pin -> {
             pins.delete(pin.id());
-            events.publishEvent(new StatusUnpinned(actorId, status.uri(), pin.activityUri(), status.visibility(),
-                    status.publishedAt(), status.localOnly()));
+            events.publishEvent(new StatusUnpinned(actorId, status.uri(),
+                    Objects.requireNonNull(pin.activityUri(), "A local account's pin has its Add's ID"),
+                    status.visibility(), status.publishedAt(), status.localOnly()));
         }));
         return found;
     }
@@ -166,7 +167,7 @@ public class StatusPinService {
         var existing = pins.pinnedAmong(actorId, kept);
         for (var status : listed) {
             if (!existing.contains(status.id())) {
-                pins.insert(actorId, status.id(), pinnedAt.get(status.id()), null);
+                pins.insert(actorId, status.id(), Objects.requireNonNull(pinnedAt.get(status.id())), null);
             }
         }
     }

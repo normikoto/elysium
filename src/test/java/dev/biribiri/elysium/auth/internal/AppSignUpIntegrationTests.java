@@ -6,6 +6,7 @@ import dev.biribiri.elysium.TestAccounts;
 import dev.biribiri.elysium.TestOAuth;
 import dev.biribiri.elysium.TestcontainersConfiguration;
 import dev.biribiri.elysium.actor.ActorService;
+import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -42,7 +43,7 @@ class AppSignUpIntegrationTests {
 
     private static final String PASSWORD = "a long enough password";
 
-    private static String appToken;
+    private static @Nullable String appToken;
 
     @Autowired
     private MockMvc mockMvc;

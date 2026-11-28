@@ -12,6 +12,8 @@ import java.util.concurrent.Callable;
         name = "approve-sign-up",
         mixinStandardHelpOptions = true,
         description = "Creates the account for a sign-up that's waiting for approval, and emails them to say so.")
+// picocli sets the spec and parameters before call().
+@SuppressWarnings("NullAway.Init")
 class ApproveSignUpCommand implements Callable<Integer> {
 
     private SignUps signUps;

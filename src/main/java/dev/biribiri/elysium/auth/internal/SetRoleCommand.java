@@ -16,6 +16,8 @@ import java.util.concurrent.Callable;
         name = "set-role",
         mixinStandardHelpOptions = true,
         description = "Gives a local account the admin role or removes it. Takes effect without restarting the server.")
+// picocli sets the spec and parameters before call().
+@SuppressWarnings("NullAway.Init")
 class SetRoleCommand implements Callable<Integer> {
 
     private ActorService actors;

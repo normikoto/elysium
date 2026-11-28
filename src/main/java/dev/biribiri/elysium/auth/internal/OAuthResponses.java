@@ -3,6 +3,7 @@ package dev.biribiri.elysium.auth.internal;
 import dev.biribiri.elysium.actor.InstanceProperties;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
+import org.jspecify.annotations.Nullable;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
@@ -33,6 +34,7 @@ import java.nio.charset.StandardCharsets;
 import java.time.Instant;
 import java.util.LinkedHashMap;
 import java.util.Map;
+import java.util.Objects;
 import java.util.TreeSet;
 
 /**
@@ -62,8 +64,9 @@ class OAuthResponses {
     void authorizationSuccess(HttpServletRequest request, HttpServletResponse response, Authentication authentication)
             throws IOException {
         var result = (OAuth2AuthorizationCodeRequestAuthenticationToken) authentication;
-        var redirectUri = result.getRedirectUri();
-        var code = result.getAuthorizationCode().getTokenValue();
+        // Spring falls back on the registered URI when the request has none, and only a request that got a code succeeds.
+        var redirectUri = Objects.requireNonNull(result.getRedirectUri());
+        var code = Objects.requireNonNull(result.getAuthorizationCode()).getTokenValue();
         if (OUT_OF_BAND_REDIRECT_URI.equals(redirectUri)) {
             renderOutOfBand(request, response, HttpStatus.OK, Map.of("code", code));
             return;
@@ -213,7 +216,7 @@ class OAuthResponses {
         templates.process("oob-code", context, response.getWriter());
     }
 
-    private static void putIfPresent(Map<String, String> parameters, String name, String value) {
+    private static void putIfPresent(Map<String, String> parameters, String name, @Nullable String value) {
         if (StringUtils.hasText(value)) {
             parameters.put(name, value);
         }

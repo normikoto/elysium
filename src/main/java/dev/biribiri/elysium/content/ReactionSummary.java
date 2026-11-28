@@ -1,5 +1,7 @@
 package dev.biribiri.elysium.content;
 
+import org.jspecify.annotations.Nullable;
+
 import java.util.List;
 import java.util.UUID;
 
@@ -11,7 +13,7 @@ import java.util.UUID;
  * @param me         whether the viewer is one of them
  * @param accountIds the most recent of them, when they were asked for, and otherwise none
  */
-public record ReactionSummary(String name, CustomEmoji emoji, long count, boolean me, List<UUID> accountIds) {
+public record ReactionSummary(String name, @Nullable CustomEmoji emoji, long count, boolean me, List<UUID> accountIds) {
 
     public ReactionSummary {
         accountIds = List.copyOf(accountIds);
