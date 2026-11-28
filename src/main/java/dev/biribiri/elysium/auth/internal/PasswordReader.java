@@ -1,5 +1,6 @@
 package dev.biribiri.elysium.auth.internal;
 
+import org.jspecify.annotations.Nullable;
 import org.springframework.stereotype.Component;
 
 import java.io.IOException;
@@ -18,7 +19,7 @@ interface PasswordReader {
      * @return the password, or null if there's no input
      * @throws IllegalArgumentException if the password can't be read safely, or it and its confirmation don't match
      */
-    String read();
+    @Nullable String read();
 
     /**
      * Prompts on a terminal, and otherwise reads a line from stdin so that scripts can pipe in a password.
@@ -46,7 +47,7 @@ interface PasswordReader {
 
         @Override
         @SuppressWarnings("SystemConsoleNull")
-        public String read() {
+        public @Nullable String read() {
             var console = System.console();
             // Depending on the JDK, there can be a console even when stdin is redirected. -Djdk.console=java.base can
             // still make it null.

@@ -1,5 +1,6 @@
 package dev.biribiri.elysium.auth.internal;
 
+import org.jspecify.annotations.Nullable;
 import org.springframework.security.oauth2.server.authorization.OAuth2Authorization;
 import org.springframework.security.oauth2.server.authorization.OAuth2AuthorizationService;
 import org.springframework.security.oauth2.server.authorization.OAuth2TokenType;
@@ -43,12 +44,12 @@ class SingleConnectionAuthorizationService implements OAuth2AuthorizationService
     }
 
     @Override
-    public OAuth2Authorization findById(String id) {
+    public @Nullable OAuth2Authorization findById(String id) {
         return transaction.execute(status -> delegate.findById(id));
     }
 
     @Override
-    public OAuth2Authorization findByToken(String token, OAuth2TokenType tokenType) {
+    public @Nullable OAuth2Authorization findByToken(String token, @Nullable OAuth2TokenType tokenType) {
         return transaction.execute(status -> delegate.findByToken(token, tokenType));
     }
 }

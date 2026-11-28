@@ -2,6 +2,7 @@ package dev.biribiri.elysium.auth.internal;
 
 import dev.biribiri.elysium.actor.InstanceProperties;
 import dev.biribiri.elysium.ratelimit.ClientAddresses;
+import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -322,7 +323,7 @@ class AuthRateLimitsTests {
                 now::get);
     }
 
-    private static MockHttpServletRequest login(String username, String address) {
+    private static MockHttpServletRequest login(@Nullable String username, String address) {
         var request = new MockHttpServletRequest("POST", "/login");
         request.setRemoteAddr(address);
         if (username != null) {

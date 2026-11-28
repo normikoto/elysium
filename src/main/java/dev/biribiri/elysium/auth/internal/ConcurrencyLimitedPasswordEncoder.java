@@ -1,5 +1,6 @@
 package dev.biribiri.elysium.auth.internal;
 
+import org.jspecify.annotations.Nullable;
 import org.springframework.security.crypto.password.PasswordEncoder;
 
 import java.time.Duration;
@@ -25,21 +26,21 @@ class ConcurrencyLimitedPasswordEncoder implements PasswordEncoder {
     }
 
     @Override
-    public String encode(CharSequence password) {
+    public @Nullable String encode(@Nullable CharSequence password) {
         return limited(() -> delegate.encode(password));
     }
 
     @Override
-    public boolean matches(CharSequence password, String encoded) {
+    public boolean matches(@Nullable CharSequence password, @Nullable String encoded) {
         return limited(() -> delegate.matches(password, encoded));
     }
 
     @Override
-    public boolean upgradeEncoding(String encoded) {
+    public boolean upgradeEncoding(@Nullable String encoded) {
         return delegate.upgradeEncoding(encoded);
     }
 
-    private <T> T limited(Supplier<T> hashing) {
+    private <T extends @Nullable Object> T limited(Supplier<T> hashing) {
         try {
             if (!permits.tryAcquire(maxWait.toMillis(), TimeUnit.MILLISECONDS)) {
                 throw new PasswordHashingBusyException();

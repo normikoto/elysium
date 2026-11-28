@@ -6,6 +6,7 @@ import dev.biribiri.elysium.actor.ActorService;
 import dev.biribiri.elysium.actor.Ids;
 import dev.biribiri.elysium.auth.AccountActionRefusedException;
 import jakarta.servlet.http.HttpServletResponse;
+import org.jspecify.annotations.Nullable;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.core.Authentication;
 import org.springframework.stereotype.Controller;
@@ -38,8 +39,8 @@ class AdminAccountPagesController {
 
     @GetMapping(PATH)
     String list(
-            @RequestParam(name = "max_id", required = false) String maxId,
-            @RequestParam(required = false) String username,
+            @RequestParam(name = "max_id", required = false) @Nullable String maxId,
+            @RequestParam(required = false) @Nullable String username,
             Model model) {
         return page(Ids.parse(maxId).orElse(null), username, model);
     }
@@ -78,7 +79,7 @@ class AdminAccountPagesController {
     @PostMapping(PATH + "/{id}/delete")
     String delete(
             @PathVariable String id,
-            @RequestParam(required = false) String username,
+            @RequestParam(required = false) @Nullable String username,
             Authentication authentication,
             Model model,
             HttpServletResponse response) {
@@ -109,7 +110,7 @@ class AdminAccountPagesController {
         return "admin-account-delete";
     }
 
-    private String page(UUID maxId, String username, Model model) {
+    private String page(@Nullable UUID maxId, @Nullable String username, Model model) {
         var prefix = username == null || username.isBlank() ? null : username.strip();
         var filter = new AccountFilter(null, false, prefix, null, AccountFilter.MAX_LIMIT, maxId, null, null);
         var found = actors.list(filter);
