@@ -1,5 +1,7 @@
 package dev.biribiri.elysium.media;
 
+import org.jspecify.annotations.Nullable;
+
 import java.util.Objects;
 
 /**
@@ -11,8 +13,9 @@ import java.util.Objects;
  * @param size        in bytes
  * @param width       null for video and audio, which aren't decoded
  */
-public record StoredMedia(MediaKind kind, String name, String previewName, String contentType, long size, Integer width,
-                          Integer height, Integer previewWidth, Integer previewHeight) {
+public record StoredMedia(MediaKind kind, String name, @Nullable String previewName, String contentType, long size,
+                          @Nullable Integer width, @Nullable Integer height, @Nullable Integer previewWidth,
+                          @Nullable Integer previewHeight) {
 
     public StoredMedia {
         Objects.requireNonNull(kind);

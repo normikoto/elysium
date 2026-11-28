@@ -1,5 +1,7 @@
 package dev.biribiri.elysium.media.internal;
 
+import org.jspecify.annotations.Nullable;
+
 import java.util.Map;
 import java.util.regex.Pattern;
 
@@ -31,11 +33,11 @@ public final class FileNames {
     private FileNames() {
     }
 
-    public static boolean isValid(String name) {
+    public static boolean isValid(@Nullable String name) {
         return name != null && NAME.matcher(name).matches();
     }
 
-    public static String contentType(String name) {
+    public static @Nullable String contentType(String name) {
         return CONTENT_TYPES.get(name.substring(name.lastIndexOf('.') + 1));
     }
 }

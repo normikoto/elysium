@@ -3,6 +3,7 @@ package dev.biribiri.elysium.media;
 import dev.biribiri.elysium.media.internal.FileNames;
 import dev.biribiri.elysium.media.internal.MediaSniffer;
 import dev.biribiri.elysium.media.internal.WebpEncoder;
+import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
@@ -18,6 +19,7 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Locale;
+import java.util.Objects;
 
 /**
  * Keeps the files attached to posts. Images are re-encoded as WebP, which also removes their metadata. Video and audio
@@ -58,7 +60,7 @@ public class MediaFiles {
      * @throws InvalidMediaException if it's larger than {@code maxBytes}
      */
     public Received receive(InputStream in, long maxBytes) {
-        Path temporary = null;
+        @Nullable Path temporary = null;
         try {
             temporary = Files.createTempFile(images.directory(), Images.TEMPORARY_PREFIX, Images.TEMPORARY_SUFFIX);
             var head = new byte[MediaSniffer.HEAD_LENGTH];
@@ -95,7 +97,7 @@ public class MediaFiles {
      * @throws UnsupportedMediaException if the file isn't an accepted format
      * @throws InvalidMediaException     if it's larger than its kind's limit, or can't be read
      */
-    public StoredMedia store(Received file, Received thumbnail, MediaLimits limits) {
+    public StoredMedia store(Received file, @Nullable Received thumbnail, MediaLimits limits) {
         var sniffed = MediaSniffer.sniff(file.head()).orElseThrow(() -> new UnsupportedMediaException(
                 "The file has to be a PNG, JPEG, GIF or WebP image, an MP4, MOV or WebM video, "
                         + "or MP3, M4A, Ogg, FLAC or WAV audio"));
@@ -112,7 +114,7 @@ public class MediaFiles {
         }
         var stored = new ArrayList<String>();
         try {
-            WebpEncoder.Encoded preview = null;
+            WebpEncoder.@Nullable Encoded preview = null;
             if (thumbnail != null) {
                 if (thumbnail.size() > limits.image().toBytes()) {
                     throw new InvalidMediaException("The thumbnail is larger than " + describe(limits.image()));
@@ -122,7 +124,7 @@ public class MediaFiles {
             }
             var name = images.moveIn(file.path(), sniffed.extension());
             return new StoredMedia(sniffed.kind(), name, stored.isEmpty() ? null : stored.getFirst(),
-                    FileNames.contentType(name), file.size(), null, null,
+                    Objects.requireNonNull(FileNames.contentType(name)), file.size(), null, null,
                     preview == null ? null : preview.width(), preview == null ? null : preview.height());
         } catch (IOException e) {
             stored.forEach(images::delete);
@@ -137,7 +139,7 @@ public class MediaFiles {
         var encoded = images.encoder().encode(bytes, ImageKind.ATTACHMENT, ImageKind.ATTACHMENT_PREVIEW);
         var name = images.write(encoded.image(), "webp");
         try {
-            var preview = images.write(encoded.preview(), "webp");
+            var preview = images.write(Objects.requireNonNull(encoded.preview(), "A preview was asked for"), "webp");
             return new StoredMedia(MediaKind.IMAGE, name, preview, "image/webp", encoded.image().length,
                     encoded.width(), encoded.height(), encoded.previewWidth(), encoded.previewHeight());
         } catch (RuntimeException e) {
@@ -173,9 +175,9 @@ public class MediaFiles {
     }
 
     /**
-     * @return the type a stored file is served as
+     * @return the type a stored file is served as, or null if the name isn't a stored file's
      */
-    public static String contentTypeOf(String name) {
+    public static @Nullable String contentTypeOf(String name) {
         return FileNames.contentType(name);
     }
 
@@ -191,7 +193,7 @@ public class MediaFiles {
         return Images.describe(limit);
     }
 
-    private static void deleteQuietly(Path file) {
+    private static void deleteQuietly(@Nullable Path file) {
         if (file == null) {
             return;
         }

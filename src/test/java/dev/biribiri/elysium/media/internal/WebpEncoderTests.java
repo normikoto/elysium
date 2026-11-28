@@ -16,6 +16,7 @@ import java.nio.ByteBuffer;
 import java.nio.charset.StandardCharsets;
 import java.util.zip.CRC32;
 
+import static java.util.Objects.requireNonNull;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.assertj.core.api.Assertions.offset;
@@ -93,7 +94,7 @@ class WebpEncoderTests {
         assertThat(animation.format()).isEqualTo(ImageHeader.ImageFormat.WEBP);
         assertThat(animation.frames()).isEqualTo(3);
         assertThat(animation.width()).isEqualTo(400);
-        var still = ImageHeader.read(encoded.still());
+        var still = ImageHeader.read(requireNonNull(encoded.still()));
         assertThat(still.isAnimated()).isFalse();
         assertThat(still.width()).isEqualTo(400);
     }
@@ -205,7 +206,7 @@ class WebpEncoderTests {
         assertThat((double) header.width() / header.height()).isCloseTo(3.0, offset(0.01));
         assertThat(header.pixels()).isLessThanOrEqualTo(ImageKind.ATTACHMENT.pixels());
         assertThat(large.width()).isEqualTo(header.width());
-        var preview = ImageHeader.read(large.preview());
+        var preview = ImageHeader.read(requireNonNull(large.preview()));
         assertThat(preview.pixels()).isLessThanOrEqualTo(ImageKind.ATTACHMENT_PREVIEW.pixels());
 
         var small = encoder.encode(image("png", 300, 200, false), ImageKind.ATTACHMENT);
@@ -218,7 +219,7 @@ class WebpEncoderTests {
                 ImageKind.ATTACHMENT_PREVIEW);
 
         assertThat(ImageHeader.read(encoded.image()).frames()).isEqualTo(3);
-        var preview = ImageHeader.read(encoded.preview());
+        var preview = ImageHeader.read(requireNonNull(encoded.preview()));
         assertThat(preview.isAnimated()).isFalse();
         assertThat(preview.width()).isEqualTo(480);
     }
