@@ -4,6 +4,7 @@ import dev.biribiri.elysium.content.InvalidPostCleanupPolicyException;
 import dev.biribiri.elysium.content.PostCleanupPolicy;
 import dev.biribiri.elysium.content.PostCleanups;
 import jakarta.servlet.http.HttpServletResponse;
+import org.jspecify.annotations.Nullable;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.core.Authentication;
 import org.springframework.stereotype.Controller;
@@ -37,15 +38,15 @@ class PostCleanupPagesController {
      */
     record Form(
             boolean enabled,
-            Integer minAgeDays,
+            @Nullable Integer minAgeDays,
             boolean keepPinned,
             boolean keepDirect,
             boolean keepPolls,
             boolean keepMedia,
             boolean keepSelfFavourited,
             boolean keepSelfBookmarked,
-            Integer minFavourites,
-            Integer minBoosts) {
+            @Nullable Integer minFavourites,
+            @Nullable Integer minBoosts) {
 
         static Form of(PostCleanupPolicy policy) {
             return new Form(policy.enabled(), policy.minimumAge().days(), policy.keepPinned(), policy.keepDirect(),
@@ -53,6 +54,8 @@ class PostCleanupPagesController {
                     policy.minFavourites(), policy.minBoosts());
         }
 
+        // A form without an age passes null on purpose: the policy refuses it with the message the page shows.
+        @SuppressWarnings("NullAway")
         PostCleanupPolicy policy() {
             var age = minAgeDays == null ? null : PostCleanupPolicy.MinimumAge.ofDays(minAgeDays).orElse(null);
             return new PostCleanupPolicy(enabled, age, keepPinned, keepDirect, keepPolls, keepMedia, keepSelfFavourited,

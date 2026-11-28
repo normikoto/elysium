@@ -3,6 +3,7 @@ package dev.biribiri.elysium.content.internal;
 import dev.biribiri.elysium.content.QuoteApproval;
 import dev.biribiri.elysium.content.QuoteState;
 import dev.biribiri.elysium.content.StatusQuote;
+import org.jspecify.annotations.Nullable;
 import org.springframework.jdbc.core.RowMapper;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;
@@ -53,7 +54,7 @@ public class QuoteRepository {
                 instantOrNull(rs, "decided_at"));
     }
 
-    private static Instant instantOrNull(ResultSet rs, String column) throws SQLException {
+    private static @Nullable Instant instantOrNull(ResultSet rs, String column) throws SQLException {
         var value = rs.getObject(column, OffsetDateTime.class);
         return value == null ? null : value.toInstant();
     }
@@ -74,7 +75,7 @@ public class QuoteRepository {
      */
     public void insert(
             UUID statusId, URI quotedUri, Optional<StatusRepository.Parent> quoted, QuoteState state, boolean legacy,
-            URI approvalUri, UUID stampId, URI requestUri, Instant requestedAt) {
+            @Nullable URI approvalUri, @Nullable UUID stampId, @Nullable URI requestUri, @Nullable Instant requestedAt) {
         bindQuoted(jdbc.sql("""
                         INSERT INTO status_quote (status_id, quoted_uri, quoted_status_id, quoted_account_id, linked, state,
                                                   legacy, approval_uri, stamp_id, request_uri, requested_at, decided_at)
@@ -174,14 +175,15 @@ public class QuoteRepository {
                 .param("id", quotedStatusId)
                 .param("actorId", quotedAccountId)
                 .param("uri", quotedUri.toString())
-                .query(UUID.class)
+                .query((rs, _) -> rs.getObject(1, UUID.class))
                 .list();
     }
 
     /**
      * Also records when, for a quote that's decided.
      */
-    public void changeState(UUID statusId, QuoteState to, boolean legacy, URI approvalUri, UUID stampId) {
+    public void changeState(UUID statusId, QuoteState to, boolean legacy, @Nullable URI approvalUri,
+            @Nullable UUID stampId) {
         jdbc.sql("""
                         UPDATE status_quote SET state = :to, legacy = :legacy, approval_uri = :approvalUri,
                                                 stamp_id = :stampId,
@@ -200,7 +202,7 @@ public class QuoteRepository {
      * Re-points a quote at another status, as a quote that hasn't been asked for, since what was asked was about the other.
      */
     public void replace(UUID statusId, URI quotedUri, Optional<StatusRepository.Parent> quoted, boolean legacy,
-                        URI approvalUri) {
+                        @Nullable URI approvalUri) {
         bindQuoted(jdbc.sql("""
                         UPDATE status_quote SET quoted_uri = :quotedUri, quoted_status_id = :quotedStatusId,
                                                 quoted_account_id = :quotedAccountId, linked = :linked, state = 'pending',
@@ -225,7 +227,7 @@ public class QuoteRepository {
      *
      * @param requestUri the {@code QuoteRequest} that asked, or null to keep the one it has
      */
-    public void setRequested(UUID statusId, URI requestUri) {
+    public void setRequested(UUID statusId, @Nullable URI requestUri) {
         jdbc.sql("""
                         UPDATE status_quote SET request_uri = coalesce(:uri, request_uri), requested_at = now()
                         WHERE status_id = :statusId
@@ -243,7 +245,8 @@ public class QuoteRepository {
      * @return the quoting statuses
      */
     public List<UUID> pageReviews(
-            UUID quotedAccountId, UUID quotedStatusId, UUID maxId, UUID sinceId, UUID minId, int limit) {
+            UUID quotedAccountId, @Nullable UUID quotedStatusId, @Nullable UUID maxId, @Nullable UUID sinceId,
+            @Nullable UUID minId, int limit) {
         var ids = jdbc.sql("""
                         SELECT q.status_id FROM status_quote q JOIN status s ON s.id = q.status_id
                         JOIN actor a ON a.id = s.actor_id
@@ -262,7 +265,7 @@ public class QuoteRepository {
                 .param("sinceId", sinceId, Types.OTHER)
                 .param("minId", minId, Types.OTHER)
                 .param("limit", limit)
-                .query(UUID.class)
+                .query((rs, _) -> rs.getObject(1, UUID.class))
                 .list();
         return minId == null ? ids : ids.reversed();
     }
@@ -274,7 +277,7 @@ public class QuoteRepository {
     /**
      * @param approval null for none, which a status from before quotes has
      */
-    public void setPolicy(UUID statusId, QuoteApproval approval) {
+    public void setPolicy(UUID statusId, @Nullable QuoteApproval approval) {
         jdbc.sql("UPDATE status SET quote_automatic = CAST(:automatic AS text[]), quote_manual = CAST(:manual AS text[]) "
                         + "WHERE id = :id")
                 .param("id", statusId)
@@ -305,7 +308,7 @@ public class QuoteRepository {
      *
      * @return the quoting statuses
      */
-    public List<UUID> pageAccepted(UUID quotedStatusId, UUID maxId, UUID sinceId, int limit) {
+    public List<UUID> pageAccepted(UUID quotedStatusId, @Nullable UUID maxId, @Nullable UUID sinceId, int limit) {
         return jdbc.sql("""
                         SELECT q.status_id FROM status_quote q JOIN status s ON s.id = q.status_id
                         JOIN actor a ON a.id = s.actor_id
@@ -318,7 +321,7 @@ public class QuoteRepository {
                 .param("maxId", maxId, Types.OTHER)
                 .param("sinceId", sinceId, Types.OTHER)
                 .param("limit", limit)
-                .query(UUID.class)
+                .query((rs, _) -> rs.getObject(1, UUID.class))
                 .list();
     }
 

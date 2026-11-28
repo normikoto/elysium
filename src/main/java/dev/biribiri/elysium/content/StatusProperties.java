@@ -1,5 +1,6 @@
 package dev.biribiri.elysium.content;
 
+import org.jspecify.annotations.Nullable;
 import org.springframework.boot.context.properties.ConfigurationProperties;
 import org.springframework.boot.context.properties.bind.DefaultValue;
 
@@ -14,7 +15,7 @@ import java.time.Duration;
 @ConfigurationProperties("elysium.statuses")
 public record StatusProperties(
         @DefaultValue("" + StatusProperties.DEFAULT_MAX_CHARACTERS) int maxCharacters,
-        Duration remoteRetention) {
+        @Nullable Duration remoteRetention) {
 
     public static final int DEFAULT_MAX_CHARACTERS = 5000;
 

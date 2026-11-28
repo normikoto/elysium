@@ -2,8 +2,10 @@ package dev.biribiri.elysium.content;
 
 import dev.biribiri.elysium.actor.InstanceProperties;
 import dev.biribiri.elysium.media.Images;
+import org.jspecify.annotations.Nullable;
 
 import java.net.URI;
+import java.util.Objects;
 import java.util.UUID;
 
 /**
@@ -20,12 +22,12 @@ import java.util.UUID;
 public record CustomEmoji(
         UUID id,
         String shortcode,
-        String domain,
+        @Nullable String domain,
         URI uri,
-        String imageName,
-        String staticName,
-        URI remoteUrl,
-        String category,
+        @Nullable String imageName,
+        @Nullable String staticName,
+        @Nullable URI remoteUrl,
+        @Nullable String category,
         boolean visibleInPicker) {
 
     public boolean isLocal() {
@@ -36,10 +38,14 @@ public record CustomEmoji(
      * Another server's emoji that hasn't been downloaded is shown from its server, as an attachment is.
      */
     public URI url(InstanceProperties instance) {
-        return imageName == null ? remoteUrl : instance.resolve(Images.pathOf(imageName));
+        return imageName == null ? remote() : instance.resolve(Images.pathOf(imageName));
     }
 
     public URI staticUrl(InstanceProperties instance) {
-        return staticName == null ? remoteUrl : instance.resolve(Images.pathOf(staticName));
+        return staticName == null ? remote() : instance.resolve(Images.pathOf(staticName));
+    }
+
+    private URI remote() {
+        return Objects.requireNonNull(remoteUrl, "Only another server's emoji has no image here");
     }
 }

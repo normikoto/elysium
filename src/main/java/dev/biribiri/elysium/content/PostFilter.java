@@ -1,5 +1,7 @@
 package dev.biribiri.elysium.content;
 
+import org.jspecify.annotations.Nullable;
+
 import java.time.Instant;
 import java.util.Arrays;
 import java.util.List;
@@ -17,7 +19,7 @@ public record PostFilter(
         String title,
         Set<Context> contexts,
         Action action,
-        Instant expiresAt,
+        @Nullable Instant expiresAt,
         List<Keyword> keywords,
         List<FilteredStatus> statuses) {
 

@@ -16,6 +16,8 @@ import java.util.concurrent.Callable;
         name = "export-emojis",
         mixinStandardHelpOptions = true,
         description = "Writes every custom emoji to a .zip that this server, Misskey, and Akkoma can import.")
+// Picocli sets the spec and parameters before call(), which NullAway can't see.
+@SuppressWarnings("NullAway.Init")
 class ExportEmojisCommand implements Callable<Integer> {
 
     private EmojiPacks packs;

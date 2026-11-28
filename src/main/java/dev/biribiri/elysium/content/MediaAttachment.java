@@ -2,9 +2,11 @@ package dev.biribiri.elysium.content;
 
 import dev.biribiri.elysium.actor.InstanceProperties;
 import dev.biribiri.elysium.media.Images;
+import org.jspecify.annotations.Nullable;
 
 import java.net.URI;
 import java.time.Instant;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -20,9 +22,11 @@ import java.util.UUID;
  *                    isn't kept because copies are turned off, so it's only linked to
  */
 public record MediaAttachment(
-        UUID id, UUID accountId, UUID statusId, AttachmentType type, String fileName, String previewName,
-        String contentType, Long fileSize, Integer width, Integer height, Integer previewWidth, Integer previewHeight,
-        String description, Focus focus, String blurhash, URI remoteUrl, boolean rejected, boolean givenUp,
+        UUID id, UUID accountId, @Nullable UUID statusId, AttachmentType type, @Nullable String fileName,
+        @Nullable String previewName, @Nullable String contentType, @Nullable Long fileSize, @Nullable Integer width,
+        @Nullable Integer height, @Nullable Integer previewWidth, @Nullable Integer previewHeight,
+        @Nullable String description, @Nullable Focus focus, @Nullable String blurhash, @Nullable URI remoteUrl,
+        boolean rejected, boolean givenUp,
         Instant createdAt) {
 
     /**
@@ -46,7 +50,8 @@ public record MediaAttachment(
      * @return the copy kept here, or else the {@linkplain #isProxied proxy}, or else where its author's server has it
      */
     public URI url(InstanceProperties instance) {
-        return local(fileName, instance).or(() -> proxied(PROXY_ORIGINAL, instance)).orElse(remoteUrl);
+        return local(fileName, instance).or(() -> proxied(PROXY_ORIGINAL, instance))
+                .orElseGet(() -> Objects.requireNonNull(remoteUrl, "One that isn't kept here is another server's"));
     }
 
     /**
@@ -84,7 +89,7 @@ public record MediaAttachment(
         return isProxied() ? Optional.of(instance.resolve(proxyPathOf(id, size))) : Optional.empty();
     }
 
-    private static Optional<URI> local(String name, InstanceProperties instance) {
+    private static Optional<URI> local(@Nullable String name, InstanceProperties instance) {
         return Optional.ofNullable(name).map(found -> instance.resolve(Images.pathOf(found)));
     }
 }

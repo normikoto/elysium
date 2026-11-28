@@ -6,6 +6,7 @@ import dev.biribiri.elysium.content.internal.BoostRepository;
 import dev.biribiri.elysium.content.internal.LikeRepository;
 import dev.biribiri.elysium.content.internal.StatusIds;
 import dev.biribiri.elysium.content.internal.StatusRepository;
+import org.jspecify.annotations.Nullable;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
@@ -17,6 +18,7 @@ import java.time.temporal.ChronoUnit;
 import java.util.Collection;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -182,7 +184,8 @@ public class BoostService {
             if (existing.isPresent()) {
                 var current = existing.get();
                 if (!current.uri().equals(announceUri) && !repository.existsByUri(announceUri)
-                        && !current.activityAt().isAfter(arrival)) {
+                        && !Objects.requireNonNull(current.activityAt(), "A remote boost has when it arrived")
+                                .isAfter(arrival)) {
                     boosts.replaceActivity(current.id(), announceUri, arrival);
                 }
                 return;
@@ -265,7 +268,7 @@ public class BoostService {
     /**
      * Lists the boosts of a status that anyone can see, newest first.
      */
-    public List<StatusBoost> pagePublic(UUID statusId, UUID maxId, int limit) {
+    public List<StatusBoost> pagePublic(UUID statusId, @Nullable UUID maxId, int limit) {
         return boosts.pagePublic(statusId, maxId, limit);
     }
 

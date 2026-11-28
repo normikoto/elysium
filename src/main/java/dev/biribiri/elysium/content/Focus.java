@@ -1,5 +1,7 @@
 package dev.biribiri.elysium.content;
 
+import org.jspecify.annotations.Nullable;
+
 import java.util.Optional;
 
 /**
@@ -22,7 +24,7 @@ public record Focus(double x, double y) {
      * @return empty for a value that's null or blank
      * @throws InvalidMediaAttachmentException if it isn't two numbers
      */
-    public static Optional<Focus> parse(String value) {
+    public static Optional<Focus> parse(@Nullable String value) {
         if (value == null || value.isBlank()) {
             return Optional.empty();
         }
