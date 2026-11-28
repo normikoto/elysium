@@ -6,6 +6,7 @@ import dev.biribiri.elysium.graph.FollowCounts;
 import dev.biribiri.elysium.graph.FollowEntry;
 import dev.biribiri.elysium.graph.FollowOptions;
 import dev.biribiri.elysium.graph.SentFollow;
+import org.jspecify.annotations.Nullable;
 import org.springframework.jdbc.core.RowMapper;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;
@@ -151,7 +152,7 @@ public class FollowRepository {
                 .param("followedId", followedId)
                 .param("after", after)
                 .param("limit", limit)
-                .query(UUID.class)
+                .query((rs, _) -> rs.getObject(1, UUID.class))
                 .list();
     }
 
@@ -197,7 +198,8 @@ public class FollowRepository {
      * @return whether it was inserted
      */
     public boolean insertOutgoing(
-            UUID id, UUID followerId, UUID followedId, String activityUri, boolean accepted, FollowOptions options) {
+            UUID id, UUID followerId, UUID followedId, @Nullable String activityUri, boolean accepted,
+            FollowOptions options) {
         return jdbc.sql("""
                         INSERT INTO follow (id, follower_id, followed_id, state, activity_uri, show_reblogs, notify, languages)
                         VALUES (:id, :followerId, :followedId, :state, :activityUri, :reblogs, :notify,
@@ -263,11 +265,11 @@ public class FollowRepository {
                           AND %s
                         """.formatted(ActorSql.active("a")))
                 .param("followedId", followedId)
-                .query(UUID.class)
+                .query((rs, _) -> rs.getObject(1, UUID.class))
                 .list();
     }
 
-    private static List<String> languages(Array array) throws SQLException {
+    private static List<String> languages(@Nullable Array array) throws SQLException {
         return array == null ? List.of() : List.of((String[]) array.getArray());
     }
 
@@ -375,14 +377,14 @@ public class FollowRepository {
                         WHERE f.follower_id = :followerId AND NOT a.is_local AND f.activity_uri IS NOT NULL
                         """)
                 .param("followerId", followerId)
-                .query(SentFollow.class)
+                .query((rs, _) -> new SentFollow(rs.getObject("followed_id", UUID.class), rs.getString("activity_uri")))
                 .list();
     }
 
     public List<UUID> findFollowedIds(UUID followerId) {
         return jdbc.sql("SELECT followed_id FROM follow WHERE follower_id = :followerId AND state = 'accepted'")
                 .param("followerId", followerId)
-                .query(UUID.class)
+                .query((rs, _) -> rs.getObject(1, UUID.class))
                 .list();
     }
 
@@ -403,7 +405,7 @@ public class FollowRepository {
                 .param("prefix", ActorSql.usernamePrefixPattern(prefix))
                 .param("limit", limit)
                 .param("offset", offset)
-                .query(UUID.class)
+                .query((rs, _) -> rs.getObject(1, UUID.class))
                 .list();
     }
 
@@ -578,7 +580,7 @@ public class FollowRepository {
                         WHERE f.followed_id = :followedId AND f.state = 'accepted' AND NOT a.is_local
                         """)
                 .param("followedId", followedId)
-                .query(URI.class)
+                .query((rs, _) -> URI.create(rs.getString(1)))
                 .list();
     }
 
@@ -651,7 +653,7 @@ public class FollowRepository {
                           AND %s
                         """.formatted(ActorSql.active("a")))
                 .param("followedUri", followedUri.toString())
-                .query(UUID.class)
+                .query((rs, _) -> rs.getObject(1, UUID.class))
                 .list();
     }
 
@@ -669,7 +671,7 @@ public class FollowRepository {
                         """)
                 .param("followedId", followedId)
                 .param("time", time(time))
-                .query(URI.class)
+                .query((rs, _) -> URI.create(rs.getString(1)))
                 .list();
     }
 
@@ -678,19 +680,19 @@ public class FollowRepository {
      *             for every current follower
      * @return the remote actors with an accepted follow of an account
      */
-    public List<UUID> findRemoteFollowerIds(UUID followedId, Instant time) {
+    public List<UUID> findRemoteFollowerIds(UUID followedId, @Nullable Instant time) {
         var sql = """
                 SELECT f.follower_id
                 FROM follow f JOIN actor a ON a.id = f.follower_id
                 WHERE f.followed_id = :followedId AND f.state = 'accepted' AND NOT a.is_local
                 """;
         if (time == null) {
-            return jdbc.sql(sql).param("followedId", followedId).query(UUID.class).list();
+            return jdbc.sql(sql).param("followedId", followedId).query((rs, _) -> rs.getObject(1, UUID.class)).list();
         }
         return jdbc.sql(sql + " AND f.created_at <= :time")
                 .param("followedId", followedId)
                 .param("time", time(time))
-                .query(UUID.class)
+                .query((rs, _) -> rs.getObject(1, UUID.class))
                 .list();
     }
 
@@ -701,7 +703,7 @@ public class FollowRepository {
         return jdbc.sql("DELETE FROM follow WHERE follower_id = :followerId AND activity_uri = :activityUri RETURNING followed_id")
                 .param("followerId", followerId)
                 .param("activityUri", activityUri)
-                .query(UUID.class)
+                .query((rs, _) -> rs.getObject(1, UUID.class))
                 .list();
     }
 
@@ -749,7 +751,7 @@ public class FollowRepository {
                 .param("domain", domain)
                 .param("after", after)
                 .param("limit", limit)
-                .query(UUID.class)
+                .query((rs, _) -> rs.getObject(1, UUID.class))
                 .list();
     }
 
@@ -824,7 +826,7 @@ public class FollowRepository {
     /**
      * @param accepted whether the follow is accepted, rather than waiting for an answer
      */
-    public record Row(UUID followedId, String activityUri, Instant activityAt, boolean accepted, UUID id) {
+    public record Row(UUID followedId, @Nullable String activityUri, Instant activityAt, boolean accepted, UUID id) {
     }
 
     /**

@@ -1,5 +1,6 @@
 package dev.biribiri.elysium.graph.internal;
 
+import org.jspecify.annotations.Nullable;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;
 
@@ -56,7 +57,8 @@ public class AccountDomainBlockRepository {
      * @param maxId only blocks older than this one
      * @param minId only blocks newer than this one, starting from the oldest of them, but still listed newest first
      */
-    public List<Entry> findPage(UUID accountId, UUID maxId, UUID sinceId, UUID minId, int limit) {
+    public List<Entry> findPage(UUID accountId, @Nullable UUID maxId, @Nullable UUID sinceId, @Nullable UUID minId,
+                                int limit) {
         var sql = new StringBuilder("SELECT id, domain FROM account_domain_block r WHERE account_id = :account");
         var parameters = new HashMap<String, Object>();
         parameters.put("account", accountId);

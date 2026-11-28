@@ -3,6 +3,8 @@
  * follow into. Local accounts' follows of hashtags are here too.
  */
 @ApplicationModule(allowedDependencies = {"actor", "jobs"})
+@NullMarked
 package dev.biribiri.elysium.graph;
 
+import org.jspecify.annotations.NullMarked;
 import org.springframework.modulith.ApplicationModule;

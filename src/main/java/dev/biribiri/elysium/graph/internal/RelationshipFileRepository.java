@@ -2,6 +2,7 @@ package dev.biribiri.elysium.graph.internal;
 
 import dev.biribiri.elysium.actor.ActorSql;
 import dev.biribiri.elysium.graph.RelationshipKind;
+import org.jspecify.annotations.Nullable;
 import org.springframework.jdbc.core.RowMapper;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;
@@ -229,16 +230,16 @@ public class RelationshipFileRepository {
                 .list();
     }
 
-    private static Boolean nullableBoolean(ResultSet rs, String column) throws SQLException {
+    private static @Nullable Boolean nullableBoolean(ResultSet rs, String column) throws SQLException {
         return nullableBoolean(rs, rs.findColumn(column));
     }
 
-    private static Boolean nullableBoolean(ResultSet rs, int column) throws SQLException {
+    private static @Nullable Boolean nullableBoolean(ResultSet rs, int column) throws SQLException {
         var value = rs.getBoolean(column);
         return rs.wasNull() ? null : value;
     }
 
-    private static List<String> strings(Array array) throws SQLException {
+    private static @Nullable List<String> strings(@Nullable Array array) throws SQLException {
         return array == null ? null : Arrays.asList((String[]) array.getArray());
     }
 
@@ -252,11 +253,11 @@ public class RelationshipFileRepository {
     public record Row(
             int position,
             String username,
-            String domain,
-            Boolean showReblogs,
-            Boolean notifies,
-            List<String> languages,
-            Boolean hideNotifications) {
+            @Nullable String domain,
+            @Nullable Boolean showReblogs,
+            @Nullable Boolean notifies,
+            @Nullable List<String> languages,
+            @Nullable Boolean hideNotifications) {
 
         public Row {
             languages = languages == null ? null : List.copyOf(languages);
@@ -276,7 +277,7 @@ public class RelationshipFileRepository {
             int remaining,
             int failed,
             Instant createdAt,
-            Instant finishedAt) {
+            @Nullable Instant finishedAt) {
     }
 
     /**
@@ -286,10 +287,10 @@ public class RelationshipFileRepository {
     public record ExportedAccount(
             String username,
             String domain,
-            Boolean showReblogs,
-            Boolean notifies,
-            List<String> languages,
-            Boolean hideNotifications) {
+            @Nullable Boolean showReblogs,
+            @Nullable Boolean notifies,
+            @Nullable List<String> languages,
+            @Nullable Boolean hideNotifications) {
 
         static final RowMapper<ExportedAccount> MAPPER = (rs, rowNum) -> new ExportedAccount(
                 rs.getString(1),
