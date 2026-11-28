@@ -264,8 +264,9 @@ class PublicKeyResolver {
     private ResolvedKey resolveLocal(KeyId keyId) {
         return actors.findLocalByUri(keyId.document())
                 .filter(actor -> actor.publicKeyId().equals(keyId.document() + fragment(keyId)))
-                .map(actor -> new ResolvedKey(
-                        keyId.value(), actor.uri(), PublicKeyPem.parse(actor.publicKeyPem()), ResolvedKey.Use.HTTP_SIGNATURES))
+                .map(actor -> new ResolvedKey(keyId.value(), actor.uri(),
+                        PublicKeyPem.parse(Objects.requireNonNull(actor.publicKeyPem(), "A local actor has a key")),
+                        ResolvedKey.Use.HTTP_SIGNATURES))
                 .orElseThrow(() -> new SignatureVerificationException(
                         Failure.REJECTED, "No local actor has the key " + keyId.value()));
     }

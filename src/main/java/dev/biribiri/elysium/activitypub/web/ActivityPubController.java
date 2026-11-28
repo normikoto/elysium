@@ -341,7 +341,7 @@ public class ActivityPubController {
             return unavailable.get();
         }
         var author = actor.get();
-        var uri = author.outboxUri();
+        var uri = Objects.requireNonNull(author.outboxUri(), "A local actor has an outbox");
         var total = statuses.countVisibleToAnyone(author.id());
         if (page == null) {
             return ResponseEntity.ok(OrderedCollection.paged(uri, total, pageUri(uri, null)));
