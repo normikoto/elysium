@@ -113,7 +113,7 @@ public class PushSubscriptionRepository {
                         """)
                 .param("actorId", actorId)
                 .param("type", type)
-                .query(UUID.class)
+                .query((rs, _) -> rs.getObject(1, UUID.class))
                 .list();
     }
 
