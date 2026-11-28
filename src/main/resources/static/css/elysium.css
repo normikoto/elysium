@@ -98,6 +98,11 @@ h2 {
     font-size: 1.2rem;
 }
 
+/* Buttons and labels set their own display, which would otherwise show them while they're hidden. */
+[hidden] {
+    display: none !important;
+}
+
 .sr-only {
     clip: rect(0 0 0 0);
     height: 1px;
@@ -167,14 +172,173 @@ h2 {
     max-width: 40rem;
 }
 
-.page > h1 {
+/* Every page but the profile sits on a card like the profile's, so the two read as one site. */
+.card {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    display: flow-root;
+    padding: 1.5rem;
+}
+
+/* A page of posts keeps them on its own panels, which would otherwise sit inside a second one. */
+.card:has(.posts) {
+    background: none;
+    border: 0;
+    padding: 0;
+}
+
+.card:has(.posts) > h1 {
     margin-top: 0.5rem;
+}
+
+.card > :last-child,
+.card > .wide > :last-child,
+.card > .settings > :last-child {
+    margin-bottom: 0;
+}
+
+/* Sections are divided the way the profile divides its counts from the rest of the card. */
+.card h2 {
+    border-top: 1px solid var(--border);
+    margin: 1.5rem 0 0.75rem;
+    padding-top: 1.25rem;
+}
+
+.card h1 + h2,
+.card h1 + * > h2:first-child {
+    border-top: 0;
+    padding-top: 0;
+}
+
+.card-actions {
+    margin: 0 0 1rem;
+}
+
+.hint {
+    color: var(--muted);
+    font-size: 0.9rem;
+    margin: 0.25rem 0 0;
+}
+
+/* Code elsewhere is a value to copy, on its own line, but a hint only names it in passing. */
+.hint code {
+    display: inline;
+    padding: 0;
+}
+
+label:has(> input[type=checkbox]) + .hint {
+    padding-left: 1.75rem;
+}
+
+/* A field's name and value side by side, as the profile shows them. */
+.field-rows {
+    display: flex;
+    flex-direction: column;
+    gap: 0.5rem;
+    margin-top: 0.75rem;
+}
+
+.field-row {
+    align-items: center;
+    display: grid;
+    gap: 0.5rem;
+    grid-template-columns: minmax(0, 2fr) minmax(0, 3fr) auto;
+}
+
+.field-row label {
+    margin: 0;
+    font-weight: 400;
+    position: relative;
+}
+
+.field-row label:has(.field-verified) input {
+    padding-right: 2rem;
+}
+
+.field-verified {
+    color: var(--verified);
+    font-weight: 700;
+    position: absolute;
+    right: 0.75rem;
+    top: 50%;
+    transform: translateY(-50%);
+}
+
+.field-remove {
+    color: var(--muted);
+    min-height: 44px;
+    padding: 0;
+    width: 44px;
+}
+
+.field-remove:hover {
+    color: var(--error);
+}
+
+.field-add {
+    gap: 0.4rem;
+    margin-top: 0.75rem;
+}
+
+.field-add:disabled {
+    cursor: not-allowed;
+    opacity: 0.5;
+}
+
+/* Rows like the profile's tabs, for pages that lead elsewhere. */
+.link-list {
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+}
+
+.link-list a {
+    align-items: center;
+    color: var(--text);
+    display: flex;
+    font-weight: 500;
+    min-height: 48px;
+    padding: 0 1rem;
+}
+
+.link-list a + a {
+    border-top: 1px solid var(--border);
+}
+
+.link-list a::after {
+    color: var(--muted);
+    content: "›";
+    font-size: 1.25rem;
+    margin-left: auto;
+    padding-left: 1rem;
+}
+
+.link-list a:hover {
+    background: var(--hover);
+    color: var(--strong);
+    text-decoration: none;
 }
 
 label {
     display: block;
     font-weight: 500;
     margin-top: 1rem;
+}
+
+label:has(> input[type=checkbox]) {
+    align-items: baseline;
+    display: flex;
+    gap: 0.75rem;
+}
+
+input[type=checkbox] {
+    accent-color: var(--accent);
+    flex: none;
+    height: 1rem;
+    margin: 0;
+    width: 1rem;
 }
 
 input[type=text],
@@ -185,7 +349,7 @@ input[type=url],
 input[type=file],
 select,
 textarea {
-    background: var(--panel);
+    background: var(--bg);
     border: 1px solid var(--input-border);
     border-radius: 8px;
     color: var(--text);
@@ -193,6 +357,13 @@ textarea {
     min-height: 44px;
     padding: 0.5rem 0.75rem;
     width: 100%;
+}
+
+input:focus-visible,
+select:focus-visible,
+textarea:focus-visible {
+    border-color: var(--accent);
+    outline-offset: 0;
 }
 
 ::placeholder {
@@ -254,7 +425,14 @@ form.actions {
 fieldset {
     border: 1px solid var(--border);
     border-radius: 8px;
-    margin-top: 1rem;
+    margin: 1rem 0 0;
+    padding: 0.75rem 1rem 1rem;
+}
+
+legend {
+    color: var(--strong);
+    font-weight: 600;
+    padding: 0 0.4rem;
 }
 
 summary {
@@ -274,13 +452,20 @@ td {
     vertical-align: top;
 }
 
-.notice {
+/* Shaped like the profile's labels, so news about the page stands apart from what it explains. */
+.notice,
+.error {
+    background: var(--highlight);
+    border-radius: 8px;
+    color: var(--on-highlight);
     font-weight: 600;
+    padding: 0.6rem 0.9rem;
 }
 
 .error {
+    background: var(--subtle);
+    border-left: 4px solid var(--error);
     color: var(--error);
-    font-weight: 600;
 }
 
 .muted {
@@ -583,6 +768,7 @@ td {
 
 /* Backgrounds are kept as large as 3840 × 2160 pixels in area, and can be wider than any screen. */
 .profile-background-preview {
+    border: 1px solid var(--border);
     display: block;
     height: auto;
     max-width: 100%;
@@ -590,6 +776,7 @@ td {
 
 /* Sized as the profile shows them, since the stored files can be far larger. */
 .profile-avatar-preview {
+    border: 1px solid var(--border);
     border-radius: 16px;
     display: block;
     height: 128px;
@@ -599,6 +786,7 @@ td {
 
 .profile-header-preview {
     aspect-ratio: 3 / 1;
+    border: 1px solid var(--border);
     display: block;
     object-fit: cover;
     width: 100%;
@@ -850,6 +1038,33 @@ td {
 }
 
 @media (max-width: 720px) {
+    .card {
+        padding: 1.25rem 1rem;
+    }
+
+    .card:has(.posts) {
+        padding: 0;
+    }
+
+    /* The name goes above its value, which needs the width more, with the button beside both. */
+    .field-row {
+        grid-template-columns: minmax(0, 1fr) auto;
+    }
+
+    .field-row label:nth-child(2) {
+        grid-column: 1;
+    }
+
+    .field-remove {
+        grid-column: 2;
+        grid-row: 1 / span 2;
+    }
+
+    .field-row + .field-row {
+        border-top: 1px solid var(--border);
+        padding-top: 0.5rem;
+    }
+
     .profile-top .follow {
         flex-basis: 100%;
     }

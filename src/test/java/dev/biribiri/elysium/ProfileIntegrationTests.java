@@ -735,6 +735,28 @@ class ProfileIntegrationTests {
     }
 
     @Test
+    void removesEveryFieldFromTheSettingsPage() throws Exception {
+        var session = TestOAuth.logIn(mockMvc, "alice", PASSWORD);
+        mockMvc.perform(post("/settings").session(session).with(csrf())
+                        .param("fields", "true")
+                        .param("fieldName", "Site")
+                        .param("fieldValue", "https://a.example"))
+                .andExpect(redirectedUrl("/settings?saved"));
+        // A saved field and one blank row, up to the limit of two, for browsers without the page's script.
+        mockMvc.perform(get("/settings").session(session))
+                .andExpect(content().string(containsString("value=\"Site\"")))
+                .andExpect(content().string(containsString("data-blank")))
+                .andExpect(content().string(containsString("src=\"/js/settings-")));
+
+        // With every row removed, the page sends no names or values, only that it showed fields.
+        mockMvc.perform(post("/settings").session(session).with(csrf()).param("fields", "true"))
+                .andExpect(redirectedUrl("/settings?saved"));
+        assertThat(profiles.find(account("alice").id()).fields()).isEmpty();
+
+        mockMvc.perform(get("/js/settings.js")).andExpect(status().isOk());
+    }
+
+    @Test
     void setsTheBackgroundFromTheSettingsPageAndShowsItOnTheProfilePage() throws Exception {
         var session = TestOAuth.logIn(mockMvc, "alice", PASSWORD);
         mockMvc.perform(get("/settings").session(session))

@@ -29,6 +29,10 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Changed
 
+- The settings page and the server's other pages now match the look of profiles: each sits on a card like a
+  profile's, with its sections divided, and the settings page lists the pages for your account together at the bottom.
+- Profile fields on the settings page now show each name beside its value, with a button to remove a field and one to
+  add another, as Iceshrimp.NET does. Without scripts, the page still offers blank rows up to the limit.
 - Private mentions from accounts someone doesn't follow are now filtered into requests by default, as on Mastodon,
   for existing accounts too. They aren't pushed, and don't appear in notifications or conversations until the person
   accepts the request. Each person can turn this off in their app.

@@ -105,7 +105,7 @@ class SecurityConfig {
             "/users/*/statuses/*", "/users/*/statuses/*/likes", "/users/*/statuses/*/shares",
             "/users/*/statuses/*/context",
             "/users/*/quote_authorizations/*", "/emojis/*", "/actor", "/actor/outbox", "/actuator/health", "/actuator/health/**",
-            "/images/*", "/css/*", "/media/*", "/media_proxy/**", "/api-docs/**", "/api-docs.yaml"
+            "/images/*", "/css/*", "/js/*", "/media/*", "/media_proxy/**", "/api-docs/**", "/api-docs.yaml"
     };
 
     /**

@@ -9,23 +9,26 @@ import org.springframework.web.servlet.resource.ResourceUrlEncodingFilter;
 import org.springframework.web.servlet.resource.VersionResourceResolver;
 
 import java.time.Duration;
+import java.util.List;
 
 /**
- * Serves the pages' stylesheet under a name with a hash of its content, which the templates' {@code @{...}} links are
- * rewritten to. Browsers can then keep it for good, and still get the new one as soon as a release changes it.
+ * Serves the pages' stylesheet and scripts under names with a hash of their content, which the templates' {@code @{...}}
+ * links are rewritten to. Browsers can then keep them for good, and still get new ones as soon as a release changes them.
  */
 @Configuration(proxyBeanMethods = false)
-class StylesheetServing implements WebMvcConfigurer {
+class PageFileServing implements WebMvcConfigurer {
 
-    static final String PATH = "/css/";
+    private static final List<String> PATHS = List.of("/css/", "/js/");
 
     @Override
     public void addResourceHandlers(ResourceHandlerRegistry registry) {
-        registry.addResourceHandler(PATH + "*")
-                .addResourceLocations("classpath:/static" + PATH)
-                .setCacheControl(CacheControl.maxAge(Duration.ofDays(365)).cachePublic().immutable())
-                .resourceChain(true)
-                .addResolver(new VersionResourceResolver().addContentVersionStrategy("/**"));
+        for (var path : PATHS) {
+            registry.addResourceHandler(path + "*")
+                    .addResourceLocations("classpath:/static" + path)
+                    .setCacheControl(CacheControl.maxAge(Duration.ofDays(365)).cachePublic().immutable())
+                    .resourceChain(true)
+                    .addResolver(new VersionResourceResolver().addContentVersionStrategy("/**"));
+        }
     }
 
     /**

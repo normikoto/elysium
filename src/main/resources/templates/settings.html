@@ -6,7 +6,9 @@
         <p class="error" role="alert" th:if="${error != null}">
             Nothing was saved: <span th:text="${error}"></span>. Any image you chose has to be chosen again.
         </p>
-        <p><a th:href="@{/users/{username}(username=${username})}">See your profile</a></p>
+        <p class="card-actions">
+            <a class="button button-quiet" th:href="@{/users/{username}(username=${username})}">See your profile</a>
+        </p>
         <form method="post" enctype="multipart/form-data" th:action="@{/settings}">
             <h2>Profile</h2>
             <label>
@@ -17,24 +19,32 @@
                 Bio
                 <textarea name="note" rows="5" th:maxlength="${maxNote}" th:text="${note}"></textarea>
             </label>
-            <fieldset th:if="${!fields.isEmpty()}">
+            <!--/* A limit of none still shows the fields an account kept from before, so they can be removed. */-->
+            <fieldset class="field-editor" th:if="${maxFields > 0 || !fields.isEmpty()}" th:data-max="${maxFields}">
                 <legend th:text="|Fields (up to ${maxFields})|"></legend>
-                <p>
+                <input type="hidden" name="fields" value="true">
+                <p class="hint">
                     A field whose value is only a link that starts with https:// is marked as verified if that page links
                     back to your profile with <code>rel="me"</code>.
                 </p>
-                <th:block th:each="field, row : ${fields}">
-                    <label>
-                        <span th:text="|Name ${row.count}|"></span>
-                        <input type="text" name="fieldName" th:value="${field.name()}" th:maxlength="${maxFieldName}">
-                    </label>
-                    <label>
-                        <span th:text="|Value ${row.count}|"></span>
-                        <span th:if="${field.verified()}">(verified)</span>
-                        <input type="text" name="fieldValue" th:value="${field.value()}" th:maxlength="${maxFieldValue}">
-                    </label>
-                </th:block>
+                <div class="field-rows">
+                    <th:block th:each="field : ${fields}">
+                        <th:block th:replace="~{settings :: fieldRow(${field.name()}, ${field.value()}, ${field.verified()}, false)}"></th:block>
+                    </th:block>
+                    <th:block th:if="${blankFields > 0}">
+                        <th:block th:each="i : ${#numbers.sequence(1, blankFields)}">
+                            <th:block th:replace="~{settings :: fieldRow('', '', false, true)}"></th:block>
+                        </th:block>
+                    </th:block>
+                </div>
+                <button type="button" class="button-quiet field-add" hidden>
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+                         stroke-linecap="round" aria-hidden="true"><path d="M12 5v14"/><path d="M5 12h14"/></svg>
+                    Add
+                </button>
             </fieldset>
+            <!--/* Not deferred, so the blank rows are gone before the page is first drawn. */-->
+            <script th:src="@{/js/settings.js}"></script>
             <label>
                 Avatar
                 <input type="file" name="avatar" accept="image/png, image/jpeg, image/gif, image/webp">
@@ -59,7 +69,7 @@
                 <img class="profile-background-preview" th:src="${background}" alt="Your background">
                 <label><input type="checkbox" name="removeBackground" value="true"> Remove your background</label>
             </th:block>
-            <p>
+            <p class="hint">
                 Images can be PNG, JPEG, GIF, or WebP. Avatars are cropped to a square, and headers to three times as wide
                 as they are tall. Backgrounds aren't cropped, and are shown behind your profile here and in apps that support
                 them, but not on other servers.
@@ -69,7 +79,7 @@
                 <input type="checkbox" name="hideCollections" value="true" th:checked="${hideCollections}">
                 Hide who follows you and who you follow
             </label>
-            <p>
+            <p class="hint">
                 Other people and servers still see how many there are. You can always see your own lists.
             </p>
             <label>
@@ -77,7 +87,7 @@
                        th:checked="${manuallyApprovesFollowers}">
                 Approve followers by hand
             </label>
-            <p>
+            <p class="hint">
                 Requests to follow you wait until you approve or refuse them in your app. Turning this off approves those
                 still waiting.
             </p>
@@ -85,7 +95,7 @@
                 <input type="checkbox" name="approvesFollowed" value="true" th:checked="${approvesFollowed}">
                 Approve requests from people you follow straight away
             </label>
-            <p>
+            <p class="hint">
                 Only matters while you approve followers by hand. Turning this on approves the requests still waiting from
                 people you follow.
             </p>
@@ -93,7 +103,7 @@
                 <input type="checkbox" name="indexable" value="true" th:checked="${indexable}">
                 Let anyone find your public posts by searching
             </label>
-            <p>
+            <p class="hint">
                 Even with this off, people here can find your posts that they've favourited or bookmarked, or that mention
                 them. Other servers are told about this setting, and decide for themselves what their search finds.
             </p>
@@ -101,18 +111,18 @@
                 <input type="checkbox" name="discoverable" value="true" th:checked="${discoverable}">
                 List your profile in the directory
             </label>
-            <p th:if="${directoryShown}">
+            <p class="hint" th:if="${directoryShown}">
                 Anyone can find your profile in <a th:href="@{/directory}">this server's directory</a>, and in apps.
                 Other servers are told about this setting, and may list you in theirs.
             </p>
-            <p th:unless="${directoryShown}">
+            <p class="hint" th:unless="${directoryShown}">
                 This server's directory is off, but other servers are told about this setting, and may list you in theirs.
             </p>
             <label>
                 <input type="checkbox" name="bot" value="true" th:checked="${bot}">
                 This is an automated account
             </label>
-            <p>
+            <p class="hint">
                 For an account that posts by itself, or mostly doesn't read replies. It's marked as a bot on your profile,
                 in apps, and on other servers.
             </p>
@@ -120,20 +130,42 @@
                 <input type="checkbox" name="cat" value="true" th:checked="${cat}">
                 I'm a cat
             </label>
-            <p>
+            <p class="hint">
                 Misskey and the servers based on it show cat ears on your avatar. Your profile here says so too.
             </p>
             <button type="submit">Save</button>
         </form>
-        <p><a href="/settings/password">Change your password</a></p>
-        <p><a href="/settings/two-factor">Two-factor login</a></p>
-        <p><a href="/oauth/authorized_applications">Authorized apps</a></p>
-        <p><a href="/settings/aliases">Account aliases</a></p>
-        <p><a href="/settings/post-cleanup">Automated post deletion</a></p>
-        <p><a href="/settings/imports">Import and export follows, blocks, and mutes</a></p>
-        <p><a href="/settings/move">Move your account</a></p>
-        <p><a href="/settings/delete-account">Delete your account</a></p>
-        <p th:if="${admin}"><a href="/admin">Admin</a></p>
+        <h2>Account</h2>
+        <nav class="link-list" aria-label="Account">
+            <a href="/settings/password">Change your password</a>
+            <a href="/settings/two-factor">Two-factor login</a>
+            <a href="/oauth/authorized_applications">Authorized apps</a>
+            <a href="/settings/aliases">Account aliases</a>
+            <a href="/settings/post-cleanup">Automated post deletion</a>
+            <a href="/settings/imports">Import and export follows, blocks, and mutes</a>
+            <a href="/settings/move">Move your account</a>
+            <a href="/settings/delete-account">Delete your account</a>
+            <a href="/admin" th:if="${admin}">Admin</a>
+        </nav>
     </div>
 </th:block>
+<!--/* Blank rows are marked so the script can tell them from saved fields that someone has cleared. */-->
+<div class="field-row" th:fragment="fieldRow(name, value, verified, blank)" th:attr="data-blank=${blank} ? 'true'">
+    <label>
+        <span class="sr-only">Field name</span>
+        <input type="text" name="fieldName" placeholder="Name" th:value="${name}" th:maxlength="${maxFieldName}">
+    </label>
+    <label>
+        <span class="sr-only">Field value</span>
+        <input type="text" name="fieldValue" placeholder="Value" th:value="${value}" th:maxlength="${maxFieldValue}">
+        <span class="field-verified" th:if="${verified}" title="The page this links to links back to your profile">✓<span
+                class="sr-only">Verified</span></span>
+    </label>
+    <button type="button" class="button-quiet field-remove" aria-label="Remove this field" hidden>
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+             stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M3 6h18"/><path d="M8 6V4h8v2"/><path d="M19 6l-1 14H6L5 6"/><path d="M10 11v6"/><path d="M14 11v6"/>
+        </svg>
+    </button>
+</div>
 </html>
