@@ -28,6 +28,7 @@ import dev.biribiri.elysium.content.Visibility;
 import dev.biribiri.elysium.media.MediaProperties;
 import dev.biribiri.elysium.moderation.DomainBlock;
 import dev.biribiri.elysium.moderation.DomainBlocks;
+import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -58,6 +59,7 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
 
+import static java.util.Objects.requireNonNull;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.awaitility.Awaitility.await;
@@ -195,22 +197,23 @@ class MediaDownloadIntegrationTests {
 
         downloads.run(new ProfileImageDownloadJob(author.id(), false, Instant.now()));
 
-        var cached = profiles.find(author.id()).avatar();
+        var cached = requireNonNull(profiles.find(author.id()).avatar());
         assertThat(cached.url(instance, false).toString()).startsWith("https://downloads.example/media/");
-        var file = media.directory().resolve(cached.path().substring(cached.path().lastIndexOf('/') + 1));
+        var cachedPath = requireNonNull(cached.path());
+        var file = media.directory().resolve(cachedPath.substring(cachedPath.lastIndexOf('/') + 1));
         assertThat(file).exists();
         downloads.run(new ProfileImageDownloadJob(author.id(), false, Instant.now()));
         assertThat(requests.get("/avatar.png")).hasValue(1);
 
         // Fetching the same profile again keeps the copy, and a new image replaces it.
         withImages(fileUrl("/avatar.png"), null);
-        assertThat(profiles.find(author.id()).avatar()).isEqualTo(cached);
+        assertThat(requireNonNull(profiles.find(author.id()).avatar())).isEqualTo(cached);
         withImages(fileUrl("/avatar2.png"), null);
         assertThat(file).doesNotExist();
-        assertThat(profiles.find(author.id()).avatar().url(instance, false))
+        assertThat(requireNonNull(profiles.find(author.id()).avatar()).url(instance, false))
                 .isEqualTo(instance.resolve(ProfileImage.proxyPathOf(author.id(), false, false)));
         downloads.run(new ProfileImageDownloadJob(author.id(), false, Instant.now()));
-        assertThat(profiles.find(author.id()).avatar().path()).isNotNull();
+        assertThat(requireNonNull(profiles.find(author.id()).avatar()).path()).isNotNull();
     }
 
     @Test
@@ -220,7 +223,8 @@ class MediaDownloadIntegrationTests {
 
         downloads.run(new ProfileImageDownloadJob(author.id(), true, Instant.now()));
 
-        assertThat(profiles.find(author.id()).header().url(instance, false)).isEqualTo(fileUrl("/header.png"));
+        assertThat(requireNonNull(profiles.find(author.id()).header()).url(instance, false))
+                .isEqualTo(fileUrl("/header.png"));
         assertThat(profiles.findImageToDownload(author.id(), true)).isEmpty();
     }
 
@@ -229,14 +233,14 @@ class MediaDownloadIntegrationTests {
         serve("/mine.png", 200, "image/png", TestImages.png(10, 10));
         withImages(fileUrl("/mine.png"), null);
         downloads.run(new ProfileImageDownloadJob(author.id(), false, Instant.now()));
-        var path = profiles.find(author.id()).avatar().path();
+        var path = requireNonNull(requireNonNull(profiles.find(author.id()).avatar()).path());
         var file = media.directory().resolve(path.substring(path.lastIndexOf('/') + 1));
 
         assertThat(actors.setMediaRejected(author.id(), true)).isTrue();
         rejections.run(new MediaRejectionJob(null, author.id(), Instant.now()));
 
         assertThat(file).doesNotExist();
-        assertThat(profiles.find(author.id()).avatar().url(instance, false)).isEqualTo(fileUrl("/mine.png"));
+        assertThat(requireNonNull(profiles.find(author.id()).avatar()).url(instance, false)).isEqualTo(fileUrl("/mine.png"));
         assertThat(profiles.findImageToDownload(author.id(), false)).isEmpty();
 
         actors.setMediaRejected(author.id(), false);
@@ -248,14 +252,14 @@ class MediaDownloadIntegrationTests {
         serve("/theirs.png", 200, "image/png", TestImages.png(10, 10));
         withImages(fileUrl("/theirs.png"), null);
         downloads.run(new ProfileImageDownloadJob(author.id(), false, Instant.now()));
-        var path = profiles.find(author.id()).avatar().path();
+        var path = requireNonNull(requireNonNull(profiles.find(author.id()).avatar()).path());
         var file = media.directory().resolve(path.substring(path.lastIndexOf('/') + 1));
 
         var block = blocks.create(host, DomainBlock.Severity.NOOP, true, null);
         rejections.run(new MediaRejectionJob(block.id(), null, Instant.now()));
 
         assertThat(file).doesNotExist();
-        assertThat(profiles.find(author.id()).avatar().path()).isNull();
+        assertThat(requireNonNull(profiles.find(author.id()).avatar()).path()).isNull();
         // Nothing more is downloaded from it.
         withImages(fileUrl("/theirs.png"), null);
         downloads.run(new ProfileImageDownloadJob(author.id(), false, Instant.now()));
@@ -337,7 +341,7 @@ class MediaDownloadIntegrationTests {
         assertThat(emojis.findForDownload(emoji.id())).isEmpty();
     }
 
-    private void withImages(URI avatar, URI header) {
+    private void withImages(@Nullable URI avatar, @Nullable URI header) {
         var profile = new RemoteProfile("", "", "", avatar, header, List.of(), false, false, false, false, false, false, null, null);
         actors.upsertRemote(new RemoteActorProfile(author.uri(), "s", host, author.inboxUri(), null, null, null, null, null,
                 profile));
@@ -504,19 +508,19 @@ class MediaDownloadIntegrationTests {
         var narrow = blocks.create(subdomain, DomainBlock.Severity.NOOP, true, null);
         var broad = blocks.create(host, DomainBlock.Severity.NOOP, true, null);
         rejections.run(new MediaRejectionJob(broad.id(), null, Instant.now()));
-        assertThat(attachments.findByStatuses(List.of(id)).get(id).getFirst().rejected()).isTrue();
+        assertThat(requireNonNull(attachments.findByStatuses(List.of(id)).get(id)).getFirst().rejected()).isTrue();
 
         // What lifting the broad block does, while the narrow one still covers the server, and then the other way round.
         attachments.allowForDomain(host);
-        assertThat(attachments.findByStatuses(List.of(id)).get(id).getFirst().rejected()).isTrue();
+        assertThat(requireNonNull(attachments.findByStatuses(List.of(id)).get(id)).getFirst().rejected()).isTrue();
         blocks.update(broad.id(), DomainBlock.Severity.NOOP, true, null);
         blocks.update(narrow.id(), DomainBlock.Severity.NOOP, false, null);
         attachments.allowForDomain(subdomain);
-        assertThat(attachments.findByStatuses(List.of(id)).get(id).getFirst().rejected()).isTrue();
+        assertThat(requireNonNull(attachments.findByStatuses(List.of(id)).get(id)).getFirst().rejected()).isTrue();
 
         blocks.update(broad.id(), DomainBlock.Severity.NOOP, false, null);
         attachments.allowForDomain(host);
-        assertThat(attachments.findByStatuses(List.of(id)).get(id).getFirst().rejected()).isFalse();
+        assertThat(requireNonNull(attachments.findByStatuses(List.of(id)).get(id)).getFirst().rejected()).isFalse();
     }
 
     @Test
@@ -583,7 +587,7 @@ class MediaDownloadIntegrationTests {
 
         mvc.perform(get(proxy(second, "original")))
                 .andExpect(status().isFound())
-                .andExpect(header().string("Location", second.remoteUrl().toString()));
+                .andExpect(header().string("Location", requireNonNull(second.remoteUrl()).toString()));
         assertThat(find(second).isProxied()).isTrue();
         assertThat(attachments.findForDownload(second.id())).isPresent();
     }
@@ -657,7 +661,7 @@ class MediaDownloadIntegrationTests {
 
         mvc.perform(get(proxy(gone, "original")))
                 .andExpect(status().isFound())
-                .andExpect(header().string("Location", gone.remoteUrl().toString()));
+                .andExpect(header().string("Location", requireNonNull(gone.remoteUrl()).toString()));
 
         var givenUp = find(gone);
         assertThat(givenUp.givenUp()).isTrue();
@@ -675,7 +679,7 @@ class MediaDownloadIntegrationTests {
 
         mvc.perform(get(proxy(attachment, "original")))
                 .andExpect(status().isFound())
-                .andExpect(header().string("Location", attachment.remoteUrl().toString()));
+                .andExpect(header().string("Location", requireNonNull(attachment.remoteUrl()).toString()));
         assertThat(requests).doesNotContainKey("/rejected.png");
     }
 
@@ -702,7 +706,7 @@ class MediaDownloadIntegrationTests {
         for (var i = 0; i < 3; i++) {
             mvc.perform(get(proxy(attachment, "original")))
                     .andExpect(status().isFound())
-                    .andExpect(header().string("Location", attachment.remoteUrl().toString()));
+                    .andExpect(header().string("Location", requireNonNull(attachment.remoteUrl()).toString()));
         }
 
         assertThat(requests.get("/flaky.png")).hasValue(1);
@@ -764,7 +768,7 @@ class MediaDownloadIntegrationTests {
             var started = Instant.now();
             mvc.perform(get(proxy(attachment, "original")))
                     .andExpect(status().isFound())
-                    .andExpect(header().string("Location", attachment.remoteUrl().toString()));
+                    .andExpect(header().string("Location", requireNonNull(attachment.remoteUrl()).toString()));
             assertThat(Duration.between(started, Instant.now())).isLessThan(MediaDownloads.ON_DEMAND_WAIT.plusSeconds(5));
         } finally {
             finish.countDown();
@@ -784,14 +788,14 @@ class MediaDownloadIntegrationTests {
 
         profiles.pruneRemoteImages(Instant.now().minus(Duration.ofDays(30)));
 
-        var proxied = profiles.find(author.id()).avatar();
+        var proxied = requireNonNull(profiles.find(author.id()).avatar());
         var path = ProfileImage.proxyPathOf(author.id(), false, false);
         var still = ProfileImage.proxyPathOf(author.id(), false, true);
         assertThat(proxied.url(instance, false)).isEqualTo(instance.resolve(path));
         assertThat(proxied.url(instance, true)).isEqualTo(instance.resolve(still));
 
         mvc.perform(get(still)).andExpect(status().isFound());
-        var kept = profiles.find(author.id()).avatar();
+        var kept = requireNonNull(profiles.find(author.id()).avatar());
         assertThat(kept.isProxied()).isFalse();
         assertThat(kept.path()).isNotEqualTo(kept.staticPath());
         mvc.perform(get(still))
@@ -813,7 +817,7 @@ class MediaDownloadIntegrationTests {
                 .andExpect(status().isFound())
                 .andExpect(header().string("Location", fileUrl("/text.png").toString()));
 
-        assertThat(profiles.find(author.id()).avatar().url(instance, false)).isEqualTo(fileUrl("/text.png"));
+        assertThat(requireNonNull(profiles.find(author.id()).avatar()).url(instance, false)).isEqualTo(fileUrl("/text.png"));
     }
 
     private URI proxy(MediaAttachment attachment, String size) {
@@ -864,13 +868,13 @@ class MediaDownloadIntegrationTests {
                 List.of(new RemoteAttachment(url, mediaType.startsWith("video/") ? AttachmentType.VIDEO : AttachmentType.IMAGE,
                         mediaType, null, null, null, null, null))))
                 .orElseThrow();
-        return attachments.findByStatuses(List.of(id)).get(id).getFirst();
+        return requireNonNull(attachments.findByStatuses(List.of(id)).get(id)).getFirst();
     }
 
     private MediaAttachment find(MediaAttachment attachment) {
         return jdbc.sql("SELECT status_id FROM media_attachment WHERE id = :id").param("id", attachment.id())
                 .query(UUID.class).optional()
-                .map(statusId -> attachments.findByStatuses(List.of(statusId)).get(statusId).stream()
+                .map(statusId -> requireNonNull(attachments.findByStatuses(List.of(statusId)).get(statusId)).stream()
                         .filter(found -> found.id().equals(attachment.id())).findFirst().orElseThrow())
                 .orElseThrow();
     }

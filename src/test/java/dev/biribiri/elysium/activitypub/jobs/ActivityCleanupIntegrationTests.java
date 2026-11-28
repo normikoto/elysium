@@ -61,7 +61,7 @@ class ActivityCleanupIntegrationTests {
     }
 
     private java.util.List<String> ids(String sql) {
-        return jdbc.sql(sql + " ORDER BY 1").query(String.class).list();
+        return jdbc.sql(sql + " ORDER BY 1").query((rs, _) -> rs.getString(1)).list();
     }
 
     private void activities(String name, String age) {

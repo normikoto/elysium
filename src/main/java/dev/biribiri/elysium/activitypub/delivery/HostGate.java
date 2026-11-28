@@ -3,6 +3,7 @@ package dev.biribiri.elysium.activitypub.delivery;
 import com.github.benmanes.caffeine.cache.Cache;
 import com.github.benmanes.caffeine.cache.Caffeine;
 import dev.biribiri.elysium.activitypub.http.HostRequests;
+import org.jspecify.annotations.Nullable;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Component;
@@ -133,7 +134,7 @@ class HostGate {
     /**
      * @param latency the host's average request time in nanoseconds, or null if it isn't known
      */
-    static int turnsPerPoll(Double latency, Duration pollingInterval) {
+    static int turnsPerPoll(@Nullable Double latency, Duration pollingInterval) {
         if (latency == null) {
             return MAX_TURNS_PER_POLL;
         }

@@ -1,6 +1,7 @@
 package dev.biribiri.elysium.activitypub.media;
 
 import dev.biribiri.elysium.jobs.QueuedJob;
+import org.jspecify.annotations.Nullable;
 
 import java.time.Instant;
 import java.util.UUID;
@@ -11,5 +12,5 @@ import java.util.UUID;
  * @param blockId the domain block that rejects a server's media
  * @param actorId the remote account whose media is rejected
  */
-record MediaRejectionJob(UUID blockId, UUID actorId, Instant queuedAt) implements QueuedJob {
+record MediaRejectionJob(@Nullable UUID blockId, @Nullable UUID actorId, Instant queuedAt) implements QueuedJob {
 }

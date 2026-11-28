@@ -18,6 +18,7 @@ import dev.biribiri.elysium.moderation.DomainBlocks;
 import io.micrometer.core.instrument.MeterRegistry;
 import io.micrometer.core.instrument.Timer;
 import org.apache.hc.core5.http.ConnectionRequestTimeoutException;
+import org.jspecify.annotations.Nullable;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.jdbc.core.simple.JdbcClient;
@@ -152,9 +153,8 @@ class DeliveryTask {
             // It was queued before the block. This comes before backing off, which could end with it failing.
             return new Checked.Finished(Jobs.done());
         }
-        var signer = activity.get().isSignedByInstance()
-                ? Optional.<Actor>empty()
-                : actors.findAnyLocalById(activity.get().actorId());
+        var signerId = activity.get().actorId();
+        var signer = signerId == null ? Optional.<Actor>empty() : actors.findAnyLocalById(signerId);
         var whileSuspended = activity.get().whileSuspended();
         if (whileSuspended != WhileSuspended.SEND && signer.filter(found -> !found.isActive()).isPresent()) {
             // It was queued before a suspension or deletion.
@@ -182,7 +182,7 @@ class DeliveryTask {
      * By host and not by inbox, because a server's followers can have moved to its shared inbox since. A job left picked by a
      * node that died isn't running, and when it's picked up again it finds its activity cancelled.
      */
-    private boolean isRunningFor(String activityId, String activityIdPrefix, String host) {
+    private boolean isRunningFor(@Nullable String activityId, @Nullable String activityIdPrefix, String host) {
         return jdbc.sql("""
                         SELECT task.data ->> 'inbox' FROM scheduled_tasks
                         CROSS JOIN LATERAL (SELECT convert_from(task_data, 'UTF8')::json AS data) task
@@ -194,7 +194,7 @@ class DeliveryTask {
                 .param("id", activityId, Types.VARCHAR)
                 .param("prefix", activityIdPrefix, Types.VARCHAR)
                 .param("runLasts", RUN_LASTS.toSeconds() + " seconds")
-                .query(String.class)
+                .query((rs, _) -> rs.getString(1))
                 .list()
                 .stream()
                 .map(inbox -> URI.create(inbox).getHost())

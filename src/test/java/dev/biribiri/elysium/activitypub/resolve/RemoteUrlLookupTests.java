@@ -192,7 +192,7 @@ class RemoteUrlLookupTests {
     }
 
     private static Status status() {
-        return new Status(UUID.randomUUID(), NOTE, UUID.randomUUID(), "hi", "<p>hi</p>", null, null, Visibility.PUBLIC,
+        return new Status(UUID.randomUUID(), NOTE, UUID.randomUUID(), "hi", "<p>hi</p>", "", null, Visibility.PUBLIC,
                 false, false, null, null, null, null, Instant.now(), null, null, 0, null, null, false,
                 ContentType.PLAIN);
     }
