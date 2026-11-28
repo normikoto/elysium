@@ -9,4 +9,7 @@
  * RFC 8785, or no other server can verify these proofs, so its tests compare it with JavaScript's output, and the proofs
  * with W3C's test vectors.
  */
+@NullMarked
 package dev.biribiri.elysium.activitypub.proof;
+
+import org.jspecify.annotations.NullMarked;

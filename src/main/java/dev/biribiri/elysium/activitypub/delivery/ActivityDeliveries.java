@@ -6,6 +6,7 @@ import dev.biribiri.elysium.activitypub.proof.ActivityProofs;
 import dev.biribiri.elysium.jobs.Jobs;
 import dev.biribiri.elysium.actor.ActorService;
 import dev.biribiri.elysium.moderation.DomainBlocks;
+import org.jspecify.annotations.Nullable;
 import org.springframework.context.annotation.Lazy;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Service;
@@ -103,7 +104,7 @@ public class ActivityDeliveries {
     }
 
     private void queue(
-            OutboundActivity activity, Collection<URI> inboxes, String staysBehind, String staysBehindPrefix,
+            OutboundActivity activity, Collection<URI> inboxes, @Nullable String staysBehind, @Nullable String staysBehindPrefix,
             String... extraIdParts) {
         var allowed = allowed(inboxes);
         if (allowed.isEmpty()) {

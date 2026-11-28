@@ -3,6 +3,7 @@ package dev.biribiri.elysium.activitypub.proof;
 import dev.biribiri.elysium.TestcontainersConfiguration;
 import dev.biribiri.elysium.actor.Actor;
 import dev.biribiri.elysium.actor.ActorService;
+import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -96,7 +97,7 @@ class ActivityProofsIntegrationTests {
         assertThat(proofs.sign(body, UUID.randomUUID())).isEqualTo(body);
     }
 
-    private ObjectNode sign(String body, UUID actorId) {
+    private ObjectNode sign(String body, @Nullable UUID actorId) {
         return (ObjectNode) json.readTree(proofs.sign(body, actorId));
     }
 

@@ -1,5 +1,7 @@
 package dev.biribiri.elysium.activitypub.delivery;
 
+import org.jspecify.annotations.Nullable;
+
 import java.util.UUID;
 
 /**
@@ -11,9 +13,9 @@ import java.util.UUID;
  * @param whileSuspended what happens to it if its actor is suspended before it's sent. Only {@link WhileSuspended#SEND} is
  *                       sent once its actor has been deleted.
  */
-public record OutboundActivity(String id, UUID actorId, String body, WhileSuspended whileSuspended) {
+public record OutboundActivity(String id, @Nullable UUID actorId, String body, WhileSuspended whileSuspended) {
 
-    public OutboundActivity(String id, UUID actorId, String body) {
+    public OutboundActivity(String id, @Nullable UUID actorId, String body) {
         this(id, actorId, body, WhileSuspended.WAIT);
     }
 

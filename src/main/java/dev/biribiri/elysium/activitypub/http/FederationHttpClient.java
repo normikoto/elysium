@@ -23,6 +23,7 @@ import org.apache.hc.core5.http.config.Http1Config;
 import org.apache.hc.core5.net.URIAuthority;
 import org.apache.hc.core5.util.TimeValue;
 import org.apache.hc.core5.util.Timeout;
+import org.jspecify.annotations.Nullable;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.info.BuildProperties;
 import org.springframework.stereotype.Component;
@@ -161,13 +162,13 @@ public class FederationHttpClient implements AutoCloseable {
          * @param contentType the {@code Content-Type} header, or null if it was missing
          * @param body        stops with a {@link ResponseTooLargeException} at the limit
          */
-        T read(String contentType, InputStream body) throws IOException;
+        T read(@Nullable String contentType, InputStream body) throws IOException;
     }
 
     /**
      * @param body what the reader made of it, or null if the status wasn't 200
      */
-    public record Download<T>(int status, T body) {
+    public record Download<T>(int status, @Nullable T body) {
     }
 
     /**
@@ -227,7 +228,7 @@ public class FederationHttpClient implements AutoCloseable {
         }
     }
 
-    private record Step<T>(int status, String location, T body) {
+    private record Step<T>(int status, @Nullable String location, @Nullable T body) {
     }
 
     /**
@@ -347,7 +348,7 @@ public class FederationHttpClient implements AutoCloseable {
      *
      * @return the authority to send, or null if the URL doesn't have one, which the client then refuses
      */
-    static URIAuthority canonicalAuthority(String scheme, URIAuthority authority) {
+    static @Nullable URIAuthority canonicalAuthority(String scheme, @Nullable URIAuthority authority) {
         if (authority == null) {
             return null;
         }
@@ -387,7 +388,8 @@ public class FederationHttpClient implements AutoCloseable {
      * @param retryAfter  the {@code Retry-After} header, or null if it was missing
      * @param location    the {@code Location} header, or null if it was missing. Redirects aren't followed.
      */
-    public record Response(int status, String contentType, String retryAfter, byte[] body, String location) {
+    public record Response(
+            int status, @Nullable String contentType, @Nullable String retryAfter, byte[] body, @Nullable String location) {
 
         /**
          * @return how long the {@code Retry-After} header asks this server to wait, in either of its forms. This is zero if

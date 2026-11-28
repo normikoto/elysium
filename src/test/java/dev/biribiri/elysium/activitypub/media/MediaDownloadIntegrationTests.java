@@ -28,6 +28,7 @@ import dev.biribiri.elysium.content.Visibility;
 import dev.biribiri.elysium.media.MediaProperties;
 import dev.biribiri.elysium.moderation.DomainBlock;
 import dev.biribiri.elysium.moderation.DomainBlocks;
+import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -58,6 +59,7 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
 
+import static java.util.Objects.requireNonNull;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.awaitility.Awaitility.await;
@@ -337,7 +339,7 @@ class MediaDownloadIntegrationTests {
         assertThat(emojis.findForDownload(emoji.id())).isEmpty();
     }
 
-    private void withImages(URI avatar, URI header) {
+    private void withImages(@Nullable URI avatar, @Nullable URI header) {
         var profile = new RemoteProfile("", "", "", avatar, header, List.of(), false, false, false, false, false, false, null, null);
         actors.upsertRemote(new RemoteActorProfile(author.uri(), "s", host, author.inboxUri(), null, null, null, null, null,
                 profile));
@@ -504,19 +506,19 @@ class MediaDownloadIntegrationTests {
         var narrow = blocks.create(subdomain, DomainBlock.Severity.NOOP, true, null);
         var broad = blocks.create(host, DomainBlock.Severity.NOOP, true, null);
         rejections.run(new MediaRejectionJob(broad.id(), null, Instant.now()));
-        assertThat(attachments.findByStatuses(List.of(id)).get(id).getFirst().rejected()).isTrue();
+        assertThat(requireNonNull(attachments.findByStatuses(List.of(id)).get(id)).getFirst().rejected()).isTrue();
 
         // What lifting the broad block does, while the narrow one still covers the server, and then the other way round.
         attachments.allowForDomain(host);
-        assertThat(attachments.findByStatuses(List.of(id)).get(id).getFirst().rejected()).isTrue();
+        assertThat(requireNonNull(attachments.findByStatuses(List.of(id)).get(id)).getFirst().rejected()).isTrue();
         blocks.update(broad.id(), DomainBlock.Severity.NOOP, true, null);
         blocks.update(narrow.id(), DomainBlock.Severity.NOOP, false, null);
         attachments.allowForDomain(subdomain);
-        assertThat(attachments.findByStatuses(List.of(id)).get(id).getFirst().rejected()).isTrue();
+        assertThat(requireNonNull(attachments.findByStatuses(List.of(id)).get(id)).getFirst().rejected()).isTrue();
 
         blocks.update(broad.id(), DomainBlock.Severity.NOOP, false, null);
         attachments.allowForDomain(host);
-        assertThat(attachments.findByStatuses(List.of(id)).get(id).getFirst().rejected()).isFalse();
+        assertThat(requireNonNull(attachments.findByStatuses(List.of(id)).get(id)).getFirst().rejected()).isFalse();
     }
 
     @Test
@@ -864,13 +866,13 @@ class MediaDownloadIntegrationTests {
                 List.of(new RemoteAttachment(url, mediaType.startsWith("video/") ? AttachmentType.VIDEO : AttachmentType.IMAGE,
                         mediaType, null, null, null, null, null))))
                 .orElseThrow();
-        return attachments.findByStatuses(List.of(id)).get(id).getFirst();
+        return requireNonNull(attachments.findByStatuses(List.of(id)).get(id)).getFirst();
     }
 
     private MediaAttachment find(MediaAttachment attachment) {
         return jdbc.sql("SELECT status_id FROM media_attachment WHERE id = :id").param("id", attachment.id())
                 .query(UUID.class).optional()
-                .map(statusId -> attachments.findByStatuses(List.of(statusId)).get(statusId).stream()
+                .map(statusId -> requireNonNull(attachments.findByStatuses(List.of(statusId)).get(statusId)).stream()
                         .filter(found -> found.id().equals(attachment.id())).findFirst().orElseThrow())
                 .orElseThrow();
     }

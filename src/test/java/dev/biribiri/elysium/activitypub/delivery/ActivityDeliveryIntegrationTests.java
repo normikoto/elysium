@@ -12,6 +12,7 @@ import dev.biribiri.elysium.activitypub.http.LoopbackClients;
 import dev.biribiri.elysium.activitypub.delivery.OutboundActivity.WhileSuspended;
 import dev.biribiri.elysium.actor.ActorService;
 import dev.biribiri.elysium.actor.RemoteActorProfile;
+import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -1016,7 +1017,7 @@ class ActivityDeliveryIntegrationTests {
                 .toInstant();
     }
 
-    private List<String> failureMessages(OutboundActivity activity) {
+    private List<@Nullable String> failureMessages(OutboundActivity activity) {
         return jdbc.sql("SELECT exception_message FROM scheduled_execution_logs WHERE task_instance = :instance")
                 .param("instance", instanceOf(activity))
                 .query(String.class)
@@ -1092,7 +1093,7 @@ class ActivityDeliveryIntegrationTests {
     /**
      * @param busyFor how long the job has been waiting for a turn with its host, or null if it isn't
      */
-    private void ageJob(OutboundActivity activity, Duration age, Duration busyFor) {
+    private void ageJob(OutboundActivity activity, Duration age, @Nullable Duration busyFor) {
         var queuedAt = Instant.now().minus(age).minusSeconds(60);
         var busySince = busyFor == null ? null : Instant.now().minus(busyFor).minusSeconds(60);
         var inbox = jdbc.sql("""
@@ -1124,12 +1125,12 @@ class ActivityDeliveryIntegrationTests {
     }
 
     private record Received(String host, Map<String, String> headers, String body) {
-        String header(String name) {
+        @Nullable String header(String name) {
             return headers.get(name.toLowerCase());
         }
     }
 
-    private record Answer(int status, String retryAfter) {
+    private record Answer(int status, @Nullable String retryAfter) {
     }
 
     @FunctionalInterface
@@ -1137,7 +1138,7 @@ class ActivityDeliveryIntegrationTests {
         /**
          * @return the answer to send, or null if this has already sent one
          */
-        Answer handle(HttpExchange exchange) throws InterruptedException, IOException;
+        @Nullable Answer handle(HttpExchange exchange) throws InterruptedException, IOException;
     }
 
     public record SampleEvent(OutboundActivity activity, URI inbox) {
