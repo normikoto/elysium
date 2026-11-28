@@ -2,6 +2,7 @@ package dev.biribiri.elysium.activitypub.vocab;
 
 import com.fasterxml.jackson.annotation.JsonInclude;
 import com.fasterxml.jackson.annotation.JsonProperty;
+import org.jspecify.annotations.Nullable;
 
 import java.net.URI;
 
@@ -12,7 +13,7 @@ import java.net.URI;
  */
 @JsonInclude(JsonInclude.Include.NON_NULL)
 public record Follow(
-        @JsonProperty("@context") String context,
+        @JsonProperty("@context") @Nullable String context,
         String id,
         String type,
         URI actor,

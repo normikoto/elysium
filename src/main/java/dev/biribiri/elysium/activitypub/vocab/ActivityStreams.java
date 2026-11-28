@@ -1,5 +1,7 @@
 package dev.biribiri.elysium.activitypub.vocab;
 
+import org.jspecify.annotations.Nullable;
+
 import java.time.Instant;
 import java.time.format.DateTimeFormatter;
 import java.time.temporal.ChronoUnit;
@@ -108,6 +110,13 @@ public final class ActivityStreams {
      * Whole seconds, since some servers can't read fractions.
      */
     static String time(Instant instant) {
-        return instant == null ? null : DateTimeFormatter.ISO_INSTANT.format(instant.truncatedTo(ChronoUnit.SECONDS));
+        return DateTimeFormatter.ISO_INSTANT.format(instant.truncatedTo(ChronoUnit.SECONDS));
+    }
+
+    /**
+     * Like {@link #time}, for a property that's left out when there's no time.
+     */
+    static @Nullable String timeOrNull(@Nullable Instant instant) {
+        return instant == null ? null : time(instant);
     }
 }

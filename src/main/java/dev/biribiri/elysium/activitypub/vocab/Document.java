@@ -3,6 +3,7 @@ package dev.biribiri.elysium.activitypub.vocab;
 import com.fasterxml.jackson.annotation.JsonInclude;
 import dev.biribiri.elysium.actor.InstanceProperties;
 import dev.biribiri.elysium.content.MediaAttachment;
+import org.jspecify.annotations.Nullable;
 
 import java.net.URI;
 import java.util.List;
@@ -15,8 +16,8 @@ import java.util.List;
  * @param focalPoint where to keep in view when it's cropped, as x and y from -1 to 1, or null for the middle
  */
 @JsonInclude(JsonInclude.Include.NON_NULL)
-public record Document(String type, String mediaType, URI url, String name, String blurhash, Integer width,
-                       Integer height, List<Double> focalPoint) {
+public record Document(String type, String mediaType, URI url, @Nullable String name, @Nullable String blurhash,
+                       @Nullable Integer width, @Nullable Integer height, @Nullable List<Double> focalPoint) {
 
     public static Document of(MediaAttachment attachment, InstanceProperties instance) {
         return new Document(
