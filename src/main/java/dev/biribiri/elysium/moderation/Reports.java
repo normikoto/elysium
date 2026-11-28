@@ -126,7 +126,7 @@ public class Reports {
         return reports.unassign(id) ? reports.find(id) : Optional.empty();
     }
 
-    public Optional<Report> resolve(UUID id, UUID adminId) {
+    public Optional<Report> resolve(UUID id, @Nullable UUID adminId) {
         return reports.resolve(id, adminId) ? reports.find(id) : Optional.empty();
     }
 

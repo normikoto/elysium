@@ -25,7 +25,7 @@ record ScheduledStatusResponse(
 
     @Schema(name = "ScheduledStatusParams")
     record Params(
-            String text,
+            @Nullable String text,
             @Nullable PollParams poll,
             @JsonProperty("media_ids") @Nullable List<String> mediaIds,
             Boolean sensitive,

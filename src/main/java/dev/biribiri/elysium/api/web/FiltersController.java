@@ -28,6 +28,7 @@ import org.springframework.web.bind.annotation.RestController;
 import java.io.IOException;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.UUID;
 
 /**
@@ -229,7 +230,7 @@ public class FiltersController {
         var viewer = viewer(token);
         var filterId = RequestParameters.uuid(id).orElseThrow(RecordNotFoundException::new);
         var parameters = json.readAny(request, MAX_BODY_BYTES);
-        return filters.addKeyword(viewer, filterId, keyword(parameters, true),
+        return filters.addKeyword(viewer, filterId, Objects.requireNonNull(keyword(parameters, true)),
                         FilterParameters.flag(parameters, "whole_word"))
                 .map(FilterResponse.KeywordResponse::from).orElseThrow(RecordNotFoundException::new);
     }

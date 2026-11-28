@@ -68,7 +68,7 @@ public final class PostFilterMatcher {
      * @param status the status as it's listed, whose boosted status also counts for a filter's statuses
      * @param text   the {@link #searchableText} of the status, or of the one it boosts
      */
-    public List<PostFilterMatch> match(Status status, String text) {
+    public List<PostFilterMatch> match(Status status, @Nullable String text) {
         return filters.stream().flatMap(filter -> filter.match(status, text).stream()).toList();
     }
 
@@ -93,7 +93,7 @@ public final class PostFilterMatcher {
                     + (WORD_CHARACTER.matcher(last).matches() ? "\\b" : "");
         }
 
-        Optional<PostFilterMatch> match(Status status, String text) {
+        Optional<PostFilterMatch> match(Status status, @Nullable String text) {
             var keywordMatches = new LinkedHashSet<String>();
             if (keywords != null && text != null) {
                 var matcher = keywords.matcher(text);

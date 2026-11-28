@@ -125,7 +125,7 @@ public class ReportRepository {
     /**
      * Resolving one that's resolved already keeps who did it first.
      */
-    public boolean resolve(UUID id, UUID adminId) {
+    public boolean resolve(UUID id, @Nullable UUID adminId) {
         return jdbc.sql("""
                         UPDATE report SET resolved_at = coalesce(resolved_at, now()),
                                           resolved_by = CASE WHEN resolved_at IS NULL THEN :adminId ELSE resolved_by END,

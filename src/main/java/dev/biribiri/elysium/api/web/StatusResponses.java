@@ -380,7 +380,7 @@ class StatusResponses {
     private static StatusResponse.ShallowQuoteResponse shallow(StatusQuote quote) {
         var state = state(quote, true, Optional.empty());
         return new StatusResponse.ShallowQuoteResponse(state,
-                state.equals("accepted") ? quote.quotedStatusId().toString() : null);
+                state.equals("accepted") ? Objects.requireNonNull(quote.quotedStatusId()).toString() : null);
     }
 
     /**

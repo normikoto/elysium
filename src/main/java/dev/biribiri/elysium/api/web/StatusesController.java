@@ -1002,7 +1002,7 @@ public class StatusesController {
                 quotePolicy(parameters),
                 poll(parameters.get("poll")),
                 RequestParameters.flag(parameters, "local_only"),
-                contentType(parameters),
+                Objects.requireNonNullElse(contentType(parameters), ContentType.PLAIN),
                 quoteOthers(parameters));
         // A time that's passed posts the status now, as on Mastodon, so a client whose clock is a little ahead still posts.
         if (scheduledAt != null && scheduledAt.isAfter(Instant.now())) {
