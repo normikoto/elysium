@@ -3,6 +3,7 @@ package dev.biribiri.elysium.api.streaming;
 import dev.biribiri.elysium.auth.TokenPrincipal;
 import dev.biribiri.elysium.graph.AccountLists;
 import jakarta.annotation.PreDestroy;
+import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.security.core.Authentication;
@@ -66,7 +67,7 @@ public class StreamRegistry {
      * @param authentication who opened it, which is anonymous without a token
      * @throws TooManyConnectionsException if no more can be opened
      */
-    public StreamConnection open(Authentication authentication, StreamConnection.Transport transport) {
+    public StreamConnection open(@Nullable Authentication authentication, StreamConnection.Transport transport) {
         if (count.incrementAndGet() > maxConnections) {
             count.decrementAndGet();
             throw new TooManyConnectionsException();

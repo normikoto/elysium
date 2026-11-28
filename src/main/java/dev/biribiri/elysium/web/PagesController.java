@@ -27,6 +27,7 @@ import dev.biribiri.elysium.text.Hashtags;
 import jakarta.servlet.http.HttpServletRequest;
 import dev.biribiri.elysium.text.EmojiHtml;
 import dev.biribiri.elysium.timeline.TimelineService;
+import org.jspecify.annotations.Nullable;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.stereotype.Controller;
@@ -124,7 +125,7 @@ class PagesController {
     }
 
     @GetMapping("/")
-    String home(Principal principal, Model model) {
+    String home(@Nullable Principal principal, Model model) {
         model.addAttribute("domain", instance.accountDomain());
         model.addAttribute("userCount", actors.countLocal());
         model.addAttribute("statusCount", statuses.countLocal());
@@ -143,8 +144,8 @@ class PagesController {
     @GetMapping("/users/{username}")
     String profile(
             @PathVariable String username,
-            @RequestParam(name = "max_id", required = false) String maxId,
-            Principal principal,
+            @RequestParam(name = "max_id", required = false) @Nullable String maxId,
+            @Nullable Principal principal,
             Model model,
             HttpServletRequest request) throws HttpMediaTypeNotAcceptableException {
         return profile(ProfileTab.POSTS, username, maxId, principal, model, request);
@@ -153,8 +154,8 @@ class PagesController {
     @GetMapping("/users/{username}/with_replies")
     String profileWithReplies(
             @PathVariable String username,
-            @RequestParam(name = "max_id", required = false) String maxId,
-            Principal principal,
+            @RequestParam(name = "max_id", required = false) @Nullable String maxId,
+            @Nullable Principal principal,
             Model model,
             HttpServletRequest request) throws HttpMediaTypeNotAcceptableException {
         return profile(ProfileTab.WITH_REPLIES, username, maxId, principal, model, request);
@@ -163,15 +164,16 @@ class PagesController {
     @GetMapping("/users/{username}/media")
     String profileMedia(
             @PathVariable String username,
-            @RequestParam(name = "max_id", required = false) String maxId,
-            Principal principal,
+            @RequestParam(name = "max_id", required = false) @Nullable String maxId,
+            @Nullable Principal principal,
             Model model,
             HttpServletRequest request) throws HttpMediaTypeNotAcceptableException {
         return profile(ProfileTab.MEDIA, username, maxId, principal, model, request);
     }
 
     private String profile(
-            ProfileTab tab, String username, String maxId, Principal principal, Model model, HttpServletRequest request)
+            ProfileTab tab, String username, @Nullable String maxId, @Nullable Principal principal, Model model,
+            HttpServletRequest request)
             throws HttpMediaTypeNotAcceptableException {
         requireHtmlAccepted(request);
         var actor = actors.findLocalByUsername(username).orElseThrow(PagesController::notFound);
@@ -218,7 +220,7 @@ class PagesController {
     String status(
             @PathVariable String username,
             @PathVariable String id,
-            Principal principal,
+            @Nullable Principal principal,
             Model model,
             HttpServletRequest request) throws HttpMediaTypeNotAcceptableException {
         requireHtmlAccepted(request);
@@ -254,7 +256,7 @@ class PagesController {
     @GetMapping("/tags/{name}")
     String tag(
             @PathVariable String name,
-            @RequestParam(name = "max_id", required = false) String maxId,
+            @RequestParam(name = "max_id", required = false) @Nullable String maxId,
             Model model,
             HttpServletRequest request) throws HttpMediaTypeNotAcceptableException {
         requireHtmlAccepted(request);
@@ -271,7 +273,7 @@ class PagesController {
     @GetMapping({"/users/{username}/statuses/{id}/likes", "/users/{username}/statuses/{id}/shares",
             "/users/{username}/statuses/{id}/context"})
     String collection(
-            @PathVariable String username, @PathVariable String id, Principal principal, HttpServletRequest request)
+            @PathVariable String username, @PathVariable String id, @Nullable Principal principal, HttpServletRequest request)
             throws HttpMediaTypeNotAcceptableException {
         requireHtmlAccepted(request);
         var author = actors.findAnyLocalByUsername(username).filter(actor -> !actor.isDeleted())
@@ -337,7 +339,7 @@ class PagesController {
      *
      * @param owner the local account whose statuses these are, or null to look up each booster
      */
-    private List<StatusView> profileViews(List<Status> found, Actor owner) {
+    private List<StatusView> profileViews(List<Status> found, @Nullable Actor owner) {
         var originals = statuses.findVisibleToAnyone(found.stream()
                         .filter(Status::isReblog).map(Status::reblogOfId).toList()).stream()
                 .collect(Collectors.toMap(Status::id, Function.identity()));
@@ -349,7 +351,10 @@ class PagesController {
         return found.stream()
                 .flatMap(status -> {
                     var shown = status.isReblog() ? originals.get(status.reblogOfId()) : status;
-                    var author = shown == null ? null : authors.get(shown.actorId());
+                    if (shown == null) {
+                        return Stream.empty();
+                    }
+                    var author = authors.get(shown.actorId());
                     var booster = owner != null ? owner : authors.get(status.actorId());
                     if (author == null || booster == null) {
                         return Stream.empty();
@@ -370,8 +375,8 @@ class PagesController {
         var authors = actors.findLocalByIds(actorIds).stream()
                 .collect(Collectors.toMap(Actor::id, Function.identity()));
         return found.stream()
-                .filter(status -> authors.containsKey(status.actorId()))
-                .map(status -> StatusView.from(status, authors.get(status.actorId())))
+                .flatMap(status -> Stream.ofNullable(authors.get(status.actorId()))
+                        .map(author -> StatusView.from(status, author)))
                 .collect(Collectors.collectingAndThen(Collectors.toList(), this::withAttachments));
     }
 
@@ -385,11 +390,11 @@ class PagesController {
      * The logged-in account, whose name is its actor ID. A session that outlived its account has already been ended by the
      * time this runs.
      */
-    private static Optional<UUID> viewer(Principal principal) {
+    private static Optional<UUID> viewer(@Nullable Principal principal) {
         return Optional.ofNullable(principal).map(Principal::getName).flatMap(Ids::parse);
     }
 
-    private static IdPage firstPage(UUID maxId) {
+    private static IdPage firstPage(@Nullable UUID maxId) {
         return new IdPage(PAGE_SIZE, maxId, null, null);
     }
 

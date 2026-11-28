@@ -231,11 +231,13 @@ class StreamEvents {
 
     private Supplier<Optional<String>> lazy(Supplier<Optional<Object>> render) {
         var cache = new Object() {
-            Optional<String> value;
+            boolean rendered;
+            Optional<String> value = Optional.empty();
         };
         return () -> {
-            if (cache.value == null) {
+            if (!cache.rendered) {
                 cache.value = render.get().map(this::write);
+                cache.rendered = true;
             }
             return cache.value;
         };
