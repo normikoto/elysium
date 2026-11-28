@@ -26,6 +26,7 @@ import java.util.UUID;
 import dev.biribiri.elysium.content.Status;
 import dev.biribiri.elysium.content.StatusService;
 import dev.biribiri.elysium.content.Visibility;
+import org.jspecify.annotations.Nullable;
 import org.springframework.stereotype.Service;
 
 import java.util.ArrayList;
@@ -118,8 +119,9 @@ public class Notes {
         var shown = quote.state() == QuoteState.ACCEPTED && !quote.isOfDeleted();
         URI authorization = null;
         if (shown && !self && !quote.legacy()) {
-            authorization = quote.stampId() != null
-                    ? quotedAuthor.map(actor -> QuoteAuthorization.idFor(actor.uri(), quote.stampId())).orElse(null)
+            var stampId = quote.stampId();
+            authorization = stampId != null
+                    ? quotedAuthor.map(actor -> QuoteAuthorization.idFor(actor.uri(), stampId)).orElse(null)
                     : quote.approvalUri();
         }
         return new Note.Quote(quote.quotedUri(), quotedAuthor.map(Actor::uri).orElse(null), shown, authorization);
@@ -156,7 +158,7 @@ public class Notes {
     /**
      * The author of the parent that a status's {@code Note} shows, if it's active, who its activities are sent to.
      */
-    UUID shownParentAuthor(Status status) {
+    @Nullable UUID shownParentAuthor(Status status) {
         return shownParent(status, mentioned(status)).map(Status::actorId).orElse(null);
     }
 

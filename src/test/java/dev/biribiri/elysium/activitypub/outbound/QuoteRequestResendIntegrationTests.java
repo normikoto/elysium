@@ -34,6 +34,7 @@ import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.atomic.AtomicInteger;
 
+import static java.util.Objects.requireNonNull;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.awaitility.Awaitility.await;
 import static org.mockito.ArgumentMatchers.any;
@@ -156,7 +157,8 @@ class QuoteRequestResendIntegrationTests {
         // The first request's job stops, rather than sending the new request a second time.
         assertThat(resend(new QuoteRequestResendJob(quote, author.id(), Instant.now(), false, request.toString())))
                 .isEmpty();
-        assertThat(resend(new QuoteRequestResendJob(quote, author.id(), Instant.now(), true, retried.toString())))
+        var retriedUri = requireNonNull(retried).toString();
+        assertThat(resend(new QuoteRequestResendJob(quote, author.id(), Instant.now(), true, retriedUri)))
                 .isPresent();
     }
 

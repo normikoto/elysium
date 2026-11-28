@@ -26,6 +26,7 @@ import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
 
+import static java.util.Objects.requireNonNull;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.awaitility.Awaitility.await;
 
@@ -117,9 +118,9 @@ class ProfileDeliveryIntegrationTests {
                 .withDisplayName("Gone")
                 .withFields(List.of(new ProfileChange.NewField("a", "b")))
                 .withAvatar(ProfileChange.Image.upload(TestImages.animatedGif(2, 10, 10))));
-        var avatar = profiles.find(local.id()).avatar();
-        var file = media.directory().resolve(avatar.path().substring("/media/".length()));
-        var still = media.directory().resolve(avatar.staticPath().substring("/media/".length()));
+        var avatar = requireNonNull(profiles.find(local.id()).avatar());
+        var file = media.directory().resolve(requireNonNull(avatar.path()).substring("/media/".length()));
+        var still = media.directory().resolve(requireNonNull(avatar.staticPath()).substring("/media/".length()));
         assertThat(file).exists();
         assertThat(still).exists().isNotEqualTo(file);
 
@@ -160,7 +161,7 @@ class ProfileDeliveryIntegrationTests {
         return jdbc.sql("SELECT body FROM outbound_activity WHERE actor_id = :id AND activity_id LIKE :pattern")
                 .param("id", actor.id())
                 .param("pattern", idPattern)
-                .query(String.class)
+                .query((rs, _) -> rs.getString(1))
                 .list();
     }
 

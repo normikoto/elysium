@@ -12,6 +12,7 @@ import dev.biribiri.elysium.content.FeaturedTags;
 import dev.biribiri.elysium.content.TagFeatured;
 import dev.biribiri.elysium.content.TagUnfeatured;
 import dev.biribiri.elysium.content.Visibility;
+import org.jspecify.annotations.Nullable;
 import org.springframework.modulith.events.ApplicationModuleListener;
 import org.springframework.stereotype.Service;
 import tools.jackson.databind.json.JsonMapper;
@@ -81,7 +82,7 @@ class FeaturedTagDeliveries {
                 WhileSuspended.WAIT), inboxes, addId);
     }
 
-    private Actor sender(UUID accountId) {
+    private @Nullable Actor sender(UUID accountId) {
         return actors.findAnyLocalById(accountId).filter(found -> !found.isDeleted()).orElse(null);
     }
 

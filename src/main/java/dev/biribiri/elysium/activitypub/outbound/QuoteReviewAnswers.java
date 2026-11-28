@@ -17,6 +17,7 @@ import org.springframework.stereotype.Service;
 import tools.jackson.databind.json.JsonMapper;
 
 import java.util.List;
+import java.util.Objects;
 import java.util.UUID;
 
 /**
@@ -82,12 +83,13 @@ public class QuoteReviewAnswers {
         var requester = actors.findById(requesterId)
                 .filter(actor -> actor.isActive() && !actors.isLocal(actor) && !blocks.isBlocked(actor.uri().getHost()));
         var quoting = statuses.findStored(quote.statusId());
-        var quoted = statuses.findStored(quote.quotedStatusId());
+        // Both callers only answer quotes that were requested and whose quoted status is known.
+        var quoted = statuses.findStored(Objects.requireNonNull(quote.quotedStatusId()));
         if (quotedAuthor.isEmpty() || requester.isEmpty() || quoting.isEmpty() || quoted.isEmpty()) {
             return;
         }
         var authorUri = quotedAuthor.get().uri();
-        var requestId = quote.requestUri().toString();
+        var requestId = Objects.requireNonNull(quote.requestUri()).toString();
         var inboxes = List.of(requester.get().inboxUri());
         if (!accepted) {
             var reject = QuoteRequestAnswer.reject(authorUri, requestId, requester.get().uri(), quoted.get().uri(),
@@ -97,7 +99,9 @@ public class QuoteReviewAnswers {
             return;
         }
         var accept = QuoteRequestAnswer.accept(authorUri, requestId, requester.get().uri(), quoted.get().uri(),
-                quoting.get().uri(), QuoteAuthorization.idFor(authorUri, quote.stampId()));
+                quoting.get().uri(),
+                QuoteAuthorization.idFor(authorUri,
+                        Objects.requireNonNull(quote.stampId(), "An accepted quote has a stamp")));
         // An author who rejected the quote first has a Reject that may still be being sent, which can't arrive after this.
         var rejectId = QuoteRequestAnswer.reject(authorUri, requestId, requester.get().uri(), quoted.get().uri(),
                 quoting.get().uri()).id().toString();
