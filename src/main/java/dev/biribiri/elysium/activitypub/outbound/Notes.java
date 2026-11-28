@@ -119,8 +119,9 @@ public class Notes {
         var shown = quote.state() == QuoteState.ACCEPTED && !quote.isOfDeleted();
         URI authorization = null;
         if (shown && !self && !quote.legacy()) {
-            authorization = quote.stampId() != null
-                    ? quotedAuthor.map(actor -> QuoteAuthorization.idFor(actor.uri(), quote.stampId())).orElse(null)
+            var stampId = quote.stampId();
+            authorization = stampId != null
+                    ? quotedAuthor.map(actor -> QuoteAuthorization.idFor(actor.uri(), stampId)).orElse(null)
                     : quote.approvalUri();
         }
         return new Note.Quote(quote.quotedUri(), quotedAuthor.map(Actor::uri).orElse(null), shown, authorization);

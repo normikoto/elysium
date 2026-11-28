@@ -10,6 +10,7 @@ import org.springframework.stereotype.Component;
 import java.net.URI;
 import java.time.Instant;
 import java.util.Collection;
+import java.util.Objects;
 import java.util.UUID;
 
 /**
@@ -33,7 +34,8 @@ class Recipients {
     void addFollowers(UUID actorId, Visibility visibility, @Nullable Instant publishedAt, Collection<URI> inboxes) {
         switch (visibility) {
             case PUBLIC, UNLISTED -> inboxes.addAll(follows.followerInboxes(actorId));
-            case PRIVATE -> inboxes.addAll(follows.followerInboxesAsOf(actorId, publishedAt));
+            case PRIVATE -> inboxes.addAll(follows.followerInboxesAsOf(actorId,
+                    Objects.requireNonNull(publishedAt, "Followers-only addressing is given when it was posted")));
             case DIRECT -> {
             }
         }

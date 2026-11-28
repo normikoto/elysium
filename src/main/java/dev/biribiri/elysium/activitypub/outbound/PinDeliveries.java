@@ -18,6 +18,7 @@ import java.net.URI;
 import java.time.Instant;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -59,7 +60,8 @@ public class PinDeliveries {
         if (status == null || status.localOnly()) return;
         var inboxes = inboxes(actor.id(), status.visibility(), status.publishedAt());
         if (inboxes.isEmpty()) return;
-        var add = CollectionChange.pin(pin.activityUri(), actor, status.uri(), status.visibility());
+        var activityUri = Objects.requireNonNull(pin.activityUri(), "A local pin has an activity URI");
+        var add = CollectionChange.pin(activityUri, actor, status.uri(), status.visibility());
         deliveries.enqueue(new OutboundActivity(add.id(), actor.id(), json.writeValueAsString(add), WhileSuspended.WAIT),
                 inboxes);
     }

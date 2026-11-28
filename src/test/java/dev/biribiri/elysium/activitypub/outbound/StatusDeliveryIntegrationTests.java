@@ -62,6 +62,7 @@ import java.util.concurrent.TimeoutException;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
 
+import static java.util.Objects.requireNonNull;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.awaitility.Awaitility.await;
 import static org.mockito.ArgumentMatchers.any;
@@ -191,7 +192,7 @@ class StatusDeliveryIntegrationTests {
         var updateBody = update.body();
         assertThat(updateBody.path("@context").path(1).path("sensitive").stringValue()).isEqualTo("as:sensitive");
         assertThat(updateBody.path("id").stringValue())
-                .isEqualTo(status.uri() + "#updates/" + edited.editedAt().toEpochMilli());
+                .isEqualTo(status.uri() + "#updates/" + requireNonNull(edited.editedAt()).toEpochMilli());
         assertThat(updateBody.path("type").stringValue()).isEqualTo("Update");
         assertThat(updateBody.path("actor").stringValue()).isEqualTo(author.uri().toString());
         assertThat(strings(updateBody.path("to"))).containsExactly(PUBLIC);

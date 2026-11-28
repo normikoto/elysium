@@ -37,6 +37,7 @@ import java.util.List;
 import java.util.UUID;
 import java.util.Map;
 
+import static java.util.Objects.requireNonNull;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.awaitility.Awaitility.await;
 
@@ -152,7 +153,7 @@ class DomainBlockCleanupIntegrationTests {
                 null, null, null, new RemoteProfile("Bob", "", "", avatar, null, List.of(), false, false, false, false, false, false, null,
                 null)));
         assertThat(profiles.cacheRemoteImage(actor.id(), false, avatar, TestImages.png(10, 10))).isTrue();
-        var path = profiles.find(actor.id()).avatar().path();
+        var path = requireNonNull(requireNonNull(profiles.find(actor.id()).avatar()).path());
         var file = media.directory().resolve(path.substring(path.lastIndexOf('/') + 1));
 
         blocks.create(domain, null);
