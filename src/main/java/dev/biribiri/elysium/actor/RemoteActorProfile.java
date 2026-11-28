@@ -1,5 +1,7 @@
 package dev.biribiri.elysium.actor;
 
+import org.jspecify.annotations.Nullable;
+
 import java.net.URI;
 
 /**
@@ -19,12 +21,12 @@ public record RemoteActorProfile(
         String username,
         String domain,
         URI inboxUri,
-        URI outboxUri,
-        URI sharedInboxUri,
-        String publicKeyPem,
-        URI followersUri,
-        URI featuredUri,
-        URI featuredTagsUri,
+        @Nullable URI outboxUri,
+        @Nullable URI sharedInboxUri,
+        @Nullable String publicKeyPem,
+        @Nullable URI followersUri,
+        @Nullable URI featuredUri,
+        @Nullable URI featuredTagsUri,
         RemoteProfile profile
 ) {
 
@@ -32,8 +34,8 @@ public record RemoteActorProfile(
      * An actor with no featured tags collection.
      */
     public RemoteActorProfile(
-            URI uri, String username, String domain, URI inboxUri, URI outboxUri, URI sharedInboxUri, String publicKeyPem,
-            URI followersUri, URI featuredUri, RemoteProfile profile) {
+            URI uri, String username, String domain, URI inboxUri, @Nullable URI outboxUri, @Nullable URI sharedInboxUri,
+            @Nullable String publicKeyPem, @Nullable URI followersUri, @Nullable URI featuredUri, RemoteProfile profile) {
         this(uri, username, domain, inboxUri, outboxUri, sharedInboxUri, publicKeyPem, followersUri, featuredUri, null,
                 profile);
     }
@@ -42,8 +44,8 @@ public record RemoteActorProfile(
      * An actor with an empty profile.
      */
     public RemoteActorProfile(
-            URI uri, String username, String domain, URI inboxUri, URI outboxUri, URI sharedInboxUri, String publicKeyPem,
-            URI followersUri, URI featuredUri) {
+            URI uri, String username, String domain, URI inboxUri, @Nullable URI outboxUri, @Nullable URI sharedInboxUri,
+            @Nullable String publicKeyPem, @Nullable URI followersUri, @Nullable URI featuredUri) {
         this(uri, username, domain, inboxUri, outboxUri, sharedInboxUri, publicKeyPem, followersUri, featuredUri,
                 RemoteProfile.EMPTY);
     }
@@ -52,7 +54,8 @@ public record RemoteActorProfile(
      * An actor with no followers collection.
      */
     public RemoteActorProfile(
-            URI uri, String username, String domain, URI inboxUri, URI outboxUri, URI sharedInboxUri, String publicKeyPem) {
+            URI uri, String username, String domain, URI inboxUri, @Nullable URI outboxUri, @Nullable URI sharedInboxUri,
+            @Nullable String publicKeyPem) {
         this(uri, username, domain, inboxUri, outboxUri, sharedInboxUri, publicKeyPem, null, null);
     }
 
@@ -60,8 +63,8 @@ public record RemoteActorProfile(
      * An actor with no featured collection.
      */
     public RemoteActorProfile(
-            URI uri, String username, String domain, URI inboxUri, URI outboxUri, URI sharedInboxUri, String publicKeyPem,
-            URI followersUri) {
+            URI uri, String username, String domain, URI inboxUri, @Nullable URI outboxUri, @Nullable URI sharedInboxUri,
+            @Nullable String publicKeyPem, @Nullable URI followersUri) {
         this(uri, username, domain, inboxUri, outboxUri, sharedInboxUri, publicKeyPem, followersUri, null);
     }
 }

@@ -1,5 +1,7 @@
 package dev.biribiri.elysium.actor;
 
+import org.jspecify.annotations.Nullable;
+
 import java.net.URI;
 import java.time.Instant;
 import java.util.List;
@@ -23,8 +25,8 @@ public record RemoteProfile(
         String displayName,
         String note,
         String noteHtml,
-        URI avatarUrl,
-        URI headerUrl,
+        @Nullable URI avatarUrl,
+        @Nullable URI headerUrl,
         List<Field> fields,
         boolean manuallyApprovesFollowers,
         boolean indexable,
@@ -32,10 +34,10 @@ public record RemoteProfile(
         boolean bot,
         boolean cat,
         boolean group,
-        Instant published,
-        URI url,
+        @Nullable Instant published,
+        @Nullable URI url,
         List<URI> alsoKnownAs,
-        URI movedTo) {
+        @Nullable URI movedTo) {
 
     public static final RemoteProfile EMPTY =
             new RemoteProfile("", "", "", null, null, List.of(), false, false, false, false, false, false, null, null);
@@ -59,8 +61,8 @@ public record RemoteProfile(
             String displayName,
             String note,
             String noteHtml,
-            URI avatarUrl,
-            URI headerUrl,
+            @Nullable URI avatarUrl,
+            @Nullable URI headerUrl,
             List<Field> fields,
             boolean manuallyApprovesFollowers,
             boolean indexable,
@@ -68,8 +70,8 @@ public record RemoteProfile(
             boolean bot,
             boolean cat,
             boolean group,
-            Instant published,
-            URI url) {
+            @Nullable Instant published,
+            @Nullable URI url) {
         this(displayName, note, noteHtml, avatarUrl, headerUrl, fields, manuallyApprovesFollowers, indexable,
                 discoverable, bot, cat, group, published, url, List.of(), null);
     }
