@@ -1,5 +1,7 @@
 package dev.biribiri.elysium.content;
 
+import org.jspecify.annotations.Nullable;
+
 import java.util.UUID;
 
 /**
@@ -7,5 +9,5 @@ import java.util.UUID;
  *
  * @param quotedStatusId the status it's to quote, or null to remove the quote it has
  */
-public record QuoteChange(UUID quotedStatusId) {
+public record QuoteChange(@Nullable UUID quotedStatusId) {
 }

@@ -1,5 +1,7 @@
 package dev.biribiri.elysium.content;
 
+import org.jspecify.annotations.Nullable;
+
 import java.net.URI;
 import java.time.Instant;
 import java.util.List;
@@ -21,8 +23,9 @@ import java.util.UUID;
  *                           was added, when there were none
  */
 public record StatusDeleted(
-        UUID statusId, URI statusUri, UUID authorId, Visibility visibility, Instant publishedAt, UUID inReplyToAccountId,
-        List<UUID> mentionedIds, List<UUID> boosterIds, boolean localOnly) {
+        UUID statusId, URI statusUri, UUID authorId, Visibility visibility, Instant publishedAt,
+        @Nullable UUID inReplyToAccountId, @Nullable List<UUID> mentionedIds, @Nullable List<UUID> boosterIds,
+        boolean localOnly) {
 
     /**
      * @return who it mentioned, which is nobody for an event stored before mentions existed

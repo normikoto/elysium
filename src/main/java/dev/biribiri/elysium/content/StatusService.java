@@ -21,6 +21,7 @@ import dev.biribiri.elysium.text.Markdown;
 import dev.biribiri.elysium.text.Mentions;
 import dev.biribiri.elysium.text.PlainText;
 import dev.biribiri.elysium.text.Urls;
+import org.jspecify.annotations.Nullable;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.PlatformTransactionManager;
@@ -260,7 +261,8 @@ public class StatusService {
             emojis.insertForStatus(id, localEmojis);
             threads.assign(status, parent.map(Status::uri).orElse(null));
             if (quoted != null) {
-                insertLocalQuote(status, quoted, quoting.local(), StatusQuote.requestUriFor(status.uri()));
+                insertLocalQuote(status, quoted, Objects.requireNonNull(quoting).local(),
+                        StatusQuote.requestUriFor(status.uri()));
             }
             events.publishEvent(new StatusStored(id));
             events.publishEvent(new StatusPublished(id, authorId));
@@ -271,8 +273,8 @@ public class StatusService {
     /**
      * What a draft has once it's been checked, before mentions are looked up.
      */
-    private record Prepared(String text, String spoilerText, String language, List<UUID> mediaIds, NewPoll poll,
-                            Actor author, Quoting quoting, boolean localOnly) {
+    private record Prepared(String text, String spoilerText, @Nullable String language, List<UUID> mediaIds,
+                            @Nullable NewPoll poll, Actor author, @Nullable Quoting quoting, boolean localOnly) {
     }
 
     private Prepared prepare(UUID authorId, NewStatus draft) {
@@ -404,7 +406,7 @@ public class StatusService {
             checkMediaTypes(mediaIds.stream().map(byId::get).map(MediaAttachment::type).toList());
             var describe = changes.values().stream()
                     .filter(change -> mediaIds.contains(change.id()))
-                    .filter(change -> isChange(byId.get(change.id()), change))
+                    .filter(change -> isChange(Objects.requireNonNull(byId.get(change.id())), change))
                     .toList();
             // The content links each mention, so it changes whenever they do.
             var unchanged = text.equals(old.text()) && content.equals(old.content()) && contentType == old.contentType()
@@ -438,15 +440,15 @@ public class StatusService {
                 case REMOVE -> polls.delete(id);
                 case REPLACE -> {
                     polls.delete(id);
-                    insertLocalPoll(id, newPoll, now);
+                    insertLocalPoll(id, Objects.requireNonNull(newPoll), now);
                 }
-                case HIDE_TOTALS -> polls.setHideTotals(id, newPoll.hideTotals());
+                case HIDE_TOTALS -> polls.setHideTotals(id, Objects.requireNonNull(newPoll).hideTotals());
             }
             var removed = !currentIds.stream().allMatch(mediaIds::contains);
             media.removeFromStatusExcept(id, mediaIds);
             media.attach(id, authorId, mediaIds);
             for (var change : describe) {
-                var attachment = byId.get(change.id());
+                var attachment = Objects.requireNonNull(byId.get(change.id()));
                 media.updateDescription(change.id(),
                         change.description() == null ? attachment.description()
                                 : change.description().isEmpty() ? null : change.description(),
@@ -456,7 +458,7 @@ public class StatusService {
             statuses.replaceTags(id, Hashtags.names(linkable));
             var pollOptions = switch (pollEdit) {
                 case REMOVE -> List.<String>of();
-                case REPLACE, HIDE_TOTALS -> newPoll.options();
+                case REPLACE, HIDE_TOTALS -> Objects.requireNonNull(newPoll).options();
                 case KEEP -> oldPoll.map(PollRepository.Row::titles).orElse(List.of());
             };
             emojis.replaceForStatus(id, localEmojiIds(text, spoilerText, pollOptions));
@@ -492,7 +494,7 @@ public class StatusService {
     private enum PollEdit {
         KEEP, REMOVE, REPLACE, HIDE_TOTALS;
 
-        static PollEdit of(Optional<PollRepository.Row> old, PollChange change, NewPoll poll) {
+        static PollEdit of(Optional<PollRepository.Row> old, @Nullable PollChange change, @Nullable NewPoll poll) {
             if (change == null) {
                 return KEEP;
             }
@@ -523,8 +525,9 @@ public class StatusService {
      * @param others   what happens to everyone else's, or null to keep that
      * @param fallback the author's default for everyone else's
      */
-    static QuoteApproval changedPolicy(
-            QuoteApproval old, QuotePolicy policy, OtherQuotes others, Supplier<OtherQuotes> fallback) {
+    static @Nullable QuoteApproval changedPolicy(
+            @Nullable QuoteApproval old, @Nullable QuotePolicy policy, @Nullable OtherQuotes others,
+            Supplier<OtherQuotes> fallback) {
         if (old == null && policy == null && others == null) {
             return null;
         }
@@ -543,7 +546,7 @@ public class StatusService {
     /**
      * Naming what it quotes already keeps the quote, and its approval, and so does removing a quote it doesn't have.
      */
-    private static boolean isQuoteChange(QuoteChange change, StatusQuote quote) {
+    private static boolean isQuoteChange(@Nullable QuoteChange change, @Nullable StatusQuote quote) {
         if (change == null) {
             return false;
         }
@@ -585,7 +588,8 @@ public class StatusService {
      * @param quoted    the status it's to quote, locked, or null to remove the quote
      * @param requoting what {@link #requotable} found of it, or null
      */
-    private void requote(Status status, Optional<StatusQuote> old, Status quoted, Quoting requoting, Instant now) {
+    private void requote(Status status, Optional<StatusQuote> old, @Nullable Status quoted, @Nullable Quoting requoting,
+                         Instant now) {
         old.ifPresent(found -> {
             quotes.delete(status.id());
             if (found.quotedAccountId() != null && !found.quotedAccountId().equals(status.actorId())
@@ -601,7 +605,8 @@ public class StatusService {
         }
         // A new ID, so that a late answer to a request for what it quoted before can't decide this, and a server that
         // answered the status's first request isn't asked again under the same ID.
-        insertLocalQuote(status, quoted, requoting.local(), StatusQuote.requestUriFor(status.uri(), now));
+        insertLocalQuote(status, quoted, Objects.requireNonNull(requoting, "It found the status to quote").local(),
+                StatusQuote.requestUriFor(status.uri(), now));
     }
 
     /**
@@ -680,7 +685,7 @@ public class StatusService {
     /**
      * The fallback for what a status quotes, which is kept through edits that keep the quote.
      */
-    private String withQuoteFallback(String content, String text, StatusQuote quote) {
+    private String withQuoteFallback(String content, String text, @Nullable StatusQuote quote) {
         if (quote == null) {
             return content;
         }
@@ -777,9 +782,10 @@ public class StatusService {
         if (text.isEmpty()) {
             return "";
         }
-        Function<Mentions.Match, PlainText.MentionLink> links = match -> Optional.ofNullable(mentioned.get(acct(match)))
-                .map(actor -> new PlainText.MentionLink(actor.uri(), actor.username() + "@" + actor.domain()))
-                .orElse(null);
+        Function<Mentions.Match, PlainText.@Nullable MentionLink> links =
+                match -> Optional.ofNullable(mentioned.get(acct(match)))
+                        .map(actor -> new PlainText.MentionLink(actor.uri(), actor.username() + "@" + actor.domain()))
+                        .orElse(null);
         return switch (contentType) {
             case PLAIN -> PlainText.render(text, links, instance.baseUrl());
             case MARKDOWN -> Markdown.render(text, links, instance.baseUrl());
@@ -860,7 +866,7 @@ public class StatusService {
     /**
      * Whether this is a language code that statuses can have, such as {@code en} or {@code pt-BR}.
      */
-    public static boolean isLanguageCode(String value) {
+    public static boolean isLanguageCode(@Nullable String value) {
         return value != null && LANGUAGE.matcher(value).matches();
     }
 
@@ -1089,7 +1095,7 @@ public class StatusService {
      *
      * @param after only those newer than this, or null to start from the root
      */
-    public List<Status> findOpenThread(UUID rootId, UUID after, int limit) {
+    public List<Status> findOpenThread(UUID rootId, @Nullable UUID after, int limit) {
         // Only as deep as findOpenThreadRoot looks up, so that what's listed is what names the root.
         return statuses.findOpenThread(rootId, MAX_ANCESTORS, after, limit);
     }
@@ -1200,7 +1206,7 @@ public class StatusService {
      * was either this server's, whose author isn't sent anything, or removed with its author's account or server, which
      * nothing is sent to any more.
      */
-    private UUID shownParentAuthor(Status status) {
+    private @Nullable UUID shownParentAuthor(Status status) {
         return Optional.ofNullable(status.inReplyToId())
                 .flatMap(statuses::findById)
                 .filter(parent -> parent.isVisibleTo(Optional.empty()))
@@ -1213,7 +1219,7 @@ public class StatusService {
      * suspended authors, which can come back, so check what's shown: it doesn't make a followers-only or direct status
      * visible to anyone who couldn't see it before.
      */
-    public Optional<Status> findForModeration(String query) {
+    public Optional<Status> findForModeration(@Nullable String query) {
         if (query == null || query.isBlank()) {
             return Optional.empty();
         }
@@ -1395,11 +1401,11 @@ public class StatusService {
         return statuses.countLocalByWeek(since);
     }
 
-    private static String normalize(String value) {
+    private static String normalize(@Nullable String value) {
         return value == null ? "" : value.replace("\r\n", "\n").replace('\r', '\n').strip();
     }
 
-    private void validate(String text, String spoilerText, String language) {
+    private void validate(String text, String spoilerText, @Nullable String language) {
         requireStorable(text);
         requireStorable(spoilerText);
         var length = Urls.countCharacters(text) + spoilerText.codePointCount(0, spoilerText.length());

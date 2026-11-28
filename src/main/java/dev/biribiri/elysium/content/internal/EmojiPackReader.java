@@ -3,6 +3,7 @@ package dev.biribiri.elysium.content.internal;
 import dev.biribiri.elysium.content.InvalidCustomEmojiException;
 import dev.biribiri.elysium.media.Images;
 import org.apache.commons.compress.archivers.tar.TarArchiveInputStream;
+import org.jspecify.annotations.Nullable;
 import org.springframework.util.FileSystemUtils;
 import org.springframework.util.unit.DataSize;
 import tools.jackson.core.JacksonException;
@@ -55,7 +56,7 @@ final class EmojiPackReader {
      * @param category what Misskey's export groups it under, or null. Other packs' emoji are grouped by the pack's name
      * @param file     its image's name in the pack
      */
-    record Entry(String shortcode, String category, String file) {
+    record Entry(String shortcode, @Nullable String category, String file) {
     }
 
     /**
@@ -73,7 +74,7 @@ final class EmojiPackReader {
      *                            it's in, or the archive's name, or null
      * @param hasCategories       whether it's Misskey's, which gives each emoji's category, including none
      */
-    record Pack(String name, boolean hasCategories, List<Entry> entries, List<Problem> problems, Source source)
+    record Pack(@Nullable String name, boolean hasCategories, List<Entry> entries, List<Problem> problems, Source source)
             implements Closeable {
 
         /**
@@ -97,7 +98,7 @@ final class EmojiPackReader {
      * @throws InvalidCustomEmojiException if it isn't an archive this can read, its manifest isn't valid, or it has too
      *                                     many files
      */
-    static Pack open(Path archive, String archiveName, long maxFileSize, int maxFiles, JsonMapper json)
+    static Pack open(Path archive, @Nullable String archiveName, long maxFileSize, int maxFiles, JsonMapper json)
             throws IOException {
         var source = source(archive, Math.max(maxFileSize, MAX_MANIFEST_SIZE), maxFiles);
         try {
@@ -111,7 +112,7 @@ final class EmojiPackReader {
         }
     }
 
-    private static Pack read(Source source, String archiveName, JsonMapper json) {
+    private static Pack read(Source source, @Nullable String archiveName, JsonMapper json) {
         var root = root(source.files());
         var name = root.isEmpty() ? stem(archiveName) : root.substring(0, root.length() - 1);
         var misskey = source.manifest(root + MISSKEY_MANIFEST);
@@ -134,7 +135,7 @@ final class EmojiPackReader {
      * @return the folder everything is in, with a slash, or empty if they aren't all in one
      */
     private static String root(Set<String> files) {
-        String folder = null;
+        @Nullable String folder = null;
         for (var file : files) {
             var slash = file.indexOf('/');
             if (slash < 0) {
@@ -150,7 +151,7 @@ final class EmojiPackReader {
         return folder == null ? "" : folder;
     }
 
-    private static String stem(String archiveName) {
+    private static @Nullable String stem(@Nullable String archiveName) {
         if (archiveName == null) {
             return null;
         }
@@ -246,7 +247,7 @@ final class EmojiPackReader {
         return unique;
     }
 
-    private static String string(JsonNode node) {
+    private static @Nullable String string(JsonNode node) {
         if (!node.isString()) {
             return null;
         }
@@ -258,7 +259,7 @@ final class EmojiPackReader {
      * @return the name as a relative path with forward slashes, or empty for one that reaches outside the archive, a
      * folder, or a file that macOS adds alongside the real ones
      */
-    static Optional<String> normalize(String name) {
+    static Optional<String> normalize(@Nullable String name) {
         if (name == null || name.isEmpty() || name.endsWith("/") || name.indexOf('\0') >= 0) {
             return Optional.empty();
         }

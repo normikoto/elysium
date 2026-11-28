@@ -2,6 +2,8 @@ package dev.biribiri.elysium.content.internal;
 
 import dev.biribiri.elysium.actor.IdPage;
 import dev.biribiri.elysium.actor.Ids;
+import org.springframework.jdbc.core.RowMapper;
+import org.springframework.jdbc.core.SimplePropertyRowMapper;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;
 
@@ -20,6 +22,8 @@ public class BookmarkRepository {
     BookmarkRepository(JdbcClient jdbc) {
         this.jdbc = jdbc;
     }
+
+    private static final RowMapper<Row> ROW = new SimplePropertyRowMapper<>(Row.class);
 
     public record Row(UUID id, UUID statusId) {
     }
@@ -40,7 +44,9 @@ public class BookmarkRepository {
     public Set<UUID> bookmarkedAmong(UUID actorId, Collection<UUID> statusIds) {
         if (statusIds.isEmpty()) return Set.of();
         return new HashSet<>(jdbc.sql("SELECT status_id FROM status_bookmark WHERE actor_id = :actor AND status_id IN (:ids)")
-                .param("actor", actorId).param("ids", statusIds).query(UUID.class).list());
+                .param("actor", actorId).param("ids", statusIds)
+                .query((rs, _) -> rs.getObject(1, UUID.class))
+                .list());
     }
 
     /**
@@ -51,7 +57,7 @@ public class BookmarkRepository {
         var parameters = new HashMap<String, Object>();
         parameters.put("actor", actorId);
         sql.append(page.cursors("id", parameters)).append(page.orderAndLimit("id", parameters));
-        return page.newestFirst(jdbc.sql(sql.toString()).params(parameters).query(Row.class).list());
+        return page.newestFirst(jdbc.sql(sql.toString()).params(parameters).query(ROW).list());
     }
 
     public void removeForActor(UUID actorId) {

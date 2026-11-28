@@ -149,7 +149,7 @@ public class FeaturedTagRepository {
                 .param("account", accountId)
                 .param("from", SUGGESTED_FROM)
                 .param("limit", limit)
-                .query(String.class)
+                .query((rs, _) -> rs.getString(1))
                 .list();
     }
 
