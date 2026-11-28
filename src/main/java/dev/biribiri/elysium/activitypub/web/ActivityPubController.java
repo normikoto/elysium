@@ -46,6 +46,7 @@ import io.swagger.v3.oas.annotations.media.Schema;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.servlet.http.HttpServletRequest;
+import org.jspecify.annotations.Nullable;
 import org.springframework.http.CacheControl;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
@@ -273,7 +274,8 @@ public class ActivityPubController {
      *
      * @param followers true for the followers collection, and false for following
      */
-    private ResponseEntity<?> collection(String username, String page, String maxId, boolean followers) {
+    private ResponseEntity<?> collection(
+            String username, @Nullable String page, @Nullable String maxId, boolean followers) {
         var actor = actors.findAnyLocalByUsername(username);
         var unavailable = unavailable(actor);
         if (unavailable.isPresent()) {
@@ -339,7 +341,7 @@ public class ActivityPubController {
             return unavailable.get();
         }
         var author = actor.get();
-        var uri = author.outboxUri();
+        var uri = Objects.requireNonNull(author.outboxUri(), "A local actor has an outbox");
         var total = statuses.countVisibleToAnyone(author.id());
         if (page == null) {
             return ResponseEntity.ok(OrderedCollection.paged(uri, total, pageUri(uri, null)));
@@ -393,7 +395,10 @@ public class ActivityPubController {
             ok.cacheControl(CacheControl.noStore().cachePrivate());
         }
         return ok.body(OrderedCollection.of(Person.featuredOf(author),
-                pinned.stream().map(status -> notesById.get(status.id()).withoutContext()).toList()));
+                pinned.stream()
+                        .map(status -> Objects.requireNonNull(notesById.get(status.id()), "notesOf has every status")
+                                .withoutContext())
+                        .toList()));
     }
 
     /**
@@ -440,12 +445,13 @@ public class ActivityPubController {
         var items = new ArrayList<Object>();
         for (var status : entries) {
             if (!status.isReblog()) {
-                items.add(Create.of(notesById.get(status.id())).withoutContext());
+                items.add(Create.of(Objects.requireNonNull(notesById.get(status.id()), "notesOf has every status"))
+                        .withoutContext());
                 continue;
             }
             var original = boosted.get(status.reblogOfId());
             var originalAuthor = original == null ? null : boostedAuthors.get(original.actorId());
-            if (originalAuthor != null) {
+            if (original != null && originalAuthor != null) {
                 items.add(Announce.fromHere(status.uri(), author, original.uri(), originalAuthor, status.visibility(),
                         status.publishedAt()).withoutContext());
             }
@@ -509,7 +515,7 @@ public class ActivityPubController {
         return Optional.empty();
     }
 
-    private static URI pageUri(URI collection, UUID maxId) {
+    private static URI pageUri(URI collection, @Nullable UUID maxId) {
         var builder = UriComponentsBuilder.fromUri(collection).queryParam("page", "true");
         if (maxId != null) {
             builder.queryParam("max_id", maxId);
@@ -551,7 +557,9 @@ public class ActivityPubController {
             var next = selection.size() > COLLECTION_PAGE_SIZE ? pageUri(uri, entries.getLast().id()) : null;
             var people = activeActors(entries.stream().map(StatusLike::actorId).toList());
             var items = entries.stream().filter(entry -> people.containsKey(entry.actorId()))
-                    .map(entry -> Like.of(entry.activityUri(), people.get(entry.actorId()).uri(), status.uri(), author.uri()).withoutContext())
+                    .map(entry -> Like.of(entry.activityUri(),
+                            Objects.requireNonNull(people.get(entry.actorId()), "Only active likers are kept").uri(),
+                            status.uri(), author.uri()).withoutContext())
                     .toList();
             return ResponseEntity.ok(OrderedCollectionPage.of(pageUri(uri, cursor.orElse(null)), total, uri, next, items));
         });
@@ -591,7 +599,8 @@ public class ActivityPubController {
             var next = selection.size() > COLLECTION_PAGE_SIZE ? pageUri(uri, entries.getLast().id()) : null;
             var people = activeActors(entries.stream().map(StatusBoost::actorId).toList());
             var items = entries.stream().filter(entry -> people.containsKey(entry.actorId()))
-                    .map(entry -> Announce.inCollection(entry.uri().toString(), people.get(entry.actorId()).uri(),
+                    .map(entry -> Announce.inCollection(entry.uri().toString(),
+                            Objects.requireNonNull(people.get(entry.actorId()), "Only active boosters are kept").uri(),
                             status.uri(), entry.visibility(), entry.publishedAt()))
                     .toList();
             return ResponseEntity.ok(OrderedCollectionPage.of(pageUri(uri, cursor.orElse(null)), total, uri, next, items));
@@ -646,7 +655,7 @@ public class ActivityPubController {
     /**
      * A thread's pages go forward from the oldest, so that each reply comes after its parent.
      */
-    private static URI threadPageUri(URI collection, UUID minId) {
+    private static URI threadPageUri(URI collection, @Nullable UUID minId) {
         var builder = UriComponentsBuilder.fromUri(collection).queryParam("page", "true");
         if (minId != null) {
             builder.queryParam("min_id", minId);

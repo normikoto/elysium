@@ -16,6 +16,7 @@ import java.util.ArrayList;
 import java.util.Base64;
 import java.util.List;
 
+import static java.util.Objects.requireNonNull;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
@@ -114,11 +115,11 @@ class Rfc9421SignatureSchemeTests {
         headers.set("Forwarded", "for=192.0.2.123;host=example.com;proto=https");
         headers.set("Content-Digest", RFC_DIGEST);
         var request = new HttpRequestData("POST", "/foo?param=Value&Pet=dog", headers, RFC_BODY);
-        var input = (InnerList) StructuredFields.parseDictionary("sig1=(\"@method\" \"@authority\" \"@path\" "
+        var input = (InnerList) requireNonNull(StructuredFields.parseDictionary("sig1=(\"@method\" \"@authority\" \"@path\" "
                 + "\"content-digest\" \"content-type\" \"content-length\");created=1618884475;keyid=\"test-key-ecc-p256\", "
                 + "proxy_sig=(\"@method\" \"@authority\" \"@path\" \"content-digest\" \"content-type\" \"content-length\" "
                 + "\"forwarded\");created=1618884480;keyid=\"test-key-rsa\";alg=\"rsa-v1_5-sha256\";expires=1618884540")
-                .get("proxy_sig");
+                .get("proxy_sig"));
         var signature = Base64.getDecoder().decode(
                 "S6ZzPXSdAMOPjN/6KXfXWNO/f7V6cHm7BXYUh3YD/fRad4BCaRZxP+JH+8XY1I6+8Cy+CM5g92iHgxtRPz+MjniOaYmdkDcnL9cCpXJ"
                         + "leXsOckpURl49GwiyUpZ10KHgOEe11sx3G2gxI8S0jnxQB+Pu68U9vVcasqOWAEObtNKKZd8tSFu7LB5YAv0RAGhB8tmpv7sFnI"

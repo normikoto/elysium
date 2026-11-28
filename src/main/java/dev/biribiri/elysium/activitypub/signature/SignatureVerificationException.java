@@ -1,5 +1,7 @@
 package dev.biribiri.elysium.activitypub.signature;
 
+import org.jspecify.annotations.Nullable;
+
 import java.net.URI;
 import java.util.Optional;
 
@@ -10,13 +12,13 @@ import java.util.Optional;
 public class SignatureVerificationException extends RuntimeException {
 
     private final Failure failure;
-    private final URI keyDocument;
+    private final @Nullable URI keyDocument;
 
-    SignatureVerificationException(Failure failure, String message) {
+    SignatureVerificationException(Failure failure, @Nullable String message) {
         this(failure, message, null);
     }
 
-    private SignatureVerificationException(Failure failure, String message, URI keyDocument) {
+    private SignatureVerificationException(Failure failure, @Nullable String message, @Nullable URI keyDocument) {
         super(message);
         this.failure = failure;
         this.keyDocument = keyDocument;

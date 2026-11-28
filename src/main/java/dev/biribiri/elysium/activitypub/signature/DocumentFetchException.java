@@ -1,5 +1,7 @@
 package dev.biribiri.elysium.activitypub.signature;
 
+import org.jspecify.annotations.Nullable;
+
 /**
  * A key or another document couldn't be fetched from a server.
  */
@@ -7,7 +9,7 @@ public final class DocumentFetchException extends Exception {
 
     private final Kind kind;
 
-    private DocumentFetchException(String message, Kind kind, Throwable cause) {
+    private DocumentFetchException(@Nullable String message, Kind kind, @Nullable Throwable cause) {
         super(message, cause);
         this.kind = kind;
     }
@@ -15,7 +17,7 @@ public final class DocumentFetchException extends Exception {
     /**
      * The other server might have the document later, such as when it's down or overloaded.
      */
-    public static DocumentFetchException temporary(String message, Throwable cause) {
+    public static DocumentFetchException temporary(String message, @Nullable Throwable cause) {
         return new DocumentFetchException(message, Kind.TEMPORARY, cause);
     }
 
@@ -23,7 +25,7 @@ public final class DocumentFetchException extends Exception {
      * The other server gave an answer that isn't a usable document, but that doesn't say the document no longer exists. A firewall
      * or a maintenance page can answer like this too.
      */
-    public static DocumentFetchException permanent(String message, Throwable cause) {
+    public static DocumentFetchException permanent(@Nullable String message, @Nullable Throwable cause) {
         return new DocumentFetchException(message, Kind.PERMANENT, cause);
     }
 

@@ -19,6 +19,7 @@ import io.swagger.v3.oas.annotations.media.Schema;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.servlet.http.HttpServletRequest;
+import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpHeaders;
@@ -219,7 +220,7 @@ class InboxController {
     /**
      * @return the body, or null if it's over the limit
      */
-    private static byte[] readBody(HttpServletRequest request) throws IOException {
+    private static byte @Nullable [] readBody(HttpServletRequest request) throws IOException {
         if (request.getContentLengthLong() > Inbox.MAX_BODY_BYTES) {
             return null;
         }

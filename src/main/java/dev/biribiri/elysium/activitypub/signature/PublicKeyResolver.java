@@ -8,6 +8,7 @@ import com.github.benmanes.caffeine.cache.Ticker;
 import dev.biribiri.elysium.activitypub.http.HostRequests;
 import dev.biribiri.elysium.activitypub.signature.SignatureVerificationException.Failure;
 import dev.biribiri.elysium.actor.ActorService;
+import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -19,6 +20,7 @@ import java.net.URISyntaxException;
 import java.security.PublicKey;
 import java.time.Duration;
 import java.util.HashMap;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ConcurrentHashMap;
@@ -239,7 +241,7 @@ class PublicKeyResolver {
                 .equals(KeyId.authority(actor.getScheme(), actor.getHost(), actor.getPort()));
     }
 
-    private static PublicKey keyIn(JsonNode entry) {
+    private static @Nullable PublicKey keyIn(JsonNode entry) {
         var pem = entry.path("publicKeyPem").stringValue(null);
         if (pem == null) {
             return null;
@@ -262,8 +264,9 @@ class PublicKeyResolver {
     private ResolvedKey resolveLocal(KeyId keyId) {
         return actors.findLocalByUri(keyId.document())
                 .filter(actor -> actor.publicKeyId().equals(keyId.document() + fragment(keyId)))
-                .map(actor -> new ResolvedKey(
-                        keyId.value(), actor.uri(), PublicKeyPem.parse(actor.publicKeyPem()), ResolvedKey.Use.HTTP_SIGNATURES))
+                .map(actor -> new ResolvedKey(keyId.value(), actor.uri(),
+                        PublicKeyPem.parse(Objects.requireNonNull(actor.publicKeyPem(), "A local actor has a key")),
+                        ResolvedKey.Use.HTTP_SIGNATURES))
                 .orElseThrow(() -> new SignatureVerificationException(
                         Failure.REJECTED, "No local actor has the key " + keyId.value()));
     }
@@ -347,7 +350,7 @@ class PublicKeyResolver {
             if (e.getCause() instanceof FetchBudgetException) {
                 throw new SignatureVerificationException(Failure.FETCH_BUDGET_SPENT, e.getCause().getMessage());
             }
-            throw unavailable(e.getCause().getMessage());
+            throw unavailable(Objects.requireNonNull(e.getCause(), "A future's failure has a cause").getMessage());
         }
     }
 
@@ -365,7 +368,7 @@ class PublicKeyResolver {
         return new SignatureVerificationException(Failure.REJECTED, "Couldn't get the key " + keyId.value());
     }
 
-    private static SignatureVerificationException unavailable(String message) {
+    private static SignatureVerificationException unavailable(@Nullable String message) {
         return new SignatureVerificationException(Failure.KEY_UNAVAILABLE, message);
     }
 

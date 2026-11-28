@@ -16,6 +16,7 @@ import java.time.Duration;
 import java.util.Optional;
 
 import static dev.biribiri.elysium.activitypub.vocab.ActivityStreams.ACTIVITY_JSON;
+import static java.util.Objects.requireNonNull;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.catchThrowable;
 import static org.mockito.ArgumentMatchers.any;
@@ -71,6 +72,6 @@ class InboxControllerMetricsTests {
         assertThat(counters).hasSize(1);
         var counter = counters.iterator().next();
         assertThat(counter.count()).isEqualTo(1);
-        return counter.getId().getTag("outcome");
+        return requireNonNull(counter.getId().getTag("outcome"));
     }
 }
