@@ -51,7 +51,14 @@
         const next = row.nextElementSibling ?? row.previousElementSibling;
         row.remove();
         update();
-        (next?.querySelector(".field-remove") ?? add).focus();
+        // Add is disabled with no rows left only when the limit is none, and a disabled button can't take focus, so the
+        // fields' box takes it, where a screen reader reads its legend.
+        let target = next?.querySelector(".field-remove") ?? add;
+        if (target.disabled) {
+            editor.tabIndex = -1;
+            target = editor;
+        }
+        target.focus();
     });
 
     add.addEventListener("click", () => {
