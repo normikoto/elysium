@@ -11,6 +11,7 @@ import dev.biribiri.elysium.content.QuoteService;
 import dev.biribiri.elysium.content.RemoteStatuses;
 import dev.biribiri.elysium.jobs.Jobs;
 import dev.biribiri.elysium.moderation.DomainBlocks;
+import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.ObjectProvider;
@@ -73,7 +74,7 @@ class DeletionChecks {
      *                 timed from then
      * @param sender   who {@link TargetFetchTurns} charges for the fetch, or null if that isn't known
      */
-    void queue(URI object, URI actor, Instant queuedAt, String sender) {
+    void queue(URI object, URI actor, Instant queuedAt, @Nullable String sender) {
         Jobs.schedule(scheduler, TASK, new DeletionCheckJob(object.toString(), actor.toString(), queuedAt, null, sender),
                 "deletion-check", object.toString(), actor.toString());
     }

@@ -16,6 +16,7 @@ import dev.biribiri.elysium.content.RemoteStatus;
 import dev.biribiri.elysium.content.RemoteStatuses;
 import dev.biribiri.elysium.content.Status;
 import dev.biribiri.elysium.content.StatusService;
+import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
@@ -42,6 +43,7 @@ import java.util.Set;
 import java.util.UUID;
 
 import static dev.biribiri.elysium.content.Visibility.PUBLIC;
+import static java.util.Objects.requireNonNull;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.hasSize;
 import static org.hamcrest.Matchers.startsWith;
@@ -203,11 +205,11 @@ class ReactionIntegrationTests {
         // A custom emoji with no image isn't a reaction, and an EmojiReact that isn't one is nothing.
         reactHandler.handle(activity(remote, "EmojiReact", post, Map.of("content", ":nothing:"), ago(5)));
 
-        var summaries = reactions.summaries(List.of(post.id()), Optional.empty()).get(post.id());
+        var summaries = requireNonNull(reactions.summaries(List.of(post.id()), Optional.empty()).get(post.id()));
         assertThat(summaries).extracting(summary -> summary.name())
                 .containsExactly("❤️", "blobcat@" + remote.domain(), "🎉");
         assertThat(summaries.get(0).count()).isEqualTo(2);
-        assertThat(summaries.get(1).emoji().domain()).isEqualTo(remote.domain());
+        assertThat(requireNonNull(summaries.get(1).emoji()).domain()).isEqualTo(remote.domain());
         assertThat(likes.count(post.id())).isZero();
 
         // A Like with no emoji is still a favourite.
@@ -232,10 +234,10 @@ class ReactionIntegrationTests {
         var stored = transaction.execute(tx -> emojis.storeRemote(other, List.of(new RemoteEmoji(
                 "blobfox", null, URI.create("https://" + other + "/blobfox.png"), null))).get("blobfox"));
         likeHandler.handle(activity(remote, "Like", post, named, ago(10)));
-        var summaries = reactions.summaries(List.of(post.id()), Optional.empty()).get(post.id());
+        var summaries = requireNonNull(reactions.summaries(List.of(post.id()), Optional.empty()).get(post.id()));
         assertThat(summaries).singleElement().satisfies(summary -> {
             assertThat(summary.name()).isEqualTo("blobfox@" + other);
-            assertThat(summary.emoji().id()).isEqualTo(stored);
+            assertThat(requireNonNull(summary.emoji()).id()).isEqualTo(stored);
         });
     }
 
@@ -393,7 +395,7 @@ class ReactionIntegrationTests {
         return scoped(actor.id(), SCOPES);
     }
 
-    private static RequestPostProcessor scoped(UUID actor, Set<String> scopes) {
+    private static RequestPostProcessor scoped(@Nullable UUID actor, Set<String> scopes) {
         return opaqueToken().principal(new TokenPrincipal("test", Optional.ofNullable(actor), scopes,
                 Instant.now(), Instant.now().plusSeconds(3600), "test"));
     }

@@ -114,7 +114,7 @@ public class Inbox {
                     || !limits.hasRoom(signer.owner())
                     || !proofs.isSignedBy((ObjectNode) json.readTree(envelope.body()), actor.get(), budget)) {
                 // Before the ID is read, because a forwarder isn't to blame for what's in the activity it passes on.
-                return forwarded(signer, envelope, body.length);
+                return forwarded(signer, envelope, actor, body.length);
             }
             speaker = actor.get();
         }
@@ -173,18 +173,18 @@ public class Inbox {
      * instead, which only depends on what the activity says, since the signer may only be passing it on. The fetches count
      * against the signer's limits, since it's the one causing them.
      */
-    private Result forwarded(VerifiedSignature signer, ActivityEnvelope envelope, int bodyBytes) {
-        if (envelope.id() == null) {
+    private Result forwarded(VerifiedSignature signer, ActivityEnvelope envelope, Optional<URI> actor, int bodyBytes) {
+        var id = envelope.id();
+        if (id == null) {
             log.debug("Ignoring a {} from {}, signed by {}, which has no ID to fetch it by", envelope.type(),
                     envelope.actor(), signer.owner());
             return Result.of(Outcome.IGNORED);
         }
-        var parsedId = ActivityObject.parseUri(envelope.id());
-        var actor = ActivityObject.parseUri(envelope.actor());
+        var parsedId = ActivityObject.parseUri(id);
         if (parsedId.isEmpty()
                 || actor.isEmpty()
                 || !isOnActorsServer(parsedId.get(), actor.get())
-                || !InboundActivity.isStorableId(envelope.id())
+                || !InboundActivity.isStorableId(id)
                 || RemoteActorDocument.isOnDomain(parsedId.get(), instance.authority())
                 || blocks.isBlocked(parsedId.get().getHost())
                 || actors.isInactive(actor.get())) {
@@ -193,8 +193,8 @@ public class Inbox {
             return Result.of(Outcome.IGNORED);
         }
         return admitted(signer.owner(), bodyBytes, () -> {
-            if (!stored.exists(envelope.id())) {
-                forwarded.queue(envelope.id(), actor.get(), envelope.type(), checkedObject(envelope, actor.get()),
+            if (!stored.exists(id)) {
+                forwarded.queue(id, actor.get(), envelope.type(), checkedObject(envelope, actor.get()),
                         TargetFetchTurns.senderOf(signer.owner()));
             }
         }, Outcome.FORWARDED);

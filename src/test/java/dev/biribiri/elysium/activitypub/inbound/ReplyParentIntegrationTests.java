@@ -10,6 +10,7 @@ import dev.biribiri.elysium.activitypub.signature.DocumentFetchException;
 import dev.biribiri.elysium.actor.Actor;
 import dev.biribiri.elysium.actor.ActorService;
 import dev.biribiri.elysium.actor.RemoteActorProfile;
+import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.Mockito;
@@ -240,7 +241,7 @@ class ReplyParentIntegrationTests {
      * @return what the job goes on to, or null if it's done
      */
     @SuppressWarnings("unchecked")
-    private <T> T runOnce(CompletionHandler<T> completion) {
+    private <T> @Nullable T runOnce(CompletionHandler<T> completion) {
         ExecutionComplete complete = mock();
         ExecutionOperations<T> operations = mock();
         completion.complete(complete, operations);
@@ -263,7 +264,7 @@ class ReplyParentIntegrationTests {
         return new InboundActivity(id, actor.uri().toString(), type, body);
     }
 
-    private static Map<String, Object> note(URI id, Actor author, URI inReplyTo) {
+    private static Map<String, Object> note(URI id, Actor author, @Nullable URI inReplyTo) {
         var note = new HashMap<String, Object>();
         note.put("id", id.toString());
         note.put("type", "Note");
@@ -296,7 +297,7 @@ class ReplyParentIntegrationTests {
         return URI.create(author.uri() + "/statuses/" + UUID.randomUUID());
     }
 
-    private Optional<Map<String, Object>> status(URI uri) {
+    private Optional<Map<String, @Nullable Object>> status(URI uri) {
         return jdbc.sql("SELECT * FROM status WHERE uri = :uri").param("uri", uri.toString())
                 .query().listOfRows().stream().findFirst();
     }

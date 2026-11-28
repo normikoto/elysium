@@ -12,6 +12,7 @@ import dev.biribiri.elysium.graph.AccountLists;
 import dev.biribiri.elysium.graph.BlockService;
 import dev.biribiri.elysium.graph.FollowService;
 import dev.biribiri.elysium.graph.MuteService;
+import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -268,7 +269,7 @@ class MoveIntegrationTests {
                 .param("f", followerId).param("uri", followedUri).query(String.class).optional();
     }
 
-    private List<UUID> notifications(UUID recipient) {
+    private List<@Nullable UUID> notifications(UUID recipient) {
         return jdbc.sql("SELECT target_id FROM notification WHERE recipient_id = :r AND type = 'move'")
                 .param("r", recipient).query(UUID.class).list();
     }
@@ -294,6 +295,6 @@ class MoveIntegrationTests {
 
     private List<String> outbound(UUID actorId) {
         return jdbc.sql("SELECT body FROM outbound_activity WHERE actor_id = :id ORDER BY created_at")
-                .param("id", actorId).query(String.class).list();
+                .param("id", actorId).query((rs, _) -> rs.getString(1)).list();
     }
 }

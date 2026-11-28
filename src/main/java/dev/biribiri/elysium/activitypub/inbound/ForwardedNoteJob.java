@@ -1,6 +1,7 @@
 package dev.biribiri.elysium.activitypub.inbound;
 
 import dev.biribiri.elysium.jobs.QueuedJob;
+import org.jspecify.annotations.Nullable;
 
 import java.time.Instant;
 
@@ -16,7 +17,9 @@ import java.time.Instant;
  * @param sender   who {@link TargetFetchTurns} charges for the fetch, which is the server that forwarded the activity, or
  *                 null for a job queued before senders were counted
  */
-record ForwardedNoteJob(String noteId, String actorId, String type, Instant queuedAt, Instant turn, String sender)
+record ForwardedNoteJob(
+        String noteId, String actorId, @Nullable String type, Instant queuedAt, @Nullable Instant turn,
+        @Nullable String sender)
         implements QueuedJob {
 
     ForwardedNoteJob withTurn(Instant turn) {

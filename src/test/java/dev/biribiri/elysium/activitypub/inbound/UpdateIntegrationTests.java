@@ -14,6 +14,7 @@ import dev.biribiri.elysium.content.MediaAttachments;
 import dev.biribiri.elysium.content.RemoteStatuses;
 import dev.biribiri.elysium.jobs.PermanentJobFailure;
 import dev.biribiri.elysium.moderation.DomainBlocks;
+import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -37,6 +38,7 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 
+import static java.util.Objects.requireNonNull;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.awaitility.Awaitility.await;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -125,11 +127,11 @@ class UpdateIntegrationTests {
         assertThat(row.get("spoiler_text")).isEqualTo("Spoiler");
         assertThat(row.get("sensitive")).isEqualTo(true);
         assertThat(row.get("language")).isEqualTo("fr");
-        assertThat(((Timestamp) row.get("edited_at")).toInstant()).hasToString("2026-02-01T00:00:00Z");
+        assertThat(requireNonNull((Timestamp) row.get("edited_at")).toInstant()).hasToString("2026-02-01T00:00:00Z");
         assertThat(row.get("visibility")).isEqualTo("public");
         assertThat(row.get("reply")).isEqualTo(false);
         assertThat(row.get("in_reply_to_uri")).isNull();
-        assertThat(((Timestamp) row.get("published_at")).toInstant()).hasToString("2026-01-01T00:00:00Z");
+        assertThat(requireNonNull((Timestamp) row.get("published_at")).toInstant()).hasToString("2026-01-01T00:00:00Z");
         assertThat(row.get("url")).isNull();
     }
 
@@ -158,14 +160,15 @@ class UpdateIntegrationTests {
         note.put("attachment", List.of(image("kept.png", "Old"), image("gone.png", null)));
         creates.handle(create(note));
         var statusId = (UUID) status(noteId).orElseThrow().get("id");
-        var kept = attachments.findByStatuses(List.of(statusId)).get(statusId).getFirst();
+        var kept = requireNonNull(attachments.findByStatuses(List.of(statusId)).get(statusId)).getFirst();
 
         var edited = edit(noteId, "2026-02-01T00:00:00Z", "<p>Edited</p>");
         edited.put("attachment", List.of(image("new.png", null), image("kept.png", "New")));
         handler.handle(update(edited));
 
-        var now = attachments.findByStatuses(List.of(statusId)).get(statusId);
-        assertThat(now).extracting(attachment -> attachment.remoteUrl().getPath()).containsExactly("/new.png", "/kept.png");
+        var now = requireNonNull(attachments.findByStatuses(List.of(statusId)).get(statusId));
+        assertThat(now).extracting(attachment -> requireNonNull(attachment.remoteUrl()).getPath())
+                .containsExactly("/new.png", "/kept.png");
         assertThat(now.get(1).id()).isEqualTo(kept.id());
         assertThat(now.get(1).description()).isEqualTo("New");
 
@@ -188,7 +191,7 @@ class UpdateIntegrationTests {
                 .query(Long.class).single()).isZero();
     }
 
-    private Map<String, Object> image(String name, String description) {
+    private Map<String, Object> image(String name, @Nullable String description) {
         var image = new HashMap<String, Object>(Map.of(
                 "type", "Document", "mediaType", "image/png", "url", "https://" + host + "/" + name));
         if (description != null) {
@@ -255,7 +258,7 @@ class UpdateIntegrationTests {
 
         var row = status(noteId).orElseThrow();
         assertThat(row.get("content")).isEqualTo("<p>Already edited</p>");
-        assertThat(((Timestamp) row.get("edited_at")).toInstant()).hasToString("2026-03-01T00:00:00Z");
+        assertThat(requireNonNull((Timestamp) row.get("edited_at")).toInstant()).hasToString("2026-03-01T00:00:00Z");
     }
 
     // Updates that run before their Create
@@ -277,8 +280,8 @@ class UpdateIntegrationTests {
         var row = status(noteId).orElseThrow();
         assertThat(row.get("content")).isEqualTo("<p>Edited</p>");
         assertThat(row.get("visibility")).isEqualTo("public");
-        assertThat(((Timestamp) row.get("edited_at")).toInstant()).isEqualTo(updated);
-        assertThat(((Timestamp) row.get("published_at")).toInstant()).isEqualTo(published);
+        assertThat(requireNonNull((Timestamp) row.get("edited_at")).toInstant()).isEqualTo(updated);
+        assertThat(requireNonNull((Timestamp) row.get("published_at")).toInstant()).isEqualTo(published);
     }
 
     @Test
@@ -320,10 +323,11 @@ class UpdateIntegrationTests {
 
         var row = status(noteId).orElseThrow();
         assertThat(row.get("content")).isEqualTo("<p>Edited</p>");
-        assertThat(((Timestamp) row.get("edited_at")).toInstant()).isEqualTo(updated);
-        assertThat(((Timestamp) row.get("published_at")).toInstant()).isEqualTo(published);
+        assertThat(requireNonNull((Timestamp) row.get("edited_at")).toInstant()).isEqualTo(updated);
+        assertThat(requireNonNull((Timestamp) row.get("published_at")).toInstant()).isEqualTo(published);
         // Older than what was already here, so clients polling for new statuses aren't given it.
-        assertThat(((UUID) row.get("id")).compareTo((UUID) status(arrived).orElseThrow().get("id"))).isNegative();
+        assertThat(requireNonNull((UUID) row.get("id")).compareTo((UUID) status(arrived).orElseThrow().get("id")))
+                .isNegative();
     }
 
     @Test
@@ -334,11 +338,11 @@ class UpdateIntegrationTests {
         handler.handle(update(recent));
         handler.handle(update(old));
 
-        await().atMost(Duration.ofSeconds(10)).until(() -> notifications((String) recent.get("id")) == 1);
-        assertThat(status((String) old.get("id")).orElseThrow().get("visibility")).isEqualTo("private");
+        await().atMost(Duration.ofSeconds(10)).until(() -> notifications((String) requireNonNull(recent.get("id"))) == 1);
+        assertThat(status((String) requireNonNull(old.get("id"))).orElseThrow().get("visibility")).isEqualTo("private");
         // Listeners would have run by now, if anything had been published.
         Thread.sleep(500);
-        assertThat(notifications((String) old.get("id"))).isZero();
+        assertThat(notifications((String) requireNonNull(old.get("id")))).isZero();
     }
 
     @Test
@@ -349,8 +353,8 @@ class UpdateIntegrationTests {
         handler.handle(update(recent));
         handler.handle(update(old));
 
-        assertThat(status((String) recent.get("id")).orElseThrow().get("visibility")).isEqualTo("direct");
-        assertThat(status((String) old.get("id"))).isEmpty();
+        assertThat(status((String) requireNonNull(recent.get("id"))).orElseThrow().get("visibility")).isEqualTo("direct");
+        assertThat(status((String) requireNonNull(old.get("id")))).isEmpty();
     }
 
     @Test
@@ -656,7 +660,7 @@ class UpdateIntegrationTests {
         return "https://" + host + "/notes/" + UUID.randomUUID();
     }
 
-    private Map<String, Object> note(String id, String updated) {
+    private Map<String, Object> note(String id, @Nullable String updated) {
         var note = new HashMap<String, Object>(Map.of(
                 "id", id,
                 "type", "Note",
@@ -743,11 +747,11 @@ class UpdateIntegrationTests {
     private List<String> tags(String uri) {
         return jdbc.sql("SELECT t.name FROM status_tag t JOIN status s ON s.id = t.status_id WHERE s.uri = :uri")
                 .param("uri", uri)
-                .query(String.class)
+                .query((rs, _) -> rs.getString(1))
                 .list();
     }
 
-    private Optional<Map<String, Object>> status(String uri) {
+    private Optional<Map<String, @Nullable Object>> status(String uri) {
         return jdbc.sql("SELECT * FROM status WHERE uri = :uri").param("uri", uri).query().listOfRows().stream().findFirst();
     }
 

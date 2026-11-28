@@ -13,6 +13,7 @@ import java.time.Duration;
 import java.time.Instant;
 import java.util.UUID;
 
+import static java.util.Objects.requireNonNull;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
@@ -122,7 +123,7 @@ class TargetFetchTurnsTests {
         assertThat(last).isEqualTo(NOW.plus(TargetFetchTurns.MAX_WAIT_PER_SENDER));
         // The host's burst is free again, apart from the flood's last fetch.
         var bystander = turns.take(target, sender("bystander"), null, NOW);
-        assertThat(bystander).contains(last.plusSeconds(1 - TargetFetchTurns.FETCHES_PER_MINUTE + 1));
+        assertThat(bystander).contains(requireNonNull(last).plusSeconds(1 - TargetFetchTurns.FETCHES_PER_MINUTE + 1));
         assertThat(bystander.get()).isBefore(NOW.plus(TargetFetchTurns.MAX_WAIT_PER_SENDER));
     }
 

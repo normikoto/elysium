@@ -7,6 +7,7 @@ import dev.biribiri.elysium.actor.RemoteActorProfile;
 import dev.biribiri.elysium.actor.RemoteProfile;
 import dev.biribiri.elysium.content.RemoteEmoji;
 import dev.biribiri.elysium.text.RemoteHtml;
+import org.jspecify.annotations.Nullable;
 import tools.jackson.databind.JsonNode;
 
 import java.net.URI;
@@ -73,7 +74,7 @@ final class RemoteActorDocument {
      * @param alias an account to keep in {@code alsoKnownAs} if the document lists it, even past {@link #MAX_ALIASES}, for
      *              a fetch made to check whether a move from that account is allowed. Null for none.
      */
-    static RemoteActorProfile read(URI uri, JsonNode document, URI alias) {
+    static RemoteActorProfile read(URI uri, JsonNode document, @Nullable URI alias) {
         if (!uri.toString().equals(document.path("id").stringValue(null))) {
             throw refused(uri, "has a different id");
         }
@@ -122,7 +123,7 @@ final class RemoteActorDocument {
         return RemoteEmojis.read(document.path("tag"));
     }
 
-    private static RemoteProfile profile(URI uri, JsonNode document, URI alias) {
+    private static RemoteProfile profile(URI uri, JsonNode document, @Nullable URI alias) {
         var types = ActivityJson.types(document.path("type"));
         var noteHtml = html(ActivityJson.naturalText(document, "summary"), MAX_NOTE_HTML).orElse("");
         return new RemoteProfile(
@@ -147,7 +148,7 @@ final class RemoteActorDocument {
     /**
      * Other actors' URIs, which are only believed once those actors' own documents agree, so they can be on any server.
      */
-    private static List<URI> aliases(URI uri, JsonNode alsoKnownAs, URI keep) {
+    private static List<URI> aliases(URI uri, JsonNode alsoKnownAs, @Nullable URI keep) {
         var all = ActivityJson.ids(alsoKnownAs).stream()
                 .map(id -> otherActor(uri, id))
                 .filter(alias -> alias != null)
@@ -167,7 +168,7 @@ final class RemoteActorDocument {
     /**
      * @return the URI of an actor other than {@code uri}, or null if it isn't an HTTPS URL that can be stored
      */
-    private static URI otherActor(URI uri, String value) {
+    private static @Nullable URI otherActor(URI uri, @Nullable String value) {
         if (value == null || !InboundActivity.isStorableId(value)) {
             return null;
         }
@@ -202,7 +203,7 @@ final class RemoteActorDocument {
     /**
      * Names are plain text in ActivityStreams, and they're shown on one line.
      */
-    private static String plain(String text) {
+    private static String plain(@Nullable String text) {
         if (text == null) {
             return "";
         }
@@ -224,7 +225,7 @@ final class RemoteActorDocument {
     /**
      * @return the sanitized HTML, which is empty if there's none, or nothing if it's too long
      */
-    private static Optional<String> html(String html, int max) {
+    private static Optional<String> html(@Nullable String html, int max) {
         if (html == null) {
             return Optional.of("");
         }
@@ -236,7 +237,7 @@ final class RemoteActorDocument {
      * Mastodon links its profile page as a plain URL, and others can send a {@code Link} or several. The first one that
      * browsers can open is taken.
      */
-    private static URI profileUrl(JsonNode url) {
+    private static @Nullable URI profileUrl(JsonNode url) {
         for (var candidate : url.isArray() ? url.valueStream().toList() : List.of(url)) {
             var href = candidate.isObject() ? ActivityJson.text(candidate.path("href")) : ActivityJson.text(candidate);
             var parsed = href == null || !InboundActivity.isStorableId(href)
@@ -258,7 +259,7 @@ final class RemoteActorDocument {
      *
      * @return the URI, or null if there isn't one that can be used
      */
-    private static URI onActorsServer(URI actor, String value) {
+    private static @Nullable URI onActorsServer(URI actor, @Nullable String value) {
         if (value == null || !InboundActivity.isStorableId(value)) {
             return null;
         }
@@ -268,7 +269,7 @@ final class RemoteActorDocument {
     /**
      * An actor can have one key or several, and each can be just an ID. This stores the first one that's included.
      */
-    private static String publicKeyPem(JsonNode publicKey) {
+    private static @Nullable String publicKeyPem(JsonNode publicKey) {
         if (publicKey.isArray()) {
             return publicKey.valueStream()
                     .map(RemoteActorDocument::publicKeyPem)

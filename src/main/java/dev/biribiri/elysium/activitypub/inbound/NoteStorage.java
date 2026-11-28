@@ -10,6 +10,7 @@ import dev.biribiri.elysium.content.RemoteStatus;
 import dev.biribiri.elysium.content.RemoteStatuses;
 import dev.biribiri.elysium.content.Visibility;
 import dev.biribiri.elysium.moderation.DomainBlocks;
+import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Component;
@@ -294,7 +295,7 @@ class NoteStorage {
      * Reads who can quote a note the way Mastodon does: its author alone means nobody else, and an audience other than the
      * public, the author's followers, or the accounts they follow is one that can't be checked here.
      */
-    QuoteApproval quotePolicy(RemoteNote.QuotePolicy policy, Actor author) {
+    @Nullable QuoteApproval quotePolicy(RemoteNote.@Nullable QuotePolicy policy, Actor author) {
         if (policy == null) {
             return null;
         }
@@ -309,7 +310,7 @@ class NoteStorage {
     }
 
     private static Set<QuoteApproval.Audience> audiences(
-            List<String> approved, Actor author, String followers, String following) {
+            List<String> approved, Actor author, @Nullable String followers, String following) {
         var audiences = EnumSet.noneOf(QuoteApproval.Audience.class);
         for (var id : approved) {
             if (isPublic(id)) {

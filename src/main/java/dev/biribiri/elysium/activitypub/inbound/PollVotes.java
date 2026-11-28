@@ -8,6 +8,7 @@ import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Component;
 
 import java.net.URI;
+import java.util.Objects;
 import java.util.Optional;
 
 /**
@@ -42,7 +43,7 @@ class PollVotes {
         if (!isVoteShaped(note)) {
             return false;
         }
-        var statusId = likes.localStatusId(note.inReplyTo());
+        var statusId = likes.localStatusId(Objects.requireNonNull(note.inReplyTo(), "isVoteShaped checked it"));
         if (statusId.isEmpty() || !polls.hasLocalPoll(statusId.get())) {
             return false;
         }
@@ -51,7 +52,8 @@ class PollVotes {
             log.debug("Dropping vote {}, whose voter can't see the poll", activity.id());
             return true;
         }
-        var outcome = polls.receiveVote(statusId.get(), voter.id(), note.id(), note.name());
+        var choice = Objects.requireNonNull(note.name(), "isVoteShaped checked it");
+        var outcome = polls.receiveVote(statusId.get(), voter.id(), note.id(), choice);
         if (outcome != PollService.VoteOutcome.COUNTED) {
             log.debug("Not counting vote {}: {}", activity.id(), outcome);
         }

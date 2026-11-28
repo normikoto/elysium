@@ -1,6 +1,7 @@
 package dev.biribiri.elysium.activitypub.inbound;
 
 import dev.biribiri.elysium.jobs.QueuedJob;
+import org.jspecify.annotations.Nullable;
 
 import java.net.URI;
 import java.time.Instant;
@@ -13,7 +14,8 @@ import java.time.Instant;
  * @param page    the collection's first page, once the collection has named one to fetch, or null
  * @param turn    the turn {@link TargetFetchTurns} gave it for the next fetch, or null if it hasn't waited for one
  */
-record FeaturedTagFetchJob(String actorId, Instant queuedAt, String page, Instant turn) implements QueuedJob {
+record FeaturedTagFetchJob(String actorId, Instant queuedAt, @Nullable String page, @Nullable Instant turn)
+        implements QueuedJob {
 
     static FeaturedTagFetchJob of(String actorId, Instant queuedAt) {
         return new FeaturedTagFetchJob(actorId, queuedAt, null, null);

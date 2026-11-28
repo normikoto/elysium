@@ -15,6 +15,7 @@ import dev.biribiri.elysium.content.StatusService;
 import dev.biribiri.elysium.content.Visibility;
 import dev.biribiri.elysium.moderation.DomainBlocks;
 import dev.biribiri.elysium.timeline.TimelineService;
+import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -271,7 +272,7 @@ class BoostedNotesIntegrationTests {
         return activity;
     }
 
-    private static Map<String, Object> note(URI id, URI attributedTo, List<String> to) {
+    private static Map<String, Object> note(@Nullable URI id, URI attributedTo, List<String> to) {
         var note = new LinkedHashMap<String, Object>();
         note.put("@context", "https://www.w3.org/ns/activitystreams");
         note.put("id", id == null ? null : id.toString());

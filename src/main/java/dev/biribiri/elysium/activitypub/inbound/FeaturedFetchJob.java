@@ -1,6 +1,7 @@
 package dev.biribiri.elysium.activitypub.inbound;
 
 import dev.biribiri.elysium.jobs.QueuedJob;
+import org.jspecify.annotations.Nullable;
 
 import java.net.URI;
 import java.time.Instant;
@@ -16,7 +17,9 @@ import java.time.Instant;
  * @param pinnedAt when to say that status was pinned, for a job that fetches one, or null
  * @param turn     the turn {@link TargetFetchTurns} gave it for the next fetch, or null if it hasn't waited for one
  */
-record FeaturedFetchJob(String actorId, Instant queuedAt, String page, String note, Instant pinnedAt, Instant turn)
+record FeaturedFetchJob(
+        String actorId, Instant queuedAt, @Nullable String page, @Nullable String note, @Nullable Instant pinnedAt,
+        @Nullable Instant turn)
         implements QueuedJob {
 
     static FeaturedFetchJob of(String actorId, Instant queuedAt) {

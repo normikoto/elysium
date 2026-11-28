@@ -1,6 +1,7 @@
 package dev.biribiri.elysium.activitypub.inbound;
 
 import dev.biribiri.elysium.jobs.QueuedJob;
+import org.jspecify.annotations.Nullable;
 
 import java.time.Instant;
 import java.util.UUID;
@@ -16,8 +17,8 @@ import java.util.UUID;
  * @param stampTurn   the turn it was given to fetch the {@code QuoteAuthorization}, or null
  */
 record QuoteVerificationJob(
-        UUID statusId, String quotedUri, String approvalUri, boolean fetchQuoted, Instant queuedAt, Instant noteTurn,
-        Instant stampTurn) implements QueuedJob {
+        UUID statusId, String quotedUri, @Nullable String approvalUri, boolean fetchQuoted, Instant queuedAt,
+        @Nullable Instant noteTurn, @Nullable Instant stampTurn) implements QueuedJob {
 
     QuoteVerificationJob withNoteTurn(Instant turn) {
         return new QuoteVerificationJob(statusId, quotedUri, approvalUri, fetchQuoted, queuedAt, turn, stampTurn);

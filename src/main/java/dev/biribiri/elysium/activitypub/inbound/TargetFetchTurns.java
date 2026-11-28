@@ -1,5 +1,6 @@
 package dev.biribiri.elysium.activitypub.inbound;
 
+import org.jspecify.annotations.Nullable;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.support.TransactionTemplate;
@@ -90,7 +91,7 @@ class TargetFetchTurns {
      * @return when the fetch can be made, which is {@code now} if there's room, or empty if it would be too long to wait. No
      * turn is taken then.
      */
-    Optional<Instant> take(URI target, String sender, Instant held, Instant now) {
+    Optional<Instant> take(URI target, @Nullable String sender, @Nullable Instant held, Instant now) {
         if (held != null && !now.isBefore(held) && now.isBefore(held.plus(TURN_LASTS))) {
             return Optional.of(now);
         }
@@ -98,7 +99,7 @@ class TargetFetchTurns {
         return transactions.execute(status -> take(host, sender, now));
     }
 
-    private Optional<Instant> take(String host, String sender, Instant now) {
+    private Optional<Instant> take(String host, @Nullable String sender, Instant now) {
         // Every take for this host waits for the one before, so the rows' times are read and written as one step.
         jdbc.sql("SELECT 1 FROM pg_advisory_xact_lock(hashtextextended(:host, 0))")
                 .param("host", host)
@@ -118,9 +119,8 @@ class TargetFetchTurns {
         if (turn.isEmpty()) {
             return Optional.empty();
         }
-        Instant senderFree = null;
+        var senderFree = sender == null ? now : SENDER.free(stored.get(sender), now);
         if (sender != null) {
-            senderFree = SENDER.free(stored.get(sender), now);
             var senderTurn = SENDER.turn(senderFree, now);
             if (senderTurn.isEmpty()) {
                 return Optional.empty();
@@ -152,7 +152,7 @@ class TargetFetchTurns {
      */
     private record Limit(Duration spacing, int burst, Duration maxWait) {
 
-        Instant free(Instant stored, Instant now) {
+        Instant free(@Nullable Instant stored, Instant now) {
             return stored == null || stored.isBefore(now) ? now : stored;
         }
 

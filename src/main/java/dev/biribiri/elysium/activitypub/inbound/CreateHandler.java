@@ -4,6 +4,7 @@ import org.springframework.stereotype.Component;
 import tools.jackson.databind.json.JsonMapper;
 
 import java.net.URI;
+import java.util.Objects;
 
 /**
  * Stores a {@code Note} from another server as a status. {@link ActorNotes} makes sure the note is the actor's own, and
@@ -48,7 +49,8 @@ class CreateHandler implements InboundActivityHandler {
         // failed before queuing the fetch.
         switch (storage.store(activity, document, read.get())) {
             case STORED, TAKEN -> threads.fetchParentsOf(read.get().note(), URI.create(activity.actorUri()));
-            case WAITING_FOR_PARENT -> replyParents.queue(activity, read.get().note().inReplyTo());
+            case WAITING_FOR_PARENT -> replyParents.queue(activity,
+                    Objects.requireNonNull(read.get().note().inReplyTo(), "Only a reply waits for its parent"));
             case IGNORED -> {
             }
         }
