@@ -108,7 +108,7 @@ tasks.withType<JavaCompile>().configureEach {
     options.compilerArgs.addAll(listOf("-Xlint:all,-serial,-classfile,-processing", "-Werror"))
     options.errorprone {
         disableWarningsInGeneratedCode = true
-        // Javadoc here explains why, rather than summarizing, and often has no summary line.
+        // Javadoc here often starts with why, or has only tags, rather than a summary line.
         disable("MissingSummary")
         // A text block that ends in \s before being joined to a constant keeps the space that javac would strip.
         disable("MisleadingEscapedSpace")

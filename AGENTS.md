@@ -148,10 +148,14 @@ that applies before changing an area from somewhere it doesn't load:
 
 ## Code comments
 
-Comments and `package-info.java` explain _why_ the code does what it does: the constraint it works within, the failure
-it prevents, the decision behind it, or what would break if it changed.
+Comments explain _why_ the code does what it does: the constraint it works within, the failure it prevents, the
+decision behind it, or what would break if it changed.
 
-- Don't restate or overdescribe what the code does, narrate it step by step, or repeat what names and types already say.
+- Javadoc, including `package-info.java`, can also say what a class or method does, for a caller who won't read its
+  body: what it's for, what it returns, and what it refuses or throws. Leave out how it does it, and what its name and
+  types already say.
+- Inline comments only say why. Don't restate or overdescribe what the code does, narrate it step by step, or repeat
+  what names and types already say.
 - If a comment would only paraphrase the code beneath it, leave it out.
 
 ## Documentation
