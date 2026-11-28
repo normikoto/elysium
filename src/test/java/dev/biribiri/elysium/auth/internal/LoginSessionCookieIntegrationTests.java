@@ -3,6 +3,7 @@ package dev.biribiri.elysium.auth.internal;
 import dev.biribiri.elysium.TestAccounts;
 import dev.biribiri.elysium.TestcontainersConfiguration;
 import dev.biribiri.elysium.actor.ActorService;
+import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -26,6 +27,7 @@ import java.util.List;
 import java.util.UUID;
 import java.util.regex.Pattern;
 
+import static java.util.Objects.requireNonNull;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
@@ -200,7 +202,7 @@ class LoginSessionCookieIntegrationTests {
      * @return what finishing a request that's read this session already does, which is to save it
      */
     private static <S extends Session> Runnable overlappingRequest(SessionRepository<S> sessions, String id) {
-        var session = sessions.findById(id);
+        var session = requireNonNull(sessions.findById(id));
         session.setLastAccessedTime(Instant.now());
         return () -> sessions.save(session);
     }
@@ -253,7 +255,7 @@ class LoginSessionCookieIntegrationTests {
                         + "&_csrf=" + URLEncoder.encode(csrfToken, StandardCharsets.UTF_8))), cookie);
     }
 
-    private HttpResponse<String> send(HttpRequest.Builder request, String cookie) throws Exception {
+    private HttpResponse<String> send(HttpRequest.Builder request, @Nullable String cookie) throws Exception {
         if (cookie != null) {
             request.setHeader("Cookie", cookie);
         }

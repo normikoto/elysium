@@ -13,6 +13,7 @@ import org.springframework.security.oauth2.server.resource.introspection.BadOpaq
 import org.springframework.security.oauth2.server.resource.introspection.OpaqueTokenIntrospector;
 import org.springframework.stereotype.Component;
 
+import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
@@ -59,8 +60,8 @@ class TokenIntrospector implements OpaqueTokenIntrospector {
                 authorization.getRegisteredClientId(),
                 actorId,
                 effectiveScopes(accessToken.getToken().getScopes(), actorId),
-                accessToken.getToken().getIssuedAt(),
-                accessToken.getToken().getExpiresAt(),
+                Objects.requireNonNull(accessToken.getToken().getIssuedAt(), "This server's tokens have an issue time"),
+                Objects.requireNonNull(accessToken.getToken().getExpiresAt(), "This server's tokens expire"),
                 authorization.getId());
     }
 

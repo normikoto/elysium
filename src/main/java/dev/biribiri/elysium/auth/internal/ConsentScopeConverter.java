@@ -1,6 +1,7 @@
 package dev.biribiri.elysium.auth.internal;
 
 import jakarta.servlet.http.HttpServletRequest;
+import org.jspecify.annotations.Nullable;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.oauth2.server.authorization.authentication.OAuth2AuthorizationConsentAuthenticationToken;
 import org.springframework.security.oauth2.server.authorization.web.authentication.OAuth2AuthorizationConsentAuthenticationConverter;
@@ -22,7 +23,7 @@ class ConsentScopeConverter implements AuthenticationConverter {
     }
 
     @Override
-    public Authentication convert(HttpServletRequest request) {
+    public @Nullable Authentication convert(HttpServletRequest request) {
         var authentication = delegate.convert(request);
         if (authentication instanceof OAuth2AuthorizationConsentAuthenticationToken token
                 && token.getScopes().stream().anyMatch(OAuthScopes::isAdmin)
