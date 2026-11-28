@@ -141,8 +141,9 @@ class UpdateHandler implements InboundActivityHandler {
             return;
         }
         applyEdit(activity, actorUri, document, read.get());
-        if (note.poll() != null) {
-            storedAuthor(actorUri).ifPresent(author -> polls.refreshRemote(note.id(), author.id(), note.poll()));
+        var poll = note.poll();
+        if (poll != null) {
+            storedAuthor(actorUri).ifPresent(author -> polls.refreshRemote(note.id(), author.id(), poll));
         }
         // Whatever its updated says, since servers send an Update when a quote is approved, and the approval is checked
         // with whoever gave it rather than ordered by time. Found again, since storing a late note can store its author.
@@ -219,7 +220,7 @@ class UpdateHandler implements InboundActivityHandler {
                 note.summary(),
                 note.language(),
                 note.sensitive(),
-                note.editedAt(note.published(), Instant.now()),
+                Objects.requireNonNull(note.editedAt(note.published(), Instant.now()), "applyEdit checked it"),
                 note.hashtags(),
                 storage.attachments(note, author),
                 note.poll(),

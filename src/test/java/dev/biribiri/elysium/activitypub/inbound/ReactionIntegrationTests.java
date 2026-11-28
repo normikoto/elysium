@@ -209,7 +209,7 @@ class ReactionIntegrationTests {
         assertThat(summaries).extracting(summary -> summary.name())
                 .containsExactly("❤️", "blobcat@" + remote.domain(), "🎉");
         assertThat(summaries.get(0).count()).isEqualTo(2);
-        assertThat(summaries.get(1).emoji().domain()).isEqualTo(remote.domain());
+        assertThat(requireNonNull(summaries.get(1).emoji()).domain()).isEqualTo(remote.domain());
         assertThat(likes.count(post.id())).isZero();
 
         // A Like with no emoji is still a favourite.
@@ -237,7 +237,7 @@ class ReactionIntegrationTests {
         var summaries = requireNonNull(reactions.summaries(List.of(post.id()), Optional.empty()).get(post.id()));
         assertThat(summaries).singleElement().satisfies(summary -> {
             assertThat(summary.name()).isEqualTo("blobfox@" + other);
-            assertThat(summary.emoji().id()).isEqualTo(stored);
+            assertThat(requireNonNull(summary.emoji()).id()).isEqualTo(stored);
         });
     }
 

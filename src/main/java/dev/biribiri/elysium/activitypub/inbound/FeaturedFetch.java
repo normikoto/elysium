@@ -30,6 +30,7 @@ import java.time.Instant;
 import java.time.temporal.ChronoUnit;
 import java.util.LinkedHashMap;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -134,7 +135,7 @@ class FeaturedFetch {
             // It can have arrived another way while this waited.
             var stored = statuses.findStoredByUri(note.get(), actorId);
             if (stored.isPresent()) {
-                pins.receivePin(actorId, stored.get(), job.pinnedAt());
+                pins.receivePin(actorId, stored.get(), pinnedAt(job));
                 return Jobs.done();
             }
         }
@@ -189,7 +190,7 @@ class FeaturedFetch {
                     .filter(found -> found.id().equals(target.get()) && ActorCollections.isActors(found, actor))
                     .filter(found -> storage.storePinned(found, actor) != NoteStorage.Result.IGNORED)
                     .flatMap(found -> statuses.findStoredByUri(found.id(), actor.id()))
-                    .ifPresent(status -> pins.receivePin(actor.id(), status, job.pinnedAt()));
+                    .ifPresent(status -> pins.receivePin(actor.id(), status, pinnedAt(job)));
             return Jobs.done();
         }
         if (job.page() != null) {
@@ -273,5 +274,9 @@ class FeaturedFetch {
 
     private static Instant now() {
         return Instant.now().truncatedTo(ChronoUnit.MICROS);
+    }
+
+    private static Instant pinnedAt(FeaturedFetchJob job) {
+        return Objects.requireNonNull(job.pinnedAt(), "A job that fetches one pinned status says when it was pinned");
     }
 }

@@ -8,6 +8,7 @@ import dev.biribiri.elysium.actor.Actor;
 import dev.biribiri.elysium.actor.ActorService;
 import dev.biribiri.elysium.actor.RemoteActorProfile;
 import dev.biribiri.elysium.actor.RemoteActorResolver;
+import dev.biribiri.elysium.content.ContentType;
 import dev.biribiri.elysium.content.NewStatus;
 import dev.biribiri.elysium.content.OtherQuotes;
 import dev.biribiri.elysium.content.QuoteApproval;
@@ -205,7 +206,7 @@ class QuoteIntegrationTests {
         assertThat(stored.state()).isEqualTo(QuoteState.ACCEPTED);
         var quotedId = stored.quotedStatusId();
         assertThat(quotedId).isNotNull();
-        var nested = quotes.find(quotedId).orElseThrow();
+        var nested = quotes.find(requireNonNull(quotedId)).orElseThrow();
         verifications.run(job(nested, false));
         Mockito.verify(documents, never()).fetch(further);
     }
@@ -287,7 +288,8 @@ class QuoteIntegrationTests {
     @Test
     void anAuthorCanApproveTheirFollowersQuotesAndReviewEveryoneElses() {
         var quoted = statuses.create(alice.id(), new NewStatus("followers first", null, null, Visibility.PUBLIC, false,
-                null, List.of(), null, QuotePolicy.FOLLOWERS, null, false, null, OtherQuotes.REVIEW));
+                null, List.of(), null, QuotePolicy.FOLLOWERS, null, false, ContentType.PLAIN,
+                OtherQuotes.REVIEW));
         var stranger = remote();
         follow(quoter, alice);
         var followers = quoteRequest(quoter, quoted.uri(), Map.of("to", List.of(PUBLIC)));
@@ -515,7 +517,7 @@ class QuoteIntegrationTests {
      */
     private Status reviewed(Actor author) {
         return statuses.create(author.id(), new NewStatus("reviewed", null, null, Visibility.PUBLIC, false, null,
-                List.of(), null, QuotePolicy.NOBODY, null, false, null, OtherQuotes.REVIEW));
+                List.of(), null, QuotePolicy.NOBODY, null, false, ContentType.PLAIN, OtherQuotes.REVIEW));
     }
 
     private void askedLongAgo(UUID quote) {

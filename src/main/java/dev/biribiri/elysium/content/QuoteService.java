@@ -315,7 +315,7 @@ public class QuoteService {
      * Records how checking a remote quote turned out, if it's still waiting for that check, and still quotes what was
      * checked, with the same {@code QuoteAuthorization}.
      */
-    public void verified(UUID statusId, URI quotedUri, URI approvalUri, boolean accepted) {
+    public void verified(UUID statusId, URI quotedUri, @Nullable URI approvalUri, boolean accepted) {
         transaction.executeWithoutResult(tx -> {
             var quote = quotes.findAndLock(statusId)
                     .filter(found -> found.state() == QuoteState.PENDING && found.quotedUri().equals(quotedUri)

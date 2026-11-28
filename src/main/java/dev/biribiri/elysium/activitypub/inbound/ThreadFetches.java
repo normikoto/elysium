@@ -35,6 +35,7 @@ import java.time.Instant;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
 import java.time.temporal.ChronoUnit;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.UUID;
 import java.util.function.Supplier;
@@ -314,7 +315,7 @@ class ThreadFetches implements RemoteThreadFetcher {
         if (isFull(job)) {
             return Jobs.done();
         }
-        var parent = statuses.findStored(job.parentId()).filter(found -> found.visibility().isOpen());
+        var parent = statuses.findStored(parentOf(job)).filter(found -> found.visibility().isOpen());
         var author = parent.flatMap(found -> actors.findById(found.actorId()))
                 .filter(found -> found.isActive() && !actors.isLocal(found));
         // A local status's replies are sent here, so there's nothing to fetch.
@@ -363,7 +364,7 @@ class ThreadFetches implements RemoteThreadFetcher {
         if (isFull(job)) {
             return Jobs.done();
         }
-        var parent = statuses.findStored(job.parentId());
+        var parent = statuses.findStored(parentOf(job));
         var target = URI.create(job.target());
         if (parent.isEmpty() || !isFetchable(target)) {
             return Jobs.done();
@@ -706,5 +707,9 @@ class ThreadFetches implements RemoteThreadFetcher {
             log.debug("Not filling in a thread from {}, which couldn't be fetched: {}", url, e.getMessage());
             return Optional.empty();
         }
+    }
+
+    private static UUID parentOf(ThreadFetchJob job) {
+        return Objects.requireNonNull(job.parentId(), "A replies or reply step has its parent");
     }
 }

@@ -167,7 +167,8 @@ class UpdateIntegrationTests {
         handler.handle(update(edited));
 
         var now = requireNonNull(attachments.findByStatuses(List.of(statusId)).get(statusId));
-        assertThat(now).extracting(attachment -> attachment.remoteUrl().getPath()).containsExactly("/new.png", "/kept.png");
+        assertThat(now).extracting(attachment -> requireNonNull(attachment.remoteUrl()).getPath())
+                .containsExactly("/new.png", "/kept.png");
         assertThat(now.get(1).id()).isEqualTo(kept.id());
         assertThat(now.get(1).description()).isEqualTo("New");
 

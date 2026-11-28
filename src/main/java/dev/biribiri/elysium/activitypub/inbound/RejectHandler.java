@@ -1,5 +1,7 @@
 package dev.biribiri.elysium.activitypub.inbound;
 
+import java.util.Objects;
+
 import dev.biribiri.elysium.graph.FollowService;
 import org.springframework.stereotype.Component;
 
@@ -35,7 +37,9 @@ class RejectHandler implements InboundActivityHandler {
             if (answer.followId() != null) {
                 follows.rejectRequest(answer.followed().id(), answer.followId());
             } else {
-                follows.rejectRequestFrom(answer.follower(), answer.followed().id());
+                follows.rejectRequestFrom(
+                        Objects.requireNonNull(answer.follower(), "An answer without a Follow ID names its follower"),
+                        answer.followed().id());
             }
         });
     }

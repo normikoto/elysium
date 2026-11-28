@@ -38,6 +38,7 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 
+import static java.util.Objects.requireNonNull;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.awaitility.Awaitility.await;
@@ -104,8 +105,8 @@ class OutboxBackfillIntegrationTests {
         var older = noteUri();
         var old = noteUri();
         var unlisted = noteUri();
-        var page = URI.create(remote.outboxUri() + "?page=true");
-        serve(remote.outboxUri(), collection(page.toString()));
+        var page = URI.create(requireNonNull(remote.outboxUri()) + "?page=true");
+        serve(requireNonNull(remote.outboxUri()), collection(page.toString()));
         serve(page, page(page, List.of(
                 create(note(older, List.of(PUBLIC), List.of(), Instant.parse("2025-02-01T00:00:00Z"))),
                 create(note(old, List.of(PUBLIC), List.of(), Instant.parse("2025-01-01T00:00:00Z"))),
@@ -129,14 +130,14 @@ class OutboxBackfillIntegrationTests {
         follow(alice, remote);
         var note = noteUri();
         var collection = collection(null);
-        collection.put("first", page(URI.create(remote.outboxUri() + "?page=1"),
+        collection.put("first", page(URI.create(requireNonNull(remote.outboxUri()) + "?page=1"),
                 List.of(create(note(note, List.of(PUBLIC), List.of(), Instant.now().minusSeconds(3600))))));
-        serve(remote.outboxUri(), collection);
+        serve(requireNonNull(remote.outboxUri()), collection);
 
         runToTheEnd(job());
 
         assertThat(statusId(note)).isPresent();
-        verify(documents).fetch(remote.outboxUri());
+        verify(documents).fetch(requireNonNull(remote.outboxUri()));
     }
 
     @Test
@@ -153,8 +154,8 @@ class OutboxBackfillIntegrationTests {
         var someoneElsesCreate = create(note(notForMe, List.of(PUBLIC), List.of(), Instant.now().minusSeconds(60)));
         someoneElsesCreate.put("actor", other.uri().toString());
         var undatedNote = note(undated, List.of(PUBLIC), List.of(), null);
-        var page = URI.create(remote.outboxUri() + "?page=true");
-        serve(remote.outboxUri(), collection(page.toString()));
+        var page = URI.create(requireNonNull(remote.outboxUri()) + "?page=true");
+        serve(requireNonNull(remote.outboxUri()), collection(page.toString()));
         serve(page, page(page, List.of(
                 create(note(otherServers, List.of(PUBLIC), List.of(), Instant.now().minusSeconds(60))),
                 create(withAuthor(note(someoneElses, List.of(PUBLIC), List.of(), Instant.now().minusSeconds(60)), other)),
@@ -184,7 +185,7 @@ class OutboxBackfillIntegrationTests {
         var misattributed = noteUri();
         remoteStatuses.storeRemote(new RemoteStatus(stored, null, remote.id(), "<p>sent</p>", null, null,
                 Visibility.PUBLIC, false, null, Instant.now())).orElseThrow();
-        serve(remote.outboxUri(), withItems(collection(null), List.of(
+        serve(requireNonNull(remote.outboxUri()), withItems(collection(null), List.of(
                 Map.of("id", named + "#create", "type", "Create", "actor", remote.uri().toString(), "object", named.toString()),
                 Map.of("id", stored + "#create", "type", "Create", "actor", remote.uri().toString(), "object", stored.toString()),
                 Map.of("id", misattributed + "#create", "type", "Create", "actor", remote.uri().toString(),
@@ -211,7 +212,7 @@ class OutboxBackfillIntegrationTests {
         follow(alice, remote);
         var note = note(noteUri(), List.of(PUBLIC), List.of(), Instant.now().minusSeconds(86400));
         note.put("tag", List.of(Map.of("type", "Mention", "href", alice.uri().toString())));
-        serve(remote.outboxUri(), withItems(collection(null), List.of(create(note))));
+        serve(requireNonNull(remote.outboxUri()), withItems(collection(null), List.of(create(note))));
 
         runToTheEnd(job());
 
@@ -240,7 +241,7 @@ class OutboxBackfillIntegrationTests {
     void neverFetchesAFirstPageOnAnotherServer() throws Exception {
         follow(alice, remote);
         var elsewhere = "https://elsewhere-" + UUID.randomUUID() + ".test/outbox?page=true";
-        serve(remote.outboxUri(), collection(elsewhere));
+        serve(requireNonNull(remote.outboxUri()), collection(elsewhere));
 
         runToTheEnd(job());
 
@@ -254,7 +255,7 @@ class OutboxBackfillIntegrationTests {
         var collection = withItems(collection(null),
                 List.of(create(note(note, List.of(PUBLIC), List.of(), Instant.now().minusSeconds(60)))));
         collection.put("id", remote.uri() + "/elsewhere");
-        serve(remote.outboxUri(), collection);
+        serve(requireNonNull(remote.outboxUri()), collection);
 
         runToTheEnd(job());
 
@@ -280,7 +281,8 @@ class OutboxBackfillIntegrationTests {
     @Test
     void triesAgainWhenItsServerCannotBeReached() throws Exception {
         follow(alice, remote);
-        when(documents.fetch(remote.outboxUri())).thenThrow(DocumentFetchException.temporary("Timed out", null));
+        when(documents.fetch(requireNonNull(remote.outboxUri())))
+                .thenThrow(DocumentFetchException.temporary("Timed out", null));
 
         assertThatThrownBy(() -> backfill.run(job())).isInstanceOf(IllegalStateException.class);
     }
@@ -339,7 +341,7 @@ class OutboxBackfillIntegrationTests {
     private Map<String, Object> collection(@Nullable String first) {
         var collection = new LinkedHashMap<String, Object>();
         collection.put("@context", "https://www.w3.org/ns/activitystreams");
-        collection.put("id", remote.outboxUri().toString());
+        collection.put("id", requireNonNull(remote.outboxUri()).toString());
         collection.put("type", "OrderedCollection");
         collection.put("totalItems", 3);
         if (first != null) collection.put("first", first);
@@ -355,7 +357,7 @@ class OutboxBackfillIntegrationTests {
         var page = new LinkedHashMap<String, Object>();
         page.put("id", id.toString());
         page.put("type", "OrderedCollectionPage");
-        page.put("partOf", remote.outboxUri().toString());
+        page.put("partOf", requireNonNull(remote.outboxUri()).toString());
         page.put("orderedItems", items);
         return page;
     }
