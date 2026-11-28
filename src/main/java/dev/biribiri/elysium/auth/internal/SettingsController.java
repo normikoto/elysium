@@ -20,7 +20,6 @@ import org.springframework.web.multipart.MultipartFile;
 import org.springframework.web.server.ResponseStatusException;
 
 import java.io.IOException;
-import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
 
@@ -104,7 +103,8 @@ class SettingsController {
         if (note != null) {
             change = change.withNote(note);
         }
-        if (form.containsKey("fieldName") || form.containsKey("fieldValue")) {
+        // Removing every row on the page leaves no names or values to send, so the page also says that it showed fields.
+        if (form.containsKey("fields") || form.containsKey("fieldName") || form.containsKey("fieldValue")) {
             change = change.withFields(fields);
         }
         try {
@@ -142,8 +142,9 @@ class SettingsController {
     }
 
     /**
-     * The form always has a row for each field the account is allowed, plus one for any it has beyond that, since a lower
-     * limit doesn't remove fields.
+     * The form has a row for each field the account has, including any beyond the limit, since a lower limit doesn't
+     * remove fields. Blank rows fill it up to the limit for browsers without scripts, and the page's script takes them
+     * away again and adds rows as they're asked for.
      */
     private void show(
             Model model,
@@ -159,14 +160,13 @@ class SettingsController {
             boolean discoverable,
             boolean bot,
             boolean cat) {
-        var rows = new ArrayList<>(fields);
-        while (rows.size() < profiles.maxFields()) {
-            rows.add(new FieldRow("", "", false));
-        }
+        var rows = fields.stream().filter(row -> !row.name().isEmpty() || !row.value().isEmpty()).toList();
+        var blankRows = Math.max(0, profiles.maxFields() - rows.size());
         model.addAttribute("username", actors.findLocalById(accountId).orElseThrow().username());
         model.addAttribute("displayName", displayName);
         model.addAttribute("note", note);
         model.addAttribute("fields", rows);
+        model.addAttribute("blankFields", blankRows);
         model.addAttribute("maxFields", profiles.maxFields());
         model.addAttribute("avatar", saved.avatar() == null ? null : instance.resolve(saved.avatar().staticPath()));
         model.addAttribute("header", saved.header() == null ? null : instance.resolve(saved.header().staticPath()));

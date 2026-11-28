@@ -24,8 +24,10 @@
     </nav>
 </header>
 <main class="page">
-    <h1 th:text="${title}"></h1>
-    <th:block th:replace="${content}"></th:block>
+    <div class="card">
+        <h1 th:text="${title}"></h1>
+        <th:block th:replace="${content}"></th:block>
+    </div>
 </main>
 </body>
 </html>
