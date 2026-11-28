@@ -1,6 +1,7 @@
 package dev.biribiri.elysium.activitypub.vocab;
 
 import com.fasterxml.jackson.annotation.JsonInclude;
+import org.jspecify.annotations.Nullable;
 
 import java.net.URI;
 import java.util.List;
@@ -9,7 +10,7 @@ import java.util.List;
  * A JSON Resource Descriptor (RFC 7033), such as a WebFinger response.
  */
 @JsonInclude(JsonInclude.Include.NON_NULL)
-public record JsonResourceDescriptor(String subject, List<URI> aliases, List<Link> links) {
+public record JsonResourceDescriptor(@Nullable String subject, @Nullable List<URI> aliases, List<Link> links) {
 
     /**
      * The rels of the templates for following an account from another server's page, in a user's descriptor.
@@ -28,9 +29,9 @@ public record JsonResourceDescriptor(String subject, List<URI> aliases, List<Lin
      * @param template a URI template, as RFC 7033 allows in place of {@code href}
      */
     @JsonInclude(JsonInclude.Include.NON_NULL)
-    public record Link(String rel, String type, URI href, String template) {
+    public record Link(String rel, @Nullable String type, @Nullable URI href, @Nullable String template) {
 
-        public Link(String rel, String type, URI href) {
+        public Link(String rel, @Nullable String type, URI href) {
             this(rel, type, href, null);
         }
 
