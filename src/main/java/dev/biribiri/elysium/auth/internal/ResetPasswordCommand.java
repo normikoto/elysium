@@ -14,6 +14,8 @@ import java.util.concurrent.Callable;
         mixinStandardHelpOptions = true,
         description = "Replaces a local account's password, logs it out of every browser, and revokes its applications' access. "
                 + "Asks for the password.")
+// picocli sets the spec and parameters before call().
+@SuppressWarnings("NullAway.Init")
 class ResetPasswordCommand implements Callable<Integer> {
 
     private ActorService actors;

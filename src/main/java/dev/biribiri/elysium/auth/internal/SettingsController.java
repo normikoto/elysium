@@ -8,6 +8,7 @@ import dev.biribiri.elysium.actor.ProfileChange;
 import dev.biribiri.elysium.actor.ProfileService;
 import dev.biribiri.elysium.auth.Admins;
 import jakarta.servlet.http.HttpServletResponse;
+import org.jspecify.annotations.Nullable;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.core.Authentication;
 import org.springframework.stereotype.Controller;
@@ -21,6 +22,7 @@ import org.springframework.web.server.ResponseStatusException;
 
 import java.io.IOException;
 import java.util.List;
+import java.util.Objects;
 import java.util.UUID;
 
 /**
@@ -50,7 +52,7 @@ class SettingsController {
     }
 
     @GetMapping(SecurityConfig.SETTINGS_PATH)
-    String form(@RequestParam(required = false) String saved, Authentication authentication, Model model) {
+    String form(@RequestParam(required = false) @Nullable String saved, Authentication authentication, Model model) {
         var accountId = accountId(authentication);
         var profile = profiles.find(accountId);
         var rows = profile.fields().stream()
@@ -70,9 +72,9 @@ class SettingsController {
     @PostMapping(SecurityConfig.SETTINGS_PATH)
     String save(
             @RequestParam MultiValueMap<String, String> form,
-            @RequestParam(required = false) MultipartFile avatar,
-            @RequestParam(required = false) MultipartFile header,
-            @RequestParam(required = false) MultipartFile background,
+            @RequestParam(required = false) @Nullable MultipartFile avatar,
+            @RequestParam(required = false) @Nullable MultipartFile header,
+            @RequestParam(required = false) @Nullable MultipartFile background,
             Authentication authentication,
             Model model,
             HttpServletResponse response) throws IOException {
@@ -132,7 +134,7 @@ class SettingsController {
             show(model, accountId, saved, change.displayName().orElse(saved.displayName()), change.note().orElse(saved.note()),
                     rows, hideCollections, manuallyApprovesFollowers, approvesFollowed, indexable, discoverable, bot,
                     cat);
-            model.addAttribute("error", e.getMessage().replaceFirst("^Validation failed: ", ""));
+            model.addAttribute("error", Objects.requireNonNull(e.getMessage()).replaceFirst("^Validation failed: ", ""));
             return "settings";
         }
         if (!actors.setHidesCollections(accountId, hideCollections)) {
@@ -168,10 +170,10 @@ class SettingsController {
         model.addAttribute("fields", rows);
         model.addAttribute("blankFields", blankRows);
         model.addAttribute("maxFields", profiles.maxFields());
-        model.addAttribute("avatar", saved.avatar() == null ? null : instance.resolve(saved.avatar().staticPath()));
-        model.addAttribute("header", saved.header() == null ? null : instance.resolve(saved.header().staticPath()));
+        model.addAttribute("avatar", saved.avatar() == null ? null : saved.avatar().url(instance, true));
+        model.addAttribute("header", saved.header() == null ? null : saved.header().url(instance, true));
         model.addAttribute("background",
-                saved.background() == null ? null : instance.resolve(saved.background().staticPath()));
+                saved.background() == null ? null : saved.background().url(instance, true));
         model.addAttribute("maxDisplayName", ProfileService.MAX_DISPLAY_NAME);
         model.addAttribute("maxNote", ProfileService.MAX_NOTE);
         model.addAttribute("maxFieldName", ProfileService.MAX_FIELD_NAME);
@@ -190,7 +192,7 @@ class SettingsController {
     /**
      * A file input left empty is sent with no content. Choosing a new image wins over ticking "remove".
      */
-    private static ProfileChange.Image image(MultipartFile file, boolean remove) throws IOException {
+    private static ProfileChange.Image image(@Nullable MultipartFile file, boolean remove) throws IOException {
         if (file != null && !file.isEmpty()) {
             return ProfileChange.Image.upload(file.getBytes());
         }

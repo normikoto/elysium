@@ -1,6 +1,7 @@
 package dev.biribiri.elysium.content.internal;
 
 import dev.biribiri.elysium.content.CustomEmoji;
+import org.jspecify.annotations.Nullable;
 import tools.jackson.databind.json.JsonMapper;
 import tools.jackson.databind.node.ObjectNode;
 
@@ -37,8 +38,8 @@ final class EmojiPackWriter {
      * @param host     this server, as Misskey's export names it
      * @param homepage what Akkoma shows as where the pack comes from
      */
-    static void write(List<CustomEmoji> emojis, Function<CustomEmoji, byte[]> images, String host, String homepage,
-                      JsonMapper json, OutputStream out) throws IOException {
+    static void write(List<CustomEmoji> emojis, Function<CustomEmoji, byte @Nullable []> images, String host,
+                      String homepage, JsonMapper json, OutputStream out) throws IOException {
         var zip = new ZipOutputStream(out);
         var written = new ArrayList<CustomEmoji>();
         for (var emoji : emojis) {

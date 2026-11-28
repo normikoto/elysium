@@ -6,6 +6,7 @@ import dev.biribiri.elysium.notification.internal.NotificationRepository;
 import dev.biribiri.elysium.notification.internal.NotificationRequestRepository;
 import dev.biribiri.elysium.notification.internal.NotificationScreening;
 import dev.biribiri.elysium.timeline.Markers;
+import org.jspecify.annotations.Nullable;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.PlatformTransactionManager;
@@ -251,7 +252,7 @@ public class NotificationService {
         } while (ids.size() == REMOVAL_BATCH_SIZE);
     }
 
-    private UUID notificationPosition(UUID viewer) {
+    private @Nullable UUID notificationPosition(UUID viewer) {
         return markers.lastRead(viewer, "notifications").orElse(null);
     }
 }

@@ -15,6 +15,7 @@ import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.tags.Tag;
+import org.jspecify.annotations.Nullable;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.DeleteMapping;
@@ -137,7 +138,7 @@ public class ReactionsController {
                     @ApiResponse(responseCode = "200", description = "The status's reactions."),
                     @ApiResponse(responseCode = "404", description = ApiDocs.NOT_FOUND)
             })
-    public List<ReactionResponse> list(@AuthenticationPrincipal TokenPrincipal token, @PathVariable String id) {
+    public List<ReactionResponse> list(@AuthenticationPrincipal @Nullable TokenPrincipal token, @PathVariable String id) {
         return listed(token, id, summary -> true);
     }
 
@@ -155,7 +156,7 @@ public class ReactionsController {
                     @ApiResponse(responseCode = "200", description = "The status's reactions with the emoji."),
                     @ApiResponse(responseCode = "404", description = ApiDocs.NOT_FOUND)
             })
-    public List<ReactionResponse> listOne(@AuthenticationPrincipal TokenPrincipal token, @PathVariable String id,
+    public List<ReactionResponse> listOne(@AuthenticationPrincipal @Nullable TokenPrincipal token, @PathVariable String id,
                                           @PathVariable String emoji) {
         Optional<ReactionService.Choice> choice;
         try {
@@ -184,7 +185,7 @@ public class ReactionsController {
         }
     }
 
-    private List<ReactionResponse> listed(TokenPrincipal token, String id,
+    private List<ReactionResponse> listed(@Nullable TokenPrincipal token, String id,
                                           Predicate<ReactionSummary> shown) {
         var viewer = RequestParameters.viewer(token);
         var status = RequestParameters.uuid(id).flatMap(boosts::original)

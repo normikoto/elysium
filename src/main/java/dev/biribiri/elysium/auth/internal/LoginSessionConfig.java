@@ -2,6 +2,7 @@ package dev.biribiri.elysium.auth.internal;
 
 import dev.biribiri.elysium.actor.Ids;
 import jakarta.servlet.http.HttpServletRequest;
+import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.config.BeanPostProcessor;
@@ -110,7 +111,7 @@ class LoginSessionConfig {
         return conversions;
     }
 
-    private static Converter<byte[], Object> ignoringUnreadable(DeserializingConverter deserializer) {
+    private static Converter<byte[], @Nullable Object> ignoringUnreadable(DeserializingConverter deserializer) {
         return bytes -> {
             try {
                 return deserializer.convert(bytes);

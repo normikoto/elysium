@@ -2,6 +2,7 @@ package dev.biribiri.elysium.activitypub.proof;
 
 import dev.biribiri.elysium.activitypub.vocab.Base58;
 import dev.biribiri.elysium.actor.signing.SigningKey;
+import org.jspecify.annotations.Nullable;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.node.JsonNodeFactory;
 import tools.jackson.databind.node.ObjectNode;
@@ -77,7 +78,7 @@ final class DataIntegrityProofs {
      * @param created            when it says it was made, or null if it doesn't say
      * @param signature          whether a key made it
      */
-    record Candidate(String verificationMethod, Instant created, Predicate<PublicKey> signature) {
+    record Candidate(String verificationMethod, @Nullable Instant created, Predicate<PublicKey> signature) {
     }
 
     /**
@@ -161,7 +162,7 @@ final class DataIntegrityProofs {
     /**
      * @return the proof's {@code created}, which {@link #isCurrent} has already found to be valid if it's there
      */
-    private static Instant created(ObjectNode proof) {
+    private static @Nullable Instant created(ObjectNode proof) {
         return proof.has("created") ? OffsetDateTime.parse(proof.get("created").asString()).toInstant() : null;
     }
 
@@ -185,7 +186,7 @@ final class DataIntegrityProofs {
     /**
      * The spec has a verifier check this, so that the proof's {@code @context} can't change what the document means.
      */
-    private static boolean startsWith(JsonNode documentContext, JsonNode proofContext) {
+    private static boolean startsWith(@Nullable JsonNode documentContext, JsonNode proofContext) {
         var document = documentContext == null ? List.<JsonNode>of() : asList(documentContext);
         var proof = asList(proofContext);
         return document.size() >= proof.size() && document.subList(0, proof.size()).equals(proof);

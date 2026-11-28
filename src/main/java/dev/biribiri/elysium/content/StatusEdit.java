@@ -1,5 +1,7 @@
 package dev.biribiri.elysium.content;
 
+import org.jspecify.annotations.Nullable;
+
 import java.util.List;
 import java.util.UUID;
 
@@ -19,9 +21,10 @@ import java.util.UUID;
  * @param contentType    what the new text is written in, or null to keep what the status was written in
  * @param quoteOthers    what happens to everyone else's quotes of it, or null to keep that
  */
-public record StatusEdit(String text, String spoilerText, String language, Boolean sensitive, List<UUID> mediaIds,
-                         List<MediaChange> mediaChanges, QuoteChange quote, QuotePolicy quotePolicy,
-                         PollChange poll, ContentType contentType, OtherQuotes quoteOthers) {
+public record StatusEdit(@Nullable String text, @Nullable String spoilerText, @Nullable String language,
+                         @Nullable Boolean sensitive, @Nullable List<UUID> mediaIds, List<MediaChange> mediaChanges,
+                         @Nullable QuoteChange quote, @Nullable QuotePolicy quotePolicy, @Nullable PollChange poll,
+                         @Nullable ContentType contentType, @Nullable OtherQuotes quoteOthers) {
 
     public StatusEdit {
         mediaIds = mediaIds == null ? null : List.copyOf(mediaIds);
@@ -31,9 +34,10 @@ public record StatusEdit(String text, String spoilerText, String language, Boole
     /**
      * An edit that keeps how quotes of the status are approved.
      */
-    public StatusEdit(String text, String spoilerText, String language, Boolean sensitive, List<UUID> mediaIds,
-                      List<MediaChange> mediaChanges, QuoteChange quote, QuotePolicy quotePolicy, PollChange poll,
-                      ContentType contentType) {
+    public StatusEdit(@Nullable String text, @Nullable String spoilerText, @Nullable String language,
+                      @Nullable Boolean sensitive, @Nullable List<UUID> mediaIds, List<MediaChange> mediaChanges,
+                      @Nullable QuoteChange quote, @Nullable QuotePolicy quotePolicy, @Nullable PollChange poll,
+                      @Nullable ContentType contentType) {
         this(text, spoilerText, language, sensitive, mediaIds, mediaChanges, quote, quotePolicy, poll, contentType,
                 null);
     }
@@ -41,25 +45,28 @@ public record StatusEdit(String text, String spoilerText, String language, Boole
     /**
      * An edit that keeps what the status was written in.
      */
-    public StatusEdit(String text, String spoilerText, String language, Boolean sensitive, List<UUID> mediaIds,
-                      List<MediaChange> mediaChanges, QuoteChange quote, QuotePolicy quotePolicy, PollChange poll) {
+    public StatusEdit(@Nullable String text, @Nullable String spoilerText, @Nullable String language,
+                      @Nullable Boolean sensitive, @Nullable List<UUID> mediaIds, List<MediaChange> mediaChanges,
+                      @Nullable QuoteChange quote, @Nullable QuotePolicy quotePolicy, @Nullable PollChange poll) {
         this(text, spoilerText, language, sensitive, mediaIds, mediaChanges, quote, quotePolicy, poll, null);
     }
 
-    public StatusEdit(String text, String spoilerText, String language, Boolean sensitive) {
+    public StatusEdit(@Nullable String text, @Nullable String spoilerText, @Nullable String language,
+            @Nullable Boolean sensitive) {
         this(text, spoilerText, language, sensitive, null, List.of());
     }
 
-    public StatusEdit(String text, String spoilerText, String language, Boolean sensitive, List<UUID> mediaIds,
-                      List<MediaChange> mediaChanges) {
+    public StatusEdit(@Nullable String text, @Nullable String spoilerText, @Nullable String language,
+                      @Nullable Boolean sensitive, @Nullable List<UUID> mediaIds, List<MediaChange> mediaChanges) {
         this(text, spoilerText, language, sensitive, mediaIds, mediaChanges, null, null);
     }
 
     /**
      * An edit that keeps the status's poll.
      */
-    public StatusEdit(String text, String spoilerText, String language, Boolean sensitive, List<UUID> mediaIds,
-                      List<MediaChange> mediaChanges, QuoteChange quote, QuotePolicy quotePolicy) {
+    public StatusEdit(@Nullable String text, @Nullable String spoilerText, @Nullable String language,
+                      @Nullable Boolean sensitive, @Nullable List<UUID> mediaIds, List<MediaChange> mediaChanges,
+                      @Nullable QuoteChange quote, @Nullable QuotePolicy quotePolicy) {
         this(text, spoilerText, language, sensitive, mediaIds, mediaChanges, quote, quotePolicy, null);
     }
 }

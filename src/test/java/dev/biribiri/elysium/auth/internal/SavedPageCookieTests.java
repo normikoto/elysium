@@ -10,6 +10,7 @@ import java.net.URI;
 import java.nio.charset.StandardCharsets;
 import java.util.Base64;
 
+import static java.util.Objects.requireNonNull;
 import static org.assertj.core.api.Assertions.assertThat;
 
 class SavedPageCookieTests {
@@ -37,13 +38,13 @@ class SavedPageCookieTests {
         saved.setQueryString("scope=read&client_id=abc&scope=write");
         var response = new MockHttpServletResponse();
         new SavedPageCookie(HTTPS).saveRequest(saved, response);
-        var nameAndValue = response.getHeader("Set-Cookie").split(";", 2)[0];
+        var nameAndValue = requireNonNull(response.getHeader("Set-Cookie")).split(";", 2)[0];
         var value = nameAndValue.substring(nameAndValue.indexOf('=') + 1);
 
         var login = new MockHttpServletRequest("POST", "/login");
         login.setCookies(new Cookie("__Host-SAVED-PAGE", value));
 
-        assertThat(new SavedPageCookie(HTTPS).getRequest(login, null).getRedirectUrl())
+        assertThat(requireNonNull(new SavedPageCookie(HTTPS).getRequest(login, null)).getRedirectUrl())
                 .isEqualTo("http://localhost/oauth/authorize?scope=read&client_id=abc&scope=write");
     }
 

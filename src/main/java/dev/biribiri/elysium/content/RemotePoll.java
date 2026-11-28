@@ -1,5 +1,7 @@
 package dev.biribiri.elysium.content;
 
+import org.jspecify.annotations.Nullable;
+
 import java.time.Instant;
 import java.util.List;
 
@@ -13,8 +15,8 @@ import java.util.List;
  * @param votersCount how many accounts its server says have voted, or null if it doesn't say
  */
 public record RemotePoll(
-        List<String> options, List<Integer> counts, boolean multiple, Instant expiresAt, Instant closedAt,
-        Integer votersCount) {
+        List<String> options, List<Integer> counts, boolean multiple, @Nullable Instant expiresAt,
+        @Nullable Instant closedAt, @Nullable Integer votersCount) {
 
     /**
      * More than any server lets its users give, so that a poll is only cut short if its server is being unreasonable.

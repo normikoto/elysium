@@ -7,6 +7,7 @@ import dev.biribiri.elysium.content.ContentType;
 import dev.biribiri.elysium.content.Poll;
 import dev.biribiri.elysium.content.Status;
 import dev.biribiri.elysium.content.Visibility;
+import org.jspecify.annotations.Nullable;
 
 import java.net.URI;
 import java.time.Instant;
@@ -45,37 +46,37 @@ import java.util.Map;
  */
 @JsonInclude(JsonInclude.Include.NON_NULL)
 public record Note(
-        @JsonProperty("@context") List<Object> context,
+        @JsonProperty("@context") @Nullable List<Object> context,
         URI id,
         String type,
         URI attributedTo,
         URI url,
         String published,
-        String updated,
+        @Nullable String updated,
         List<String> to,
         List<String> cc,
         String content,
         boolean sensitive,
-        String summary,
-        URI inReplyTo,
-        @JsonProperty("context") URI thread,
-        Map<String, String> contentMap,
-        Source source,
-        List<Tag> tag,
-        List<Document> attachment,
+        @Nullable String summary,
+        @Nullable URI inReplyTo,
+        @JsonProperty("context") @Nullable URI thread,
+        @Nullable Map<String, String> contentMap,
+        @Nullable Source source,
+        @Nullable List<Tag> tag,
+        @Nullable List<Document> attachment,
         URI likes,
         URI shares,
-        URI quote,
-        URI quoteUri,
-        URI quoteUrl,
-        @JsonProperty("_misskey_quote") URI misskeyQuote,
-        URI quoteAuthorization,
+        @Nullable URI quote,
+        @Nullable URI quoteUri,
+        @Nullable URI quoteUrl,
+        @JsonProperty("_misskey_quote") @Nullable URI misskeyQuote,
+        @Nullable URI quoteAuthorization,
         InteractionPolicy interactionPolicy,
-        List<PollOption> oneOf,
-        List<PollOption> anyOf,
-        String endTime,
-        String closed,
-        Integer votersCount
+        @Nullable List<PollOption> oneOf,
+        @Nullable List<PollOption> anyOf,
+        @Nullable String endTime,
+        @Nullable String closed,
+        @Nullable Integer votersCount
 ) {
 
     static final Map<String, Object> TERMS = terms();
@@ -125,7 +126,7 @@ public record Note(
      * @param shown         whether the quote is approved, or needs no approval
      * @param authorization the {@code QuoteAuthorization} that approved it, or null if none is needed or given
      */
-    public record Quote(URI quoted, URI quotedAuthor, boolean shown, URI authorization) {
+    public record Quote(URI quoted, @Nullable URI quotedAuthor, boolean shown, @Nullable URI authorization) {
     }
 
     /**
@@ -150,7 +151,7 @@ public record Note(
      * @param manualApproval null when approval is only automatic, as Mastodon sends it then
      */
     @JsonInclude(JsonInclude.Include.NON_NULL)
-    public record CanQuote(List<String> automaticApproval, List<String> manualApproval) {
+    public record CanQuote(List<String> automaticApproval, @Nullable List<String> manualApproval) {
     }
 
     /**
@@ -184,9 +185,9 @@ public record Note(
      * @param now          what time it is, which decides whether the poll has closed
      */
     public static Note from(
-            Status status, Actor author, URI inReplyTo, URI thread, URI parentAuthor, List<Mention> mentions,
-            List<Hashtag> hashtags, List<Emoji> emojis, List<Document> attachments, Quote quote, InteractionPolicy policy,
-            Poll poll, Instant now) {
+            Status status, Actor author, @Nullable URI inReplyTo, @Nullable URI thread, @Nullable URI parentAuthor,
+            List<Mention> mentions, List<Hashtag> hashtags, List<Emoji> emojis, List<Document> attachments,
+            @Nullable Quote quote, InteractionPolicy policy, @Nullable Poll poll, Instant now) {
         var others = new ArrayList<String>();
         mentions.forEach(mention -> others.add(mention.href().toString()));
         if (parentAuthor != null && !parentAuthor.equals(author.uri()) && status.visibility() != Visibility.DIRECT) {
@@ -208,7 +209,7 @@ public record Note(
                 // Browsers get the status's page from the same URL as this document.
                 status.uri(),
                 ActivityStreams.time(status.publishedAt()),
-                status.editedAt() == null ? null : ActivityStreams.time(status.editedAt()),
+                ActivityStreams.timeOrNull(status.editedAt()),
                 audience.to(),
                 audience.cc(),
                 status.content(),
@@ -231,8 +232,8 @@ public record Note(
                 policy,
                 poll != null && !poll.multiple() ? options : null,
                 poll != null && poll.multiple() ? options : null,
-                endsAt == null ? null : ActivityStreams.time(endsAt),
-                poll != null && poll.isExpired(now) ? ActivityStreams.time(endsAt) : null,
+                ActivityStreams.timeOrNull(endsAt),
+                poll != null && poll.isExpired(now) ? ActivityStreams.timeOrNull(endsAt) : null,
                 poll == null ? null : poll.votersCount());
     }
 
@@ -243,7 +244,8 @@ public record Note(
         return URI.create(root.uri() + "/context");
     }
 
-    private static List<Tag> tags(List<Mention> mentions, List<Hashtag> hashtags, List<Emoji> emojis, URI quoted) {
+    private static @Nullable List<Tag> tags(
+            List<Mention> mentions, List<Hashtag> hashtags, List<Emoji> emojis, @Nullable URI quoted) {
         var tags = new ArrayList<Tag>(mentions);
         tags.addAll(hashtags);
         tags.addAll(emojis);

@@ -13,6 +13,8 @@ import java.util.concurrent.Callable;
         name = "revoke-invite",
         mixinStandardHelpOptions = true,
         description = "Stops an invite from working. Accounts it has already made stay.")
+// picocli sets the spec and parameters before call().
+@SuppressWarnings("NullAway.Init")
 class RevokeInviteCommand implements Callable<Integer> {
 
     private Invites invites;

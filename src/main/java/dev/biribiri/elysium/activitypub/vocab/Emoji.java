@@ -4,6 +4,7 @@ import com.fasterxml.jackson.annotation.JsonInclude;
 import com.fasterxml.jackson.annotation.JsonProperty;
 import dev.biribiri.elysium.actor.InstanceProperties;
 import dev.biribiri.elysium.content.CustomEmoji;
+import org.jspecify.annotations.Nullable;
 
 import java.net.URI;
 import java.util.Collection;
@@ -18,7 +19,7 @@ import java.util.Map;
  * @param name the shortcode, with its colons
  */
 @JsonInclude(JsonInclude.Include.NON_NULL)
-public record Emoji(@JsonProperty("@context") List<?> context, URI id, String type, String name, Image icon)
+public record Emoji(@JsonProperty("@context") @Nullable List<?> context, URI id, String type, String name, Image icon)
         implements Tag {
 
     static final String CONTEXT_TERM = "Emoji";
@@ -27,7 +28,7 @@ public record Emoji(@JsonProperty("@context") List<?> context, URI id, String ty
     /**
      * @param mediaType null for another server's image that isn't kept here, whose type isn't known
      */
-    public record Image(String type, String mediaType, URI url) {
+    public record Image(String type, @Nullable String mediaType, URI url) {
     }
 
     public static Emoji of(CustomEmoji emoji, InstanceProperties instance) {

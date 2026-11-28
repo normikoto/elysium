@@ -13,6 +13,7 @@ import dev.biribiri.elysium.content.internal.StatusRepository;
 import dev.biribiri.elysium.content.internal.StatusThreads;
 import dev.biribiri.elysium.graph.BlockService;
 import dev.biribiri.elysium.graph.FollowService;
+import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.context.ApplicationEventPublisher;
@@ -88,7 +89,7 @@ class StatusServiceTests {
                 Instant.now(), Instant.now());
     }
 
-    private static NewStatus draft(String text, String spoilerText) {
+    private static NewStatus draft(@Nullable String text, @Nullable String spoilerText) {
         return new NewStatus(text, spoilerText, null, Visibility.PUBLIC, false, null);
     }
 

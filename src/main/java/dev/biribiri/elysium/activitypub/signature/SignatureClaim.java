@@ -1,5 +1,7 @@
 package dev.biribiri.elysium.activitypub.signature;
 
+import org.jspecify.annotations.Nullable;
+
 import java.time.Instant;
 
 /**
@@ -17,6 +19,6 @@ record SignatureClaim(
         byte[] signatureBase,
         byte[] signature,
         Instant created,
-        Instant expires
+        @Nullable Instant expires
 ) {
 }

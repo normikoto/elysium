@@ -58,7 +58,7 @@ class AccountResponses {
     }
 
     AccountResponse one(Actor actor) {
-        return byId(List.of(actor)).get(actor.id());
+        return Objects.requireNonNull(byId(List.of(actor)).get(actor.id()));
     }
 
     /**
@@ -66,7 +66,7 @@ class AccountResponses {
      */
     CredentialAccountResponse credential(Actor actor) {
         var profile = profiles.find(actor.id());
-        var account = byId(List.of(actor), Map.of(actor.id(), profile), true).get(actor.id());
+        var account = Objects.requireNonNull(byId(List.of(actor), Map.of(actor.id(), profile), true).get(actor.id()));
         return CredentialAccountResponse.from(account, profile, follows.countRequests(actor.id()),
                 postingDefaults.quotePolicy(actor.id()), postingDefaults.quoteOthers(actor.id()));
     }
@@ -76,7 +76,7 @@ class AccountResponses {
      */
     List<AccountResponse> build(List<Actor> found) {
         var responses = byId(found);
-        return found.stream().map(actor -> responses.get(actor.id())).toList();
+        return found.stream().map(actor -> Objects.requireNonNull(responses.get(actor.id()))).toList();
     }
 
     /**
@@ -119,8 +119,8 @@ class AccountResponses {
                     local,
                     local ? actor.username() : actor.username() + "@" + actor.domain(),
                     profilesById.getOrDefault(actor.id(), Profile.EMPTY),
-                    stats.get(actor.id()),
-                    counts.get(actor.id()),
+                    Objects.requireNonNull(stats.get(actor.id())),
+                    Objects.requireNonNull(counts.get(actor.id())),
                     local ? hiding.contains(actor.id()) : null,
                     accountEmojis,
                     instance));
@@ -152,7 +152,7 @@ class AccountResponses {
         movedTo.forEach((id, uri) -> {
             var target = byUri.get(uri);
             if (target != null) {
-                responses.put(id, responses.get(id).withMoved(target));
+                responses.put(id, Objects.requireNonNull(responses.get(id)).withMoved(target));
             }
         });
     }

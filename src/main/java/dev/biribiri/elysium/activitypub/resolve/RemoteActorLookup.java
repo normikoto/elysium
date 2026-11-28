@@ -7,6 +7,7 @@ import dev.biribiri.elysium.actor.ActorService;
 import dev.biribiri.elysium.actor.InstanceProperties;
 import dev.biribiri.elysium.actor.RemoteActorResolver;
 import dev.biribiri.elysium.moderation.DomainBlocks;
+import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Component;
@@ -192,7 +193,7 @@ class RemoteActorLookup implements RemoteActorResolver {
         }
     }
 
-    static Optional<URI> parse(String value) {
+    static Optional<URI> parse(@Nullable String value) {
         if (value == null) {
             return Optional.empty();
         }
@@ -207,7 +208,7 @@ class RemoteActorLookup implements RemoteActorResolver {
     /**
      * @param subject the address the answer gives, if any
      */
-    private record WebFingerAnswer(String subject, URI actor) {
+    private record WebFingerAnswer(@Nullable String subject, URI actor) {
     }
 
     private static String hostOf(String domain) {

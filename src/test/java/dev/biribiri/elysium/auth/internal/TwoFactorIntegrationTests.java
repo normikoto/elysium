@@ -27,6 +27,7 @@ import java.util.UUID;
 import java.util.function.Consumer;
 import java.util.regex.Pattern;
 
+import static java.util.Objects.requireNonNull;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.containsString;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
@@ -181,7 +182,7 @@ class TwoFactorIntegrationTests {
 
         mockMvc.perform(get("/oauth/authorize").session(session)
                         .queryParam("response_type", "code")
-                        .queryParam("client_id", app.get("client_id"))
+                        .queryParam("client_id", requireNonNull(app.get("client_id")))
                         .queryParam("redirect_uri", "https://app.example/callback")
                         .queryParam("scope", "read"))
                 .andExpect(redirectedUrl("/login"));
@@ -230,8 +231,7 @@ class TwoFactorIntegrationTests {
         assertThat(RECOVERY_CODE.matcher(page).results().count()).isEqualTo(TwoFactorAccounts.RECOVERY_CODE_COUNT);
         assertThat(twoFactor.recoveryCodesLeft(actorId)).isEqualTo(TwoFactorAccounts.RECOVERY_CODE_COUNT);
         assertLoggedOut(other);
-        var newSession = (MockHttpSession) result.getRequest().getSession(false);
-        assertThat(newSession).isNotNull();
+        var newSession = requireNonNull((MockHttpSession) result.getRequest().getSession(false));
         assertLoggedIn(newSession);
         submitCode(passwordStep(username, PASSWORD), code).andExpect(redirectedUrl("/login/two-factor?error"));
     }

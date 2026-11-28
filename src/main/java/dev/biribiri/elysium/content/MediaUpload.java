@@ -1,5 +1,7 @@
 package dev.biribiri.elysium.content;
 
+import org.jspecify.annotations.Nullable;
+
 import java.io.InputStream;
 
 /**
@@ -9,5 +11,6 @@ import java.io.InputStream;
  * @param description what it shows, for people who can't see it, or null for none
  * @param focus       or null for the middle
  */
-public record MediaUpload(InputStream file, InputStream thumbnail, String description, Focus focus) {
+public record MediaUpload(InputStream file, @Nullable InputStream thumbnail, @Nullable String description,
+                          @Nullable Focus focus) {
 }

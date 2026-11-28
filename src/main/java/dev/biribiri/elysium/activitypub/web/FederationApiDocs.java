@@ -20,6 +20,7 @@ import org.springframework.web.method.HandlerMethod;
 
 import java.util.Arrays;
 import java.util.List;
+import java.util.Objects;
 import java.util.Set;
 import java.util.TreeMap;
 import java.util.stream.Collectors;
@@ -79,8 +80,8 @@ class FederationApiDocs implements OperationCustomizer {
      */
     private static Set<String> declaredWithBodies(HandlerMethod handlerMethod) {
         var method = handlerMethod.getMethod();
-        var inOperation = Stream.ofNullable(AnnotatedElementUtils.findMergedAnnotation(method, Operation.class))
-                .flatMap(annotation -> Arrays.stream(annotation.responses()));
+        var annotation = AnnotatedElementUtils.findMergedAnnotation(method, Operation.class);
+        var inOperation = annotation == null ? Stream.<ApiResponse>empty() : Arrays.stream(annotation.responses());
         var separate = Stream.concat(
                 AnnotatedElementUtils.findMergedRepeatableAnnotations(method, ApiResponse.class).stream(),
                 AnnotatedElementUtils.findMergedRepeatableAnnotations(handlerMethod.getBeanType(), ApiResponse.class)
@@ -125,9 +126,10 @@ class FederationApiDocs implements OperationCustomizer {
         addOrExtend(responses, "401", "Signed fetches are required, and there's no signature in a supported format, "
                 + "or it isn't valid.");
         addOrExtend(responses, "429", "Signed fetches are required, and this address has caused too many key fetches.");
-        responses.get("429").addHeaderObject("Retry-After", new io.swagger.v3.oas.models.headers.Header()
-                .description("Seconds before retrying.")
-                .schema(new IntegerSchema()));
+        Objects.requireNonNull(responses.get("429"))
+                .addHeaderObject("Retry-After", new io.swagger.v3.oas.models.headers.Header()
+                        .description("Seconds before retrying.")
+                        .schema(new IntegerSchema()));
         addOrExtend(responses, "503", "Signed fetches are required, and the signer's key can't be fetched right now.");
     }
 

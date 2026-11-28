@@ -1,6 +1,7 @@
 package dev.biribiri.elysium.content;
 
 import com.github.benmanes.caffeine.cache.Ticker;
+import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.Test;
 
 import java.time.Clock;
@@ -60,7 +61,7 @@ class PostFilterCacheTests {
         });
     }
 
-    private static PostFilter filter(Instant expiresAt) {
+    private static PostFilter filter(@Nullable Instant expiresAt) {
         return new PostFilter(UUID.randomUUID(), "f", Set.of(PostFilter.Context.HOME), PostFilter.Action.WARN, expiresAt,
                 List.of(new PostFilter.Keyword(UUID.randomUUID(), "word", true)), List.of());
     }

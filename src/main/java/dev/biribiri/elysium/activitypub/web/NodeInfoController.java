@@ -13,6 +13,7 @@ import io.swagger.v3.oas.annotations.ExternalDocumentation;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.tags.Tag;
+import org.jspecify.annotations.Nullable;
 import org.springframework.boot.info.BuildProperties;
 import org.springframework.http.MediaType;
 import org.springframework.web.bind.annotation.CrossOrigin;
@@ -22,6 +23,7 @@ import org.springframework.web.bind.annotation.RestController;
 import java.net.URI;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 
 @CrossOrigin
 @RestController
@@ -110,10 +112,12 @@ public class NodeInfoController {
         return nodeInfo("2.0", null);
     }
 
-    private NodeInfo nodeInfo(String version, URI repository) {
+    private NodeInfo nodeInfo(String version, @Nullable URI repository) {
         return new NodeInfo(
                 version,
-                new NodeInfo.Software("elysium", build.getVersion(), repository),
+                new NodeInfo.Software("elysium",
+                        Objects.requireNonNull(build.getVersion(), "The build info has the project's version"),
+                        repository),
                 List.of("activitypub"),
                 new NodeInfo.Services(List.of(), List.of()),
                 registration.acceptsUninvited(),

@@ -1,5 +1,7 @@
 package dev.biribiri.elysium.content;
 
+import org.jspecify.annotations.Nullable;
+
 import java.net.URI;
 import java.time.Instant;
 import java.util.Collection;
@@ -29,22 +31,22 @@ import java.util.UUID;
  */
 public record RemoteStatus(
         URI uri,
-        URI url,
+        @Nullable URI url,
         UUID authorId,
         String content,
-        String spoilerText,
-        String language,
+        @Nullable String spoilerText,
+        @Nullable String language,
         Visibility visibility,
         boolean sensitive,
-        URI inReplyToUri,
+        @Nullable URI inReplyToUri,
         Instant publishedAt,
-        Instant editedAt,
+        @Nullable Instant editedAt,
         Map<UUID, Boolean> mentions,
         Collection<String> tags,
         List<RemoteAttachment> attachments,
-        RemoteQuote quote,
-        QuoteApproval quotePolicy,
-        RemotePoll poll,
+        @Nullable RemoteQuote quote,
+        @Nullable QuoteApproval quotePolicy,
+        @Nullable RemotePoll poll,
         List<RemoteEmoji> emojis
 ) {
 
@@ -59,10 +61,11 @@ public record RemoteStatus(
      * A status with no custom emoji.
      */
     public RemoteStatus(
-            URI uri, URI url, UUID authorId, String content, String spoilerText, String language, Visibility visibility,
-            boolean sensitive, URI inReplyToUri, Instant publishedAt, Instant editedAt, Map<UUID, Boolean> mentions,
-            Collection<String> tags, List<RemoteAttachment> attachments, RemoteQuote quote, QuoteApproval quotePolicy,
-            RemotePoll poll) {
+            URI uri, @Nullable URI url, UUID authorId, String content, @Nullable String spoilerText,
+            @Nullable String language, Visibility visibility, boolean sensitive, @Nullable URI inReplyToUri,
+            Instant publishedAt, @Nullable Instant editedAt, Map<UUID, Boolean> mentions, Collection<String> tags,
+            List<RemoteAttachment> attachments, @Nullable RemoteQuote quote, @Nullable QuoteApproval quotePolicy,
+            @Nullable RemotePoll poll) {
         this(uri, url, authorId, content, spoilerText, language, visibility, sensitive, inReplyToUri, publishedAt, editedAt,
                 mentions, tags, attachments, quote, quotePolicy, poll, List.of());
     }
@@ -71,9 +74,10 @@ public record RemoteStatus(
      * A status with no poll.
      */
     public RemoteStatus(
-            URI uri, URI url, UUID authorId, String content, String spoilerText, String language, Visibility visibility,
-            boolean sensitive, URI inReplyToUri, Instant publishedAt, Instant editedAt, Map<UUID, Boolean> mentions,
-            Collection<String> tags, List<RemoteAttachment> attachments, RemoteQuote quote, QuoteApproval quotePolicy) {
+            URI uri, @Nullable URI url, UUID authorId, String content, @Nullable String spoilerText,
+            @Nullable String language, Visibility visibility, boolean sensitive, @Nullable URI inReplyToUri,
+            Instant publishedAt, @Nullable Instant editedAt, Map<UUID, Boolean> mentions, Collection<String> tags,
+            List<RemoteAttachment> attachments, @Nullable RemoteQuote quote, @Nullable QuoteApproval quotePolicy) {
         this(uri, url, authorId, content, spoilerText, language, visibility, sensitive, inReplyToUri, publishedAt, editedAt,
                 mentions, tags, attachments, quote, quotePolicy, (RemotePoll) null);
     }
@@ -82,9 +86,10 @@ public record RemoteStatus(
      * A status that quotes nothing.
      */
     public RemoteStatus(
-            URI uri, URI url, UUID authorId, String content, String spoilerText, String language, Visibility visibility,
-            boolean sensitive, URI inReplyToUri, Instant publishedAt, Instant editedAt, Map<UUID, Boolean> mentions,
-            Collection<String> tags, List<RemoteAttachment> attachments) {
+            URI uri, @Nullable URI url, UUID authorId, String content, @Nullable String spoilerText,
+            @Nullable String language, Visibility visibility, boolean sensitive, @Nullable URI inReplyToUri,
+            Instant publishedAt, @Nullable Instant editedAt, Map<UUID, Boolean> mentions, Collection<String> tags,
+            List<RemoteAttachment> attachments) {
         this(uri, url, authorId, content, spoilerText, language, visibility, sensitive, inReplyToUri, publishedAt, editedAt,
                 mentions, tags, attachments, null, null);
     }
@@ -93,9 +98,9 @@ public record RemoteStatus(
      * A status with no attachments.
      */
     public RemoteStatus(
-            URI uri, URI url, UUID authorId, String content, String spoilerText, String language, Visibility visibility,
-            boolean sensitive, URI inReplyToUri, Instant publishedAt, Instant editedAt, Map<UUID, Boolean> mentions,
-            Collection<String> tags) {
+            URI uri, @Nullable URI url, UUID authorId, String content, @Nullable String spoilerText,
+            @Nullable String language, Visibility visibility, boolean sensitive, @Nullable URI inReplyToUri,
+            Instant publishedAt, @Nullable Instant editedAt, Map<UUID, Boolean> mentions, Collection<String> tags) {
         this(uri, url, authorId, content, spoilerText, language, visibility, sensitive, inReplyToUri, publishedAt, editedAt,
                 mentions, tags, List.of());
     }
@@ -104,8 +109,9 @@ public record RemoteStatus(
      * A status with no hashtags.
      */
     public RemoteStatus(
-            URI uri, URI url, UUID authorId, String content, String spoilerText, String language, Visibility visibility,
-            boolean sensitive, URI inReplyToUri, Instant publishedAt, Instant editedAt, Map<UUID, Boolean> mentions) {
+            URI uri, @Nullable URI url, UUID authorId, String content, @Nullable String spoilerText,
+            @Nullable String language, Visibility visibility, boolean sensitive, @Nullable URI inReplyToUri,
+            Instant publishedAt, @Nullable Instant editedAt, Map<UUID, Boolean> mentions) {
         this(uri, url, authorId, content, spoilerText, language, visibility, sensitive, inReplyToUri, publishedAt, editedAt,
                 mentions, List.of(), List.of());
     }
@@ -114,8 +120,9 @@ public record RemoteStatus(
      * A status that hasn't been edited, and mentions nobody.
      */
     public RemoteStatus(
-            URI uri, URI url, UUID authorId, String content, String spoilerText, String language, Visibility visibility,
-            boolean sensitive, URI inReplyToUri, Instant publishedAt) {
+            URI uri, @Nullable URI url, UUID authorId, String content, @Nullable String spoilerText,
+            @Nullable String language, Visibility visibility, boolean sensitive, @Nullable URI inReplyToUri,
+            Instant publishedAt) {
         this(uri, url, authorId, content, spoilerText, language, visibility, sensitive, inReplyToUri, publishedAt, null,
                 Map.of(), List.of(), List.of());
     }

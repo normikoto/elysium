@@ -2,6 +2,7 @@ package dev.biribiri.elysium.content.internal;
 
 import dev.biribiri.elysium.actor.Ids;
 import dev.biribiri.elysium.content.PostFilter;
+import org.jspecify.annotations.Nullable;
 import org.springframework.jdbc.core.RowMapper;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;
@@ -84,7 +85,7 @@ public class PostFilterRepository {
     }
 
     public UUID insert(UUID accountId, String title, Set<PostFilter.Context> contexts, PostFilter.Action action,
-                       Instant expiresAt) {
+                       @Nullable Instant expiresAt) {
         var now = Instant.now();
         var id = Ids.timeOrdered(now);
         jdbc.sql("""
@@ -99,7 +100,7 @@ public class PostFilterRepository {
     }
 
     public void update(UUID id, String title, Set<PostFilter.Context> contexts, PostFilter.Action action,
-                       Instant expiresAt) {
+                       @Nullable Instant expiresAt) {
         jdbc.sql("""
                         UPDATE post_filter SET title = :title, context = CAST(:context AS text[]), action = :action,
                             expires_at = :expiresAt
@@ -201,7 +202,7 @@ public class PostFilterRepository {
     }
 
     private record FilterRow(UUID id, String title, Set<PostFilter.Context> contexts, PostFilter.Action action,
-                             Instant expiresAt) {
+                             @Nullable Instant expiresAt) {
 
         static final RowMapper<FilterRow> MAPPER = (rs, row) -> {
             var expiresAt = rs.getObject("expires_at", OffsetDateTime.class);

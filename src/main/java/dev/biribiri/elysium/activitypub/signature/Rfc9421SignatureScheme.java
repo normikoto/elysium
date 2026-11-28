@@ -4,6 +4,7 @@ import dev.biribiri.elysium.activitypub.signature.SignatureVerificationException
 import dev.biribiri.elysium.activitypub.signature.StructuredFields.InnerList;
 import dev.biribiri.elysium.activitypub.signature.StructuredFields.Item;
 import dev.biribiri.elysium.actor.InstanceProperties;
+import org.jspecify.annotations.Nullable;
 import org.springframework.core.annotation.Order;
 import org.springframework.stereotype.Component;
 
@@ -78,7 +79,7 @@ class Rfc9421SignatureScheme implements SignatureScheme {
     public SignatureClaim parse(HttpRequestData request) {
         var inputs = StructuredFields.parseDictionary(field(request, SIGNATURE_INPUT));
         var signatures = StructuredFields.parseDictionary(field(request, SIGNATURE));
-        SignatureVerificationException firstFailure = null;
+        @Nullable SignatureVerificationException firstFailure = null;
         for (var input : inputs.entrySet()) {
             try {
                 return claim(request, input.getKey(), input.getValue(), signatures.get(input.getKey()));
@@ -91,7 +92,7 @@ class Rfc9421SignatureScheme implements SignatureScheme {
         throw firstFailure != null ? firstFailure : rejected("Signature-Input has no signatures");
     }
 
-    private SignatureClaim claim(HttpRequestData request, String label, Object input, Object signatureMember) {
+    private SignatureClaim claim(HttpRequestData request, String label, Object input, @Nullable Object signatureMember) {
         if (!(input instanceof InnerList components)) {
             throw malformed("Signature-Input " + label + " isn't a list of components");
         }
@@ -245,7 +246,7 @@ class Rfc9421SignatureScheme implements SignatureScheme {
         return values == null ? "" : String.join(", ", values);
     }
 
-    private static String stringParameter(Map<String, Object> parameters, String name) {
+    private static @Nullable String stringParameter(Map<String, Object> parameters, String name) {
         var value = parameters.get(name);
         if (value == null || value instanceof String) {
             return (String) value;
@@ -253,7 +254,7 @@ class Rfc9421SignatureScheme implements SignatureScheme {
         throw malformed("Signature-Input's " + name + " isn't a string");
     }
 
-    private static Instant timeParameter(Map<String, Object> parameters, String name) {
+    private static @Nullable Instant timeParameter(Map<String, Object> parameters, String name) {
         var value = parameters.get(name);
         if (value == null) {
             return null;

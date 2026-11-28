@@ -7,6 +7,7 @@ import dev.biribiri.elysium.moderation.DomainBlockConflictException;
 import dev.biribiri.elysium.moderation.DomainBlocks;
 import dev.biribiri.elysium.moderation.InvalidDomainBlockException;
 import jakarta.servlet.http.HttpServletResponse;
+import org.jspecify.annotations.Nullable;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
@@ -35,7 +36,7 @@ class DomainBlockPagesController {
     }
 
     @GetMapping(PATH)
-    String list(@RequestParam(name = "max_id", required = false) String maxId, Model model) {
+    String list(@RequestParam(name = "max_id", required = false) @Nullable String maxId, Model model) {
         model.addAttribute("domain", "");
         model.addAttribute("comment", "");
         return page(Ids.parse(maxId).orElse(null), model);
@@ -46,10 +47,10 @@ class DomainBlockPagesController {
      */
     @PostMapping(PATH)
     String add(
-            @RequestParam(required = false) String domain,
-            @RequestParam(required = false) String severity,
-            @RequestParam(required = false) String rejectMedia,
-            @RequestParam(required = false) String comment,
+            @RequestParam(required = false) @Nullable String domain,
+            @RequestParam(required = false) @Nullable String severity,
+            @RequestParam(required = false) @Nullable String rejectMedia,
+            @RequestParam(required = false) @Nullable String comment,
             Model model,
             HttpServletResponse response) {
         try {
@@ -68,8 +69,8 @@ class DomainBlockPagesController {
      * A block that someone else has removed meanwhile is left removed.
      */
     @PostMapping(PATH + "/{id}")
-    String change(@PathVariable String id, @RequestParam(required = false) String severity,
-                  @RequestParam(required = false) String rejectMedia) {
+    String change(@PathVariable String id, @RequestParam(required = false) @Nullable String severity,
+                  @RequestParam(required = false) @Nullable String rejectMedia) {
         Ids.parse(id).flatMap(blocks::find).ifPresent(block ->
                 blocks.update(block.id(), severity(severity), rejectMedia != null, block.privateComment()));
         return "redirect:" + PATH;
@@ -78,7 +79,7 @@ class DomainBlockPagesController {
     /**
      * Anything but {@code noop} is a suspension, which is what the form offers first.
      */
-    private static DomainBlock.Severity severity(String value) {
+    private static DomainBlock.Severity severity(@Nullable String value) {
         return "noop".equals(value) ? DomainBlock.Severity.NOOP : DomainBlock.Severity.SUSPEND;
     }
 
@@ -91,7 +92,7 @@ class DomainBlockPagesController {
         return "redirect:" + PATH;
     }
 
-    private String page(UUID maxId, Model model) {
+    private String page(@Nullable UUID maxId, Model model) {
         var page = new IdPage(PAGE_SIZE, maxId, null, null);
         var found = blocks.list(page);
         model.addAttribute("blocks", found.stream().map(Row::from).toList());
@@ -103,7 +104,7 @@ class DomainBlockPagesController {
     /**
      * @param suspended whether it cuts the server off, rather than only limiting it
      */
-    record Row(UUID id, String domain, String comment, String createdAt, boolean suspended, boolean rejectMedia) {
+    record Row(UUID id, String domain, @Nullable String comment, String createdAt, boolean suspended, boolean rejectMedia) {
 
         static Row from(DomainBlock block) {
             return new Row(

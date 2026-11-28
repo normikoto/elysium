@@ -2,6 +2,7 @@ package dev.biribiri.elysium.api.web;
 
 import com.fasterxml.jackson.annotation.JsonProperty;
 import io.swagger.v3.oas.annotations.media.Schema;
+import org.jspecify.annotations.Nullable;
 
 import java.util.List;
 import java.util.Map;
@@ -20,7 +21,7 @@ record InstanceV2Response(
         @JsonProperty("source_url") String sourceUrl,
         String description,
         Usage usage,
-        Object thumbnail,
+        @Nullable Object thumbnail,
         List<Object> icon,
         List<String> languages,
         Configuration configuration,
@@ -52,9 +53,10 @@ record InstanceV2Response(
     record Vapid(@JsonProperty("public_key") String publicKey) {
     }
 
-    record Registrations(boolean enabled, @JsonProperty("approval_required") boolean approvalRequired, String message) {
+    record Registrations(boolean enabled, @JsonProperty("approval_required") boolean approvalRequired,
+                         @Nullable String message) {
     }
 
-    record Contact(String email, Object account) {
+    record Contact(String email, @Nullable Object account) {
     }
 }

@@ -1,6 +1,7 @@
 package dev.biribiri.elysium.web;
 
 import dev.biribiri.elysium.content.Poll;
+import org.jspecify.annotations.Nullable;
 
 import java.time.Instant;
 import java.util.List;
@@ -11,12 +12,12 @@ import java.util.List;
  * @param closes when voting closes or closed, for people to read, or null if it doesn't
  * @param votes  how many votes it has, or null while they're hidden
  */
-record PollView(List<Option> options, boolean ended, String closes, Integer votes) {
+record PollView(List<Option> options, boolean ended, @Nullable String closes, @Nullable Integer votes) {
 
     /**
      * @param percent its share of the votes, rounded, or null while counts are hidden
      */
-    record Option(String title, Integer percent) {
+    record Option(String title, @Nullable Integer percent) {
     }
 
     static PollView of(Poll poll, Instant now) {

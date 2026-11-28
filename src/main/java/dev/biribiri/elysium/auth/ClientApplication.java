@@ -1,5 +1,7 @@
 package dev.biribiri.elysium.auth;
 
+import org.jspecify.annotations.Nullable;
+
 import java.util.List;
 
 /**
@@ -15,7 +17,7 @@ import java.util.List;
 public record ClientApplication(
         String id,
         String name,
-        String website,
+        @Nullable String website,
         List<String> scopes,
         List<String> redirectUris,
         String clientId

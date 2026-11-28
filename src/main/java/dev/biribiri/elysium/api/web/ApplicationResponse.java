@@ -5,6 +5,7 @@ import com.fasterxml.jackson.annotation.JsonProperty;
 import dev.biribiri.elysium.auth.ClientApplication;
 import dev.biribiri.elysium.auth.ClientRegistrations.NewClient;
 import io.swagger.v3.oas.annotations.media.Schema;
+import org.jspecify.annotations.Nullable;
 
 import java.util.List;
 
@@ -21,13 +22,13 @@ import java.util.List;
 record ApplicationResponse(
         String id,
         String name,
-        @JsonInclude(JsonInclude.Include.ALWAYS) String website,
+        @JsonInclude(JsonInclude.Include.ALWAYS) @Nullable String website,
         List<String> scopes,
         @JsonProperty("redirect_uri") String redirectUri,
         @JsonProperty("redirect_uris") List<String> redirectUris,
-        @JsonProperty("client_id") String clientId,
-        @JsonProperty("client_secret") String clientSecret,
-        @JsonProperty("client_secret_expires_at") Integer clientSecretExpiresAt,
+        @JsonProperty("client_id") @Nullable String clientId,
+        @JsonProperty("client_secret") @Nullable String clientSecret,
+        @JsonProperty("client_secret_expires_at") @Nullable Integer clientSecretExpiresAt,
         @Schema(description = "The server's key for push subscriptions, which Mastodon has deprecated in favour of "
                 + "`configuration.vapid.public_key` in the v2 instance.")
         @JsonProperty("vapid_key") String vapidKey

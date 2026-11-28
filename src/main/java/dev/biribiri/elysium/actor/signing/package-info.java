@@ -3,6 +3,8 @@
  * allowed dependencies. Only the {@code activitypub} module does.
  */
 @NamedInterface("signing")
+@NullMarked
 package dev.biribiri.elysium.actor.signing;
 
+import org.jspecify.annotations.NullMarked;
 import org.springframework.modulith.NamedInterface;
