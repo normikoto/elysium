@@ -745,6 +745,7 @@ class ProfileIntegrationTests {
         // A saved field and one blank row, up to the limit of two, for browsers without the page's script.
         mockMvc.perform(get("/settings").session(session))
                 .andExpect(content().string(containsString("value=\"Site\"")))
+                .andExpect(content().string(containsString("Field name 2")))
                 .andExpect(content().string(containsString("data-blank")))
                 .andExpect(content().string(containsString("src=\"/js/settings-")));
 

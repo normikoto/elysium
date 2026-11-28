@@ -28,12 +28,12 @@
                     back to your profile with <code>rel="me"</code>.
                 </p>
                 <div class="field-rows">
-                    <th:block th:each="field : ${fields}">
-                        <th:block th:replace="~{settings :: fieldRow(${field.name()}, ${field.value()}, ${field.verified()}, false)}"></th:block>
+                    <th:block th:each="field, row : ${fields}">
+                        <th:block th:replace="~{settings :: fieldRow(${row.count}, ${field.name()}, ${field.value()}, ${field.verified()}, false)}"></th:block>
                     </th:block>
                     <th:block th:if="${blankFields > 0}">
                         <th:block th:each="i : ${#numbers.sequence(1, blankFields)}">
-                            <th:block th:replace="~{settings :: fieldRow('', '', false, true)}"></th:block>
+                            <th:block th:replace="~{settings :: fieldRow(${fields.size() + i}, '', '', false, true)}"></th:block>
                         </th:block>
                     </th:block>
                 </div>
@@ -149,19 +149,20 @@
         </nav>
     </div>
 </th:block>
-<!--/* Blank rows are marked so the script can tell them from saved fields that someone has cleared. */-->
-<div class="field-row" th:fragment="fieldRow(name, value, verified, blank)" th:attr="data-blank=${blank} ? 'true'">
+<!--/* Numbered so that someone hearing the labels can tell the rows apart. Blank rows are marked so the script can
+       tell them from saved fields that someone has cleared. */-->
+<div class="field-row" th:fragment="fieldRow(number, name, value, verified, blank)" th:attr="data-blank=${blank} ? 'true'">
     <label>
-        <span class="sr-only">Field name</span>
+        <span class="sr-only field-name-label" th:text="|Field name ${number}|"></span>
         <input type="text" name="fieldName" placeholder="Name" th:value="${name}" th:maxlength="${maxFieldName}">
     </label>
     <label>
-        <span class="sr-only">Field value</span>
+        <span class="sr-only field-value-label" th:text="|Field value ${number}|"></span>
         <input type="text" name="fieldValue" placeholder="Value" th:value="${value}" th:maxlength="${maxFieldValue}">
         <span class="field-verified" th:if="${verified}" title="The page this links to links back to your profile">✓<span
                 class="sr-only">Verified</span></span>
     </label>
-    <button type="button" class="button-quiet field-remove" aria-label="Remove this field" hidden>
+    <button type="button" class="button-quiet field-remove" th:aria-label="|Remove field ${number}|" hidden>
         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
              stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
             <path d="M3 6h18"/><path d="M8 6V4h8v2"/><path d="M19 6l-1 14H6L5 6"/><path d="M10 11v6"/><path d="M14 11v6"/>

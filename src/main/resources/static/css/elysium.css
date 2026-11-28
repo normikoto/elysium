@@ -210,6 +210,13 @@ h2 {
     padding-top: 0;
 }
 
+/* The heading over a page's posts belongs to their panel, not to the card's sections. */
+.card .posts-heading {
+    border-top: 0;
+    margin: 0;
+    padding-top: 0.6rem;
+}
+
 .card-actions {
     margin: 0 0 1rem;
 }

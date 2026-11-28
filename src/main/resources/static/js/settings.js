@@ -16,7 +16,11 @@
     // Copied before the blank rows go, so that a row can still be added after every one has been removed.
     const template = first.cloneNode(true);
     template.removeAttribute("data-blank");
-    template.querySelectorAll("input").forEach((input) => (input.value = ""));
+    // The value attribute too, which a copied row would otherwise go back to if the form were reset.
+    template.querySelectorAll("input").forEach((input) => {
+        input.removeAttribute("value");
+        input.value = "";
+    });
     template.querySelectorAll(".field-verified").forEach((mark) => mark.remove());
     template.querySelector(".field-remove").hidden = false;
 
@@ -28,6 +32,13 @@
     // its fields, but can't add more.
     const update = () => {
         add.disabled = rows.children.length >= max;
+        // The labels name each row by its place, which changes as rows come and go.
+        [...rows.children].forEach((row, index) => {
+            const number = index + 1;
+            row.querySelector(".field-name-label").textContent = `Field name ${number}`;
+            row.querySelector(".field-value-label").textContent = `Field value ${number}`;
+            row.querySelector(".field-remove").setAttribute("aria-label", `Remove field ${number}`);
+        });
     };
 
     rows.addEventListener("click", (event) => {
