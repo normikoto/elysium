@@ -22,6 +22,7 @@ import tools.jackson.databind.json.JsonMapper;
 
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
@@ -209,7 +210,9 @@ class StreamEvents {
     private boolean listed(UUID statusId, StreamKey key, Optional<UUID> viewer) {
         return switch (key.kind()) {
             case PUBLIC -> timelines.inPublic(statusId, key.origin(), key.onlyMedia(), viewer);
-            case HASHTAG -> timelines.inTag(statusId, TagFilter.of(key.tag()), key.origin(), false, viewer);
+            case HASHTAG -> timelines.inTag(statusId,
+                    TagFilter.of(Objects.requireNonNull(key.tag(), "A hashtag stream has a tag")),
+                    key.origin(), false, viewer);
             default -> false;
         };
     }

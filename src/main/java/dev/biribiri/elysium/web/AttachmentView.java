@@ -13,7 +13,8 @@ import org.jspecify.annotations.Nullable;
  * @param src  the copy kept here, which is null for a link
  * @param href where it can be opened
  */
-record AttachmentView(String kind, @Nullable String src, @Nullable String preview, String href, String description) {
+record AttachmentView(
+        String kind, @Nullable String src, @Nullable String preview, String href, @Nullable String description) {
 
     static AttachmentView of(MediaAttachment attachment, InstanceProperties instance) {
         var href = attachment.url(instance).toString();

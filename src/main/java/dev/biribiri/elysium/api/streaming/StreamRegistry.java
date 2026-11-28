@@ -15,6 +15,7 @@ import org.springframework.stereotype.Component;
 import java.time.Duration;
 import java.util.HashMap;
 import java.util.List;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
@@ -100,7 +101,8 @@ public class StreamRegistry {
         if (refusal.isPresent()) {
             return refusal;
         }
-        if (key.kind() == StreamKey.Kind.LIST && lists.find(connection.viewer().orElseThrow(), key.listId()).isEmpty()) {
+        if (key.kind() == StreamKey.Kind.LIST && lists.find(connection.viewer().orElseThrow(),
+                Objects.requireNonNull(key.listId(), "A list stream has a list")).isEmpty()) {
             return Optional.of(StreamKey.Refusal.LIST);
         }
         if (!connection.subscriptions().contains(key) && connection.subscriptionCount() >= MAX_SUBSCRIPTIONS) {

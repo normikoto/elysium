@@ -48,6 +48,7 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
 import java.time.Instant;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.UUID;
 import java.util.function.Function;
@@ -196,10 +197,10 @@ class PagesController {
                 EmojiHtml.render(field.valueHtml(), profileEmojis),
                 field.verifiedAt() != null)).toList());
         model.addAttribute("name", profile.displayName().isEmpty() ? "@" + actor.username() : profile.displayName());
-        model.addAttribute("avatar", profile.avatar() == null ? null : instance.resolve(profile.avatar().path()));
-        model.addAttribute("header", profile.header() == null ? null : instance.resolve(profile.header().path()));
+        model.addAttribute("avatar", profile.avatar() == null ? null : profile.avatar().url(instance, false));
+        model.addAttribute("header", profile.header() == null ? null : profile.header().url(instance, false));
         model.addAttribute("background",
-                profile.background() == null ? null : instance.resolve(profile.background().path()));
+                profile.background() == null ? null : profile.background().url(instance, false));
         model.addAttribute("bot", profile.bot());
         model.addAttribute("cat", profile.cat());
         model.addAttribute("joined", JOINED.format(LocalDate.ofInstant(actor.createdAt(), ZoneOffset.UTC)));
@@ -231,7 +232,7 @@ class PagesController {
             // A boost has no page of its own, so its link leads to what it boosts, as on Mastodon.
             return boost.filter(status -> actors.findLocalById(status.actorId())
                             .filter(booster -> booster.username().equalsIgnoreCase(username)).isPresent())
-                    .flatMap(status -> statuses.findVisible(status.reblogOfId(), viewer))
+                    .flatMap(status -> statuses.findVisible(Objects.requireNonNull(status.reblogOfId()), viewer))
                     .map(original -> "redirect:" + original.link())
                     .orElseThrow(PagesController::notFound);
         }
