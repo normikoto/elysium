@@ -1,5 +1,7 @@
 package dev.biribiri.elysium.content;
 
+import org.jspecify.annotations.Nullable;
+
 import java.net.URI;
 import java.util.UUID;
 
@@ -10,5 +12,5 @@ import java.util.UUID;
  * @param emojiId the custom emoji, or null for a Unicode one
  */
 public record StatusUnreacted(UUID actorId, UUID statusId, UUID authorId, URI statusUri, String activityUri, String name,
-                              UUID emojiId) {
+                              @Nullable UUID emojiId) {
 }

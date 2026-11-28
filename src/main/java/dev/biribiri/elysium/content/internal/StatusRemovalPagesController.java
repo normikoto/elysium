@@ -6,6 +6,7 @@ import dev.biribiri.elysium.content.ModeratedStatuses;
 import dev.biribiri.elysium.content.Status;
 import dev.biribiri.elysium.content.StatusService;
 import jakarta.servlet.http.HttpServletResponse;
+import org.jspecify.annotations.Nullable;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.core.Authentication;
 import org.springframework.stereotype.Controller;
@@ -38,8 +39,8 @@ class StatusRemovalPagesController {
     }
 
     @GetMapping(PATH)
-    String find(@RequestParam(required = false) String q, @RequestParam(required = false) String removed, Model model,
-                HttpServletResponse response) {
+    String find(@RequestParam(required = false) @Nullable String q,
+                @RequestParam(required = false) @Nullable String removed, Model model, HttpServletResponse response) {
         model.addAttribute("q", q == null ? "" : q);
         model.addAttribute("removed", removed != null);
         var found = statuses.findForModeration(q).flatMap(this::row);

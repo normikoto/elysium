@@ -5,6 +5,7 @@ import dev.biribiri.elysium.actor.InstanceProperties;
 import dev.biribiri.elysium.content.CustomEmoji;
 import dev.biribiri.elysium.text.Shortcodes;
 import io.swagger.v3.oas.annotations.media.Schema;
+import org.jspecify.annotations.Nullable;
 
 import java.util.Collection;
 import java.util.List;
@@ -20,7 +21,7 @@ record CustomEmojiResponse(
         String url,
         @JsonProperty("static_url") String staticUrl,
         @JsonProperty("visible_in_picker") boolean visibleInPicker,
-        @Schema(nullable = true) String category
+        @Schema(nullable = true) @Nullable String category
 ) {
 
     static CustomEmojiResponse of(CustomEmoji emoji, InstanceProperties instance) {

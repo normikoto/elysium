@@ -1,5 +1,6 @@
 package dev.biribiri.elysium.mail;
 
+import org.jspecify.annotations.Nullable;
 import org.springframework.boot.context.properties.ConfigurationProperties;
 
 /**
@@ -8,5 +9,5 @@ import org.springframework.boot.context.properties.ConfigurationProperties;
  * @param from the address that email comes from, which is required once an SMTP server is configured
  */
 @ConfigurationProperties("elysium.mail")
-public record MailProperties(String from) {
+public record MailProperties(@Nullable String from) {
 }

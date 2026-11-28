@@ -42,7 +42,7 @@ class SignUpCleanupIntegrationTests {
 
     private List<String> usernames() {
         return jdbc.sql("SELECT username FROM pending_sign_up WHERE username LIKE 'cleanup%' ORDER BY 1")
-                .query(String.class)
+                .query((rs, _) -> rs.getString(1))
                 .list();
     }
 

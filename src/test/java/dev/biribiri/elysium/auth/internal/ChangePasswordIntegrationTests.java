@@ -15,6 +15,7 @@ import org.springframework.test.web.servlet.ResultActions;
 
 import java.util.UUID;
 
+import static java.util.Objects.requireNonNull;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.containsString;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
@@ -114,8 +115,7 @@ class ChangePasswordIntegrationTests {
         assertLoggedOut(other);
         mockMvc.perform(get("/api/v1/accounts/verify_credentials").header("Authorization", "Bearer " + token))
                 .andExpect(status().isUnauthorized());
-        var newSession = (MockHttpSession) result.getRequest().getSession(false);
-        assertThat(newSession).isNotNull();
+        var newSession = requireNonNull((MockHttpSession) result.getRequest().getSession(false));
         mockMvc.perform(get(PAGE).param("changed", "").session(newSession))
                 .andExpect(status().isOk())
                 .andExpect(content().string(containsString("Your password is changed")));

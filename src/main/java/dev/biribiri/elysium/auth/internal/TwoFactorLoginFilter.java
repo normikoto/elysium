@@ -4,6 +4,7 @@ import dev.biribiri.elysium.actor.ActorService;
 import dev.biribiri.elysium.ratelimit.RateLimiter;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
+import org.jspecify.annotations.Nullable;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpMethod;
 import org.springframework.http.HttpStatus;
@@ -129,7 +130,7 @@ class TwoFactorLoginFilter extends AbstractAuthenticationProcessingFilter {
         }
     }
 
-    private boolean codeMatches(TwoFactorChallenge challenge, String typed) {
+    private boolean codeMatches(TwoFactorChallenge challenge, @Nullable String typed) {
         if (typed == null) {
             return false;
         }

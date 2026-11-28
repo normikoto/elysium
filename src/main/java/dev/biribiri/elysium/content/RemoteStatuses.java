@@ -11,6 +11,7 @@ import dev.biribiri.elysium.content.internal.StatusRepository;
 import dev.biribiri.elysium.content.internal.StatusThreads;
 import dev.biribiri.elysium.text.Hashtags;
 import dev.biribiri.elysium.text.RemoteHtml;
+import org.jspecify.annotations.Nullable;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.PlatformTransactionManager;
@@ -260,7 +261,7 @@ public class RemoteStatuses {
     /**
      * A poll whose options change is a new one, whose votes from here no longer mean anything, as on Mastodon.
      */
-    private void replaceRemotePoll(UUID statusId, RemotePoll poll) {
+    private void replaceRemotePoll(UUID statusId, @Nullable RemotePoll poll) {
         var old = polls.findAndLock(statusId);
         var now = Instant.now().truncatedTo(ChronoUnit.MICROS);
         if (poll == null) {
@@ -277,7 +278,7 @@ public class RemoteStatuses {
      * @param poll the edit's poll, as {@link PollService#clean} keeps it
      */
     private boolean isSameVersion(
-            Status status, RemoteText html, RemoteEdit edit, Collection<String> tags, RemotePoll poll) {
+            Status status, RemoteText html, RemoteEdit edit, Collection<String> tags, @Nullable RemotePoll poll) {
         var stored = polls.find(status.id());
         if (poll == null ? stored.isPresent()
                 : stored.isEmpty() || !stored.get().hasOptions(poll.options(), poll.multiple())) {
@@ -310,9 +311,9 @@ public class RemoteStatuses {
     /**
      * Another server's text for a status, made safe to store.
      */
-    private record RemoteText(String text, String content, String spoilerText, String language) {
+    private record RemoteText(String text, String content, String spoilerText, @Nullable String language) {
 
-        static RemoteText of(String content, String spoilerText, String language) {
+        static RemoteText of(String content, @Nullable String spoilerText, @Nullable String language) {
             var sanitized = RemoteHtml.sanitize(content);
             return new RemoteText(
                     RemoteHtml.plainText(sanitized),

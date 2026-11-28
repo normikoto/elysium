@@ -1,6 +1,7 @@
 package dev.biribiri.elysium.content.internal;
 
 import dev.biribiri.elysium.content.InvalidCustomEmojiException;
+import org.jspecify.annotations.Nullable;
 import org.springframework.beans.factory.annotation.Autowired;
 import picocli.CommandLine.Command;
 import picocli.CommandLine.Model.CommandSpec;
@@ -18,6 +19,8 @@ import java.util.concurrent.Callable;
         description = "Imports a pack of custom emoji: a Misskey export, a Pleroma or Akkoma pack, or a .zip or .tar.gz "
                 + "of images named after their files. Unlike the admin page, it has no limit on the pack's size, but "
                 + "each image still has to be within elysium.custom-emojis.max-image-size.")
+// Picocli sets the spec and parameters before call(), which NullAway can't see.
+@SuppressWarnings("NullAway.Init")
 class ImportEmojisCommand implements Callable<Integer> {
 
     private EmojiPacks packs;
@@ -30,7 +33,7 @@ class ImportEmojisCommand implements Callable<Integer> {
 
     @Option(names = "--category", paramLabel = "NAME",
             description = "Puts every emoji in this category. Defaults to Misskey's categories, or the pack's name.")
-    private String category;
+    private @Nullable String category;
 
     @Option(names = "--replace",
             description = "Replaces emoji that already exist, rather than skipping them. Posts and reactions that use "

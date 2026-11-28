@@ -4,6 +4,7 @@ import dev.biribiri.elysium.actor.ActorService;
 import dev.biribiri.elysium.actor.IdPage;
 import dev.biribiri.elysium.content.internal.LikeRepository;
 import dev.biribiri.elysium.content.internal.StatusRepository;
+import org.jspecify.annotations.Nullable;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
@@ -113,7 +114,7 @@ public class LikeService {
      * arrivals up to the Undo; an ID alone only covers that ID. All receipts are scoped to the verified actor.
      */
     @Transactional
-    public void undo(String actorUri, String activityUri, Optional<UUID> target,
+    public void undo(String actorUri, @Nullable String activityUri, Optional<UUID> target,
                      Optional<Instant> firstArrival, Instant undoAt) {
         var existing = activityUri == null ? Optional.<StatusLike>empty() : likes.findActivity(actorUri, activityUri);
         var statusId = existing.map(StatusLike::statusId).or(() -> target);
@@ -161,7 +162,7 @@ public class LikeService {
         return stats(List.of(statusId), Optional.empty()).getOrDefault(statusId, LikeStats.EMPTY).count();
     }
 
-    public List<StatusLike> page(UUID statusId, UUID maxId, int limit) {
+    public List<StatusLike> page(UUID statusId, @Nullable UUID maxId, int limit) {
         return likes.page(statusId, maxId, limit);
     }
 

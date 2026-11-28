@@ -7,6 +7,7 @@ import dev.biribiri.elysium.content.CustomEmojis;
 import dev.biribiri.elysium.content.InvalidCustomEmojiException;
 import dev.biribiri.elysium.media.Images;
 import jakarta.servlet.http.HttpServletResponse;
+import org.jspecify.annotations.Nullable;
 import org.springframework.http.ContentDisposition;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
@@ -57,9 +58,9 @@ class CustomEmojiPagesController {
 
     @PostMapping(PATH)
     String add(
-            @RequestParam(required = false) String shortcode,
-            @RequestParam(required = false) MultipartFile image,
-            @RequestParam(required = false) String category,
+            @RequestParam(required = false) @Nullable String shortcode,
+            @RequestParam(required = false) @Nullable MultipartFile image,
+            @RequestParam(required = false) @Nullable String category,
             Model model,
             HttpServletResponse response) throws IOException {
         try {
@@ -86,8 +87,8 @@ class CustomEmojiPagesController {
     @PostMapping(PATH + "/{id}")
     String change(
             @PathVariable String id,
-            @RequestParam(required = false) String category,
-            @RequestParam(required = false) String visibleInPicker,
+            @RequestParam(required = false) @Nullable String category,
+            @RequestParam(required = false) @Nullable String visibleInPicker,
             Model model,
             HttpServletResponse response) {
         try {
@@ -100,8 +101,8 @@ class CustomEmojiPagesController {
 
     @PostMapping(PATH + "/categories")
     String renameCategory(
-            @RequestParam(required = false) String from,
-            @RequestParam(required = false) String to,
+            @RequestParam(required = false) @Nullable String from,
+            @RequestParam(required = false) @Nullable String to,
             Model model,
             HttpServletResponse response) {
         try {
@@ -118,8 +119,8 @@ class CustomEmojiPagesController {
      */
     @PostMapping(PATH + "/move")
     String move(
-            @RequestParam(required = false) List<String> ids,
-            @RequestParam(required = false) String category,
+            @RequestParam(required = false) @Nullable List<String> ids,
+            @RequestParam(required = false) @Nullable String category,
             Model model,
             HttpServletResponse response) {
         try {
@@ -141,9 +142,9 @@ class CustomEmojiPagesController {
      */
     @PostMapping(CustomEmojis.PACK_IMPORT_PATH)
     String importPack(
-            @RequestParam(required = false) MultipartFile pack,
-            @RequestParam(required = false) String category,
-            @RequestParam(required = false) String replace,
+            @RequestParam(required = false) @Nullable MultipartFile pack,
+            @RequestParam(required = false) @Nullable String category,
+            @RequestParam(required = false) @Nullable String replace,
             Model model,
             HttpServletResponse response) throws IOException {
         Path file = null;
@@ -237,7 +238,7 @@ class CustomEmojiPagesController {
     /**
      * @param category null for none
      */
-    record Row(UUID id, String shortcode, String url, String category, boolean visibleInPicker) {
+    record Row(UUID id, String shortcode, String url, @Nullable String category, boolean visibleInPicker) {
 
         static Row from(CustomEmoji emoji, InstanceProperties instance) {
             return new Row(emoji.id(), emoji.shortcode(), emoji.url(instance).toString(), emoji.category(),

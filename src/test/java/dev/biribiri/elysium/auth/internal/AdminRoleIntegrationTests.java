@@ -25,6 +25,7 @@ import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.atomic.AtomicInteger;
 
+import static java.util.Objects.requireNonNull;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.hamcrest.Matchers.containsString;
@@ -290,13 +291,13 @@ class AdminRoleIntegrationTests {
     }
 
     private String authorize(App app, MockHttpSession session, String scope) throws Exception {
-        return mockMvc.perform(get("/oauth/authorize").session(session)
+        return requireNonNull(mockMvc.perform(get("/oauth/authorize").session(session)
                         .queryParam("response_type", "code")
                         .queryParam("client_id", app.clientId())
                         .queryParam("redirect_uri", REDIRECT_URI)
                         .queryParam("scope", scope))
                 .andExpect(status().is3xxRedirection())
-                .andReturn().getResponse().getRedirectedUrl();
+                .andReturn().getResponse().getRedirectedUrl());
     }
 
     private String submitConsent(App app, MockHttpSession session, String consentUrl, String... scopes)
@@ -307,9 +308,9 @@ class AdminRoleIntegrationTests {
         for (var scope : scopes) {
             request.param("scope", scope);
         }
-        return mockMvc.perform(request)
+        return requireNonNull(mockMvc.perform(request)
                 .andExpect(status().is3xxRedirection())
-                .andReturn().getResponse().getRedirectedUrl();
+                .andReturn().getResponse().getRedirectedUrl());
     }
 
     private String userToken(App app, MockHttpSession session, String scope) throws Exception {
@@ -342,6 +343,6 @@ class AdminRoleIntegrationTests {
 
     private static String queryParameter(String url, String name) {
         var value = UriComponentsBuilder.fromUriString(url).build().getQueryParams().getFirst(name);
-        return value == null ? null : URLDecoder.decode(value, StandardCharsets.UTF_8);
+        return URLDecoder.decode(requireNonNull(value, name), StandardCharsets.UTF_8);
     }
 }

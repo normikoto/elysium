@@ -32,6 +32,7 @@ import dev.biribiri.elysium.content.ThreadMuteService;
 import dev.biribiri.elysium.graph.BlockService;
 import java.util.Objects;
 import java.util.Set;
+import org.jspecify.annotations.Nullable;
 import org.springframework.http.ResponseEntity;
 import org.springframework.stereotype.Component;
 
@@ -272,7 +273,7 @@ class StatusResponses {
         StatusBuilder basic = (status, reblog, quote) -> StatusResponse.from(
                 status,
                 status.inReplyToId() == null || shownParents.contains(status.inReplyToId()),
-                accountResponses.get(status.actorId()),
+                Objects.requireNonNull(accountResponses.get(status.actorId()), "Only statuses by active authors are built"),
                 mentions.getOrDefault(status.id(), List.of()).stream()
                         .map(actor -> MentionResponse.from(actor, actors.isLocal(actor)))
                         .toList(),
@@ -329,7 +330,7 @@ class StatusResponses {
 
     @FunctionalInterface
     private interface StatusBuilder {
-        StatusResponse apply(Status status, StatusResponse reblog, Object quote);
+        StatusResponse apply(Status status, @Nullable StatusResponse reblog, @Nullable Object quote);
     }
 
     /**
@@ -379,7 +380,7 @@ class StatusResponses {
     private static StatusResponse.ShallowQuoteResponse shallow(StatusQuote quote) {
         var state = state(quote, true, Optional.empty());
         return new StatusResponse.ShallowQuoteResponse(state,
-                state.equals("accepted") ? quote.quotedStatusId().toString() : null);
+                state.equals("accepted") ? Objects.requireNonNull(quote.quotedStatusId()).toString() : null);
     }
 
     /**
@@ -387,16 +388,17 @@ class StatusResponses {
      * anyone here can quote, so the audience is one that Mastodon's clients don't know.
      */
     private static StatusResponse.QuoteApprovalResponse approval(
-            Status status, QuoteApproval policy, boolean local, QuoteDecision decision) {
+            Status status, @Nullable QuoteApproval policy, boolean local, @Nullable QuoteDecision decision) {
         if (status.isReblog()) {
             return new StatusResponse.QuoteApprovalResponse(List.of(), List.of(), QuoteDecision.DENIED.value());
         }
+        var decided = Objects.requireNonNull(decision, "Every status but a boost is decided");
         if (policy == null) {
             return new StatusResponse.QuoteApprovalResponse(local ? List.of() : List.of("unsupported_policy"), List.of(),
-                    decision.value());
+                    decided.value());
         }
         return new StatusResponse.QuoteApprovalResponse(audiences(policy.automatic()), audiences(policy.manual()),
-                decision.value());
+                decided.value());
     }
 
     private static List<String> audiences(Set<QuoteApproval.Audience> audiences) {

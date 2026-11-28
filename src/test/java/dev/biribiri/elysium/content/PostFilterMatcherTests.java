@@ -1,5 +1,6 @@
 package dev.biribiri.elysium.content;
 
+import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.Test;
 
 import java.net.URI;
@@ -84,7 +85,7 @@ class PostFilterMatcherTests {
                 .flatMap(match -> match.keywordMatches().stream()).toList();
     }
 
-    private static Status status(UUID id, UUID reblogOfId, String text) {
+    private static Status status(UUID id, @Nullable UUID reblogOfId, String text) {
         return new Status(id, URI.create("https://example.test/s/" + id), UUID.randomUUID(), text, "<p>" + text + "</p>",
                 "warning", null, Visibility.PUBLIC, false, false, null, null, null, null, Instant.now(), null,
                 reblogOfId, 0, null, null, false, ContentType.PLAIN);

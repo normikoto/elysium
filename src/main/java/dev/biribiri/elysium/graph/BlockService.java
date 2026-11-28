@@ -5,6 +5,7 @@ import dev.biribiri.elysium.actor.ActorService;
 import dev.biribiri.elysium.actor.IdPage;
 import dev.biribiri.elysium.graph.internal.BlockRepository;
 import dev.biribiri.elysium.graph.internal.FollowRepository;
+import org.jspecify.annotations.Nullable;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -217,7 +218,7 @@ public class BlockService {
      * @param undoAt       when the {@code Undo} arrived
      */
     @Transactional
-    public void undo(String actorUri, String activityUri, Optional<Actor> target, Optional<Instant> firstArrival,
+    public void undo(String actorUri, @Nullable String activityUri, Optional<Actor> target, Optional<Instant> firstArrival,
                      Instant undoAt) {
         var blocker = actors.findByUri(URI.create(actorUri));
         target.ifPresent(found -> blocker.ifPresentOrElse(

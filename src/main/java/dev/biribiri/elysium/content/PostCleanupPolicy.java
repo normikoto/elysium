@@ -1,5 +1,7 @@
 package dev.biribiri.elysium.content;
 
+import org.jspecify.annotations.Nullable;
+
 import java.time.Duration;
 import java.util.Arrays;
 import java.util.Optional;
@@ -20,8 +22,8 @@ public record PostCleanupPolicy(
         boolean keepMedia,
         boolean keepSelfFavourited,
         boolean keepSelfBookmarked,
-        Integer minFavourites,
-        Integer minBoosts) {
+        @Nullable Integer minFavourites,
+        @Nullable Integer minBoosts) {
 
     /**
      * Mastodon's defaults, which an account has until it chooses.

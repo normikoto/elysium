@@ -14,6 +14,7 @@ import org.springframework.stereotype.Service;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.UUID;
 
 /**
@@ -45,7 +46,8 @@ class SignUpsFromApps implements AppSignUps {
 
     @Override
     public SignedUp signUp(HttpServletRequest request, String applicationId, Form form) {
-        var invited = form.inviteCode() != null && !form.inviteCode().isBlank();
+        var invite = form.inviteCode() != null && !form.inviteCode().isBlank() ? form.inviteCode() : null;
+        var invited = invite != null;
         if ((!invited && !registration.acceptsUninvited()) || accounts.hasNoAccounts()) {
             throw new SignUpRefusedException();
         }
@@ -53,6 +55,8 @@ class SignUpsFromApps implements AppSignUps {
         if (!invalid.isEmpty()) {
             throw new InvalidSignUpException(invalid);
         }
+        var username = Objects.requireNonNull(form.username(), "check() turns away a missing username");
+        var password = Objects.requireNonNull(form.password(), "check() turns away a missing password");
 
         // As on the page, this comes after validating, so that a typing mistake doesn't use up an attempt. A taken
         // username does use one, which limits using sign-ups to find out which ones exist.
@@ -63,12 +67,13 @@ class SignUpsFromApps implements AppSignUps {
         var id = UUID.randomUUID();
         InvalidSignUpException taken = null;
         try {
-            if (invited) {
-                if (!signUps.signUpWithInvite(id, form.inviteCode(), form.username(), form.password())) {
+            if (invite != null) {
+                if (!signUps.signUpWithInvite(id, invite, username, password)) {
                     taken = InvalidSignUpException.of("username", Problem.TAKEN);
                 }
             } else {
-                taken = switch (signUps.request(id, form.username(), form.email().strip(), form.password(), form.reason())) {
+                var email = Objects.requireNonNull(form.email(), "check() turns away a missing address").strip();
+                taken = switch (signUps.request(id, username, email, password, form.reason())) {
                     case SENT -> null;
                     case USERNAME_TAKEN -> InvalidSignUpException.of("username", Problem.TAKEN);
                     case EMAIL_TAKEN -> InvalidSignUpException.of("email", Problem.TAKEN);
@@ -98,7 +103,8 @@ class SignUpsFromApps implements AppSignUps {
         // The account or sign-up has already been committed, so if this fails, it's still there, and they can log in
         // through OAuth once it's ready, as with a sign-up from the page.
         var token = tokens.issue(applicationId, id);
-        return new SignedUp(token.getTokenValue(), token.getScopes(), token.getIssuedAt());
+        return new SignedUp(
+                token.getTokenValue(), token.getScopes(), Objects.requireNonNull(token.getIssuedAt(), "issue() sets it"));
     }
 
     private static Map<String, List<Problem>> check(Form form, boolean invited) {

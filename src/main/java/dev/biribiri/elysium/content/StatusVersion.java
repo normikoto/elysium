@@ -1,5 +1,7 @@
 package dev.biribiri.elysium.content;
 
+import org.jspecify.annotations.Nullable;
+
 import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
@@ -14,15 +16,15 @@ import java.util.UUID;
  * @param emojiIds    the custom emoji it showed, some of which can be gone since
  */
 public record StatusVersion(
-        String text, String content, String spoilerText, String language, boolean sensitive, Instant since,
-        List<String> pollOptions, List<UUID> emojiIds) {
+        String text, String content, String spoilerText, @Nullable String language, boolean sensitive, Instant since,
+        @Nullable List<String> pollOptions, List<UUID> emojiIds) {
 
     public StatusVersion {
         pollOptions = pollOptions == null ? null : List.copyOf(pollOptions);
         emojiIds = emojiIds == null ? List.of() : List.copyOf(emojiIds);
     }
 
-    static StatusVersion current(Status status, List<String> pollOptions, List<UUID> emojiIds) {
+    static StatusVersion current(Status status, @Nullable List<String> pollOptions, List<UUID> emojiIds) {
         return new StatusVersion(
                 status.text(),
                 status.content(),

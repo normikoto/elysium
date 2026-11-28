@@ -3,6 +3,7 @@ package dev.biribiri.elysium.api.web;
 import dev.biribiri.elysium.actor.ProfileChange;
 import dev.biribiri.elysium.content.OtherQuotes;
 import dev.biribiri.elysium.content.QuotePolicy;
+import org.jspecify.annotations.Nullable;
 import org.springframework.util.MultiValueMap;
 import org.springframework.web.multipart.MultipartFile;
 
@@ -30,14 +31,15 @@ import java.util.regex.Pattern;
  * @param quoteOthers        what happens to the quotes of new statuses that aren't approved automatically, or null to
  *                           leave it as it is
  */
-record CredentialsRequest(ProfileChange profile, Boolean hideCollections, QuotePolicy quotePolicy,
-                          OtherQuotes quoteOthers) {
+record CredentialsRequest(ProfileChange profile, @Nullable Boolean hideCollections, @Nullable QuotePolicy quotePolicy,
+                          @Nullable OtherQuotes quoteOthers) {
 
     /**
      * @param discoverable null to leave it as it is. It's read here too, since {@code source} returns it, and a client
      *                     that sends back the {@code source} it was given shouldn't be refused
      */
-    private record Source(QuotePolicy quotePolicy, OtherQuotes quoteOthers, Boolean discoverable) {
+    private record Source(
+            @Nullable QuotePolicy quotePolicy, @Nullable OtherQuotes quoteOthers, @Nullable Boolean discoverable) {
 
         static final Source NONE = new Source(null, null, null);
     }
@@ -176,7 +178,7 @@ record CredentialsRequest(ProfileChange profile, Boolean hideCollections, QuoteP
         return new InvalidRequestException("Validation failed: " + key + " has to be a file in a multipart form");
     }
 
-    private static String text(String key, Object value) {
+    private static String text(String key, @Nullable Object value) {
         return switch (value) {
             case null -> "";
             case String string -> string;
@@ -187,7 +189,7 @@ record CredentialsRequest(ProfileChange profile, Boolean hideCollections, QuoteP
     /**
      * JSON clients send the fields as a list, or as an object keyed by position like a form's, which are put in order.
      */
-    private static List<ProfileChange.NewField> fields(Object value) {
+    private static List<ProfileChange.NewField> fields(@Nullable Object value) {
         List<?> entries = switch (value) {
             case null -> List.of();
             case String string when string.isEmpty() -> List.of();
@@ -226,7 +228,7 @@ record CredentialsRequest(ProfileChange profile, Boolean hideCollections, QuoteP
     /**
      * @return the posting defaults it gives
      */
-    private static Source source(Object value) {
+    private static Source source(@Nullable Object value) {
         if (isEmpty(value)) {
             return Source.NONE;
         }
@@ -266,7 +268,7 @@ record CredentialsRequest(ProfileChange profile, Boolean hideCollections, QuoteP
         return new Source(quotePolicy, quoteOthers, discoverable);
     }
 
-    private static void checkFixedSource(String key, Object value) {
+    private static void checkFixedSource(String key, @Nullable Object value) {
         if (isEmpty(value)) {
             return;
         }
@@ -281,14 +283,14 @@ record CredentialsRequest(ProfileChange profile, Boolean hideCollections, QuoteP
         }
     }
 
-    private static boolean isEmpty(Object value) {
+    private static boolean isEmpty(@Nullable Object value) {
         return value == null || "".equals(value);
     }
 
     /**
      * A file input left empty is sent with no name and no content.
      */
-    private static ProfileChange.Image image(MultipartFile file) {
+    private static ProfileChange.Image image(@Nullable MultipartFile file) {
         if (file == null || file.isEmpty()) {
             return ProfileChange.Image.KEEP;
         }

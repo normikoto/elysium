@@ -1,5 +1,7 @@
 package dev.biribiri.elysium.moderation;
 
+import org.jspecify.annotations.Nullable;
+
 import java.time.Instant;
 import java.util.Locale;
 import java.util.Objects;
@@ -13,7 +15,7 @@ import java.util.UUID;
  * @param severity       whether it's cut off, or only limited by what's below
  * @param rejectMedia    whether its attachments are kept from being downloaded, which a suspension does anyway
  */
-public record DomainBlock(UUID id, String domain, String privateComment, Instant createdAt, Severity severity,
+public record DomainBlock(UUID id, String domain, @Nullable String privateComment, Instant createdAt, Severity severity,
                           boolean rejectMedia) {
 
     public enum Severity {

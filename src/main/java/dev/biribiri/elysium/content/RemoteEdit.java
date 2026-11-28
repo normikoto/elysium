@@ -1,5 +1,7 @@
 package dev.biribiri.elysium.content;
 
+import org.jspecify.annotations.Nullable;
+
 import java.net.URI;
 import java.time.Instant;
 import java.util.Collection;
@@ -23,13 +25,13 @@ public record RemoteEdit(
         URI uri,
         UUID authorId,
         String content,
-        String spoilerText,
-        String language,
+        @Nullable String spoilerText,
+        @Nullable String language,
         boolean sensitive,
         Instant editedAt,
         Collection<String> tags,
         List<RemoteAttachment> attachments,
-        RemotePoll poll,
+        @Nullable RemotePoll poll,
         List<RemoteEmoji> emojis
 ) {
 
@@ -43,8 +45,9 @@ public record RemoteEdit(
      * An edit that leaves the status with no custom emoji.
      */
     public RemoteEdit(
-            URI uri, UUID authorId, String content, String spoilerText, String language, boolean sensitive,
-            Instant editedAt, Collection<String> tags, List<RemoteAttachment> attachments, RemotePoll poll) {
+            URI uri, UUID authorId, String content, @Nullable String spoilerText, @Nullable String language,
+            boolean sensitive, Instant editedAt, Collection<String> tags, List<RemoteAttachment> attachments,
+            @Nullable RemotePoll poll) {
         this(uri, authorId, content, spoilerText, language, sensitive, editedAt, tags, attachments, poll, List.of());
     }
 
@@ -52,8 +55,8 @@ public record RemoteEdit(
      * An edit that leaves the status with no poll.
      */
     public RemoteEdit(
-            URI uri, UUID authorId, String content, String spoilerText, String language, boolean sensitive,
-            Instant editedAt, Collection<String> tags, List<RemoteAttachment> attachments) {
+            URI uri, UUID authorId, String content, @Nullable String spoilerText, @Nullable String language,
+            boolean sensitive, Instant editedAt, Collection<String> tags, List<RemoteAttachment> attachments) {
         this(uri, authorId, content, spoilerText, language, sensitive, editedAt, tags, attachments, (RemotePoll) null);
     }
 
@@ -61,8 +64,8 @@ public record RemoteEdit(
      * An edit that leaves the status with no attachments.
      */
     public RemoteEdit(
-            URI uri, UUID authorId, String content, String spoilerText, String language, boolean sensitive,
-            Instant editedAt, Collection<String> tags) {
+            URI uri, UUID authorId, String content, @Nullable String spoilerText, @Nullable String language,
+            boolean sensitive, Instant editedAt, Collection<String> tags) {
         this(uri, authorId, content, spoilerText, language, sensitive, editedAt, tags, List.of());
     }
 
@@ -70,8 +73,8 @@ public record RemoteEdit(
      * An edit that leaves the status with no hashtags.
      */
     public RemoteEdit(
-            URI uri, UUID authorId, String content, String spoilerText, String language, boolean sensitive,
-            Instant editedAt) {
+            URI uri, UUID authorId, String content, @Nullable String spoilerText, @Nullable String language,
+            boolean sensitive, Instant editedAt) {
         this(uri, authorId, content, spoilerText, language, sensitive, editedAt, List.of(), List.of());
     }
 

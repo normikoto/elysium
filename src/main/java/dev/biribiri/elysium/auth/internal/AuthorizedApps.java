@@ -1,6 +1,7 @@
 package dev.biribiri.elysium.auth.internal;
 
 import dev.biribiri.elysium.auth.ClientRegistrations;
+import org.jspecify.annotations.Nullable;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.security.oauth2.core.OAuth2AccessToken;
 import org.springframework.security.oauth2.server.authorization.OAuth2AuthorizationConsentService;
@@ -14,6 +15,7 @@ import java.util.Comparator;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 import java.util.TreeSet;
 import java.util.UUID;
@@ -73,7 +75,7 @@ class AuthorizedApps {
                         SELECT registered_client_id FROM oauth2_authorization_consent WHERE principal_name = :principalName
                         """)
                 .param("principalName", principal)
-                .query(String.class)
+                .query((rs, _) -> rs.getString(1))
                 .list();
         for (var clientId : clientIds) {
             var consent = consents.findById(clientId, principal);
@@ -95,14 +97,15 @@ class AuthorizedApps {
                         WHERE principal_name = :principalName AND access_token_value IS NOT NULL
                         """)
                 .param("principalName", principal)
-                .query(String.class)
+                .query((rs, _) -> rs.getString(1))
                 .list();
         for (var id : ids) {
             var authorization = authorizations.findById(id);
             if (authorization == null) {
                 continue;
             }
-            var token = authorization.getToken(OAuth2AccessToken.class);
+            var token = Objects.requireNonNull(
+                    authorization.getToken(OAuth2AccessToken.class), "Only those with an access token were selected");
             var grant = grants.computeIfAbsent(authorization.getRegisteredClientId(), client -> new Grant());
             // Consents have no date, so even a token that's been revoked says when an application was approved.
             grant.noteIssued(token.getToken().getIssuedAt());
@@ -133,16 +136,17 @@ class AuthorizedApps {
      * @param website      the application's homepage, or null
      * @param authorizedAt when its newest token was issued, or null if that's not known
      */
-    record AuthorizedApp(String id, String name, String website, Set<String> scopes, Instant authorizedAt) {
+    record AuthorizedApp(
+            String id, String name, @Nullable String website, Set<String> scopes, @Nullable Instant authorizedAt) {
     }
 
     private static final class Grant {
 
         private final Set<String> scopes = new TreeSet<>();
         private boolean active;
-        private Instant authorizedAt;
+        private @Nullable Instant authorizedAt;
 
-        private void noteIssued(Instant issuedAt) {
+        private void noteIssued(@Nullable Instant issuedAt) {
             if (issuedAt != null && (authorizedAt == null || issuedAt.isAfter(authorizedAt))) {
                 authorizedAt = issuedAt.truncatedTo(ChronoUnit.SECONDS);
             }

@@ -6,6 +6,7 @@ import dev.biribiri.elysium.moderation.Rules;
 import dev.biribiri.elysium.ratelimit.RateLimiter;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
+import org.jspecify.annotations.Nullable;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.web.csrf.CsrfToken;
@@ -15,6 +16,8 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.server.ResponseStatusException;
+
+import java.util.Objects;
 
 /**
  * The login and sign-up pages. Spring Security handles the login form's submission itself.
@@ -46,11 +49,11 @@ class AccountPagesController {
 
     @GetMapping(SecurityConfig.LOGIN_PATH)
     String login(
-            @RequestParam(required = false) String error,
-            @RequestParam(required = false) String logout,
-            @RequestParam(required = false) String registered,
-            @RequestParam(required = false) String busy,
-            @RequestParam(required = false) String deleted,
+            @RequestParam(required = false) @Nullable String error,
+            @RequestParam(required = false) @Nullable String logout,
+            @RequestParam(required = false) @Nullable String registered,
+            @RequestParam(required = false) @Nullable String busy,
+            @RequestParam(required = false) @Nullable String deleted,
             CsrfToken csrf,
             Model model) {
         addCsrf(model, csrf);
@@ -68,7 +71,7 @@ class AccountPagesController {
      */
     @GetMapping(SecurityConfig.TWO_FACTOR_LOGIN_PATH)
     String twoFactorLogin(
-            @RequestParam(required = false) String error,
+            @RequestParam(required = false) @Nullable String error,
             CsrfToken csrf,
             Model model,
             HttpServletRequest request) {
@@ -83,21 +86,21 @@ class AccountPagesController {
 
     @GetMapping(SecurityConfig.SIGNUP_PATH)
     String signupForm(
-            @RequestParam(required = false) String invite,
+            @RequestParam(required = false) @Nullable String invite,
             CsrfToken csrf,
             Model model,
             HttpServletResponse response) {
-        var invited = isPresent(invite);
-        if (!invited) {
+        var code = isPresent(invite) ? invite : null;
+        if (code == null) {
             requireUninvitedSignUps();
         }
         if (accounts.hasNoAccounts()) {
             return signupUnavailable(response);
         }
-        if (invited && !invites.isUsable(invite)) {
+        if (code != null && !invites.isUsable(code)) {
             return inviteUnusable(response);
         }
-        return form(model, csrf, invited ? invite : null, "", "", "");
+        return form(model, csrf, code, "", "", "");
     }
 
     @PostMapping(SecurityConfig.SIGNUP_PATH)
@@ -105,14 +108,15 @@ class AccountPagesController {
             @RequestParam String username,
             @RequestParam String password,
             @RequestParam String confirmPassword,
-            @RequestParam(required = false) String email,
-            @RequestParam(required = false) String reason,
-            @RequestParam(required = false) String invite,
+            @RequestParam(required = false) @Nullable String email,
+            @RequestParam(required = false) @Nullable String reason,
+            @RequestParam(required = false) @Nullable String invite,
             CsrfToken csrf,
             Model model,
             HttpServletRequest request,
             HttpServletResponse response) {
-        var invited = isPresent(invite);
+        var code = isPresent(invite) ? invite : null;
+        var invited = code != null;
         if (!invited) {
             requireUninvitedSignUps();
         }
@@ -131,14 +135,15 @@ class AccountPagesController {
                 error = "Too many sign-ups from your network. Try again later.";
             } else {
                 try {
-                    if (invited) {
-                        if (!signUps.signUpWithInvite(invite, username, password)) {
+                    if (code != null) {
+                        if (!signUps.signUpWithInvite(code, username, password)) {
                             error = "That username is taken.";
                         }
                     } else {
-                        switch (signUps.request(username, email.strip(), password, reason)) {
+                        var address = Objects.requireNonNull(email, "Only an invite does without an address").strip();
+                        switch (signUps.request(username, address, password, reason)) {
                             case SENT -> {
-                                model.addAttribute("email", email.strip());
+                                model.addAttribute("email", address);
                                 return "signup-sent";
                             }
                             case USERNAME_TAKEN -> error = "That username is taken.";
@@ -171,7 +176,7 @@ class AccountPagesController {
 
         response.setStatus(status.value());
         model.addAttribute("error", error);
-        return form(model, csrf, invited ? invite : null, username, email, reason);
+        return form(model, csrf, code, username, email, reason);
     }
 
     /**
@@ -179,7 +184,7 @@ class AccountPagesController {
      */
     @GetMapping(SecurityConfig.SIGNUP_VERIFY_PATH)
     String confirmForm(
-            @RequestParam(required = false) String token,
+            @RequestParam(required = false) @Nullable String token,
             CsrfToken csrf,
             Model model,
             HttpServletResponse response) {
@@ -196,7 +201,7 @@ class AccountPagesController {
     }
 
     @PostMapping(SecurityConfig.SIGNUP_VERIFY_PATH)
-    String confirm(@RequestParam(required = false) String token, HttpServletResponse response) {
+    String confirm(@RequestParam(required = false) @Nullable String token, HttpServletResponse response) {
         requireUninvitedSignUps();
         try {
             return switch (signUps.confirm(token)) {
@@ -209,7 +214,13 @@ class AccountPagesController {
         }
     }
 
-    private String form(Model model, CsrfToken csrf, String invite, String username, String email, String reason) {
+    private String form(
+            Model model,
+            CsrfToken csrf,
+            @Nullable String invite,
+            String username,
+            @Nullable String email,
+            @Nullable String reason) {
         addCsrf(model, csrf);
         model.addAttribute("invite", invite);
         model.addAttribute("username", username);
@@ -221,8 +232,13 @@ class AccountPagesController {
         return "signup";
     }
 
-    private static String validate(
-            String username, String password, String confirmPassword, boolean invited, String email, String reason) {
+    private static @Nullable String validate(
+            String username,
+            String password,
+            String confirmPassword,
+            boolean invited,
+            @Nullable String email,
+            @Nullable String reason) {
         // Problems come in the order the form shows its fields, so the first is the one to show.
         var first = SignUpFields.check(username, password, invited, email, reason).stream().findFirst().orElse(null);
         if (first == SignUpFields.Problem.USERNAME_BLANK || first == SignUpFields.Problem.USERNAME_INVALID) {
@@ -268,7 +284,7 @@ class AccountPagesController {
         }
     }
 
-    private static boolean isPresent(String value) {
+    private static boolean isPresent(@Nullable String value) {
         return value != null && !value.isBlank();
     }
 

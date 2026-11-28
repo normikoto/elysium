@@ -1,5 +1,7 @@
 package dev.biribiri.elysium.content;
 
+import org.jspecify.annotations.Nullable;
+
 import java.net.URI;
 import java.util.Objects;
 
@@ -15,8 +17,9 @@ import java.util.Objects;
  * @param focus       or null
  * @param rejected    whether an admin's filter on its author or their server keeps it from being downloaded
  */
-public record RemoteAttachment(URI url, AttachmentType type, String mediaType, String description, Integer width,
-                               Integer height, String blurhash, Focus focus, boolean rejected) {
+public record RemoteAttachment(URI url, AttachmentType type, @Nullable String mediaType, @Nullable String description,
+                               @Nullable Integer width, @Nullable Integer height, @Nullable String blurhash,
+                               @Nullable Focus focus, boolean rejected) {
 
     public RemoteAttachment {
         Objects.requireNonNull(url);
@@ -26,8 +29,9 @@ public record RemoteAttachment(URI url, AttachmentType type, String mediaType, S
     /**
      * One that isn't rejected.
      */
-    public RemoteAttachment(URI url, AttachmentType type, String mediaType, String description, Integer width,
-                            Integer height, String blurhash, Focus focus) {
+    public RemoteAttachment(URI url, AttachmentType type, @Nullable String mediaType, @Nullable String description,
+                            @Nullable Integer width, @Nullable Integer height, @Nullable String blurhash,
+                            @Nullable Focus focus) {
         this(url, type, mediaType, description, width, height, blurhash, focus, false);
     }
 

@@ -71,19 +71,19 @@ public class ConversationRepository {
     public void holdActors(List<UUID> ids) {
         if (ids.isEmpty()) return;
         jdbc.sql("SELECT id FROM actor WHERE id IN (:ids) ORDER BY id FOR KEY SHARE")
-                .param("ids", ids).query(UUID.class).list();
+                .param("ids", ids).query((rs, _) -> rs.getObject(1, UUID.class)).list();
     }
 
     public List<UUID> mentions(UUID statusId) {
         return jdbc.sql("SELECT m.actor_id FROM status_mention m JOIN actor a ON a.id = m.actor_id "
                 + "WHERE m.status_id = :id AND NOT m.silent AND " + NotificationSql.notGone("a") + " ORDER BY m.actor_id")
-                .param("id", statusId).query(UUID.class).list();
+                .param("id", statusId).query((rs, _) -> rs.getObject(1, UUID.class)).list();
     }
 
     public List<UUID> localRecipients(List<UUID> ids) {
         if (ids.isEmpty()) return List.of();
         return jdbc.sql("SELECT a.id FROM actor a WHERE a.id IN (:ids) AND a.is_local AND " + NotificationSql.active("a"))
-                .param("ids", ids).query(UUID.class).list();
+                .param("ids", ids).query((rs, _) -> rs.getObject(1, UUID.class)).list();
     }
 
     public boolean currentFollow(UUID id, UUID sender, UUID recipient) {
@@ -105,7 +105,7 @@ public class ConversationRepository {
                         AND f.state = :state AND recipient.is_local AND
                         """ + NotificationSql.active("a") + " AND " + NotificationSql.active("recipient") + " FOR KEY SHARE OF f")
                 .param("id", id).param("sender", sender).param("recipient", recipient).param("state", state)
-                .query(UUID.class).list().isEmpty();
+                .query((rs, _) -> rs.getObject(1, UUID.class)).list().isEmpty();
     }
 
     public boolean currentLike(UUID id, UUID sender, UUID statusId) {
@@ -114,7 +114,7 @@ public class ConversationRepository {
                         WHERE l.id = :id AND l.actor_id = :sender AND l.status_id = :status AND
                         """ + NotificationSql.active("a") + " FOR KEY SHARE OF l")
                 .param("id", id).param("sender", sender).param("status", statusId)
-                .query(UUID.class).optional().isPresent();
+                .query((rs, _) -> rs.getObject(1, UUID.class)).optional().isPresent();
     }
 
     public boolean currentReaction(UUID id, UUID sender, UUID statusId) {
@@ -123,7 +123,7 @@ public class ConversationRepository {
                         WHERE r.id = :id AND r.actor_id = :sender AND r.status_id = :status AND
                         """ + NotificationSql.active("a") + " FOR KEY SHARE OF r")
                 .param("id", id).param("sender", sender).param("status", statusId)
-                .query(UUID.class).optional().isPresent();
+                .query((rs, _) -> rs.getObject(1, UUID.class)).optional().isPresent();
     }
 
     public boolean currentReblog(UUID id, UUID sender, UUID statusId) {
@@ -132,7 +132,7 @@ public class ConversationRepository {
                         WHERE b.id = :id AND b.actor_id = :sender AND b.reblog_of_id = :status AND
                         """ + NotificationSql.active("a") + " FOR KEY SHARE OF b")
                 .param("id", id).param("sender", sender).param("status", statusId)
-                .query(UUID.class).optional().isPresent();
+                .query((rs, _) -> rs.getObject(1, UUID.class)).optional().isPresent();
     }
 
     /**
@@ -192,14 +192,15 @@ public class ConversationRepository {
                         SELECT DISTINCT person FROM conversation c
                         CROSS JOIN LATERAL unnest(c.participant_ids || ARRAY[c.owner_id]) person
                         WHERE c.thread_id = :previous OR c.thread_id = :target
-                        """).param("previous", previous).param("target", target).query(UUID.class).list());
+                        """).param("previous", previous).param("target", target)
+                .query((rs, _) -> rs.getObject(1, UUID.class)).list());
         var ids = jdbc.sql("SELECT id FROM conversation WHERE thread_id = :previous OR thread_id = :target")
-                .param("previous", previous).param("target", target).query(UUID.class).list();
+                .param("previous", previous).param("target", target).query((rs, _) -> rs.getObject(1, UUID.class)).list();
         for (var id : ids) {
             var thread = jdbc.sql("""
                             SELECT s.thread_id FROM conversation_status cs JOIN status s ON s.id = cs.status_id
                             WHERE cs.conversation_id = :id LIMIT 1
-                            """).param("id", id).query(UUID.class).optional();
+                            """).param("id", id).query((rs, _) -> rs.getObject(1, UUID.class)).optional();
             thread.ifPresent(value -> rekey(id, value, Set.of()));
         }
     }
@@ -216,7 +217,7 @@ public class ConversationRepository {
                         SELECT id FROM conversation WHERE owner_id = :owner AND thread_id = :thread
                         AND participant_ids = CAST(:people AS uuid[]) AND id <> :id
                         """).param("owner", key.owner()).param("thread", thread).param("people", participants)
-                .param("id", id).query(UUID.class).optional();
+                .param("id", id).query((rs, _) -> rs.getObject(1, UUID.class)).optional();
         if (duplicate.isPresent()) {
             var keep = id.toString().compareTo(duplicate.get().toString()) < 0 ? id : duplicate.get();
             var remove = keep.equals(id) ? duplicate.get() : id;
@@ -244,7 +245,7 @@ public class ConversationRepository {
                         SELECT DISTINCT person FROM conversation c
                         CROSS JOIN LATERAL unnest(c.participant_ids || ARRAY[c.owner_id]) person
                         WHERE c.owner_id = ANY(CAST(:ids AS uuid[])) OR c.participant_ids && CAST(:ids AS uuid[])
-                        """).param("ids", ids).query(UUID.class).list());
+                        """).param("ids", ids).query((rs, _) -> rs.getObject(1, UUID.class)).list());
         jdbc.sql("""
                         DELETE FROM notification
                         WHERE recipient_id = ANY(CAST(:ids AS uuid[])) OR sender_id = ANY(CAST(:ids AS uuid[]))
@@ -272,7 +273,8 @@ public class ConversationRepository {
     /** @return the IDs of remote actors on a domain that sort after {@code after}, in order */
     public List<UUID> actorsOn(String domain, UUID after, int limit) {
         return jdbc.sql("SELECT id FROM actor WHERE NOT is_local AND domain = :domain AND id > :after ORDER BY id LIMIT :limit")
-                .param("domain", domain).param("after", after).param("limit", limit).query(UUID.class).list();
+                .param("domain", domain).param("after", after).param("limit", limit)
+                .query((rs, _) -> rs.getObject(1, UUID.class)).list();
     }
 
     public record Source(UUID id, UUID authorId, UUID threadId, boolean direct) {

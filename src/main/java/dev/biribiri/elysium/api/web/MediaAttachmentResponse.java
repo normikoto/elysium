@@ -6,6 +6,7 @@ import dev.biribiri.elysium.actor.InstanceProperties;
 import dev.biribiri.elysium.content.AttachmentType;
 import dev.biribiri.elysium.content.MediaAttachment;
 import io.swagger.v3.oas.annotations.media.Schema;
+import org.jspecify.annotations.Nullable;
 
 import java.net.URI;
 import java.util.Locale;
@@ -26,23 +27,23 @@ import java.util.Optional;
 record MediaAttachmentResponse(
         String id,
         @Schema(allowableValues = {"image", "video", "audio", "unknown"}) String type,
-        String url,
-        @JsonProperty("preview_url") String previewUrl,
-        @JsonProperty("remote_url") String remoteUrl,
-        @JsonProperty("preview_remote_url") String previewRemoteUrl,
-        @JsonProperty("text_url") String textUrl,
+        @Nullable String url,
+        @JsonProperty("preview_url") @Nullable String previewUrl,
+        @JsonProperty("remote_url") @Nullable String remoteUrl,
+        @JsonProperty("preview_remote_url") @Nullable String previewRemoteUrl,
+        @JsonProperty("text_url") @Nullable String textUrl,
         Meta meta,
-        String description,
-        String blurhash
+        @Nullable String description,
+        @Nullable String blurhash
 ) {
 
     @JsonInclude(JsonInclude.Include.NON_NULL)
-    record Meta(Size original, Size small, Focus focus) {
+    record Meta(@Nullable Size original, @Nullable Size small, @Nullable Focus focus) {
     }
 
     record Size(int width, int height, String size, double aspect) {
 
-        static Size of(Integer width, Integer height) {
+        static @Nullable Size of(@Nullable Integer width, @Nullable Integer height) {
             if (width == null || height == null || width < 1 || height < 1) {
                 return null;
             }
@@ -76,7 +77,7 @@ record MediaAttachmentResponse(
                 attachment.blurhash());
     }
 
-    private static String string(URI uri) {
+    private static @Nullable String string(@Nullable URI uri) {
         return uri == null ? null : uri.toString();
     }
 }

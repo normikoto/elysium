@@ -6,6 +6,8 @@ import dev.biribiri.elysium.actor.Ids;
 import dev.biribiri.elysium.content.LikeStats;
 import dev.biribiri.elysium.content.StatusLike;
 import dev.biribiri.elysium.graph.HiddenAccounts;
+import org.jspecify.annotations.Nullable;
+import org.springframework.jdbc.core.SimplePropertyRowMapper;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;
 
@@ -159,10 +161,11 @@ public class LikeRepository {
                 .list().stream().collect(Collectors.toMap(Map.Entry::getKey, Map.Entry::getValue));
     }
 
-    public List<StatusLike> page(UUID statusId, UUID maxId, int limit) {
+    public List<StatusLike> page(UUID statusId, @Nullable UUID maxId, int limit) {
         return jdbc.sql("SELECT l.* FROM status_like l JOIN actor a ON a.id = l.actor_id WHERE l.status_id = :status AND "
                         + eligible("a") + (maxId == null ? "" : " AND l.id < :max") + " ORDER BY l.id DESC LIMIT :limit")
-                .param("status", statusId).param("max", maxId, Types.OTHER).param("limit", limit).query(StatusLike.class).list();
+                .param("status", statusId).param("max", maxId, Types.OTHER).param("limit", limit)
+                .query(new SimplePropertyRowMapper<>(StatusLike.class)).list();
     }
 
     /**
@@ -206,7 +209,8 @@ public class LikeRepository {
 
     public List<UUID> actorsOn(String domain, UUID after, int limit) {
         return jdbc.sql("SELECT id FROM actor WHERE NOT is_local AND domain = :domain AND id > :after ORDER BY id LIMIT :limit")
-                .param("domain", domain).param("after", after).param("limit", limit).query(UUID.class).list();
+                .param("domain", domain).param("after", after).param("limit", limit)
+                .query((rs, _) -> rs.getObject(1, UUID.class)).list();
     }
 
     private static OffsetDateTime time(Instant at) {

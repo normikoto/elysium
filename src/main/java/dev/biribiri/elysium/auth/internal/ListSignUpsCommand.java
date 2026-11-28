@@ -12,6 +12,8 @@ import java.util.concurrent.Callable;
         mixinStandardHelpOptions = true,
         description = "Lists the sign-ups that have confirmed their email address and are waiting for an admin to approve "
                 + "them, oldest first.")
+// picocli sets the spec before call().
+@SuppressWarnings("NullAway.Init")
 class ListSignUpsCommand implements Callable<Integer> {
 
     private SignUps signUps;

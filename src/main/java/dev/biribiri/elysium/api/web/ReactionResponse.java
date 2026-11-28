@@ -5,6 +5,7 @@ import com.fasterxml.jackson.annotation.JsonProperty;
 import dev.biribiri.elysium.actor.InstanceProperties;
 import dev.biribiri.elysium.content.ReactionSummary;
 import io.swagger.v3.oas.annotations.media.Schema;
+import org.jspecify.annotations.Nullable;
 
 import java.util.List;
 
@@ -22,12 +23,13 @@ record ReactionResponse(
         String name,
         long count,
         boolean me,
-        String url,
-        @JsonProperty("static_url") String staticUrl,
-        List<AccountResponse> accounts
+        @Nullable String url,
+        @JsonProperty("static_url") @Nullable String staticUrl,
+        @Nullable List<AccountResponse> accounts
 ) {
 
-    static ReactionResponse of(ReactionSummary summary, InstanceProperties instance, List<AccountResponse> accounts) {
+    static ReactionResponse of(
+            ReactionSummary summary, InstanceProperties instance, @Nullable List<AccountResponse> accounts) {
         var emoji = summary.emoji();
         return new ReactionResponse(
                 summary.name(),

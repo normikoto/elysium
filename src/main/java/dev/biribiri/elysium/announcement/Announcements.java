@@ -6,6 +6,7 @@ import dev.biribiri.elysium.content.CustomEmoji;
 import dev.biribiri.elysium.content.CustomEmojis;
 import dev.biribiri.elysium.content.InvalidReactionException;
 import dev.biribiri.elysium.content.ReactionService;
+import org.jspecify.annotations.Nullable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -68,7 +69,8 @@ public class Announcements {
      * @param publish  whether to publish it now, rather than keep it as a draft
      * @throws InvalidAnnouncementException if the text is missing or too long, or the times don't go together
      */
-    public Announcement create(String text, Instant startsAt, Instant endsAt, boolean allDay, boolean publish) {
+    public Announcement create(
+            @Nullable String text, @Nullable Instant startsAt, @Nullable Instant endsAt, boolean allDay, boolean publish) {
         var cleaned = cleanText(text);
         checkTimes(startsAt, endsAt);
         var now = now();
@@ -81,7 +83,8 @@ public class Announcements {
      * @return the announcement, if there is one with this ID
      * @throws InvalidAnnouncementException as for {@link #create}
      */
-    public Optional<Announcement> update(UUID id, String text, Instant startsAt, Instant endsAt, boolean allDay) {
+    public Optional<Announcement> update(
+            UUID id, @Nullable String text, @Nullable Instant startsAt, @Nullable Instant endsAt, boolean allDay) {
         var cleaned = cleanText(text);
         checkTimes(startsAt, endsAt);
         return announcements.update(id, cleaned, startsAt, endsAt, allDay, now());
@@ -204,11 +207,11 @@ public class Announcements {
         return choice;
     }
 
-    private static UUID emojiId(ReactionService.Choice choice) {
+    private static @Nullable UUID emojiId(ReactionService.Choice choice) {
         return choice.emoji() == null ? null : choice.emoji().id();
     }
 
-    private static String cleanText(String text) {
+    private static String cleanText(@Nullable String text) {
         // Browsers send a textarea's line breaks as CRLF, which PlainText wouldn't split paragraphs on, and which the
         // textarea's maxlength counts as one character.
         var cleaned = text == null ? "" : text.replace("\r\n", "\n").replace('\r', '\n').strip();
@@ -225,11 +228,11 @@ public class Announcements {
         return cleaned;
     }
 
-    private static void checkTimes(Instant startsAt, Instant endsAt) {
+    private static void checkTimes(@Nullable Instant startsAt, @Nullable Instant endsAt) {
         if ((startsAt == null) != (endsAt == null)) {
             throw new InvalidAnnouncementException("An announcement needs both a start and an end, or neither.");
         }
-        if (startsAt != null && endsAt.isBefore(startsAt)) {
+        if (startsAt != null && endsAt != null && endsAt.isBefore(startsAt)) {
             throw new InvalidAnnouncementException("An announcement can't end before it starts.");
         }
     }

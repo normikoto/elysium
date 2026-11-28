@@ -2,6 +2,7 @@ package dev.biribiri.elysium.api.web;
 
 import dev.biribiri.elysium.content.PostFilter;
 import dev.biribiri.elysium.content.PostFilterChange;
+import org.jspecify.annotations.Nullable;
 
 import java.time.Duration;
 import java.time.Instant;
@@ -34,7 +35,7 @@ final class FilterParameters {
     /**
      * @return null if there are none, which isn't the same as an empty list
      */
-    static Set<PostFilter.Context> contexts(Map<String, ?> parameters) {
+    static @Nullable Set<PostFilter.Context> contexts(Map<String, ?> parameters) {
         var key = parameters.containsKey("context[]") ? "context[]" : "context";
         if (!parameters.containsKey(key)) return null;
         var contexts = EnumSet.noneOf(PostFilter.Context.class);
@@ -51,7 +52,7 @@ final class FilterParameters {
     /**
      * @return null if it's left out
      */
-    static PostFilter.Action action(Map<String, ?> parameters) {
+    static PostFilter.@Nullable Action action(Map<String, ?> parameters) {
         var value = RequestParameters.string(parameters, "filter_action");
         return value == null ? null : PostFilter.Action.fromValue(value);
     }
@@ -59,7 +60,7 @@ final class FilterParameters {
     /**
      * @return null if {@code expires_in} is left out, or no expiry if it's empty
      */
-    static PostFilterChange.Expiry expiry(Map<String, ?> parameters) {
+    static PostFilterChange.@Nullable Expiry expiry(Map<String, ?> parameters) {
         if (!parameters.containsKey("expires_in")) return null;
         long seconds;
         switch (parameters.get("expires_in")) {
@@ -91,7 +92,7 @@ final class FilterParameters {
      *
      * @return null if it's left out or empty
      */
-    static Boolean flag(Map<String, ?> parameters, String name) {
+    static @Nullable Boolean flag(Map<String, ?> parameters, String name) {
         return switch (parameters.get(name)) {
             case null -> null;
             case String string when string.isEmpty() -> null;
@@ -156,7 +157,7 @@ final class FilterParameters {
         throw invalidKeywords();
     }
 
-    private static List<?> list(Object value, String name) {
+    private static List<?> list(@Nullable Object value, String name) {
         return switch (value) {
             case null -> List.of();
             case List<?> list -> list;

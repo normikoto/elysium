@@ -9,6 +9,7 @@ import dev.biribiri.elysium.media.Images;
 import dev.biribiri.elysium.media.InvalidImageException;
 import dev.biribiri.elysium.media.StoredImage;
 import dev.biribiri.elysium.text.Shortcodes;
+import org.jspecify.annotations.Nullable;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.PlatformTransactionManager;
@@ -23,6 +24,7 @@ import java.util.Collection;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.TreeMap;
 import java.util.UUID;
@@ -89,7 +91,7 @@ public class CustomEmojis {
         try {
             Images.checkSize(size, properties.maxImageSize());
         } catch (InvalidImageException e) {
-            throw new InvalidCustomEmojiException(e.getMessage());
+            throw new InvalidCustomEmojiException(Objects.requireNonNull(e.getMessage()));
         }
     }
 
@@ -97,7 +99,7 @@ public class CustomEmojis {
      * @param category null or blank for none
      * @throws InvalidCustomEmojiException if the shortcode isn't valid or is taken, or the image can't be used
      */
-    public CustomEmoji addLocal(String shortcode, byte[] image, String category) {
+    public CustomEmoji addLocal(@Nullable String shortcode, byte[] image, @Nullable String category) {
         var name = shortcode(shortcode);
         var checkedCategory = category(category);
         if (!emojis.findLocal(List.of(name)).isEmpty()) {
@@ -129,7 +131,7 @@ public class CustomEmojis {
      * @return false if there's no local emoji with the shortcode
      * @throws InvalidCustomEmojiException if the shortcode or category isn't valid, or the image can't be used
      */
-    public boolean replaceLocal(String shortcode, byte[] image, String category) {
+    public boolean replaceLocal(@Nullable String shortcode, byte[] image, @Nullable String category) {
         var name = shortcode(shortcode);
         var checkedCategory = category(category);
         var existing = emojis.findLocal(List.of(name));
@@ -157,7 +159,7 @@ public class CustomEmojis {
      * An emoji's image, as it's kept, for exporting it.
      */
     public byte[] readImage(CustomEmoji emoji) {
-        return images.read(emoji.imageName());
+        return images.read(Objects.requireNonNull(emoji.imageName(), "Only local emoji, which are always kept, are read"));
     }
 
     /**
@@ -171,7 +173,7 @@ public class CustomEmojis {
         return properties.maxPackFiles();
     }
 
-    private static String shortcode(String shortcode) {
+    private static String shortcode(@Nullable String shortcode) {
         return Shortcodes.parse(shortcode == null ? null : shortcode.strip()).orElseThrow(() ->
                 new InvalidCustomEmojiException("A shortcode has 2 to %d letters, digits, or underscores"
                         .formatted(Shortcodes.MAX_LENGTH)));
@@ -181,7 +183,7 @@ public class CustomEmojis {
         try {
             return images.store(image, ImageKind.EMOJI, properties.maxImageSize());
         } catch (InvalidImageException e) {
-            throw new InvalidCustomEmojiException(e.getMessage());
+            throw new InvalidCustomEmojiException(Objects.requireNonNull(e.getMessage()));
         }
     }
 
@@ -207,7 +209,7 @@ public class CustomEmojis {
      * @return false if there's no local emoji with the ID
      * @throws InvalidCustomEmojiException if the category is too long
      */
-    public boolean updateLocal(UUID id, String category, boolean visibleInPicker) {
+    public boolean updateLocal(UUID id, @Nullable String category, boolean visibleInPicker) {
         return emojis.updateLocal(id, category(category), visibleInPicker);
     }
 
@@ -219,7 +221,7 @@ public class CustomEmojis {
      * @return how many were moved
      * @throws InvalidCustomEmojiException if the new category isn't valid
      */
-    public int renameLocalCategory(String from, String to) {
+    public int renameLocalCategory(@Nullable String from, @Nullable String to) {
         var checked = category(to);
         if (from == null || from.isBlank() || from.equals(checked)) {
             return 0;
@@ -234,7 +236,7 @@ public class CustomEmojis {
      * @return how many were moved
      * @throws InvalidCustomEmojiException if the category isn't valid
      */
-    public int moveLocal(Collection<UUID> ids, String category) {
+    public int moveLocal(Collection<UUID> ids, @Nullable String category) {
         return emojis.updateLocalCategory(ids, category(category));
     }
 
@@ -463,11 +465,11 @@ public class CustomEmojis {
      * @return the category as it would be stored, or null for none
      * @throws InvalidCustomEmojiException if it isn't valid
      */
-    public static String checkCategory(String category) {
+    public static @Nullable String checkCategory(@Nullable String category) {
         return category(category);
     }
 
-    private static String category(String category) {
+    private static @Nullable String category(@Nullable String category) {
         if (category == null || category.isBlank()) {
             return null;
         }

@@ -1,5 +1,7 @@
 package dev.biribiri.elysium.content;
 
+import org.jspecify.annotations.Nullable;
+
 import java.net.URI;
 
 /**
@@ -9,5 +11,5 @@ import java.net.URI;
  *                         a server that can't ask for consent
  * @param authorizationUri its {@code quoteAuthorization}, which hasn't been checked, or null
  */
-public record RemoteQuote(URI quotedUri, boolean legacy, URI authorizationUri) {
+public record RemoteQuote(URI quotedUri, boolean legacy, @Nullable URI authorizationUri) {
 }

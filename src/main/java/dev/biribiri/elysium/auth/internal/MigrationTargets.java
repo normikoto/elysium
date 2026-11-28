@@ -4,6 +4,7 @@ import dev.biribiri.elysium.actor.Actor;
 import dev.biribiri.elysium.actor.ActorService;
 import dev.biribiri.elysium.actor.InstanceProperties;
 import dev.biribiri.elysium.actor.RemoteActorResolver;
+import org.jspecify.annotations.Nullable;
 import org.springframework.stereotype.Component;
 
 import java.net.URI;
@@ -33,7 +34,7 @@ class MigrationTargets {
      * @return the account, or empty if there's none to be found
      * @throws RemoteActorResolver.ResolveLimitException if the requester has looked up too many accounts recently
      */
-    Optional<Actor> find(UUID requester, String address) {
+    Optional<Actor> find(UUID requester, @Nullable String address) {
         return find(requester, address, null);
     }
 
@@ -43,11 +44,11 @@ class MigrationTargets {
      *
      * @param mover the requester's URI, which is kept in what's stored of the account's aliases if it lists it
      */
-    Optional<Actor> findFresh(UUID requester, String address, URI mover) {
+    Optional<Actor> findFresh(UUID requester, @Nullable String address, URI mover) {
         return find(requester, address, mover);
     }
 
-    private Optional<Actor> find(UUID requester, String address, URI mover) {
+    private Optional<Actor> find(UUID requester, @Nullable String address, @Nullable URI mover) {
         if (address == null) {
             return Optional.empty();
         }

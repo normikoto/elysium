@@ -3,7 +3,9 @@ package dev.biribiri.elysium.auth.internal;
 import dev.biribiri.elysium.actor.ActorService;
 import dev.biribiri.elysium.actor.ActorSql;
 import dev.biribiri.elysium.auth.Admins;
+import org.jspecify.annotations.Nullable;
 import org.springframework.jdbc.core.simple.JdbcClient;
+import org.springframework.lang.Contract;
 import org.springframework.security.core.userdetails.User;
 import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.security.core.userdetails.UserDetailsService;
@@ -73,7 +75,8 @@ class LocalAccounts implements UserDetailsService, Admins {
         this.transaction = transaction;
     }
 
-    static boolean isValidPassword(String password) {
+    @Contract("null -> false")
+    static boolean isValidPassword(@Nullable String password) {
         return password != null
                 && password.length() >= MIN_PASSWORD_LENGTH
                 && password.length() <= MAX_PASSWORD_LENGTH;
@@ -111,7 +114,7 @@ class LocalAccounts implements UserDetailsService, Admins {
      *
      * @return the new account's role, or empty if the username is taken
      */
-    Optional<AccountRole> createAccount(String username, String password) {
+    Optional<AccountRole> createAccount(String username, @Nullable String password) {
         return create(UUID.randomUUID(), username, hash(password), null, true, () -> {
         });
     }
@@ -191,9 +194,8 @@ class LocalAccounts implements UserDetailsService, Admins {
      * @throws IllegalArgumentException     if the password isn't valid
      * @throws PasswordHashingBusyException if too many passwords are being hashed already
      */
-    String hash(String password) {
-        requireValidPassword(password);
-        return passwordEncoder.encode(password);
+    String hash(@Nullable String password) {
+        return passwordEncoder.encode(requireValidPassword(password));
     }
 
     /**
@@ -209,7 +211,12 @@ class LocalAccounts implements UserDetailsService, Admins {
      * @throws FirstAccountRefusedException if no other account exists yet and {@code mayBeFirst} is false
      */
     Optional<AccountRole> create(
-            UUID actorId, String username, String passwordHash, String email, boolean mayBeFirst, Runnable inTransaction) {
+            UUID actorId,
+            String username,
+            String passwordHash,
+            @Nullable String email,
+            boolean mayBeFirst,
+            Runnable inTransaction) {
         var role = new AtomicReference<AccountRole>();
         try {
             var created = actors.createLocalIfAbsent(actorId, username, actor -> {
@@ -302,10 +309,9 @@ class LocalAccounts implements UserDetailsService, Admins {
      * Sets an actor's password, replacing any existing one, ends its login sessions, and revokes its applications' access: their
      * tokens, pending authorization codes, and the consent that would let them get new codes without asking.
      */
-    void resetPassword(UUID actorId, String password) {
-        requireValidPassword(password);
+    void resetPassword(UUID actorId, @Nullable String password) {
         // Hashing is slow, so it happens before the transaction takes a database connection.
-        var hash = passwordEncoder.encode(password);
+        var hash = passwordEncoder.encode(requireValidPassword(password));
         transaction.executeWithoutResult(status -> {
             jdbc.sql("""
                             INSERT INTO account_credential (actor_id, password_hash)
@@ -335,9 +341,8 @@ class LocalAccounts implements UserDetailsService, Admins {
      * @throws IllegalArgumentException     if the password isn't valid
      * @throws PasswordHashingBusyException if too many passwords are being hashed already
      */
-    Optional<Long> changePassword(UUID actorId, String password, long loginGeneration) {
-        requireValidPassword(password);
-        var hash = passwordEncoder.encode(password);
+    Optional<Long> changePassword(UUID actorId, @Nullable String password, long loginGeneration) {
+        var hash = passwordEncoder.encode(requireValidPassword(password));
         return transaction.execute(status -> {
             var changed = jdbc.sql("""
                             UPDATE account_credential
@@ -459,13 +464,13 @@ class LocalAccounts implements UserDetailsService, Admins {
      *
      * @throws PasswordHashingBusyException if too many passwords are being checked already
      */
-    boolean passwordMatches(UUID actorId, String password) {
+    boolean passwordMatches(UUID actorId, @Nullable String password) {
         return password != null && credential(actorId)
                 .filter(found -> passwordEncoder.matches(password, found.passwordHash()))
                 .isPresent();
     }
 
-    private void insertCredential(UUID actorId, String hash, AccountRole role, String email) {
+    private void insertCredential(UUID actorId, String hash, AccountRole role, @Nullable String email) {
         jdbc.sql("""
                         INSERT INTO account_credential (actor_id, password_hash, role, email)
                         VALUES (:actorId, :hash, :role, :email)
@@ -500,11 +505,12 @@ class LocalAccounts implements UserDetailsService, Admins {
                 .optional();
     }
 
-    private static void requireValidPassword(String password) {
+    private static String requireValidPassword(@Nullable String password) {
         if (!isValidPassword(password)) {
             throw new IllegalArgumentException("Passwords must be %d to %d characters"
                     .formatted(MIN_PASSWORD_LENGTH, MAX_PASSWORD_LENGTH));
         }
+        return password;
     }
 
     private record Credential(String passwordHash, AccountRole role) {

@@ -5,6 +5,7 @@ import dev.biribiri.elysium.auth.AccountActionRefusedException;
 import dev.biribiri.elysium.ratelimit.RateLimiter;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
+import org.jspecify.annotations.Nullable;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.core.Authentication;
@@ -16,6 +17,7 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.server.ResponseStatusException;
 
+import java.util.Objects;
 import java.util.UUID;
 
 /**
@@ -43,7 +45,7 @@ class DeleteAccountController {
 
     @PostMapping(SecurityConfig.DELETE_ACCOUNT_PATH)
     String delete(
-            @RequestParam(required = false) String password,
+            @RequestParam(required = false) @Nullable String password,
             Authentication authentication,
             Model model,
             HttpServletRequest request,
@@ -63,7 +65,7 @@ class DeleteAccountController {
             }
         } catch (AccountActionRefusedException e) {
             limits.loginNotCounted(request);
-            return failed(HttpStatus.UNPROCESSABLE_CONTENT, e.getMessage(), model, response);
+            return failed(HttpStatus.UNPROCESSABLE_CONTENT, Objects.requireNonNull(e.getMessage()), model, response);
         } catch (PasswordHashingBusyException e) {
             limits.loginNotCounted(request);
             return failed(HttpStatus.SERVICE_UNAVAILABLE, "The server is busy. Try again in a moment.", model, response);

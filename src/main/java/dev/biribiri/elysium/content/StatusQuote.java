@@ -1,5 +1,7 @@
 package dev.biribiri.elysium.content;
 
+import org.jspecify.annotations.Nullable;
+
 import java.net.URI;
 import java.time.Instant;
 import java.util.UUID;
@@ -24,16 +26,16 @@ import java.util.UUID;
 public record StatusQuote(
         UUID statusId,
         URI quotedUri,
-        UUID quotedStatusId,
-        UUID quotedAccountId,
+        @Nullable UUID quotedStatusId,
+        @Nullable UUID quotedAccountId,
         boolean linked,
         QuoteState state,
         boolean legacy,
-        URI approvalUri,
-        UUID stampId,
-        URI requestUri,
-        Instant requestedAt,
-        Instant decidedAt
+        @Nullable URI approvalUri,
+        @Nullable UUID stampId,
+        @Nullable URI requestUri,
+        @Nullable Instant requestedAt,
+        @Nullable Instant decidedAt
 ) {
 
     /**

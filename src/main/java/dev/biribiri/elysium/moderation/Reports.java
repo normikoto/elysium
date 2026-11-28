@@ -6,6 +6,7 @@ import dev.biribiri.elysium.actor.IdPage;
 import dev.biribiri.elysium.actor.Ids;
 import dev.biribiri.elysium.content.Status;
 import dev.biribiri.elysium.moderation.internal.ReportRepository;
+import org.jspecify.annotations.Nullable;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -46,8 +47,8 @@ public class Reports {
      * @throws InvalidReportException if it can't be filed as asked
      */
     @Transactional
-    public Report file(UUID reporterId, Actor target, List<Status> statuses, String comment, ReportCategory category,
-                       boolean forward) {
+    public Report file(UUID reporterId, Actor target, List<Status> statuses, @Nullable String comment,
+                       ReportCategory category, boolean forward) {
         if (target.id().equals(reporterId)) {
             throw new InvalidReportException("You can't report yourself.");
         }
@@ -79,8 +80,8 @@ public class Reports {
      * @return the report, or empty if it's been stored already
      */
     @Transactional
-    public Optional<Report> receive(UUID reporterId, Actor target, List<Status> statuses, String comment,
-                                    String activityUri) {
+    public Optional<Report> receive(UUID reporterId, Actor target, List<Status> statuses,
+                                    @Nullable String comment, String activityUri) {
         var theirs = statuses.stream()
                 .filter(status -> status.actorId().equals(target.id()))
                 .limit(MAX_STATUSES)
@@ -125,7 +126,7 @@ public class Reports {
         return reports.unassign(id) ? reports.find(id) : Optional.empty();
     }
 
-    public Optional<Report> resolve(UUID id, UUID adminId) {
+    public Optional<Report> resolve(UUID id, @Nullable UUID adminId) {
         return reports.resolve(id, adminId) ? reports.find(id) : Optional.empty();
     }
 
@@ -156,13 +157,13 @@ public class Reports {
     }
 
     private static Report newReport(UUID reporterId, UUID targetId, List<UUID> statusIds, String comment,
-                                    ReportCategory category, boolean forwarded, String activityUri) {
+                                    ReportCategory category, boolean forwarded, @Nullable String activityUri) {
         var now = Instant.now();
         return new Report(Ids.timeOrdered(now), reporterId, targetId, comment, category, forwarded, activityUri, null,
                 null, now, now, null, statusIds);
     }
 
-    private static String cleanComment(String comment) {
+    private static String cleanComment(@Nullable String comment) {
         if (comment == null) {
             return "";
         }

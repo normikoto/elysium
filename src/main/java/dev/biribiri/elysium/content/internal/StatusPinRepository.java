@@ -2,6 +2,7 @@ package dev.biribiri.elysium.content.internal;
 
 import dev.biribiri.elysium.actor.Ids;
 import dev.biribiri.elysium.content.StatusPin;
+import org.jspecify.annotations.Nullable;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;
 
@@ -50,7 +51,7 @@ public class StatusPinRepository {
                 .param("actor", actorId).query(Integer.class).single();
     }
 
-    public StatusPin insert(UUID actorId, UUID statusId, Instant pinnedAt, String activityUri) {
+    public StatusPin insert(UUID actorId, UUID statusId, Instant pinnedAt, @Nullable String activityUri) {
         var pin = new StatusPin(Ids.timeOrdered(Instant.now()), actorId, statusId, pinnedAt, activityUri);
         jdbc.sql("""
                         INSERT INTO status_pin (id, actor_id, status_id, pinned_at, activity_uri)
@@ -69,7 +70,7 @@ public class StatusPinRepository {
      */
     public List<UUID> pinnedBy(UUID actorId, int limit) {
         return jdbc.sql("SELECT status_id FROM status_pin WHERE actor_id = :actor ORDER BY pinned_at DESC, id DESC LIMIT :limit")
-                .param("actor", actorId).param("limit", limit).query(UUID.class).list();
+                .param("actor", actorId).param("limit", limit).query((rs, _) -> rs.getObject(1, UUID.class)).list();
     }
 
     public Set<UUID> pinnedAmong(UUID actorId, Collection<UUID> statusIds) {
@@ -132,7 +133,8 @@ public class StatusPinRepository {
 
     public List<UUID> actorsOn(String domain, UUID after, int limit) {
         return jdbc.sql("SELECT id FROM actor WHERE NOT is_local AND domain = :domain AND id > :after ORDER BY id LIMIT :limit")
-                .param("domain", domain).param("after", after).param("limit", limit).query(UUID.class).list();
+                .param("domain", domain).param("after", after).param("limit", limit)
+                .query((rs, _) -> rs.getObject(1, UUID.class)).list();
     }
 
 }

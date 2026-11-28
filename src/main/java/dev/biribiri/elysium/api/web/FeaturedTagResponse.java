@@ -5,6 +5,7 @@ import dev.biribiri.elysium.actor.InstanceProperties;
 import dev.biribiri.elysium.content.FeaturedTag;
 import dev.biribiri.elysium.text.Hashtags;
 import io.swagger.v3.oas.annotations.media.Schema;
+import org.jspecify.annotations.Nullable;
 
 import java.time.ZoneOffset;
 
@@ -26,7 +27,7 @@ record FeaturedTagResponse(
         @JsonProperty("statuses_count") String statusesCount,
         @Schema(description = "The day the newest of them was posted, in UTC, as `YYYY-MM-DD`, or null if none has.",
                 nullable = true)
-        @JsonProperty("last_status_at") String lastStatusAt) {
+        @JsonProperty("last_status_at") @Nullable String lastStatusAt) {
 
     static FeaturedTagResponse from(FeaturedTag tag, InstanceProperties instance) {
         return new FeaturedTagResponse(
