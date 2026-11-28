@@ -7,7 +7,6 @@ import dev.biribiri.elysium.content.PollService;
 import dev.biribiri.elysium.content.RemotePoll;
 import dev.biribiri.elysium.content.RemoteStatus;
 import dev.biribiri.elysium.content.RemoteStatuses;
-import dev.biribiri.elysium.content.StatusService;
 import dev.biribiri.elysium.content.Visibility;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -63,8 +62,6 @@ class PollsIntegrationTests {
     @Autowired
     private ActorService actors;
 
-    @Autowired
-    private StatusService statuses;
     @Autowired
     private RemoteStatuses remoteStatuses;
 

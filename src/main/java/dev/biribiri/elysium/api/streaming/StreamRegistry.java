@@ -49,7 +49,8 @@ public class StreamRegistry {
         this.maxConnections = properties.maxConnections();
         this.introspector = introspector;
         this.lists = lists;
-        heartbeats.scheduleWithFixedDelay(this::beat, HEARTBEAT.toMillis(), HEARTBEAT.toMillis(), TimeUnit.MILLISECONDS);
+        // beat() catches what each connection throws, since a task that throws is never run again.
+        var _ = heartbeats.scheduleWithFixedDelay(this::beat, HEARTBEAT.toMillis(), HEARTBEAT.toMillis(), TimeUnit.MILLISECONDS);
     }
 
     /**

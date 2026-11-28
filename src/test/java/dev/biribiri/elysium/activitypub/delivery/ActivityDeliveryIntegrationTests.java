@@ -872,7 +872,7 @@ class ActivityDeliveryIntegrationTests {
         try (var holders = Executors.newVirtualThreadPerTaskExecutor()) {
             try {
                 for (var i = 0; i < connections; i++) {
-                    holders.submit(() -> http.get(inboxOn(host), "application/json", new HttpHeaders()));
+                    var _ = holders.submit(() -> http.get(inboxOn(host), "application/json", new HttpHeaders()));
                 }
                 assertThat(holding.await(10, TimeUnit.SECONDS)).isTrue();
                 var activity = activity();

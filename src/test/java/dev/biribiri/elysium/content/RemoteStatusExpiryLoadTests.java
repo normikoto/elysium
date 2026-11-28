@@ -151,10 +151,9 @@ class RemoteStatusExpiryLoadTests {
             authors.add(actors.upsertRemote(
                     new RemoteActorProfile(uri, "r", host, URI.create(uri + "/inbox"), null, null, null, null)));
         }
-        var locals = new ArrayList<UUID>();
         for (var i = 0; i < 20; i++) {
-            locals.add(actors.createLocalIfAbsent("load" + i, actor -> {
-            }).orElseThrow().id());
+            actors.createLocalIfAbsent("load" + i, actor -> {
+            }).orElseThrow();
         }
         // One statement, so that uuidv7() gives them IDs in order, as they'd have been stored in.
         jdbc.sql("""

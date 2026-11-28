@@ -11,6 +11,7 @@ import picocli.CommandLine.Parameters;
 import picocli.CommandLine.Spec;
 
 import java.io.PrintWriter;
+import java.nio.charset.Charset;
 import java.util.Optional;
 import java.util.Scanner;
 import java.util.concurrent.Callable;
@@ -67,7 +68,7 @@ class DeleteAccountCommand implements Callable<Integer> {
     private boolean confirmedByTyping(PrintWriter out) {
         out.print("This can't be undone. Type the username to confirm: ");
         out.flush();
-        var input = new Scanner(System.in);
+        var input = new Scanner(System.in, Charset.forName(System.getProperty("stdin.encoding")));
         return input.hasNextLine() && input.nextLine().strip().equals(username);
     }
 }

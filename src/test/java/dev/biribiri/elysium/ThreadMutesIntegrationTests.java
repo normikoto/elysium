@@ -123,7 +123,7 @@ class ThreadMutesIntegrationTests {
         mvc.perform(post("/api/v1/statuses/" + visible.id() + "/mute").with(token(alice.id(), Set.of("read"))))
                 .andExpect(status().isForbidden());
         mvc.perform(post("/api/v1/statuses/" + visible.id() + "/mute").with(token(null, SCOPES)))
-                .andExpect(status().isUnprocessableEntity());
+                .andExpect(status().isUnprocessableContent());
         assertThat(muteCount()).isZero();
     }
 

@@ -100,8 +100,8 @@ class BookmarksIntegrationTests {
         bookmark(alice(), "nope").andExpect(status().isNotFound());
         bookmark(readOnly(), id).andExpect(status().isForbidden());
         mockMvc.perform(withToken(get(BOOKMARKS), token("dave", "write"))).andExpect(status().isForbidden());
-        bookmark(appToken(), id).andExpect(status().isUnprocessableEntity());
-        mockMvc.perform(withToken(get(BOOKMARKS), appToken())).andExpect(status().isUnprocessableEntity());
+        bookmark(appToken(), id).andExpect(status().isUnprocessableContent());
+        mockMvc.perform(withToken(get(BOOKMARKS), appToken())).andExpect(status().isUnprocessableContent());
         assertThat(bookmarkCount()).isZero();
     }
 

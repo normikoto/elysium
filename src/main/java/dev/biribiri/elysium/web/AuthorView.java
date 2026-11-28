@@ -4,6 +4,8 @@ import dev.biribiri.elysium.actor.Actor;
 import dev.biribiri.elysium.actor.InstanceProperties;
 import dev.biribiri.elysium.actor.Profile;
 
+import java.util.Locale;
+
 /**
  * Who wrote a status, as its card shows them.
  *
@@ -28,6 +30,6 @@ record AuthorView(String displayName, String avatar) {
     }
 
     public String initial() {
-        return displayName.isEmpty() ? "" : Character.toString(displayName.codePointAt(0)).toUpperCase();
+        return displayName.isEmpty() ? "" : Character.toString(displayName.codePointAt(0)).toUpperCase(Locale.ROOT);
     }
 }

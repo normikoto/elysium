@@ -261,7 +261,7 @@ public class FederationHttpClient implements AutoCloseable {
      */
     private static <T> T withDeadline(HttpUriRequestBase request, Duration deadline, Request<T> run) throws IOException {
         var timer = new CompletableFuture<Void>().orTimeout(deadline.toMillis(), TimeUnit.MILLISECONDS);
-        timer.exceptionallyAsync(timedOut -> {
+        var _ = timer.exceptionallyAsync(timedOut -> {
             request.cancel();
             return null;
         });

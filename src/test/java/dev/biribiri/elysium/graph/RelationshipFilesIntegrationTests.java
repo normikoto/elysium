@@ -63,7 +63,6 @@ class RelationshipFilesIntegrationTests {
 
     private static final String PASSWORD = "correct horse battery staple";
     private static final String IMPORTS = "/settings/imports";
-    private static final String LOCAL = "elysium.example";
 
     @Autowired
     private MockMvc mockMvc;

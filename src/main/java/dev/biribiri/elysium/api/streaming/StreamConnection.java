@@ -46,6 +46,8 @@ public final class StreamConnection {
         record Event(String event, List<String> stream, String payload) implements Message {
         }
 
+        // Always named as Message.Error, so it can't be mistaken for java.lang.Error.
+        @SuppressWarnings("AvoidCommonTypeNames")
         record Error(String message, int status) implements Message {
         }
 

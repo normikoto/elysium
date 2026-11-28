@@ -550,7 +550,7 @@ class NotificationIntegrationTests {
         var rootUri = note(remote);
         var middleUri = note(remote);
         var child = store(remote, note(remote), middleUri, Map.of(bob.id(), false), DIRECT);
-        var root = store(remote, rootUri, null, Map.of(bob.id(), false), DIRECT);
+        store(remote, rootUri, null, Map.of(bob.id(), false), DIRECT);
         settled();
         mvc.perform(get(CONVERSATIONS).with(user(bob))).andExpect(jsonPath("$", hasSize(2)));
         var middle = store(remote, middleUri, rootUri, Map.of(bob.id(), false), DIRECT);

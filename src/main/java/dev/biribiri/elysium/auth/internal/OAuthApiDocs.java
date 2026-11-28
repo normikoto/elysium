@@ -31,6 +31,7 @@ import org.springframework.core.Ordered;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.SequencedMap;
 
 /**
  * Describes the OAuth endpoints, which springdoc can't find because Spring Authorization Server handles them in filters
@@ -60,7 +61,8 @@ class OAuthApiDocs {
             can be form-encoded or a JSON object.""";
 
     private static final String JSON_BODY_ERROR = """
-            A JSON body that isn't an object, repeats a key, or has a field that's an array is also `invalid_request`.             Fields that are objects or null are ignored.""";
+            A JSON body that isn't an object, repeats a key, or has a field that's an array is also \
+            `invalid_request`. Fields that are objects or null are ignored.""";
 
     private static final String JSON_BODY_TOO_LARGE = "`invalid_request`: a JSON body is over 64 KB.";
 
@@ -250,7 +252,7 @@ class OAuthApiDocs {
                                 .content(json(ref(TOKEN_SCHEMA))))
                         .addApiResponse("400", error("""
                                 `invalid_grant`, `invalid_request`, `invalid_scope`, or `unsupported_grant_type`. \
-                                `invalid_scope` includes scopes the application didn't register for. """
+                                `invalid_scope` includes scopes the application didn't register for.\s"""
                                 + JSON_BODY_ERROR))
                         .addApiResponse("401", error("`invalid_client`: the client's credentials are missing or wrong."))
                         .addApiResponse("413", error(JSON_BODY_TOO_LARGE)));
@@ -334,7 +336,7 @@ class OAuthApiDocs {
     /**
      * Builds an object from its properties, in their order. Swagger's own builder methods return raw types.
      */
-    private static ObjectSchema object(LinkedHashMap<String, Schema<?>> properties, String... required) {
+    private static ObjectSchema object(SequencedMap<String, Schema<?>> properties, String... required) {
         var schema = new ObjectSchema();
         properties.forEach(schema::addProperty);
         schema.setRequired(List.of(required));

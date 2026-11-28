@@ -17,7 +17,6 @@ import dev.biribiri.elysium.actor.RemoteActorProfile;
 import dev.biribiri.elysium.actor.signing.SigningKey;
 import dev.biribiri.elysium.content.RemoteStatus;
 import dev.biribiri.elysium.content.RemoteStatuses;
-import dev.biribiri.elysium.content.StatusService;
 import dev.biribiri.elysium.content.Visibility;
 import dev.biribiri.elysium.moderation.DomainBlocks;
 import org.junit.jupiter.api.BeforeEach;
@@ -88,8 +87,6 @@ class ForwardedActivitiesIntegrationTests {
     private JsonMapper json;
     @Autowired
     private CreateHandler createHandler;
-    @Autowired
-    private StatusService statuses;
     @Autowired
     private RemoteStatuses remoteStatuses;
     @MockitoBean

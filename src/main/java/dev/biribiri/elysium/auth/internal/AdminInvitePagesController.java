@@ -14,6 +14,7 @@ import java.time.Duration;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
 import java.util.LinkedHashMap;
+import java.util.Locale;
 import java.util.Map;
 import java.util.UUID;
 
@@ -108,7 +109,7 @@ class AdminInvitePagesController {
 
         static Row from(Invites.Invite invite, Instant now) {
             var unusable = invite.unusableBecause(now);
-            var state = unusable.map(reason -> reason.substring(0, 1).toUpperCase() + reason.substring(1))
+            var state = unusable.map(reason -> reason.substring(0, 1).toUpperCase(Locale.ROOT) + reason.substring(1))
                     .orElse(invite.expiresAt() == null ? "Never expires" : "Expires " + seconds(invite.expiresAt()));
             return new Row(invite.id(), invite.usesText(), state, unusable.isEmpty(), seconds(invite.createdAt()));
         }

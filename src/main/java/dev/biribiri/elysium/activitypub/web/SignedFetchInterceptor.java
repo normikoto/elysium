@@ -49,7 +49,9 @@ class SignedFetchInterceptor implements HandlerInterceptor, WebMvcConfigurer {
         registry.addInterceptor(this).order(Ordered.LOWEST_PRECEDENCE);
     }
 
+    // Each case does more than choose what to return, so a switch expression wouldn't read any better.
     @Override
+    @SuppressWarnings("RefactorSwitch")
     public boolean preHandle(HttpServletRequest request, HttpServletResponse response, Object handler) {
         if (!(handler instanceof HandlerMethod method) || !method.hasMethodAnnotation(SignedFetch.class)) {
             return true;

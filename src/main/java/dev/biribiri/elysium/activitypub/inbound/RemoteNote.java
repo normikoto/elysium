@@ -46,6 +46,8 @@ import java.util.regex.Pattern;
  * @param name         its {@code name}, or the one in {@code nameMap}, which a vote in a poll has, or null if it has none
  * @param emojis       the {@code Emoji} in its {@code tag}, as {@link RemoteEmojis} reads them
  */
+// attachments mentions {@code attachment}, the property it comes from, which the check takes for a misspelled parameter.
+@SuppressWarnings("InvalidParam")
 record RemoteNote(
         URI id,
         List<String> attributedTo,

@@ -57,25 +57,25 @@ class LoginSessionConfig {
         return sessions -> {
             sessions.setCreateSessionQuery("""
                     INSERT INTO %TABLE_NAME% (PRIMARY_ID, SESSION_ID, CREATION_TIME, LAST_ACCESS_TIME, MAX_INACTIVE_INTERVAL, EXPIRY_TIME, PRINCIPAL_NAME)
-                    VALUES (?, """ + STORED_ID.formatted("?") + """
+                    VALUES (?,\s""" + STORED_ID.formatted("?") + """
                     , ?, ?, ?, ?, ?)
                     """);
             sessions.setGetSessionQuery("""
                     SELECT S.PRIMARY_ID, REQUESTED.ID AS SESSION_ID, S.CREATION_TIME, S.LAST_ACCESS_TIME, S.MAX_INACTIVE_INTERVAL, SA.ATTRIBUTE_NAME, SA.ATTRIBUTE_BYTES
                     FROM (SELECT CAST(? AS TEXT) AS ID) REQUESTED
-                    JOIN %TABLE_NAME% S ON S.SESSION_ID = """ + STORED_ID.formatted("REQUESTED.ID") + """
+                    JOIN %TABLE_NAME% S ON S.SESSION_ID =\s""" + STORED_ID.formatted("REQUESTED.ID") + """
 
                     LEFT JOIN %TABLE_NAME%_ATTRIBUTES SA ON S.PRIMARY_ID = SA.SESSION_PRIMARY_ID
                     """);
             sessions.setUpdateSessionQuery("""
                     UPDATE %TABLE_NAME%
-                    SET SESSION_ID = """ + STORED_ID.formatted("?") + """
+                    SET SESSION_ID =\s""" + STORED_ID.formatted("?") + """
                     , LAST_ACCESS_TIME = ?, MAX_INACTIVE_INTERVAL = ?, EXPIRY_TIME = ?, PRINCIPAL_NAME = ?
                     WHERE PRIMARY_ID = ?
                     """);
             sessions.setDeleteSessionQuery("""
                     DELETE FROM %TABLE_NAME%
-                    WHERE SESSION_ID = """ + STORED_ID.formatted("?") + """
+                    WHERE SESSION_ID =\s""" + STORED_ID.formatted("?") + """
 
                     AND MAX_INACTIVE_INTERVAL >= 0
                     """);

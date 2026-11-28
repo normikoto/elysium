@@ -1,5 +1,6 @@
 package dev.biribiri.elysium.text;
 
+import org.jspecify.annotations.Nullable;
 import org.springframework.web.util.HtmlUtils;
 
 import java.net.URI;
@@ -39,7 +40,7 @@ public final class PlainText {
      * @param mentions where each mention links to, or null to leave it as text, as for an account that doesn't exist
      * @param tagBase  the base URL that hashtags link under, or null to leave them as text
      */
-    public static String render(String text, Function<Mentions.Match, MentionLink> mentions, URI tagBase) {
+    public static String render(String text, Function<Mentions.Match, ? extends @Nullable MentionLink> mentions, @Nullable URI tagBase) {
         return PARAGRAPH_BREAK.splitAsStream(text)
                 .map(paragraph -> "<p>" + renderLines(paragraph, mentions, tagBase) + "</p>")
                 .collect(Collectors.joining());
@@ -68,14 +69,14 @@ public final class PlainText {
         return text.lines().map(line -> renderLine(line, ME_LINK, mention -> null, null)).collect(Collectors.joining(" "));
     }
 
-    private static String renderLines(String paragraph, Function<Mentions.Match, MentionLink> mentions, URI tagBase) {
+    private static String renderLines(String paragraph, Function<Mentions.Match, ? extends @Nullable MentionLink> mentions, @Nullable URI tagBase) {
         return paragraph.lines().map(line -> renderLine(line, LINK, mentions, tagBase)).collect(Collectors.joining("<br>"));
     }
 
     /**
      * Renders one line of a status, for {@link Markdown}, which splits the text itself.
      */
-    static String renderLine(String line, Function<Mentions.Match, MentionLink> mentions, URI tagBase) {
+    static String renderLine(String line, Function<Mentions.Match, ? extends @Nullable MentionLink> mentions, @Nullable URI tagBase) {
         return renderLine(line, LINK, mentions, tagBase);
     }
 
@@ -83,7 +84,7 @@ public final class PlainText {
     }
 
     private static String renderLine(
-            String line, String rel, Function<Mentions.Match, MentionLink> mentions, URI tagBase) {
+            String line, String rel, Function<Mentions.Match, ? extends @Nullable MentionLink> mentions, @Nullable URI tagBase) {
         var spans = new ArrayList<Span>();
         var urls = Urls.find(line);
         for (var url : urls) {

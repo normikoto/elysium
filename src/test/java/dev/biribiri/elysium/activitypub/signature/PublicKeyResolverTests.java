@@ -18,7 +18,6 @@ import java.security.KeyPairGenerator;
 import java.security.PublicKey;
 import java.time.Duration;
 import java.time.Instant;
-import java.util.ArrayList;
 import java.util.Base64;
 import java.util.List;
 import java.util.Map;
@@ -161,11 +160,10 @@ class PublicKeyResolverTests {
         var concurrent = new PublicKeyResolver(
                 actors, documents, nanos::get, Executors.newVirtualThreadPerTaskExecutor(), new HostRequests());
 
-        var requests = new ArrayList<CompletableFuture<ResolvedKey>>();
         try (var callers = Executors.newVirtualThreadPerTaskExecutor()) {
             for (var i = 0; i < 32; i++) {
                 var id = keyId("https://host" + i + ".example/k");
-                requests.add(CompletableFuture.supplyAsync(() -> concurrent.resolve(id, UNLIMITED), callers));
+                var _ = CompletableFuture.supplyAsync(() -> concurrent.resolve(id, UNLIMITED), callers);
             }
             assertThat(running.await(10, TimeUnit.SECONDS)).isTrue();
 
@@ -205,7 +203,7 @@ class PublicKeyResolverTests {
         try (var callers = Executors.newVirtualThreadPerTaskExecutor()) {
             for (var i = 0; i < 4; i++) {
                 var id = keyId("https://slow.example/k" + i);
-                CompletableFuture.supplyAsync(() -> concurrent.resolve(id, UNLIMITED), callers);
+                var _ = CompletableFuture.supplyAsync(() -> concurrent.resolve(id, UNLIMITED), callers);
             }
             assertThat(running.await(10, TimeUnit.SECONDS)).isTrue();
 

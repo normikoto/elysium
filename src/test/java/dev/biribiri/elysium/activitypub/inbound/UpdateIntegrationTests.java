@@ -12,7 +12,6 @@ import dev.biribiri.elysium.content.CustomEmoji;
 import dev.biribiri.elysium.content.CustomEmojis;
 import dev.biribiri.elysium.content.MediaAttachments;
 import dev.biribiri.elysium.content.RemoteStatuses;
-import dev.biribiri.elysium.content.StatusService;
 import dev.biribiri.elysium.jobs.PermanentJobFailure;
 import dev.biribiri.elysium.moderation.DomainBlocks;
 import org.junit.jupiter.api.BeforeEach;
@@ -69,8 +68,6 @@ class UpdateIntegrationTests {
     private JsonMapper json;
     @Autowired
     private DomainBlocks blocks;
-    @Autowired
-    private StatusService statuses;
     @Autowired
     private RemoteStatuses remoteStatuses;
     @Autowired

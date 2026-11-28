@@ -19,8 +19,12 @@ what's live today, so check it before assuming a federation feature exists.
 federation/smoke.sh gotosocial                   # Or mastodon, or misskey. Needs Docker, jq, openssl, and a fresh bootBuildImage
 ```
 
-No linter or formatter is configured. CI runs `./gradlew test`, and the federation smoke tests. See
-`federation/README.md` for the lab and for debugging its failures.
+There's no formatter. Compiling runs javac's lint warnings and Error Prone, and any warning fails the build. Checks that
+don't fit this codebase are turned off in `build.gradle.kts`, which says why. Turn a check off at a single site with
+`@SuppressWarnings("CheckName")` and a comment explaining why. NullAway checks nullability only in packages whose
+`package-info.java` is marked `@NullMarked`. Mark a package once its nulls are annotated with JSpecify's `@Nullable`.
+Its test classes are checked too, since they share the package. CI runs `./gradlew test`, and the federation smoke
+tests. See `federation/README.md` for the lab and for debugging its failures.
 
 Publishing a GitHub release runs `.github/workflows/release.yml`, which attaches the JAR and config files to the release
 and pushes the images to `ghcr.io`. It fails unless `version` in `build.gradle.kts` matches the tag, so the release pull

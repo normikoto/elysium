@@ -7,6 +7,7 @@ import io.swagger.v3.oas.models.media.Content;
 import io.swagger.v3.oas.models.media.IntegerSchema;
 import io.swagger.v3.oas.models.media.MediaType;
 import io.swagger.v3.oas.models.media.ObjectSchema;
+import io.swagger.v3.oas.models.media.Schema;
 import io.swagger.v3.oas.models.media.StringSchema;
 import io.swagger.v3.oas.models.parameters.HeaderParameter;
 import io.swagger.v3.oas.models.parameters.Parameter;
@@ -91,7 +92,7 @@ class FederationApiDocs implements OperationCustomizer {
     }
 
     private static void describeInbox(io.swagger.v3.oas.models.Operation operation) {
-        var body = new ObjectSchema()
+        Schema<?> body = new ObjectSchema()
                 .addProperty("id", new StringSchema())
                 .addProperty("type", new StringSchema())
                 .addProperty("actor", new StringSchema());

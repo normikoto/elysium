@@ -1,5 +1,7 @@
 package dev.biribiri.elysium.text;
 
+import org.jspecify.annotations.Nullable;
+
 import java.util.Collection;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -79,7 +81,7 @@ public final class Shortcodes {
      *
      * @return the name without colons, or empty if it isn't one
      */
-    public static Optional<String> parse(String name) {
+    public static Optional<String> parse(@Nullable String name) {
         if (name == null) {
             return Optional.empty();
         }

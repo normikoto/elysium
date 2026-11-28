@@ -113,7 +113,9 @@ public class GroupedNotificationsController {
                     @ApiResponse(responseCode = "404", description = "Not found or not owned by the user.")})
     public List<AccountResponse> accounts(@AuthenticationPrincipal TokenPrincipal token, @PathVariable("group_key") String key) {
         var viewer = NotificationRequests.viewer(token);
-        notifications.group(viewer, key).orElseThrow(RecordNotFoundException::new);
+        if (notifications.group(viewer, key).isEmpty()) {
+            throw new RecordNotFoundException();
+        }
         return responses.accountList(notifications.groupAccounts(viewer, key));
     }
 
