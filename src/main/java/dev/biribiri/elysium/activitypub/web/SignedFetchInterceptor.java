@@ -53,7 +53,11 @@ class SignedFetchInterceptor implements HandlerInterceptor, WebMvcConfigurer {
     @Override
     @SuppressWarnings("RefactorSwitch")
     public boolean preHandle(HttpServletRequest request, HttpServletResponse response, Object handler) {
-        if (!(handler instanceof HandlerMethod method) || !method.hasMethodAnnotation(SignedFetch.class)) {
+        if (!(handler instanceof HandlerMethod method)) {
+            return true;
+        }
+        var signedFetch = method.getMethodAnnotation(SignedFetch.class);
+        if (signedFetch == null) {
             return true;
         }
         response.addHeader(HttpHeaders.VARY, FetchSigners.SIGNATURE);
@@ -66,14 +70,14 @@ class SignedFetchInterceptor implements HandlerInterceptor, WebMvcConfigurer {
                 return true;
             }
             case FetchSignature.Unsigned _ -> {
-                if (method.getMethodAnnotation(SignedFetch.class).allowUnsigned()) {
+                if (signedFetch.allowUnsigned()) {
                     return true;
                 }
                 response.setStatus(HttpStatus.UNAUTHORIZED.value());
                 return false;
             }
             case FetchSignature.Refused(var failure) -> {
-                if (method.getMethodAnnotation(SignedFetch.class).allowUnsigned() && !isRefusal(failure)) {
+                if (signedFetch.allowUnsigned() && !isRefusal(failure)) {
                     return true;
                 }
                 response.setStatus(failure.status());

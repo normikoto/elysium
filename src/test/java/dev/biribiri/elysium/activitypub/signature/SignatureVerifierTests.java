@@ -4,6 +4,7 @@ import dev.biribiri.elysium.activitypub.signature.SignatureVerificationException
 import dev.biribiri.elysium.actor.ActorService;
 import dev.biribiri.elysium.actor.InstanceProperties;
 import dev.biribiri.elysium.moderation.DomainBlocks;
+import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -125,7 +126,7 @@ class SignatureVerifierTests {
             -46800,   31536000, true
             -46801,   31536000, false
             """)
-    void acceptsOnlyWithinTheLifetimeAndClockSkew(long created, Long expires, boolean accepted) {
+    void acceptsOnlyWithinTheLifetimeAndClockSkew(long created, @Nullable Long expires, boolean accepted) {
         var expiry = expires == null ? null : NOW.plusSeconds(expires);
         var verifier = verifier(scheme(claim(NOW.plusSeconds(created), expiry)));
 
@@ -201,7 +202,7 @@ class SignatureVerifierTests {
         return new FakeScheme(true, claim);
     }
 
-    private static SignatureClaim claim(Instant created, Instant expires) {
+    private static SignatureClaim claim(Instant created, @Nullable Instant expires) {
         return new SignatureClaim(KEY_ID, SignatureAlgorithm.RSA_SHA256, BASE, sign(BASE), created, expires);
     }
 

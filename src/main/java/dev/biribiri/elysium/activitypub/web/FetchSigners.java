@@ -9,6 +9,7 @@ import dev.biribiri.elysium.actor.ActorService;
 import dev.biribiri.elysium.moderation.DomainBlocks;
 import dev.biribiri.elysium.ratelimit.ClientAddresses;
 import jakarta.servlet.http.HttpServletRequest;
+import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Component;
@@ -96,7 +97,7 @@ class FetchSigners {
         }
     }
 
-    private static FetchSignature refused(HttpServletRequest request, Failure failure, String reason) {
+    private static FetchSignature refused(HttpServletRequest request, Failure failure, @Nullable String reason) {
         log.debug("Not accepting the signature on a fetch of {}: {}", request.getRequestURI(), reason);
         return new FetchSignature.Refused(failure);
     }
