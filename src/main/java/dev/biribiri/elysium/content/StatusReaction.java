@@ -1,5 +1,7 @@
 package dev.biribiri.elysium.content;
 
+import org.jspecify.annotations.Nullable;
+
 import java.time.Instant;
 import java.util.UUID;
 
@@ -11,6 +13,6 @@ import java.util.UUID;
  * @param activityUri the {@code EmojiReact}, or the {@code Like} with an emoji, that it was sent as
  * @param activityAt  when that activity first arrived, or when the reaction was made here
  */
-public record StatusReaction(UUID id, UUID actorId, UUID statusId, String name, UUID emojiId, String activityUri,
+public record StatusReaction(UUID id, UUID actorId, UUID statusId, String name, @Nullable UUID emojiId, String activityUri,
                              Instant activityAt) {
 }

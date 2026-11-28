@@ -2,6 +2,7 @@ package dev.biribiri.elysium.content;
 
 import dev.biribiri.elysium.graph.BlockService;
 import dev.biribiri.elysium.graph.FollowService;
+import org.jspecify.annotations.Nullable;
 import org.springframework.stereotype.Component;
 
 import java.util.List;
@@ -30,7 +31,7 @@ class QuoteRules {
      *               A remote one with no policy is from a server that can't be asked, so it's quoted as such servers
      *               quote each other
      */
-    QuoteDecision decide(Status quoted, QuoteApproval policy, boolean local, UUID quoter) {
+    QuoteDecision decide(Status quoted, @Nullable QuoteApproval policy, boolean local, UUID quoter) {
         return decide(quoted, policy, local, Optional.of(quoter), follows::isFollowing,
                 (author, viewer) -> !blocks.refusing(viewer, List.of(author)).isEmpty());
     }
@@ -40,8 +41,8 @@ class QuoteRules {
      * @param refuses whether the first account, an author, blocks the second or its server
      */
     static QuoteDecision decide(
-            Status quoted, QuoteApproval policy, boolean local, Optional<UUID> quoter, BiPredicate<UUID, UUID> follows,
-            BiPredicate<UUID, UUID> refuses) {
+            Status quoted, @Nullable QuoteApproval policy, boolean local, Optional<UUID> quoter,
+            BiPredicate<UUID, UUID> follows, BiPredicate<UUID, UUID> refuses) {
         if (quoted.isReblog() || quoted.visibility() == Visibility.DIRECT) {
             return QuoteDecision.DENIED;
         }

@@ -1,5 +1,7 @@
 package dev.biribiri.elysium.moderation;
 
+import org.jspecify.annotations.Nullable;
+
 import java.util.UUID;
 
 /**
@@ -9,5 +11,5 @@ import java.util.UUID;
  * @param reporterId only reports by this account, or null
  * @param targetId   only reports about this account, or null
  */
-public record ReportFilter(boolean resolved, UUID reporterId, UUID targetId) {
+public record ReportFilter(boolean resolved, @Nullable UUID reporterId, @Nullable UUID targetId) {
 }

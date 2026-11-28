@@ -6,6 +6,7 @@ import dev.biribiri.elysium.content.internal.ReactionRepository;
 import dev.biribiri.elysium.content.internal.StatusRepository;
 import dev.biribiri.elysium.text.Shortcodes;
 import dev.biribiri.elysium.text.UnicodeEmoji;
+import org.jspecify.annotations.Nullable;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
@@ -70,9 +71,9 @@ public class ReactionService {
      * @param name  the Unicode emoji, or the custom emoji's shortcode
      * @param emoji the custom emoji, or null for a Unicode one
      */
-    public record Choice(String name, CustomEmoji emoji) {
+    public record Choice(String name, @Nullable CustomEmoji emoji) {
 
-        UUID emojiId() {
+        @Nullable UUID emojiId() {
             return emoji == null ? null : emoji.id();
         }
     }
@@ -84,7 +85,7 @@ public class ReactionService {
      *
      * @throws InvalidReactionException if it's none of those
      */
-    public Choice choose(String value) {
+    public Choice choose(@Nullable String value) {
         var given = value == null ? "" : value.strip();
         if (UnicodeEmoji.isOne(given)) {
             return new Choice(UnicodeEmoji.normalize(given), null);
@@ -166,7 +167,7 @@ public class ReactionService {
      *                   otherwise
      */
     @Transactional
-    public void receive(UUID actorId, UUID statusId, String name, RemoteEmoji remote, String emojiDomain,
+    public void receive(UUID actorId, UUID statusId, String name, @Nullable RemoteEmoji remote, @Nullable String emojiDomain,
                         String activityUri, Instant firstArrival) {
         holdVisible(statusId, actorId).ifPresent(status -> {
             var actor = actors.findById(actorId).orElseThrow();
@@ -176,7 +177,8 @@ public class ReactionService {
             if (remote != null && own) {
                 emojiId = emojis.storeRemote(actor.domain(), List.of(remote)).get(remote.shortcode());
             } else if (remote != null) {
-                var stored = emojis.findRemote(remote.shortcode(), emojiDomain.toLowerCase(Locale.ROOT));
+                var stored = emojis.findRemote(remote.shortcode(),
+                        Objects.requireNonNull(emojiDomain).toLowerCase(Locale.ROOT));
                 if (stored.isEmpty()) return;
                 emojiId = stored.get().id();
             }
@@ -222,7 +224,7 @@ public class ReactionService {
      * Takes the locks {@link #receive} does, in the same order, so that a repeat of the reaction under a newer ID that's
      * being stored meanwhile is either replaced before this looks, or stored after this has removed the old one.
      */
-    private void withdraw(String actorUri, String activityUri, boolean remember, Instant undoAt) {
+    private void withdraw(String actorUri, String activityUri, boolean remember, @Nullable Instant undoAt) {
         var found = reactions.findActivity(actorUri, activityUri);
         found.ifPresent(reaction -> {
             likes.holdActors(List.of(reaction.actorId()));
@@ -233,7 +235,7 @@ public class ReactionService {
         if (found.isEmpty() && !remember) return;
         reactions.lockActivity(activityUri);
         if (remember) {
-            reactions.markUndone(activityUri, actorUri, undoAt);
+            reactions.markUndone(activityUri, actorUri, Objects.requireNonNull(undoAt, "Undos that are kept have a time"));
         }
         reactions.deleteActivity(actorUri, activityUri);
     }
@@ -297,7 +299,7 @@ public class ReactionService {
     /**
      * How clients name a reaction, as Pleroma does, so that one can be sent back to react the same way.
      */
-    public static String nameOf(String name, CustomEmoji emoji) {
+    public static String nameOf(String name, @Nullable CustomEmoji emoji) {
         return emoji == null || emoji.isLocal() ? name : name + "@" + emoji.domain();
     }
 

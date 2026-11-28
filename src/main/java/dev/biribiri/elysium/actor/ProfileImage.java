@@ -1,6 +1,9 @@
 package dev.biribiri.elysium.actor;
 
+import org.jspecify.annotations.Nullable;
+
 import java.net.URI;
+import java.util.Objects;
 import java.util.UUID;
 
 /**
@@ -12,7 +15,7 @@ import java.util.UUID;
  *                   animated.
  * @param remoteUrl  where an account on another server has the image, or null for a local account's
  */
-public record ProfileImage(String path, String staticPath, URI remoteUrl) {
+public record ProfileImage(@Nullable String path, @Nullable String staticPath, @Nullable URI remoteUrl) {
 
     /**
      * Where an account on another server's avatar or header is served from while it isn't kept here. A request for it
@@ -51,8 +54,8 @@ public record ProfileImage(String path, String staticPath, URI remoteUrl) {
      */
     public URI url(InstanceProperties instance, boolean still) {
         if (path == null) {
-            return remoteUrl;
+            return Objects.requireNonNull(remoteUrl, "An image that isn't served here is linked to");
         }
-        return instance.resolve(still ? staticPath : path);
+        return instance.resolve(still ? Objects.requireNonNull(staticPath, "An image served here has a first frame") : path);
     }
 }

@@ -1,5 +1,7 @@
 package dev.biribiri.elysium.actor;
 
+import org.jspecify.annotations.Nullable;
+
 import java.util.UUID;
 
 /**
@@ -17,14 +19,14 @@ import java.util.UUID;
  *                       over {@code sinceId}.
  */
 public record AccountFilter(
-        Boolean local,
+        @Nullable Boolean local,
         boolean suspendedOnly,
-        String usernamePrefix,
-        String domain,
+        @Nullable String usernamePrefix,
+        @Nullable String domain,
         int limit,
-        UUID maxId,
-        UUID sinceId,
-        UUID minId
+        @Nullable UUID maxId,
+        @Nullable UUID sinceId,
+        @Nullable UUID minId
 ) {
 
     public static final int DEFAULT_LIMIT = 100;

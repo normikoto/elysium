@@ -4,6 +4,7 @@ import dev.biribiri.elysium.actor.IdPage;
 import dev.biribiri.elysium.moderation.Report;
 import dev.biribiri.elysium.moderation.ReportCategory;
 import dev.biribiri.elysium.moderation.ReportFilter;
+import org.jspecify.annotations.Nullable;
 import org.springframework.jdbc.core.RowMapper;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;
@@ -36,8 +37,8 @@ public class ReportRepository {
             rs.getString("activity_uri"),
             rs.getObject("assigned_to", UUID.class),
             rs.getObject("resolved_by", UUID.class),
-            instant(rs.getTimestamp("created_at")),
-            instant(rs.getTimestamp("updated_at")),
+            rs.getTimestamp("created_at").toInstant(),
+            rs.getTimestamp("updated_at").toInstant(),
             instant(rs.getTimestamp("resolved_at")),
             List.of());
 
@@ -181,7 +182,7 @@ public class ReportRepository {
                 .toList();
     }
 
-    private static Instant instant(Timestamp timestamp) {
+    private static @Nullable Instant instant(@Nullable Timestamp timestamp) {
         return timestamp == null ? null : timestamp.toInstant();
     }
 }

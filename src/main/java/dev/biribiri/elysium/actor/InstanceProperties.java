@@ -1,5 +1,6 @@
 package dev.biribiri.elysium.actor;
 
+import org.jspecify.annotations.Nullable;
 import org.springframework.boot.context.properties.ConfigurationProperties;
 import org.springframework.boot.context.properties.bind.ConstructorBinding;
 
@@ -18,7 +19,7 @@ import java.util.Locale;
 public record InstanceProperties(URI baseUrl, String accountDomain) {
 
     public InstanceProperties(URI baseUrl) {
-        this(baseUrl, null);
+        this(baseUrl, "");
     }
 
     @ConstructorBinding
@@ -85,7 +86,7 @@ public record InstanceProperties(URI baseUrl, String accountDomain) {
      * Whether an address on this domain is a local user's. The server's own authority counts as well as the account
      * domain, because other servers first look up {@code acct:user@authority}, taken from an actor's URI.
      */
-    public boolean isLocalDomain(String domain) {
+    public boolean isLocalDomain(@Nullable String domain) {
         return domain != null && (domain.equalsIgnoreCase(accountDomain) || domain.equalsIgnoreCase(authority()));
     }
 

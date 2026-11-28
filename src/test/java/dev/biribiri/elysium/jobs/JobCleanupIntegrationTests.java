@@ -38,7 +38,7 @@ class JobCleanupIntegrationTests {
     }
 
     private java.util.List<String> ids(String sql) {
-        return jdbc.sql(sql + " ORDER BY 1").query(String.class).list();
+        return jdbc.sql(sql + " ORDER BY 1").query((rs, _) -> rs.getString(1)).list();
     }
 
     private void history(long id, boolean succeeded, String age) {

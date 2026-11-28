@@ -4,6 +4,8 @@
  * {@code activitypub}, such as {@code push}, can use it.
  */
 @ApplicationModule(allowedDependencies = {})
+@NullMarked
 package dev.biribiri.elysium.http;
 
+import org.jspecify.annotations.NullMarked;
 import org.springframework.modulith.ApplicationModule;

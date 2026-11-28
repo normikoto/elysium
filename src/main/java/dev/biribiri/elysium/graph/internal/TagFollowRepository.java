@@ -48,7 +48,7 @@ public class TagFollowRepository {
         return new HashSet<>(jdbc.sql("SELECT name FROM tag_follow WHERE account_id = :account AND name IN (:names)")
                 .param("account", accountId)
                 .param("names", names)
-                .query(String.class)
+                .query((rs, _) -> rs.getString(1))
                 .list());
     }
 

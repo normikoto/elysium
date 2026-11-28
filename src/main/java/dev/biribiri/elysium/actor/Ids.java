@@ -1,5 +1,7 @@
 package dev.biribiri.elysium.actor;
 
+import org.jspecify.annotations.Nullable;
+
 import java.security.SecureRandom;
 import java.time.Instant;
 import java.util.Optional;
@@ -30,7 +32,7 @@ public final class Ids {
      * Parses an ID, or returns empty if it's null or isn't one. {@link UUID#fromString} alone also accepts values like
      * {@code 1-1-1-1-1}.
      */
-    public static Optional<UUID> parse(String value) {
+    public static Optional<UUID> parse(@Nullable String value) {
         if (value == null) {
             return Optional.empty();
         }

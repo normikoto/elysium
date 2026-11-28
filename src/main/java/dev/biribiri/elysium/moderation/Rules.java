@@ -2,6 +2,7 @@ package dev.biribiri.elysium.moderation;
 
 import dev.biribiri.elysium.actor.Ids;
 import dev.biribiri.elysium.moderation.internal.RuleRepository;
+import org.jspecify.annotations.Nullable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -45,7 +46,7 @@ public class Rules {
      * @param hint null or empty for none
      * @throws InvalidRuleException if the text is missing, or either is too long
      */
-    public Rule create(String text, String hint) {
+    public Rule create(@Nullable String text, @Nullable String hint) {
         var now = Instant.now();
         return rules.insertLast(Ids.timeOrdered(now), cleanText(text), cleanHint(hint), now);
     }
@@ -55,7 +56,7 @@ public class Rules {
      * @return the rule, if there is one with this ID
      * @throws InvalidRuleException as for {@link #create}
      */
-    public Optional<Rule> update(UUID id, String text, String hint) {
+    public Optional<Rule> update(UUID id, @Nullable String text, @Nullable String hint) {
         return rules.update(id, cleanText(text), cleanHint(hint), Instant.now());
     }
 
@@ -93,7 +94,7 @@ public class Rules {
         }
     }
 
-    private static String cleanText(String text) {
+    private static String cleanText(@Nullable String text) {
         var cleaned = text == null ? "" : text.strip();
         if (cleaned.isEmpty()) {
             throw new InvalidRuleException("A rule needs some text.");
@@ -107,7 +108,7 @@ public class Rules {
         return cleaned;
     }
 
-    private static String cleanHint(String hint) {
+    private static String cleanHint(@Nullable String hint) {
         var cleaned = hint == null ? "" : hint.strip();
         if (cleaned.length() > MAX_HINT_LENGTH) {
             throw new InvalidRuleException("Hints can't be longer than %d characters.".formatted(MAX_HINT_LENGTH));

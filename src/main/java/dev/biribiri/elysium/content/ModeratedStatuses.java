@@ -7,6 +7,7 @@ import org.springframework.stereotype.Service;
 import java.time.temporal.ChronoUnit;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.UUID;
 import java.util.function.Function;
@@ -42,7 +43,8 @@ public class ModeratedStatuses {
         var media = attachments.findByStatuses(shownIds);
         return statuses.stream()
                 .filter(status -> authors.containsKey(status.actorId()))
-                .map(status -> row(status, authors.get(status.actorId()), shownIds.contains(status.id()), media))
+                .map(status -> row(status, Objects.requireNonNull(authors.get(status.actorId())),
+                        shownIds.contains(status.id()), media))
                 .toList();
     }
 

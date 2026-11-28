@@ -2,6 +2,7 @@ package dev.biribiri.elysium.content.internal;
 
 import dev.biribiri.elysium.content.QuoteApproval;
 import dev.biribiri.elysium.content.Visibility;
+import org.jspecify.annotations.Nullable;
 import org.springframework.core.convert.ConversionService;
 import org.springframework.core.convert.support.DefaultConversionService;
 
@@ -33,28 +34,28 @@ final class ContentRows {
         return conversions;
     }
 
-    static URI uriOrNull(String value) {
+    static @Nullable URI uriOrNull(@Nullable String value) {
         return value == null ? null : URI.create(value);
     }
 
-    static Instant instantOrNull(OffsetDateTime value) {
+    static @Nullable Instant instantOrNull(@Nullable OffsetDateTime value) {
         return value == null ? null : value.toInstant();
     }
 
-    static OffsetDateTime offsetOrNull(Instant value) {
+    static @Nullable OffsetDateTime offsetOrNull(@Nullable Instant value) {
         return value == null ? null : value.atOffset(ZoneOffset.UTC);
     }
 
     /**
      * @return null if the row has neither column set
      */
-    static QuoteApproval quoteApproval(ResultSet rs) throws SQLException {
+    static @Nullable QuoteApproval quoteApproval(ResultSet rs) throws SQLException {
         var automatic = rs.getArray("quote_automatic");
         var manual = rs.getArray("quote_manual");
         return automatic == null && manual == null ? null : new QuoteApproval(audiences(automatic), audiences(manual));
     }
 
-    private static Set<QuoteApproval.Audience> audiences(Array array) throws SQLException {
+    private static Set<QuoteApproval.Audience> audiences(@Nullable Array array) throws SQLException {
         if (array == null) {
             return Set.of();
         }

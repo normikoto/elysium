@@ -1,5 +1,7 @@
 package dev.biribiri.elysium.moderation;
 
+import org.jspecify.annotations.Nullable;
+
 import java.time.Instant;
 import java.util.List;
 import java.util.Objects;
@@ -26,12 +28,12 @@ public record Report(
         String comment,
         ReportCategory category,
         boolean forwarded,
-        String activityUri,
-        UUID assignedTo,
-        UUID resolvedBy,
+        @Nullable String activityUri,
+        @Nullable UUID assignedTo,
+        @Nullable UUID resolvedBy,
         Instant createdAt,
         Instant updatedAt,
-        Instant resolvedAt,
+        @Nullable Instant resolvedAt,
         List<UUID> statusIds) {
 
     public boolean isResolved() {
