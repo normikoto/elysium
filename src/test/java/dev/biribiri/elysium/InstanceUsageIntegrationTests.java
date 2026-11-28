@@ -6,6 +6,7 @@ import dev.biribiri.elysium.actor.ActorService;
 import dev.biribiri.elysium.content.NewStatus;
 import dev.biribiri.elysium.content.StatusService;
 import dev.biribiri.elysium.content.Visibility;
+import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -24,6 +25,7 @@ import java.time.temporal.TemporalAdjusters;
 import java.util.List;
 import java.util.UUID;
 
+import static java.util.Objects.requireNonNull;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.hasSize;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
@@ -58,7 +60,7 @@ class InstanceUsageIntegrationTests {
     @Autowired
     private ActiveAccounts activeAccounts;
 
-    private static String token;
+    private static @Nullable String token;
     private UUID userId;
 
     @BeforeEach
@@ -175,7 +177,7 @@ class InstanceUsageIntegrationTests {
     }
 
     private void useTheApi() throws Exception {
-        useTheApi(token);
+        useTheApi(requireNonNull(token));
     }
 
     private void useTheApi(String token) throws Exception {

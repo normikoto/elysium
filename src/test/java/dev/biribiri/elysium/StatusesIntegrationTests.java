@@ -15,6 +15,7 @@ import dev.biribiri.elysium.content.StatusService;
 import dev.biribiri.elysium.content.StatusThreadsMerged;
 import dev.biribiri.elysium.content.Visibility;
 import dev.biribiri.elysium.timeline.internal.TimelineRepository;
+import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -52,6 +53,7 @@ import java.util.concurrent.Executors;
 import java.util.stream.IntStream;
 import java.util.stream.Stream;
 
+import static java.util.Objects.requireNonNull;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.jupiter.params.provider.Arguments.arguments;
 import static org.mockito.ArgumentMatchers.any;
@@ -1315,7 +1317,7 @@ class StatusesIntegrationTests {
                 new RemoteActorProfile(uri, "s", host, URI.create(uri + "/inbox"), null, null, null, null)).id();
     }
 
-    private UUID remoteStatus(UUID authorId, Visibility visibility, URI inReplyTo) {
+    private UUID remoteStatus(UUID authorId, Visibility visibility, @Nullable URI inReplyTo) {
         var author = actors.findById(authorId).orElseThrow();
         return remoteStatuses.storeRemote(new RemoteStatus(
                 URI.create(author.uri() + "/notes/" + UUID.randomUUID()), null, authorId, "<p>Hi</p>", null, null,
@@ -1436,8 +1438,8 @@ class StatusesIntegrationTests {
         var token = accessToken(post("/oauth/token")
                 .param("grant_type", "client_credentials")
                 .param("scope", "read write")
-                .param("client_id", app.get("client_id"))
-                .param("client_secret", app.get("client_secret")));
+                .param("client_id", requireNonNull(app.get("client_id")))
+                .param("client_secret", requireNonNull(app.get("client_secret"))));
         TOKENS.put("app", token);
         return token;
     }
@@ -1460,7 +1462,7 @@ class StatusesIntegrationTests {
         /**
          * Whose actor {@link ActorService#findByIds} leaves out, or null for nobody.
          */
-        static volatile String username;
+        static volatile @Nullable String username;
 
         @Bean
         SmartInitializingSingleton hideAuthors(ActorService actors) {

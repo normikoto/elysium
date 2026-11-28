@@ -5,6 +5,7 @@ import dev.biribiri.elysium.actor.ActorService;
 import dev.biribiri.elysium.actor.RemoteActorProfile;
 import dev.biribiri.elysium.auth.TokenPrincipal;
 import dev.biribiri.elysium.graph.FollowService;
+import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
@@ -23,6 +24,7 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 
+import static java.util.Objects.requireNonNull;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.hasSize;
@@ -180,9 +182,9 @@ class EndorsementsIntegrationTests {
                 .andExpect(jsonPath("$[1].id").value(carol.id().toString()))
                 .andExpect(header().string("Link", containsString("rel=\"next\"")))
                 .andReturn().getResponse();
-        var next = response.getHeader("Link")
+        var next = requireNonNull(response.getHeader("Link"))
                 .replaceAll(".*<https://elysium.example([^>]*)>; rel=\"next\".*", "$1");
-        var prev = response.getHeader("Link")
+        var prev = requireNonNull(response.getHeader("Link"))
                 .replaceAll(".*<https://elysium.example([^>]*)>; rel=\"prev\".*", "$1");
 
         mvc.perform(get(next).with(user(alice)))
@@ -241,7 +243,7 @@ class EndorsementsIntegrationTests {
         return token(actor.id(), SCOPES);
     }
 
-    private static RequestPostProcessor token(UUID actor, Set<String> scopes) {
+    private static RequestPostProcessor token(@Nullable UUID actor, Set<String> scopes) {
         return opaqueToken().principal(new TokenPrincipal("test", Optional.ofNullable(actor), scopes,
                 Instant.now(), Instant.now().plusSeconds(3600), "test"));
     }

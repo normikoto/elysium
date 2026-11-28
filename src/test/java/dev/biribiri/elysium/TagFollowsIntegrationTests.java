@@ -15,6 +15,7 @@ import dev.biribiri.elysium.content.StatusService;
 import dev.biribiri.elysium.content.Visibility;
 import dev.biribiri.elysium.graph.BlockService;
 import dev.biribiri.elysium.graph.MuteService;
+import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
@@ -35,6 +36,7 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 
+import static java.util.Objects.requireNonNull;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.contains;
 import static org.hamcrest.Matchers.containsString;
@@ -146,9 +148,9 @@ class TagFollowsIntegrationTests {
                 .andExpect(jsonPath("$[0].history", hasSize(7)))
                 .andExpect(header().string("Link", containsString("rel=\"next\"")))
                 .andReturn().getResponse();
-        var next = response.getHeader("Link")
+        var next = requireNonNull(response.getHeader("Link"))
                 .replaceAll(".*<https://elysium.example([^>]*)>; rel=\"next\".*", "$1");
-        var prev = response.getHeader("Link")
+        var prev = requireNonNull(response.getHeader("Link"))
                 .replaceAll(".*<https://elysium.example([^>]*)>; rel=\"prev\".*", "$1");
 
         mvc.perform(get(next).with(user(alice)))
@@ -215,7 +217,7 @@ class TagFollowsIntegrationTests {
         return mvc.perform(post("/api/v1/tags/" + name + "/" + action).with(user(actor)));
     }
 
-    private Status publish(Actor author, String text, Visibility visibility, UUID inReplyTo) {
+    private Status publish(Actor author, String text, Visibility visibility, @Nullable UUID inReplyTo) {
         var status = statuses.create(author.id(), new NewStatus(text, null, null, visibility, false, inReplyTo));
         settled();
         return status;
@@ -243,7 +245,7 @@ class TagFollowsIntegrationTests {
         return token(actor.id(), SCOPES);
     }
 
-    private static RequestPostProcessor token(UUID actor, Set<String> scopes) {
+    private static RequestPostProcessor token(@Nullable UUID actor, Set<String> scopes) {
         return opaqueToken().principal(new TokenPrincipal("test", Optional.ofNullable(actor), scopes,
                 Instant.now(), Instant.now().plusSeconds(3600), "test"));
     }

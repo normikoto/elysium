@@ -26,6 +26,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 
+import static java.util.Objects.requireNonNull;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.hasSize;
@@ -409,8 +410,8 @@ class AnnouncementsIntegrationTests {
         var body = mockMvc.perform(post("/oauth/token")
                         .param("grant_type", "client_credentials")
                         .param("scope", "read write")
-                        .param("client_id", app.get("client_id"))
-                        .param("client_secret", app.get("client_secret")))
+                        .param("client_id", requireNonNull(app.get("client_id")))
+                        .param("client_secret", requireNonNull(app.get("client_secret"))))
                 .andExpect(status().isOk())
                 .andReturn().getResponse().getContentAsString();
         String token = JsonPath.read(body, "$.access_token");

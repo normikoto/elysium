@@ -102,7 +102,7 @@ public class TestcontainersConfiguration {
             var mockRequest = WebUtils.getNativeRequest(request, MockHttpServletRequest.class);
             var mockResponse = WebUtils.getNativeResponse(response, MockHttpServletResponse.class);
             var jar = mockRequest == null ? null : mockRequest.getSession(false);
-            if (jar == null) {
+            if (mockRequest == null || jar == null) {
                 chain.doFilter(request, response);
                 return;
             }

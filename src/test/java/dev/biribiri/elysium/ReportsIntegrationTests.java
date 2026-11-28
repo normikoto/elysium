@@ -408,7 +408,7 @@ class ReportsIntegrationTests {
 
     private List<String> flags() {
         return jdbc.sql("SELECT body FROM outbound_activity WHERE actor_id IS NULL AND body LIKE '%\"Flag\"%'")
-                .query(String.class)
+                .query((rs, _) -> rs.getString(1))
                 .list();
     }
 

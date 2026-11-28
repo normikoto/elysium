@@ -45,13 +45,13 @@ class DatabaseStreamsTests {
 
     private static final class ReadsAStream {
         long count(JdbcClient jdbc) {
-            return jdbc.sql("SELECT 1").query(Long.class).stream().count();
+            return jdbc.sql("SELECT 1").query((rs, _) -> rs.getLong(1)).stream().count();
         }
     }
 
     private static final class ReadsAList {
         List<Long> read(JdbcClient jdbc) {
-            return jdbc.sql("SELECT 1").query(Long.class).list().stream().toList();
+            return jdbc.sql("SELECT 1").query((rs, _) -> rs.getLong(1)).list().stream().toList();
         }
     }
 }

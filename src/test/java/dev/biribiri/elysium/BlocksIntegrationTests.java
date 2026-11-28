@@ -5,6 +5,7 @@ import dev.biribiri.elysium.actor.Actor;
 import dev.biribiri.elysium.actor.ActorService;
 import dev.biribiri.elysium.actor.RemoteActorProfile;
 import dev.biribiri.elysium.actor.RemoteActorResolver;
+import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -25,6 +26,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 
+import static java.util.Objects.requireNonNull;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.awaitility.Awaitility.await;
 import static org.hamcrest.Matchers.containsString;
@@ -146,7 +148,8 @@ class BlocksIntegrationTests {
                 .andExpect(jsonPath("$[0].id").value(carol.id().toString()))
                 .andExpect(header().string("Link", containsString("rel=\"next\"")))
                 .andReturn().getResponse();
-        var next = response.getHeader("Link").replaceAll(".*<https://elysium.example([^>]*)>; rel=\"next\".*", "$1");
+        var next = requireNonNull(response.getHeader("Link"))
+                .replaceAll(".*<https://elysium.example([^>]*)>; rel=\"next\".*", "$1");
         mockMvc.perform(withToken(get(URI.create(next)), token("alice")))
                 .andExpect(jsonPath("$", hasSize(1)))
                 .andExpect(jsonPath("$[0].id").value(bob.id().toString()));
@@ -454,7 +457,8 @@ class BlocksIntegrationTests {
                 .andExpect(jsonPath("$.blocking").value(true));
     }
 
-    private void mute(String username, Actor muted, String notifications, String duration) throws Exception {
+    private void mute(String username, Actor muted, @Nullable String notifications, @Nullable String duration)
+            throws Exception {
         var request = withToken(post("/api/v1/accounts/" + muted.id() + "/mute"), token(username));
         if (notifications != null) {
             request.param("notifications", notifications);
@@ -546,14 +550,14 @@ class BlocksIntegrationTests {
                         """)
                 .param("actorId", actor.id())
                 .param("mentioned", "%" + mentioned.uri() + "%")
-                .query(String.class)
+                .query((rs, _) -> rs.getString(1))
                 .list()
                 .stream()
                 .filter(body -> JsonPath.<String>read(body, "$.type").equals(type))
                 .toList();
     }
 
-    private List<String> deliveryInboxes(String activityId) {
+    private List<@Nullable String> deliveryInboxes(String activityId) {
         return jdbc.sql("""
                         SELECT convert_from(task_data, 'UTF8')::json ->> 'inbox' FROM scheduled_tasks
                         WHERE task_name = 'activity-delivery'

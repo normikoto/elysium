@@ -9,6 +9,7 @@ import dev.biribiri.elysium.content.RemoteStatuses;
 import dev.biribiri.elysium.content.Status;
 import dev.biribiri.elysium.content.StatusService;
 import dev.biribiri.elysium.content.Visibility;
+import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -25,6 +26,7 @@ import java.time.Instant;
 import java.util.Optional;
 import java.util.UUID;
 
+import static java.util.Objects.requireNonNull;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.not;
@@ -101,7 +103,7 @@ class StatusRemovalIntegrationTests {
                     .andExpect(content().string(containsString("Found by its URL")))
                     .andExpect(content().string(containsString(USER)));
         }
-        for (var query : new String[]{remote.uri().toString(), remote.url().toString()}) {
+        for (var query : new String[]{remote.uri().toString(), requireNonNull(remote.url()).toString()}) {
             mockMvc.perform(get(PAGE).session(session).param("q", query))
                     .andExpect(status().isOk())
                     .andExpect(content().string(containsString("From afar")))
@@ -231,7 +233,7 @@ class StatusRemovalIntegrationTests {
         return statuses.findForModeration(stored.toString()).orElseThrow();
     }
 
-    private static RemoteStatus remote(URI uri, URI url, Actor author, Visibility visibility) {
+    private static RemoteStatus remote(URI uri, @Nullable URI url, Actor author, Visibility visibility) {
         return new RemoteStatus(uri, url, author.id(), "<p>From afar</p>", null, null, visibility, false, null,
                 Instant.now());
     }

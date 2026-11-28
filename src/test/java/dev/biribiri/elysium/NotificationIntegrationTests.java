@@ -25,6 +25,7 @@ import dev.biribiri.elysium.timeline.Markers;
 import dev.biribiri.elysium.timeline.internal.MarkerRepository;
 import dev.biribiri.elysium.notification.internal.NotificationRepository;
 import dev.biribiri.elysium.moderation.DomainBlocks;
+import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -755,11 +756,12 @@ class NotificationIntegrationTests {
         return URI.create(actor.uri() + "/notes/" + UUID.randomUUID());
     }
 
-    private Status createStatus(Actor author, String text, dev.biribiri.elysium.content.Visibility visibility, UUID parent) {
+    private Status createStatus(
+            Actor author, String text, dev.biribiri.elysium.content.Visibility visibility, @Nullable UUID parent) {
         return statuses.create(author.id(), new NewStatus(text, null, null, visibility, false, parent));
     }
 
-    private UUID store(Actor remote, URI uri, URI parent, Map<UUID, Boolean> mentions,
+    private UUID store(Actor remote, URI uri, @Nullable URI parent, Map<UUID, Boolean> mentions,
                        dev.biribiri.elysium.content.Visibility visibility) {
         return remoteStatuses.storeRemote(new RemoteStatus(uri, null, remote.id(), "<p>message</p>", null, null,
                 visibility, false, parent, Instant.now(), null, mentions)).orElseThrow();
@@ -769,7 +771,7 @@ class NotificationIntegrationTests {
         return scoped(actor.id(), SCOPES);
     }
 
-    private RequestPostProcessor scoped(UUID actor, Set<String> scopes) {
+    private RequestPostProcessor scoped(@Nullable UUID actor, Set<String> scopes) {
         return opaqueToken().principal(new TokenPrincipal("test", Optional.ofNullable(actor), scopes,
                 Instant.now(), Instant.now().plusSeconds(3600), "test"));
     }

@@ -4,6 +4,7 @@ import com.jayway.jsonpath.JsonPath;
 import dev.biribiri.elysium.actor.Actor;
 import dev.biribiri.elysium.actor.ActorService;
 import dev.biribiri.elysium.graph.AccountLists;
+import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -20,6 +21,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 
+import static java.util.Objects.requireNonNull;
 import static org.hamcrest.Matchers.contains;
 import static org.hamcrest.Matchers.containsInAnyOrder;
 import static org.hamcrest.Matchers.containsString;
@@ -247,7 +249,7 @@ class ListsIntegrationTests {
                 .andExpect(jsonPath("$[*].id", contains(dave.id().toString(), carol.id().toString())))
                 .andExpect(header().string("Link", containsString("rel=\"next\"")))
                 .andReturn().getResponse().getHeader("Link");
-        var next = first.substring(first.indexOf('<') + 1, first.indexOf('>'));
+        var next = requireNonNull(first).substring(first.indexOf('<') + 1, first.indexOf('>'));
         mockMvc.perform(withToken(get(next.replace("https://elysium.example", "")), alice))
                 .andExpect(jsonPath("$[*].id", contains(bob.id().toString())));
 
@@ -377,7 +379,7 @@ class ListsIntegrationTests {
         mockMvc.perform(request).andExpect(status().isOk()).andExpect(jsonPath("$").isEmpty());
     }
 
-    private String createStatus(String token, String text, String visibility, String inReplyTo) throws Exception {
+    private String createStatus(String token, String text, String visibility, @Nullable String inReplyTo) throws Exception {
         var request = withToken(post("/api/v1/statuses"), token)
                 .contentType(MediaType.APPLICATION_FORM_URLENCODED)
                 .param("status", text)

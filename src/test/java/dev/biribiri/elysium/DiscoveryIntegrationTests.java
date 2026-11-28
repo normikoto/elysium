@@ -12,6 +12,7 @@ import dev.biribiri.elysium.content.NewStatus;
 import dev.biribiri.elysium.content.Status;
 import dev.biribiri.elysium.content.StatusService;
 import dev.biribiri.elysium.content.Visibility;
+import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -370,7 +371,7 @@ class DiscoveryIntegrationTests {
                 .andExpect(content().string(not(containsString("href=\"/signup\""))));
     }
 
-    private Status createStatus(UUID author, Visibility visibility, UUID inReplyToId) {
+    private Status createStatus(UUID author, Visibility visibility, @Nullable UUID inReplyToId) {
         return statuses.create(author, new NewStatus("Hello", null, null, visibility, false, inReplyToId));
     }
 
