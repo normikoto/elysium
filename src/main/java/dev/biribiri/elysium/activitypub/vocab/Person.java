@@ -8,11 +8,13 @@ import dev.biribiri.elysium.actor.Profile;
 import dev.biribiri.elysium.actor.ProfileImage;
 
 import dev.biribiri.elysium.content.CustomEmoji;
+import org.jspecify.annotations.Nullable;
 
 import java.net.URI;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.List;
+import java.util.Objects;
 
 /**
  * An ActivityPub actor document.
@@ -46,35 +48,35 @@ import java.util.List;
  */
 @JsonInclude(JsonInclude.Include.NON_NULL)
 public record Person(
-        @JsonProperty("@context") List<?> context,
+        @JsonProperty("@context") @Nullable List<?> context,
         URI id,
         String type,
         String preferredUsername,
-        String name,
-        String summary,
-        URI url,
+        @Nullable String name,
+        @Nullable String summary,
+        @Nullable URI url,
         URI inbox,
         URI outbox,
         URI followers,
         URI following,
-        URI featured,
-        URI featuredTags,
+        @Nullable URI featured,
+        @Nullable URI featuredTags,
         Endpoints endpoints,
         PublicKey publicKey,
-        List<Multikey> assertionMethod,
-        Image icon,
-        Image image,
-        List<PropertyValue> attachment,
-        List<Tag> tag,
-        Boolean manuallyApprovesFollowers,
-        Boolean indexable,
-        Boolean discoverable,
-        Boolean isCat,
-        String published,
-        String updated,
-        List<URI> alsoKnownAs,
-        URI movedTo,
-        Boolean suspended
+        @Nullable List<Multikey> assertionMethod,
+        @Nullable Image icon,
+        @Nullable Image image,
+        @Nullable List<PropertyValue> attachment,
+        @Nullable List<Tag> tag,
+        @Nullable Boolean manuallyApprovesFollowers,
+        @Nullable Boolean indexable,
+        @Nullable Boolean discoverable,
+        @Nullable Boolean isCat,
+        @Nullable String published,
+        @Nullable String updated,
+        @Nullable List<URI> alsoKnownAs,
+        @Nullable URI movedTo,
+        @Nullable Boolean suspended
 ) {
 
     /**
@@ -82,8 +84,8 @@ public record Person(
      */
     public record Image(String type, String mediaType, URI url) {
 
-        static Image of(ProfileImage image, InstanceProperties instance) {
-            return image == null ? null : new Image("Image", "image/webp", instance.resolve(image.path()));
+        static @Nullable Image of(@Nullable ProfileImage image, InstanceProperties instance) {
+            return image == null ? null : new Image("Image", "image/webp", image.url(instance, false));
         }
     }
 
@@ -117,6 +119,10 @@ public record Person(
     /**
      * @return the collection of a local actor's featured hashtags, at the path Mastodon uses
      */
+    private static String localKey(Actor actor) {
+        return Objects.requireNonNull(actor.publicKeyPem(), "A local actor has a key");
+    }
+
     public static URI featuredTagsOf(Actor actor) {
         return URI.create(actor.uri() + "/collections/tags");
     }
@@ -126,7 +132,8 @@ public record Person(
      * @param proofKeyPem  the actor's Ed25519 public key, or null if it has none
      */
     public static Person from(
-            Actor actor, Profile profile, Collection<CustomEmoji> emojis, String proofKeyPem, InstanceProperties instance) {
+            Actor actor, Profile profile, Collection<CustomEmoji> emojis, @Nullable String proofKeyPem,
+            InstanceProperties instance) {
         var tags = new ArrayList<Tag>(Hashtag.of(profile.hashtags(), instance));
         tags.addAll(Emoji.of(emojis, instance));
         return new Person(
@@ -139,13 +146,13 @@ public record Person(
                 // Browsers get the profile page from the same URL as the actor document.
                 actor.uri(),
                 actor.inboxUri(),
-                actor.outboxUri(),
+                Objects.requireNonNull(actor.outboxUri(), "A local actor has an outbox"),
                 followersOf(actor),
                 followingOf(actor),
                 featuredOf(actor),
                 featuredTagsOf(actor),
                 new Endpoints(instance.sharedInboxUri()),
-                new PublicKey(actor.publicKeyId(), actor.uri(), actor.publicKeyPem()),
+                new PublicKey(actor.publicKeyId(), actor.uri(), localKey(actor)),
                 assertionMethod(actor, proofKeyPem),
                 Image.of(profile.avatar(), instance),
                 Image.of(profile.header(), instance),
@@ -160,7 +167,7 @@ public record Person(
                 profile.discoverable(),
                 profile.cat(),
                 ActivityStreams.time(actor.createdAt()),
-                ActivityStreams.time(profile.updatedAt()),
+                ActivityStreams.timeOrNull(profile.updatedAt()),
                 profile.alsoKnownAs().isEmpty() ? null : profile.alsoKnownAs(),
                 profile.movedTo(),
                 null);
@@ -170,7 +177,7 @@ public record Person(
      * What's served for a suspended actor. It keeps its key, so that other servers can check its signature on the activity
      * saying this, and so that the actor is still there to come back. Its profile isn't shown, as Mastodon does.
      */
-    public static Person suspended(Actor actor, String proofKeyPem, InstanceProperties instance) {
+    public static Person suspended(Actor actor, @Nullable String proofKeyPem, InstanceProperties instance) {
         return from(actor, Profile.EMPTY, List.of(), proofKeyPem, instance)
                 .with(ActivityStreams.SUSPENDED_ACTOR_CONTEXT, null, null, null, null, null, true);
     }
@@ -185,7 +192,8 @@ public record Person(
      * @param bot whether the actor's profile says it's automated, which isn't shown while it's suspended, as the rest of
      *            its profile isn't
      */
-    public static Person minimal(Actor actor, boolean bot, String proofKeyPem, InstanceProperties instance) {
+    public static Person minimal(
+            Actor actor, boolean bot, @Nullable String proofKeyPem, InstanceProperties instance) {
         return new Person(
                 actor.isSuspended() ? ActivityStreams.SUSPENDED_ACTOR_CONTEXT : ActivityStreams.ACTOR_CONTEXT,
                 actor.uri(),
@@ -195,13 +203,13 @@ public record Person(
                 null,
                 null,
                 actor.inboxUri(),
-                actor.outboxUri(),
+                Objects.requireNonNull(actor.outboxUri(), "A local actor has an outbox"),
                 followersOf(actor),
                 followingOf(actor),
                 null,
                 null,
                 new Endpoints(instance.sharedInboxUri()),
-                new PublicKey(actor.publicKeyId(), actor.uri(), actor.publicKeyPem()),
+                new PublicKey(actor.publicKeyId(), actor.uri(), localKey(actor)),
                 assertionMethod(actor, proofKeyPem),
                 null,
                 null,
@@ -222,7 +230,7 @@ public record Person(
         return bot ? "Service" : "Person";
     }
 
-    private static List<Multikey> assertionMethod(Actor actor, String proofKeyPem) {
+    private static @Nullable List<Multikey> assertionMethod(Actor actor, @Nullable String proofKeyPem) {
         return proofKeyPem == null ? null : List.of(Multikey.ed25519(actor.proofKeyId(), actor.uri(), proofKeyPem));
     }
 
@@ -234,8 +242,8 @@ public record Person(
     }
 
     private Person with(
-            List<?> context, URI featured, URI featuredTags, Boolean indexable, Boolean discoverable, Boolean isCat,
-            Boolean suspended) {
+            @Nullable List<?> context, @Nullable URI featured, @Nullable URI featuredTags, @Nullable Boolean indexable,
+            @Nullable Boolean discoverable, @Nullable Boolean isCat, @Nullable Boolean suspended) {
         return new Person(
                 context, id, type, preferredUsername, name, summary, url, inbox, outbox, followers, following, featured,
                 featuredTags, endpoints,

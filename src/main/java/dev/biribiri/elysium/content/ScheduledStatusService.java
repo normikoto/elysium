@@ -5,6 +5,7 @@ import dev.biribiri.elysium.actor.IdPage;
 import dev.biribiri.elysium.actor.Ids;
 import dev.biribiri.elysium.content.internal.MediaAttachmentRepository;
 import dev.biribiri.elysium.content.internal.ScheduledStatusRepository;
+import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
@@ -275,7 +276,7 @@ public class ScheduledStatusService {
      *
      * @param moving one that's being moved to that time, which already counts toward the total, or null for a new one
      */
-    private void checkLimits(UUID authorId, Instant at, UUID moving) {
+    private void checkLimits(UUID authorId, Instant at, @Nullable UUID moving) {
         if (moving == null && scheduled.count(authorId) >= TOTAL_LIMIT) {
             throw new InvalidStatusException(
                     "An account can't have more than %d scheduled statuses".formatted(TOTAL_LIMIT));

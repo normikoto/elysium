@@ -40,6 +40,7 @@ import io.swagger.v3.oas.annotations.parameters.RequestBody;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.servlet.http.HttpServletRequest;
+import org.jspecify.annotations.Nullable;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
@@ -273,7 +274,8 @@ public class StatusesController {
                     @ApiResponse(responseCode = "404", description = ApiDocs.NOT_FOUND)
             })
     public StatusResponse get(
-            @AuthenticationPrincipal TokenPrincipal token, @Parameter(description = ApiDocs.ID) @PathVariable String id) {
+            @AuthenticationPrincipal @Nullable TokenPrincipal token,
+            @Parameter(description = ApiDocs.ID) @PathVariable String id) {
         return RequestParameters.uuid(id)
                 .flatMap(statusId -> statuses.findVisible(statusId, RequestParameters.viewer(token)))
                 .map(found -> responses.one(found, RequestParameters.viewer(token)))
@@ -386,7 +388,8 @@ public class StatusesController {
                     @ApiResponse(responseCode = "404", description = ApiDocs.NOT_FOUND)
             })
     public List<StatusEditResponse> history(
-            @AuthenticationPrincipal TokenPrincipal token, @Parameter(description = ApiDocs.ID) @PathVariable String id) {
+            @AuthenticationPrincipal @Nullable TokenPrincipal token,
+            @Parameter(description = ApiDocs.ID) @PathVariable String id) {
         var viewer = RequestParameters.viewer(token);
         return RequestParameters.uuid(id)
                 .flatMap(statusId -> statuses.findVisible(statusId, viewer))
@@ -409,7 +412,7 @@ public class StatusesController {
                     @ApiResponse(responseCode = "404", description = ApiDocs.NOT_FOUND)
             })
     public ResponseEntity<List<AccountResponse>> favouritedBy(
-            @AuthenticationPrincipal TokenPrincipal token,
+            @AuthenticationPrincipal @Nullable TokenPrincipal token,
             @Parameter(description = ApiDocs.ID) @PathVariable String id,
             @RequestParam(required = false) String limit,
             @RequestParam(name = "max_id", required = false) String maxId,
@@ -438,7 +441,7 @@ public class StatusesController {
                     @ApiResponse(responseCode = "404", description = ApiDocs.NOT_FOUND)
             })
     public ResponseEntity<List<AccountResponse>> rebloggedBy(
-            @AuthenticationPrincipal TokenPrincipal token,
+            @AuthenticationPrincipal @Nullable TokenPrincipal token,
             @Parameter(description = ApiDocs.ID) @PathVariable String id,
             @RequestParam(required = false) String limit,
             @RequestParam(name = "max_id", required = false) String maxId,
@@ -455,7 +458,7 @@ public class StatusesController {
      * Resolves the status before the cursors are read, so that one the viewer can't see gets a 404 even when they
      * aren't valid.
      */
-    private Status visibleOriginal(TokenPrincipal token, String id) {
+    private Status visibleOriginal(@Nullable TokenPrincipal token, String id) {
         return RequestParameters.uuid(id).flatMap(boosts::original)
                 .flatMap(statusId -> statuses.findVisible(statusId, RequestParameters.viewer(token)))
                 .orElseThrow(RecordNotFoundException::new);
@@ -500,7 +503,8 @@ public class StatusesController {
                     @ApiResponse(responseCode = "404", description = ApiDocs.NOT_FOUND)
             })
     public ResponseEntity<ContextResponse> context(
-            @AuthenticationPrincipal TokenPrincipal token, @Parameter(description = ApiDocs.ID) @PathVariable String id) {
+            @AuthenticationPrincipal @Nullable TokenPrincipal token,
+            @Parameter(description = ApiDocs.ID) @PathVariable String id) {
         var viewer = RequestParameters.viewer(token);
         var statusId = RequestParameters.uuid(id).flatMap(boosts::original).orElseThrow(RecordNotFoundException::new);
         var context = statuses.findContext(statusId, viewer).orElseThrow(RecordNotFoundException::new);
@@ -944,7 +948,7 @@ public class StatusesController {
     /**
      * @return the policy, or null if none was given
      */
-    private static QuotePolicy quotePolicy(Map<String, ?> parameters) {
+    private static @Nullable QuotePolicy quotePolicy(Map<String, ?> parameters) {
         return switch (parameters.get("quote_approval_policy")) {
             case null -> null;
             case String value when value.isEmpty() -> null;
@@ -957,7 +961,7 @@ public class StatusesController {
     /**
      * @return null if it wasn't given
      */
-    private static OtherQuotes quoteOthers(Map<String, ?> parameters) {
+    private static @Nullable OtherQuotes quoteOthers(Map<String, ?> parameters) {
         var value = RequestParameters.string(parameters, "quote_others");
         return value == null ? null : OtherQuotes.fromValue(value).orElseThrow(() -> new InvalidRequestException(
                 "Validation failed: quote_others must be reject or review"));
@@ -966,7 +970,7 @@ public class StatusesController {
     /**
      * @return what the text is written in, or null if it wasn't given
      */
-    private static ContentType contentType(Map<String, ?> parameters) {
+    private static @Nullable ContentType contentType(Map<String, ?> parameters) {
         var value = RequestParameters.string(parameters, "content_type");
         return value == null ? null : ContentType.fromValue(value).orElseThrow(() -> new InvalidRequestException(
                 "Validation failed: content_type must be text/plain or text/markdown"));
@@ -975,7 +979,7 @@ public class StatusesController {
     /**
      * Quoting a boost quotes the status it boosts, as on Mastodon.
      */
-    private UUID quoted(String id) {
+    private @Nullable UUID quoted(@Nullable String id) {
         return id == null || id.isEmpty() ? null : RequestParameters.uuid(id).flatMap(boosts::original)
                 .orElseThrow(RecordNotFoundException::new);
     }
@@ -998,7 +1002,7 @@ public class StatusesController {
                 quotePolicy(parameters),
                 poll(parameters.get("poll")),
                 RequestParameters.flag(parameters, "local_only"),
-                contentType(parameters),
+                Objects.requireNonNullElse(contentType(parameters), ContentType.PLAIN),
                 quoteOthers(parameters));
         // A time that's passed posts the status now, as on Mastodon, so a client whose clock is a little ahead still posts.
         if (scheduledAt != null && scheduledAt.isAfter(Instant.now())) {
@@ -1010,7 +1014,7 @@ public class StatusesController {
     /**
      * @return null if it's missing or empty, which posts the status now
      */
-    static Instant scheduledAt(Object value) {
+    static @Nullable Instant scheduledAt(@Nullable Object value) {
         return switch (value) {
             case null -> null;
             case String string when string.isEmpty() -> null;
@@ -1053,7 +1057,7 @@ public class StatusesController {
     /**
      * An ID that isn't one can't be an upload, so it's refused the same way as one that isn't the user's.
      */
-    private static List<UUID> mediaIds(Object value) {
+    private static List<UUID> mediaIds(@Nullable Object value) {
         List<?> values = switch (value) {
             case null -> List.of();
             case String string when string.isEmpty() -> List.of();
@@ -1077,7 +1081,7 @@ public class StatusesController {
     /**
      * @return null if it's missing or empty
      */
-    private static NewPoll poll(Object value) {
+    private static @Nullable NewPoll poll(@Nullable Object value) {
         if (!isPresent(value)) {
             return null;
         }
@@ -1110,7 +1114,7 @@ public class StatusesController {
     /**
      * A reply to a boost is a reply to the status it boosts, as on Mastodon.
      */
-    private UUID replyParent(String id) {
+    private @Nullable UUID replyParent(@Nullable String id) {
         return id == null ? null : RequestParameters.uuid(id).flatMap(boosts::original)
                 .orElseThrow(RecordNotFoundException::new);
     }
@@ -1132,7 +1136,7 @@ public class StatusesController {
         return name.equals("poll") || name.startsWith("poll[");
     }
 
-    private static boolean isPresent(Object value) {
+    private static boolean isPresent(@Nullable Object value) {
         return switch (value) {
             case null -> false;
             case String string -> !string.isEmpty();

@@ -1,11 +1,13 @@
 package dev.biribiri.elysium.auth.internal;
 
+import org.jspecify.annotations.Nullable;
 import org.springframework.security.crypto.password.PasswordEncoder;
 
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.util.HexFormat;
+import java.util.Objects;
 
 /**
  * Hashes client secrets with SHA-256. They're 256-bit random values, so they can't be guessed and don't need the slow
@@ -25,10 +27,10 @@ public final class ClientSecretEncoder implements PasswordEncoder {
     }
 
     @Override
-    public String encode(CharSequence secret) {
+    public String encode(@Nullable CharSequence secret) {
+        var bytes = Objects.requireNonNull(secret, "Clients always have a secret").toString().getBytes(StandardCharsets.UTF_8);
         try {
-            var digest = MessageDigest.getInstance("SHA-256")
-                    .digest(secret.toString().getBytes(StandardCharsets.UTF_8));
+            var digest = MessageDigest.getInstance("SHA-256").digest(bytes);
             return PREFIX + HexFormat.of().formatHex(digest);
         } catch (NoSuchAlgorithmException e) {
             throw new IllegalStateException("SHA-256 is not available", e);
@@ -36,7 +38,7 @@ public final class ClientSecretEncoder implements PasswordEncoder {
     }
 
     @Override
-    public boolean matches(CharSequence secret, String encoded) {
+    public boolean matches(@Nullable CharSequence secret, @Nullable String encoded) {
         if (secret == null || encoded == null) {
             return false;
         }

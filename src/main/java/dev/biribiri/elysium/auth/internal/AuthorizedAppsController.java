@@ -1,6 +1,7 @@
 package dev.biribiri.elysium.auth.internal;
 
 import dev.biribiri.elysium.actor.Ids;
+import org.jspecify.annotations.Nullable;
 import org.springframework.security.core.Authentication;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
@@ -25,7 +26,7 @@ class AuthorizedAppsController {
     }
 
     @GetMapping(SecurityConfig.AUTHORIZED_APPS_PATH)
-    String list(@RequestParam(required = false) String revoked, Authentication authentication, Model model) {
+    String list(@RequestParam(required = false) @Nullable String revoked, Authentication authentication, Model model) {
         model.addAttribute("apps", apps.list(actorId(authentication)));
         model.addAttribute("revoked", revoked != null);
         return "authorized-apps";

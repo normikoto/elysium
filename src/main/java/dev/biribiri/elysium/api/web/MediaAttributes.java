@@ -4,6 +4,7 @@ import dev.biribiri.elysium.content.Focus;
 import dev.biribiri.elysium.content.InvalidMediaAttachmentException;
 import dev.biribiri.elysium.content.MediaChange;
 import io.swagger.v3.oas.annotations.media.Schema;
+import org.jspecify.annotations.Nullable;
 import org.springframework.util.MultiValueMap;
 
 import java.util.ArrayList;
@@ -69,7 +70,7 @@ final class MediaAttributes {
         return all;
     }
 
-    static List<MediaChange> read(Object value) {
+    static List<MediaChange> read(@Nullable Object value) {
         if (value == null) {
             return List.of();
         }

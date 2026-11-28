@@ -14,6 +14,8 @@ import java.util.concurrent.Callable;
         mixinStandardHelpOptions = true,
         description = "Turns off two-factor login for a local account that's lost its authenticator app and its recovery "
                 + "codes, so that its password is enough to log in.")
+// picocli sets the spec and parameters before call().
+@SuppressWarnings("NullAway.Init")
 class DisableTwoFactorCommand implements Callable<Integer> {
 
     private ActorService actors;

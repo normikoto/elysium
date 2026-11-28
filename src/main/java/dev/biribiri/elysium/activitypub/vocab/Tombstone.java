@@ -4,6 +4,7 @@ import com.fasterxml.jackson.annotation.JsonInclude;
 import com.fasterxml.jackson.annotation.JsonProperty;
 import dev.biribiri.elysium.actor.Actor;
 import dev.biribiri.elysium.content.DeletedStatus;
+import org.jspecify.annotations.Nullable;
 
 import java.net.URI;
 
@@ -15,11 +16,11 @@ import java.net.URI;
  */
 @JsonInclude(JsonInclude.Include.NON_NULL)
 public record Tombstone(
-        @JsonProperty("@context") String context,
+        @JsonProperty("@context") @Nullable String context,
         URI id,
         String type,
         String formerType,
-        String deleted
+        @Nullable String deleted
 ) {
 
     public static Tombstone from(DeletedStatus status) {
@@ -28,7 +29,7 @@ public record Tombstone(
                 status.uri(),
                 "Tombstone",
                 "Note",
-                ActivityStreams.time(status.deletedAt()));
+                ActivityStreams.timeOrNull(status.deletedAt()));
     }
 
     /**
@@ -53,7 +54,7 @@ public record Tombstone(
                 uri,
                 "Tombstone",
                 formerType,
-                ActivityStreams.time(actor.deletedAt()));
+                ActivityStreams.timeOrNull(actor.deletedAt()));
     }
 
     static Tombstone inActivity(URI statusUri) {

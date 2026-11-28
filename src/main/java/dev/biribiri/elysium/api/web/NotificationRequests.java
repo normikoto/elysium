@@ -3,6 +3,7 @@ package dev.biribiri.elysium.api.web;
 import dev.biribiri.elysium.actor.IdPage;
 import dev.biribiri.elysium.auth.TokenPrincipal;
 import dev.biribiri.elysium.notification.NotificationFilter;
+import org.jspecify.annotations.Nullable;
 import org.springframework.util.MultiValueMap;
 
 import java.util.LinkedHashMap;
@@ -23,7 +24,7 @@ final class NotificationRequests {
         return RequestParameters.uuid(id).orElseThrow(RecordNotFoundException::new);
     }
 
-    static UUID cursor(MultiValueMap<String, String> values, String name) {
+    static @Nullable UUID cursor(MultiValueMap<String, String> values, String name) {
         var value = values.getFirst(name);
         return value == null || value.isEmpty() ? null : RequestParameters.uuid(value)
                 .orElseThrow(() -> new InvalidRequestException("Validation failed: " + name + " is not valid"));

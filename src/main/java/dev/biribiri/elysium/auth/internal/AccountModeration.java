@@ -4,6 +4,7 @@ import dev.biribiri.elysium.actor.Actor;
 import dev.biribiri.elysium.actor.ActorService;
 import dev.biribiri.elysium.auth.AccountActionRefusedException;
 import dev.biribiri.elysium.auth.AccountActions;
+import org.jspecify.annotations.Nullable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.TransactionDefinition;
@@ -102,7 +103,7 @@ class AccountModeration implements AccountActions {
      * @throws AccountActionRefusedException if this is the server's last admin
      * @throws PasswordHashingBusyException  if too many passwords are being checked already
      */
-    boolean deleteOwn(UUID accountId, String password) {
+    boolean deleteOwn(UUID accountId, @Nullable String password) {
         if (!accounts.passwordMatches(accountId, password)) {
             return false;
         }

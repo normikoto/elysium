@@ -4,6 +4,8 @@ import dev.biribiri.elysium.auth.internal.AuthRateLimits;
 import dev.biribiri.elysium.auth.internal.ClientSecretEncoder;
 import dev.biribiri.elysium.auth.internal.OAuthScopes;
 import jakarta.servlet.http.HttpServletRequest;
+import org.jspecify.annotations.Nullable;
+import org.springframework.lang.Contract;
 import org.springframework.security.crypto.keygen.Base64StringKeyGenerator;
 import org.springframework.security.crypto.keygen.StringKeyGenerator;
 import org.springframework.security.oauth2.core.AuthorizationGrantType;
@@ -63,7 +65,11 @@ public class ClientRegistrations {
      * @throws AppRegistrationLimitException       if the client has registered too many
      */
     public NewClient register(
-            HttpServletRequest request, String name, List<String> redirectUris, String scopes, String website) {
+            HttpServletRequest request,
+            @Nullable String name,
+            List<String> redirectUris,
+            @Nullable String scopes,
+            @Nullable String website) {
         validateName(name);
         validateRedirectUris(redirectUris);
         validateWebsite(website);
@@ -82,7 +88,7 @@ public class ClientRegistrations {
         }
     }
 
-    private NewClient save(String name, List<String> redirectUris, Set<String> parsedScopes, String website) {
+    private NewClient save(String name, List<String> redirectUris, Set<String> parsedScopes, @Nullable String website) {
         var clientSettings = ClientSettings.builder()
                 .requireProofKey(false)
                 .requireAuthorizationConsent(true);
@@ -136,7 +142,8 @@ public class ClientRegistrations {
                 client.getClientId());
     }
 
-    private static void validateName(String name) {
+    @Contract("null -> fail")
+    private static void validateName(@Nullable String name) {
         if (name == null || name.isBlank()) {
             throw new InvalidClientRegistrationException("Name can't be blank");
         }
@@ -172,7 +179,7 @@ public class ClientRegistrations {
         }
     }
 
-    private static void validateWebsite(String website) {
+    private static void validateWebsite(@Nullable String website) {
         if (website == null || website.isBlank()) {
             return;
         }

@@ -21,6 +21,8 @@ import java.util.concurrent.Callable;
         mixinStandardHelpOptions = true,
         description = "Permanently deletes a local account and its posts. This can't be undone, and the username can't be "
                 + "used again.")
+// picocli sets the spec and parameters before call().
+@SuppressWarnings("NullAway.Init")
 class DeleteAccountCommand implements Callable<Integer> {
 
     private ActorService actors;

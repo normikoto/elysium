@@ -1,6 +1,7 @@
 package dev.biribiri.elysium.web;
 
 import dev.biribiri.elysium.actor.InstanceProperties;
+import org.jspecify.annotations.Nullable;
 import org.springframework.ui.Model;
 import org.springframework.web.bind.annotation.ControllerAdvice;
 import org.springframework.web.bind.annotation.ModelAttribute;
@@ -21,7 +22,7 @@ class SiteHeader {
     }
 
     @ModelAttribute
-    void addTo(Model model, Principal principal) {
+    void addTo(Model model, @Nullable Principal principal) {
         model.addAttribute("siteDomain", instance.accountDomain());
         model.addAttribute("signedIn", principal != null);
     }

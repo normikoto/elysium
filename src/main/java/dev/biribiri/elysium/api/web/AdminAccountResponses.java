@@ -3,12 +3,14 @@ package dev.biribiri.elysium.api.web;
 import dev.biribiri.elysium.actor.Actor;
 import dev.biribiri.elysium.actor.ActorService;
 import dev.biribiri.elysium.auth.AccountActions;
+import org.jspecify.annotations.Nullable;
 import org.springframework.stereotype.Component;
 
 import java.util.Collection;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.UUID;
 
 @Component
@@ -35,7 +37,8 @@ class AdminAccountResponses {
         var built = accountResponses.byId(found);
         return found.stream()
                 .map(account -> from(
-                        account, built.get(account.id()), admins.contains(account.id()), emails.get(account.id())))
+                        account, Objects.requireNonNull(built.get(account.id())), admins.contains(account.id()),
+                        emails.get(account.id())))
                 .toList();
     }
 
@@ -52,7 +55,7 @@ class AdminAccountResponses {
         return byId;
     }
 
-    private AdminAccountResponse from(Actor account, AccountResponse response, boolean admin, String email) {
+    private AdminAccountResponse from(Actor account, AccountResponse response, boolean admin, @Nullable String email) {
         var local = actors.isLocal(account);
         return new AdminAccountResponse(
                 account.id().toString(),

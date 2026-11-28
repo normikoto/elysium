@@ -16,6 +16,8 @@ import java.util.concurrent.Callable;
         mixinStandardHelpOptions = true,
         description = "Creates a local account, even if sign-ups are disabled. The server's first account becomes an "
                 + "admin. Asks for its password.")
+// picocli sets the spec and parameters before call().
+@SuppressWarnings("NullAway.Init")
 class CreateUserCommand implements Callable<Integer> {
 
     private ActorService actors;

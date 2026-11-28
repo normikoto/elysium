@@ -1,6 +1,7 @@
 package dev.biribiri.elysium.api.web;
 
 import dev.biribiri.elysium.moderation.ReportCategory;
+import org.jspecify.annotations.Nullable;
 import org.springframework.util.MultiValueMap;
 
 import java.util.ArrayList;
@@ -36,7 +37,7 @@ final class ReportParameters {
      * @param value the category, or null for none
      * @return the category, or empty if none was given
      */
-    static Optional<ReportCategory> category(String value) {
+    static Optional<ReportCategory> category(@Nullable String value) {
         if (value == null) {
             return Optional.empty();
         }
@@ -59,7 +60,7 @@ final class ReportParameters {
     /**
      * @return the IDs in a list, or a single one, leaving out empty ones
      */
-    static List<String> ids(Object value, String name) {
+    static List<String> ids(@Nullable Object value, String name) {
         List<?> values = switch (value) {
             case null -> List.of();
             case String string -> List.of(string);

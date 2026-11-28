@@ -237,7 +237,7 @@ public class InteractionRequestsController {
             var quoting = responses.get(quote.statusId().toString());
             var quoted = quote.quotedStatusId() == null ? null : responses.get(quote.quotedStatusId().toString());
             var author = quoting == null ? null : authors.get(authorIds.get(quote.statusId()));
-            if (quoted != null && author != null) {
+            if (quoting != null && quoted != null && author != null) {
                 rendered.add(InteractionRequestResponse.of(quote, author, quoted, quoting));
             }
         }

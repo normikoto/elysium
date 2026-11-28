@@ -7,6 +7,7 @@ import dev.biribiri.elysium.media.MediaFiles;
 import dev.biribiri.elysium.media.MediaKind;
 import dev.biribiri.elysium.media.StoredMedia;
 import dev.biribiri.elysium.media.UnsupportedMediaException;
+import org.jspecify.annotations.Nullable;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 
@@ -21,6 +22,7 @@ import java.util.Collection;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -83,7 +85,7 @@ public class MediaAttachments {
              var thumbnail = upload.thumbnail() == null ? null : files.receive(upload.thumbnail(), limits.image().toBytes())) {
             stored = files.store(file, thumbnail, limits);
         } catch (InvalidMediaException e) {
-            throw new InvalidMediaAttachmentException(e.getMessage());
+            throw new InvalidMediaAttachmentException(Objects.requireNonNull(e.getMessage()));
         }
         var now = Instant.now().truncatedTo(ChronoUnit.MICROS);
         var attachment = new MediaAttachment(
@@ -93,8 +95,7 @@ public class MediaAttachments {
         try {
             attachments.insert(attachment, now.plus(properties.unattachedRetention()));
         } catch (RuntimeException e) {
-            files.delete(stored.name());
-            files.delete(stored.previewName());
+            discard(stored);
             throw e;
         }
         return attachment;
@@ -114,7 +115,8 @@ public class MediaAttachments {
      * @param description the new one, or null to keep it. Blank removes it
      * @param focus       the new one, or null to keep it
      */
-    public Optional<MediaAttachment> updateUnattached(UUID id, UUID accountId, String description, Focus focus) {
+    public Optional<MediaAttachment> updateUnattached(UUID id, UUID accountId, @Nullable String description,
+                                                      @Nullable Focus focus) {
         return attachments.findAttachable(id, accountId).map(found -> {
             var newDescription = description == null ? found.description() : description(description);
             var newFocus = focus == null ? found.focus() : focus;
@@ -244,7 +246,7 @@ public class MediaAttachments {
                 remote.blurhash(), remote.url(), remote.rejected(), false, now);
     }
 
-    static String remoteDescription(String value) {
+    static @Nullable String remoteDescription(@Nullable String value) {
         if (value == null) {
             return null;
         }
@@ -291,7 +293,7 @@ public class MediaAttachments {
         try {
             return new ReceivedMedia(files.receive(body, properties.largest().toBytes()));
         } catch (InvalidMediaException e) {
-            throw new InvalidMediaAttachmentException(e.getMessage());
+            throw new InvalidMediaAttachmentException(Objects.requireNonNull(e.getMessage()));
         } catch (UncheckedIOException e) {
             throw e.getCause();
         }
@@ -395,7 +397,10 @@ public class MediaAttachments {
 
     private void discard(StoredMedia stored) {
         files.delete(stored.name());
-        files.delete(stored.previewName());
+        var preview = stored.previewName();
+        if (preview != null) {
+            files.delete(preview);
+        }
     }
 
     /**
@@ -403,7 +408,7 @@ public class MediaAttachments {
      *
      * @throws InvalidMediaAttachmentException if it's too long or can't be stored
      */
-    static String description(String value) {
+    static @Nullable String description(@Nullable String value) {
         if (value == null || value.isBlank()) {
             return null;
         }

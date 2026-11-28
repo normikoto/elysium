@@ -2,6 +2,7 @@ package dev.biribiri.elysium.content.internal;
 
 import dev.biribiri.elysium.content.Status;
 import dev.biribiri.elysium.content.StatusThreadsMerged;
+import org.jspecify.annotations.Nullable;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;
@@ -28,7 +29,7 @@ public class StatusThreads {
     }
 
     /** Called while the status ID assignment lock is held, so joining threads cannot race another insertion. */
-    public void assign(Status status, URI parentUri) {
+    public void assign(Status status, @Nullable URI parentUri) {
         // Joining the parent's thread directly keeps an ordinary reply from merging, which every merge's listener pays for.
         var parentThread = parentUri == null ? Optional.<UUID>empty() : threadOf(parentUri);
         alias(status.uri(), parentThread.orElse(status.id()), status.actorId());
@@ -70,7 +71,7 @@ public class StatusThreads {
                 .param("uri", uri.toString()).query(UUID.class).optional();
     }
 
-    private void alias(URI uri, UUID threadId, UUID authorId) {
+    private void alias(URI uri, UUID threadId, @Nullable UUID authorId) {
         jdbc.sql("""
                         INSERT INTO status_thread_alias (uri, thread_id, actor_id) VALUES (:uri, :thread, :author)
                         ON CONFLICT (uri) DO UPDATE SET actor_id = coalesce(status_thread_alias.actor_id, EXCLUDED.actor_id)
@@ -82,7 +83,7 @@ public class StatusThreads {
     public void removeForActor(UUID actorId) {
         statuses.lockIdAssignment();
         removeOrphans(jdbc.sql("DELETE FROM status_thread_alias WHERE actor_id = :id RETURNING thread_id")
-                .param("id", actorId).query(UUID.class).list());
+                .param("id", actorId).query((rs, _) -> rs.getObject(1, UUID.class)).list());
     }
 
     @Transactional
@@ -91,7 +92,7 @@ public class StatusThreads {
         removeOrphans(jdbc.sql("""
                         DELETE FROM status_thread_alias t USING actor a
                         WHERE t.actor_id = a.id AND NOT a.is_local AND a.domain = :domain RETURNING t.thread_id
-                        """).param("domain", domain).query(UUID.class).list());
+                        """).param("domain", domain).query((rs, _) -> rs.getObject(1, UUID.class)).list());
     }
 
     /**

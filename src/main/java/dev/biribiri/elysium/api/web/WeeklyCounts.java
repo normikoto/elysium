@@ -3,6 +3,7 @@ package dev.biribiri.elysium.api.web;
 import dev.biribiri.elysium.actor.ActiveAccounts;
 import dev.biribiri.elysium.actor.ActorService;
 import dev.biribiri.elysium.content.StatusService;
+import org.jspecify.annotations.Nullable;
 import org.springframework.stereotype.Component;
 
 import java.time.DayOfWeek;
@@ -33,7 +34,7 @@ class WeeklyCounts {
     private final ActiveAccounts activeAccounts;
     private final ActorService actors;
 
-    private volatile Counted counted;
+    private volatile @Nullable Counted counted;
 
     WeeklyCounts(StatusService statuses, ActiveAccounts activeAccounts, ActorService actors) {
         this.statuses = statuses;

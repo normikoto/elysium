@@ -8,6 +8,7 @@ import dev.biribiri.elysium.content.internal.QuoteRepository;
 import dev.biribiri.elysium.content.internal.StatusRepository;
 import dev.biribiri.elysium.graph.BlockService;
 import dev.biribiri.elysium.graph.FollowService;
+import org.jspecify.annotations.Nullable;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.PlatformTransactionManager;
@@ -168,7 +169,7 @@ public class QuoteService {
                         && found.quotedStatusId() != null)
                 .flatMap(found -> statusService.findStored(found.statusId())
                         .filter(quoting -> canSeeQuote(quoting, signer))
-                        .flatMap(quoting -> statusService.findStored(found.quotedStatusId())
+                        .flatMap(quoting -> statusService.findStored(Objects.requireNonNull(found.quotedStatusId()))
                                 .map(quoted -> new QuoteStamp(quoting, quoted))));
     }
 
@@ -254,7 +255,8 @@ public class QuoteService {
      * @param others what happens to everyone else's, or null to keep that
      * @return the status, or empty if the author has no status with this ID
      */
-    public Optional<Status> setPolicy(UUID statusId, UUID authorId, QuotePolicy policy, OtherQuotes others) {
+    public Optional<Status> setPolicy(
+            UUID statusId, UUID authorId, @Nullable QuotePolicy policy, @Nullable OtherQuotes others) {
         return transaction.execute(tx -> {
             var status = statuses.findByIdForEdit(statusId)
                     .filter(found -> found.actorId().equals(authorId) && !found.isReblog());
@@ -404,7 +406,7 @@ public class QuoteService {
      * @param requestUri the {@code QuoteRequest} that asked for it, or null for a quote from a server that can't ask
      * @return the new {@code QuoteAuthorization}
      */
-    private UUID approve(StatusQuote quote, URI requestUri) {
+    private UUID approve(StatusQuote quote, @Nullable URI requestUri) {
         var stamp = Ids.timeOrdered(Instant.now());
         quotes.changeState(quote.statusId(), QuoteState.ACCEPTED, requestUri == null && quote.legacy(), null, stamp);
         if (requestUri != null) {
@@ -419,7 +421,7 @@ public class QuoteService {
     /**
      * Only for a quote that isn't shown, so that nothing other servers have changes.
      */
-    private void putToReview(StatusQuote quote, URI requestUri) {
+    private void putToReview(StatusQuote quote, @Nullable URI requestUri) {
         if (quote.state() == QuoteState.ACCEPTED) {
             throw new IllegalStateException("An accepted quote can't be put to review");
         }
@@ -428,7 +430,8 @@ public class QuoteService {
         }
         quotes.setRequested(quote.statusId(), requestUri);
         statuses.findById(quote.statusId()).ifPresent(quoting -> events.publishEvent(
-                new QuoteReviewRequested(quoting.id(), quoting.actorId(), quote.quotedAccountId())));
+                new QuoteReviewRequested(quoting.id(), quoting.actorId(),
+                        Objects.requireNonNull(quote.quotedAccountId(), "Only a quote of a local status is reviewed"))));
     }
 
     /**
@@ -457,7 +460,7 @@ public class QuoteService {
      * @param quotedStatusId only quotes of this status, or null for any
      * @return the quotes, which are each of a stored status
      */
-    public List<StatusQuote> findReviews(UUID ownerId, UUID quotedStatusId, IdPage page) {
+    public List<StatusQuote> findReviews(UUID ownerId, @Nullable UUID quotedStatusId, IdPage page) {
         var ids = quotes.pageReviews(ownerId, quotedStatusId, page.maxId(), page.sinceId(), page.minId(), page.limit());
         var found = quotes.findAll(ids);
         return ids.stream().map(found::get).filter(Objects::nonNull).toList();
@@ -608,7 +611,7 @@ public class QuoteService {
      * @param approvalUri their {@code QuoteAuthorization}, or null for a rejection
      * @return whether the request was this server's, to this author
      */
-    public boolean answerRequest(URI requestUri, URI signerUri, URI approvalUri) {
+    public boolean answerRequest(URI requestUri, URI signerUri, @Nullable URI approvalUri) {
         return Boolean.TRUE.equals(transaction.execute(tx -> {
             var quote = quotes.findByRequestAndLock(requestUri);
             var quoting = quote.flatMap(found -> statuses.findById(found.statusId()))
@@ -683,7 +686,7 @@ public class QuoteService {
      * depend on its {@code updated}, since a quote is checked with its approver, whatever order {@code Update}s run in. A
      * quote of a local status is decided by this server's record, which an {@code Update} can't change.
      */
-    public void reconcileRemote(URI statusUri, UUID authorId, RemoteQuote quote, QuoteApproval policy) {
+    public void reconcileRemote(URI statusUri, UUID authorId, @Nullable RemoteQuote quote, @Nullable QuoteApproval policy) {
         transaction.executeWithoutResult(tx -> {
             var status = statuses.findByUriForAuthor(statusUri, authorId)
                     .filter(found -> !actors.isLocal(found.actorId()));
@@ -713,7 +716,8 @@ public class QuoteService {
                 return;
             }
             var quoted = sameTarget && found.quotedStatusId() != null
-                    ? Optional.of(new StatusRepository.Parent(found.quotedStatusId(), found.quotedAccountId()))
+                    ? Optional.of(new StatusRepository.Parent(found.quotedStatusId(),
+                            Objects.requireNonNull(found.quotedAccountId(), "A stored quoted status's author is known")))
                     : statuses.findParentByUriAndLock(quote.quotedUri());
             quotes.replace(id, quote.quotedUri(), quoted, quote.legacy(), quote.authorizationUri());
             events.publishEvent(new QuoteVerificationNeeded(id, true));
@@ -725,7 +729,8 @@ public class QuoteService {
             return;
         }
         statuses.findById(quote.statusId())
-                .ifPresent(quoting -> statusService.publishQuoteAccepted(quoting, quote.quotedAccountId()));
+                .ifPresent(quoting -> statusService.publishQuoteAccepted(quoting,
+                        Objects.requireNonNull(quote.quotedAccountId())));
     }
 
     /**

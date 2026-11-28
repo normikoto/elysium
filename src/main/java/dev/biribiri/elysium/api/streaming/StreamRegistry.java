@@ -3,6 +3,7 @@ package dev.biribiri.elysium.api.streaming;
 import dev.biribiri.elysium.auth.TokenPrincipal;
 import dev.biribiri.elysium.graph.AccountLists;
 import jakarta.annotation.PreDestroy;
+import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.security.core.Authentication;
@@ -14,6 +15,7 @@ import org.springframework.stereotype.Component;
 import java.time.Duration;
 import java.util.HashMap;
 import java.util.List;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
@@ -66,7 +68,7 @@ public class StreamRegistry {
      * @param authentication who opened it, which is anonymous without a token
      * @throws TooManyConnectionsException if no more can be opened
      */
-    public StreamConnection open(Authentication authentication, StreamConnection.Transport transport) {
+    public StreamConnection open(@Nullable Authentication authentication, StreamConnection.Transport transport) {
         if (count.incrementAndGet() > maxConnections) {
             count.decrementAndGet();
             throw new TooManyConnectionsException();
@@ -99,7 +101,8 @@ public class StreamRegistry {
         if (refusal.isPresent()) {
             return refusal;
         }
-        if (key.kind() == StreamKey.Kind.LIST && lists.find(connection.viewer().orElseThrow(), key.listId()).isEmpty()) {
+        if (key.kind() == StreamKey.Kind.LIST && lists.find(connection.viewer().orElseThrow(),
+                Objects.requireNonNull(key.listId(), "A list stream has a list")).isEmpty()) {
             return Optional.of(StreamKey.Refusal.LIST);
         }
         if (!connection.subscriptions().contains(key) && connection.subscriptionCount() >= MAX_SUBSCRIPTIONS) {

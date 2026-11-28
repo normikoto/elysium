@@ -4,6 +4,7 @@ import com.fasterxml.jackson.annotation.JsonInclude;
 import com.fasterxml.jackson.annotation.JsonProperty;
 import dev.biribiri.elysium.actor.Actor;
 import dev.biribiri.elysium.content.Visibility;
+import org.jspecify.annotations.Nullable;
 
 import java.net.URI;
 import java.time.Instant;
@@ -14,13 +15,13 @@ import java.util.List;
  */
 @JsonInclude(JsonInclude.Include.NON_NULL)
 public record Announce(
-        @JsonProperty("@context") String context,
+        @JsonProperty("@context") @Nullable String context,
         String id,
         String type,
         URI actor,
         String published,
-        List<String> to,
-        List<String> cc,
+        @Nullable List<String> to,
+        @Nullable List<String> cc,
         URI object
 ) {
 
@@ -30,7 +31,8 @@ public record Announce(
      *
      * @param author the boosted status's author, or null if it's the booster's own
      */
-    public static Announce of(String id, Actor booster, URI status, URI author, Visibility visibility, Instant published) {
+    public static Announce of(
+            String id, Actor booster, URI status, @Nullable URI author, Visibility visibility, Instant published) {
         var audience = Audience.of(visibility, booster, author == null ? List.of() : List.of(author.toString()));
         return new Announce(ActivityStreams.CONTEXT, id, "Announce", booster.uri(), ActivityStreams.time(published), audience.to(),
                 audience.cc(), status);
@@ -41,7 +43,8 @@ public record Announce(
      *
      * @param author the boosted status's author, or null if it isn't known
      */
-    public static Announce fromHere(URI id, Actor booster, URI status, Actor author, Visibility visibility, Instant published) {
+    public static Announce fromHere(
+            URI id, Actor booster, URI status, @Nullable Actor author, Visibility visibility, Instant published) {
         var other = author == null || author.id().equals(booster.id()) ? null : author.uri();
         return of(id.toString(), booster, status, other, visibility, published);
     }

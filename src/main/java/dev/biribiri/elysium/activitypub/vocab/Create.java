@@ -2,6 +2,7 @@ package dev.biribiri.elysium.activitypub.vocab;
 
 import com.fasterxml.jackson.annotation.JsonInclude;
 import com.fasterxml.jackson.annotation.JsonProperty;
+import org.jspecify.annotations.Nullable;
 
 import java.net.URI;
 import java.util.List;
@@ -12,7 +13,7 @@ import java.util.List;
  */
 @JsonInclude(JsonInclude.Include.NON_NULL)
 public record Create(
-        @JsonProperty("@context") List<Object> context,
+        @JsonProperty("@context") @Nullable List<Object> context,
         URI id,
         String type,
         URI actor,

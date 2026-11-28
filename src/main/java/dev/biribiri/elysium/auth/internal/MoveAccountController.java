@@ -8,6 +8,7 @@ import dev.biribiri.elysium.actor.RemoteActorResolver;
 import dev.biribiri.elysium.ratelimit.RateLimiter;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
+import org.jspecify.annotations.Nullable;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.core.Authentication;
@@ -60,8 +61,8 @@ class MoveAccountController {
 
     @PostMapping(SecurityConfig.MOVE_PATH)
     String move(
-            @RequestParam(required = false) String address,
-            @RequestParam(required = false) String password,
+            @RequestParam(required = false) @Nullable String address,
+            @RequestParam(required = false) @Nullable String password,
             Authentication authentication,
             Model model,
             HttpServletRequest request,
