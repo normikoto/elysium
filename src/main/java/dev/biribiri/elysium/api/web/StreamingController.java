@@ -10,6 +10,7 @@ import io.swagger.v3.oas.annotations.media.Content;
 import io.swagger.v3.oas.annotations.media.Schema;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.tags.Tag;
+import org.jspecify.annotations.Nullable;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
@@ -25,6 +26,7 @@ import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
 import java.io.IOException;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 
 /**
  * Mastodon's streams as server-sent events, one stream for each request. The WebSocket at the same base path is set up
@@ -233,8 +235,9 @@ class StreamingController {
         return error(HttpStatus.SERVICE_UNAVAILABLE, e.getMessage());
     }
 
-    private static ResponseEntity<Map<String, String>> error(HttpStatus status, String message) {
-        return ResponseEntity.status(status).contentType(MediaType.APPLICATION_JSON).body(Map.of("error", message));
+    private static ResponseEntity<Map<String, String>> error(HttpStatus status, @Nullable String message) {
+        return ResponseEntity.status(status).contentType(MediaType.APPLICATION_JSON)
+                .body(Map.of("error", Objects.requireNonNull(message, "Each of these exceptions has a message")));
     }
 
     private ResponseEntity<SseEmitter> stream(Authentication authentication, StreamKey key) {
@@ -257,14 +260,14 @@ class StreamingController {
         return ResponseEntity.ok().header("X-Accel-Buffering", "no").body(emitter);
     }
 
-    private static String media(String stream, String onlyMedia) {
+    private static String media(String stream, @Nullable String onlyMedia) {
         return RequestParameters.flag(onlyMedia) ? stream + ":media" : stream;
     }
 
     private record Transport(SseEmitter emitter) implements StreamConnection.Transport {
 
         @Override
-        public void event(String event, List<String> stream, String payload) throws IOException {
+        public void event(String event, List<String> stream, @Nullable String payload) throws IOException {
             emitter.send(SseEmitter.event().name(event).data(payload == null ? "" : payload, MediaType.TEXT_PLAIN));
         }
 

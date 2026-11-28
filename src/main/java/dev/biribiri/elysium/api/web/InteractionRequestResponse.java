@@ -5,6 +5,7 @@ import com.fasterxml.jackson.annotation.JsonProperty;
 import dev.biribiri.elysium.content.QuoteState;
 import dev.biribiri.elysium.content.StatusQuote;
 import io.swagger.v3.oas.annotations.media.Schema;
+import org.jspecify.annotations.Nullable;
 
 import java.time.Instant;
 
@@ -20,8 +21,8 @@ record InteractionRequestResponse(
         @Schema(description = "Who quoted the status.") AccountResponse account,
         @Schema(description = "The user's status that's quoted.") StatusResponse status,
         @Schema(description = "Not in GoToSocial. The quote.") StatusResponse quote,
-        @JsonProperty("accepted_at") String acceptedAt,
-        @JsonProperty("rejected_at") String rejectedAt
+        @JsonProperty("accepted_at") @Nullable String acceptedAt,
+        @JsonProperty("rejected_at") @Nullable String rejectedAt
 ) {
 
     static InteractionRequestResponse of(

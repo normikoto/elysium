@@ -4,6 +4,7 @@ import com.fasterxml.jackson.annotation.JsonInclude;
 import com.fasterxml.jackson.annotation.JsonProperty;
 import dev.biribiri.elysium.content.QuotePolicy;
 import io.swagger.v3.oas.annotations.media.Schema;
+import org.jspecify.annotations.Nullable;
 
 /**
  * Mastodon's Preferences entity. The settings other than the quote policy don't exist yet, so they hold what
@@ -20,7 +21,7 @@ record PreferencesResponse(
         @JsonProperty("posting:default:sensitive") boolean sensitive,
         @Schema(description = "Always null, for no default.", nullable = true)
         @JsonInclude(JsonInclude.Include.ALWAYS)
-        @JsonProperty("posting:default:language") String language,
+        @JsonProperty("posting:default:language") @Nullable String language,
         @Schema(allowableValues = {"public", "followers", "nobody"})
         @JsonProperty("posting:default:quote_policy") String quotePolicy,
         @Schema(allowableValues = {"default", "show_all", "hide_all"})

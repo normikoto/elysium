@@ -2,6 +2,7 @@ package dev.biribiri.elysium.api.web;
 
 import com.fasterxml.jackson.annotation.JsonProperty;
 import io.swagger.v3.oas.annotations.media.Schema;
+import org.jspecify.annotations.Nullable;
 
 /**
  * The parts of Mastodon's Admin::Account entity that exist here. There are no stored IP addresses to report, and a suspension
@@ -19,13 +20,13 @@ record AdminAccountResponse(
         String id,
         String username,
         @Schema(description = "Null for a local account.")
-        String domain,
+        @Nullable String domain,
         @Schema(description = "Null for an account that signed up with an invite, was made with a command, or is on another "
                 + "server, since only accounts that confirmed an address have one.")
-        String email,
+        @Nullable String email,
         @JsonProperty("created_at") String createdAt,
         @Schema(description = "Null for an account on another server.")
-        Role role,
+        @Nullable Role role,
         boolean suspended,
         AccountResponse account
 ) {

@@ -13,6 +13,7 @@ import io.swagger.v3.oas.annotations.parameters.RequestBody;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.servlet.http.HttpServletRequest;
+import org.jspecify.annotations.Nullable;
 import org.springframework.http.MediaType;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
@@ -27,6 +28,7 @@ import org.springframework.web.bind.annotation.RestController;
 import java.io.IOException;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.UUID;
 
 /**
@@ -228,7 +230,7 @@ public class FiltersController {
         var viewer = viewer(token);
         var filterId = RequestParameters.uuid(id).orElseThrow(RecordNotFoundException::new);
         var parameters = json.readAny(request, MAX_BODY_BYTES);
-        return filters.addKeyword(viewer, filterId, keyword(parameters, true),
+        return filters.addKeyword(viewer, filterId, Objects.requireNonNull(keyword(parameters, true)),
                         FilterParameters.flag(parameters, "whole_word"))
                 .map(FilterResponse.KeywordResponse::from).orElseThrow(RecordNotFoundException::new);
     }
@@ -407,7 +409,7 @@ public class FiltersController {
     /**
      * @param required whether a missing keyword is refused, rather than kept
      */
-    private static String keyword(Map<String, ?> parameters, boolean required) {
+    private static @Nullable String keyword(Map<String, ?> parameters, boolean required) {
         var keyword = RequestParameters.string(parameters, "keyword");
         if (keyword == null && required) throw new InvalidRequestException("Validation failed: Keyword can't be blank");
         return keyword;

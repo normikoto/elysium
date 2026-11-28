@@ -6,6 +6,7 @@ import dev.biribiri.elysium.actor.Ids;
 import dev.biribiri.elysium.auth.TokenPrincipal;
 import dev.biribiri.elysium.content.StatusOrigin;
 import dev.biribiri.elysium.moderation.ReportFilter;
+import org.jspecify.annotations.Nullable;
 
 import java.util.Locale;
 import java.util.Map;
@@ -27,14 +28,14 @@ final class RequestParameters {
     /**
      * Parses an ID, or returns empty if it's missing or isn't one.
      */
-    static Optional<UUID> uuid(String value) {
+    static Optional<UUID> uuid(@Nullable String value) {
         return Ids.parse(value);
     }
 
     /**
      * Reads a flag the way Mastodon does: a missing or empty value is false, and anything not recognized as false is true.
      */
-    static boolean flag(String value) {
+    static boolean flag(@Nullable String value) {
         return value != null && !value.isEmpty() && !FALSE_VALUES.contains(value.toLowerCase(Locale.ROOT));
     }
 
@@ -42,7 +43,7 @@ final class RequestParameters {
      * Reads a text value from a request body. An empty value counts as missing, because form clients send fields they
      * haven't filled in. A value of the wrong type is rejected rather than treated as missing.
      */
-    static String string(Map<String, ?> parameters, String name) {
+    static @Nullable String string(Map<String, ?> parameters, String name) {
         return switch (parameters.get(name)) {
             case null -> null;
             case String string -> string.isEmpty() ? null : string;
@@ -66,7 +67,7 @@ final class RequestParameters {
     /**
      * Mastodon lets {@code local} win when both it and {@code remote} are given.
      */
-    static StatusOrigin origin(String local, String remote) {
+    static StatusOrigin origin(@Nullable String local, @Nullable String remote) {
         return flag(local) ? StatusOrigin.LOCAL : flag(remote) ? StatusOrigin.REMOTE : StatusOrigin.ANY;
     }
 
@@ -82,22 +83,26 @@ final class RequestParameters {
         }
     }
 
-    static IdPage page(String limit, String maxId, String sinceId, String minId) {
+    static IdPage page(
+            @Nullable String limit, @Nullable String maxId, @Nullable String sinceId, @Nullable String minId) {
         return page(limit, maxId, sinceId, minId, PageLimits.STATUSES, PageLimits.MAX_STATUSES);
     }
 
     /**
      * For a list of accounts, even one paged by the IDs of something else, such as follows.
      */
-    static IdPage accountPage(String limit, String maxId, String sinceId, String minId) {
+    static IdPage accountPage(
+            @Nullable String limit, @Nullable String maxId, @Nullable String sinceId, @Nullable String minId) {
         return page(limit, maxId, sinceId, minId, PageLimits.ACCOUNTS, PageLimits.MAX_ACCOUNTS);
     }
 
-    static IdPage followedTagPage(String limit, String maxId, String sinceId, String minId) {
+    static IdPage followedTagPage(
+            @Nullable String limit, @Nullable String maxId, @Nullable String sinceId, @Nullable String minId) {
         return page(limit, maxId, sinceId, minId, PageLimits.FOLLOWED_TAGS, PageLimits.MAX_FOLLOWED_TAGS);
     }
 
-    static IdPage domainBlockPage(String limit, String maxId, String sinceId, String minId) {
+    static IdPage domainBlockPage(
+            @Nullable String limit, @Nullable String maxId, @Nullable String sinceId, @Nullable String minId) {
         return page(limit, maxId, sinceId, minId, PageLimits.DOMAIN_BLOCKS, PageLimits.MAX_DOMAIN_BLOCKS);
     }
 
@@ -105,7 +110,13 @@ final class RequestParameters {
      * @param byDefault the limit when none is given
      * @param max       what a larger limit is clamped to, as a smaller one is to 1
      */
-    static IdPage page(String limit, String maxId, String sinceId, String minId, int byDefault, int max) {
+    static IdPage page(
+            @Nullable String limit,
+            @Nullable String maxId,
+            @Nullable String sinceId,
+            @Nullable String minId,
+            int byDefault,
+            int max) {
         return new IdPage(
                 Math.clamp(limit(limit, byDefault), 1, max),
                 cursor("max_id", maxId),
@@ -113,7 +124,7 @@ final class RequestParameters {
                 cursor("min_id", minId));
     }
 
-    static ReportFilter reportFilter(boolean resolved, String accountId, String targetAccountId) {
+    static ReportFilter reportFilter(boolean resolved, @Nullable String accountId, @Nullable String targetAccountId) {
         return new ReportFilter(resolved, cursor("account_id", accountId), cursor("target_account_id", targetAccountId));
     }
 
@@ -124,12 +135,12 @@ final class RequestParameters {
             boolean local,
             boolean remote,
             boolean suspended,
-            String username,
-            String domain,
-            String limit,
-            String maxId,
-            String sinceId,
-            String minId) {
+            @Nullable String username,
+            @Nullable String domain,
+            @Nullable String limit,
+            @Nullable String maxId,
+            @Nullable String sinceId,
+            @Nullable String minId) {
         return new AccountFilter(
                 local == remote ? null : Boolean.valueOf(local),
                 suspended,
@@ -144,14 +155,14 @@ final class RequestParameters {
     /**
      * The viewer's account. Public endpoints have no token for anonymous requests, and an app token has no account.
      */
-    static Optional<UUID> viewer(TokenPrincipal token) {
+    static Optional<UUID> viewer(@Nullable TokenPrincipal token) {
         return token == null ? Optional.empty() : token.actorId();
     }
 
     /**
      * Reads a whole number, or returns the default if it's missing or empty.
      */
-    static int number(String name, String value, int defaultValue) {
+    static int number(String name, @Nullable String value, int defaultValue) {
         if (value == null || value.isEmpty()) {
             return defaultValue;
         }
@@ -162,11 +173,11 @@ final class RequestParameters {
         }
     }
 
-    private static int limit(String value, int defaultLimit) {
+    private static int limit(@Nullable String value, int defaultLimit) {
         return number("limit", value, defaultLimit);
     }
 
-    private static UUID cursor(String name, String value) {
+    private static @Nullable UUID cursor(String name, @Nullable String value) {
         if (value == null || value.isEmpty()) {
             return null;
         }

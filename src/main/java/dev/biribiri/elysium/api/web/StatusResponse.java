@@ -6,6 +6,7 @@ import dev.biribiri.elysium.content.Status;
 import dev.biribiri.elysium.content.BoostStats;
 import dev.biribiri.elysium.content.LikeStats;
 import io.swagger.v3.oas.annotations.media.Schema;
+import org.jspecify.annotations.Nullable;
 
 import java.util.List;
 import java.util.UUID;
@@ -27,36 +28,36 @@ import java.util.UUID;
 record StatusResponse(
         String id,
         @JsonProperty("created_at") String createdAt,
-        @JsonProperty("edited_at") String editedAt,
-        @JsonProperty("in_reply_to_id") String inReplyToId,
-        @JsonProperty("in_reply_to_account_id") String inReplyToAccountId,
+        @JsonProperty("edited_at") @Nullable String editedAt,
+        @JsonProperty("in_reply_to_id") @Nullable String inReplyToId,
+        @JsonProperty("in_reply_to_account_id") @Nullable String inReplyToAccountId,
         boolean sensitive,
-        @JsonProperty("spoiler_text") String spoilerText,
+        @JsonProperty("spoiler_text") @Nullable String spoilerText,
         String visibility,
         @Schema(description = """
                 Whether the status stays on this server, as on glitch-soc. Only accounts logged in here can see it. A \
                 boost of one is local-only too.""")
         @JsonProperty("local_only") boolean localOnly,
-        String language,
+        @Nullable String language,
         String uri,
-        String url,
+        @Nullable String url,
         @JsonProperty("replies_count") long repliesCount,
         @JsonProperty("reblogs_count") long reblogsCount,
         @JsonProperty("favourites_count") long favouritesCount,
         String content,
         @Schema(description = "The source text, only when the status has just been deleted.")
-        @JsonInclude(JsonInclude.Include.NON_NULL) String text,
+        @JsonInclude(JsonInclude.Include.NON_NULL) @Nullable String text,
         @Schema(implementation = Object.class, nullable = true, description = "The boosted status, for a boost.")
-        StatusResponse reblog,
-        Object application,
+        @Nullable StatusResponse reblog,
+        @Nullable Object application,
         AccountResponse account,
         @JsonProperty("media_attachments") List<MediaAttachmentResponse> mediaAttachments,
         List<MentionResponse> mentions,
         List<StatusTagResponse> tags,
         List<CustomEmojiResponse> emojis,
-        Object card,
+        @Nullable Object card,
         @Schema(nullable = true, description = "Its poll, or null if it has none. A boost has none of its own.")
-        PollResponse poll,
+        @Nullable PollResponse poll,
         boolean favourited,
         boolean reblogged,
         @Schema(description = "Whether the viewer muted the status's thread. Always false for a boost.")
@@ -66,13 +67,13 @@ record StatusResponse(
         @Schema(implementation = Object.class, nullable = true, description = """
                 What the status quotes, as a Quote, with the quoted status in `quoted_status`, or as a ShallowQuote, with \
                 only its ID in `quoted_status_id`, for a status that's itself quoted. Null if it doesn't quote one.""")
-        Object quote,
+        @Nullable Object quote,
         @JsonProperty("quote_approval") QuoteApprovalResponse quoteApproval,
         @JsonProperty("quotes_count") long quotesCount,
         @Schema(description = """
                 The viewer's unexpired filters that the status matches, whatever their contexts, as on Mastodon. The \
                 viewer's own statuses never match. Left out without a user.""")
-        @JsonInclude(JsonInclude.Include.NON_NULL) List<FilterResponse.ResultResponse> filtered,
+        @JsonInclude(JsonInclude.Include.NON_NULL) @Nullable List<FilterResponse.ResultResponse> filtered,
         @Schema(description = """
                 Pleroma's extensions, which only have `emoji_reactions`, the status's reactions in the order each emoji \
                 was first used. A boost has none of its own.""")
@@ -85,14 +86,14 @@ record StatusResponse(
      * @param quotedStatus the quoted status, only when it can be shown
      */
     @Schema(name = "Quote")
-    record QuoteResponse(String state, @JsonProperty("quoted_status") StatusResponse quotedStatus) {
+    record QuoteResponse(String state, @JsonProperty("quoted_status") @Nullable StatusResponse quotedStatus) {
     }
 
     /**
      * Mastodon's ShallowQuote entity, for a quote inside a quote.
      */
     @Schema(name = "ShallowQuote")
-    record ShallowQuoteResponse(String state, @JsonProperty("quoted_status_id") String quotedStatusId) {
+    record ShallowQuoteResponse(String state, @JsonProperty("quoted_status_id") @Nullable String quotedStatusId) {
     }
 
     /**
@@ -113,10 +114,12 @@ record StatusResponse(
      * @param filtered the viewer's filters that it matches, or null if there's no viewer
      */
     static StatusResponse from(
-            Status status, boolean showsParent, AccountResponse account, List<MentionResponse> mentions, List<StatusTagResponse> tags,
-            List<CustomEmojiResponse> emojis, List<MediaAttachmentResponse> mediaAttachments, boolean includeText, LikeStats likes, BoostStats boosts, StatusResponse reblog,
-            Object quote, QuoteApprovalResponse quoteApproval, long quotesCount, PollResponse poll, boolean pinned,
-            boolean bookmarked, boolean muted, List<FilterResponse.ResultResponse> filtered, List<ReactionResponse> reactions) {
+            Status status, boolean showsParent, AccountResponse account, List<MentionResponse> mentions,
+            List<StatusTagResponse> tags, List<CustomEmojiResponse> emojis, List<MediaAttachmentResponse> mediaAttachments,
+            boolean includeText, LikeStats likes, BoostStats boosts, @Nullable StatusResponse reblog, @Nullable Object quote,
+            QuoteApprovalResponse quoteApproval, long quotesCount, @Nullable PollResponse poll, boolean pinned,
+            boolean bookmarked, boolean muted, @Nullable List<FilterResponse.ResultResponse> filtered,
+            List<ReactionResponse> reactions) {
         return new StatusResponse(
                 status.id().toString(),
                 ApiTimestamps.format(status.publishedAt()),
@@ -156,11 +159,11 @@ record StatusResponse(
                 new ReactionResponse.Pleroma(reactions));
     }
 
-    private static String pageUrl(Status status) {
+    private static @Nullable String pageUrl(Status status) {
         return status.isReblog() ? null : status.link().toString();
     }
 
-    private static String string(UUID id) {
+    private static @Nullable String string(@Nullable UUID id) {
         return id == null ? null : id.toString();
     }
 }

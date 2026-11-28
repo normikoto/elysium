@@ -255,7 +255,8 @@ public class QuoteService {
      * @param others what happens to everyone else's, or null to keep that
      * @return the status, or empty if the author has no status with this ID
      */
-    public Optional<Status> setPolicy(UUID statusId, UUID authorId, QuotePolicy policy, OtherQuotes others) {
+    public Optional<Status> setPolicy(
+            UUID statusId, UUID authorId, @Nullable QuotePolicy policy, @Nullable OtherQuotes others) {
         return transaction.execute(tx -> {
             var status = statuses.findByIdForEdit(statusId)
                     .filter(found -> found.actorId().equals(authorId) && !found.isReblog());
@@ -459,7 +460,7 @@ public class QuoteService {
      * @param quotedStatusId only quotes of this status, or null for any
      * @return the quotes, which are each of a stored status
      */
-    public List<StatusQuote> findReviews(UUID ownerId, UUID quotedStatusId, IdPage page) {
+    public List<StatusQuote> findReviews(UUID ownerId, @Nullable UUID quotedStatusId, IdPage page) {
         var ids = quotes.pageReviews(ownerId, quotedStatusId, page.maxId(), page.sinceId(), page.minId(), page.limit());
         var found = quotes.findAll(ids);
         return ids.stream().map(found::get).filter(Objects::nonNull).toList();

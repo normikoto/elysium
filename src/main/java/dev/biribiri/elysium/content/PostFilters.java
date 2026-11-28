@@ -264,8 +264,8 @@ public class PostFilters {
      * @throws InvalidPostFilterException if the filter is refused
      */
     @Transactional
-    public LegacyFilter legacyCreate(UUID accountId, @Nullable String phrase, Set<PostFilter.Context> contexts,
-                                     PostFilter.Action action, PostFilterChange.Expiry expiry, boolean wholeWord) {
+    public LegacyFilter legacyCreate(UUID accountId, @Nullable String phrase, @Nullable Set<PostFilter.Context> contexts,
+                                     PostFilter.Action action, PostFilterChange.@Nullable Expiry expiry, boolean wholeWord) {
         if (phrase == null || phrase.isBlank()) throw new InvalidPostFilterException("Phrase can't be blank");
         var filter = create(accountId, new PostFilterChange(titleFrom(phrase), contexts, action, expiry,
                 List.of(new PostFilterChange.KeywordEdit(null, phrase, wholeWord, false))));

@@ -15,6 +15,7 @@ import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.media.Schema;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.tags.Tag;
+import org.jspecify.annotations.Nullable;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -143,7 +144,7 @@ public class SearchController {
                     @ApiResponse(responseCode = "429", description = "The user has made too many lookups.")
             })
     public SearchResponse search(
-            @AuthenticationPrincipal TokenPrincipal token,
+            @AuthenticationPrincipal @Nullable TokenPrincipal token,
             @RequestParam(required = false) String q,
             @RequestParam(required = false) String type,
             @RequestParam(required = false) String resolve,
@@ -154,9 +155,9 @@ public class SearchController {
             @RequestParam(required = false) String limit,
             @RequestParam(required = false) String offset) {
         var anyType = type == null || type.isEmpty();
-        var searchAccounts = anyType || type.equals("accounts");
-        var searchStatuses = anyType || type.equals("statuses");
-        var searchTags = anyType || type.equals("hashtags");
+        var searchAccounts = anyType || "accounts".equals(type);
+        var searchStatuses = anyType || "statuses".equals(type);
+        var searchTags = anyType || "hashtags".equals(type);
         // Read before anything else, so that a malformed request is refused whatever it searches for.
         var pageSize = Math.clamp(RequestParameters.number("limit", limit, DEFAULT_LIMIT), 1, MAX_LIMIT);
         var page = RequestParameters.page(String.valueOf(pageSize), maxId, null, minId);
@@ -213,7 +214,7 @@ public class SearchController {
      * An address names one account, and its words would find statuses that mention it by chance. The viewer's
      * filters only mark what they match, since hiding what someone searched for would leave them wondering where it went.
      */
-    private List<StatusResponse> statuses(UUID viewer, String query, String accountId, IdPage page, int skipped) {
+    private List<StatusResponse> statuses(UUID viewer, String query, @Nullable String accountId, IdPage page, int skipped) {
         if (AccountSearch.isAddress(query) || skipped >= MAX_STATUS_OFFSET) {
             return List.of();
         }

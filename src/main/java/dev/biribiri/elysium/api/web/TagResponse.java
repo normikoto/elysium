@@ -5,6 +5,7 @@ import dev.biribiri.elysium.actor.InstanceProperties;
 import dev.biribiri.elysium.content.TagDay;
 import dev.biribiri.elysium.text.Hashtags;
 import io.swagger.v3.oas.annotations.media.Schema;
+import org.jspecify.annotations.Nullable;
 
 import java.time.ZoneOffset;
 import java.util.List;
@@ -22,8 +23,8 @@ record TagResponse(
         String name,
         String url,
         List<History> history,
-        @JsonInclude(JsonInclude.Include.NON_NULL) Boolean following,
-        @JsonInclude(JsonInclude.Include.NON_NULL) Boolean featuring) {
+        @JsonInclude(JsonInclude.Include.NON_NULL) @Nullable Boolean following,
+        @JsonInclude(JsonInclude.Include.NON_NULL) @Nullable Boolean featuring) {
 
     /**
      * @param day      the start of the day in UTC, as seconds since the epoch, which Mastodon sends as a string
@@ -41,7 +42,7 @@ record TagResponse(
         }
     }
 
-    static TagResponse of(String name, List<TagDay> days, Boolean following, Boolean featuring,
+    static TagResponse of(String name, List<TagDay> days, @Nullable Boolean following, @Nullable Boolean featuring,
                           InstanceProperties instance) {
         return new TagResponse(
                 name,
