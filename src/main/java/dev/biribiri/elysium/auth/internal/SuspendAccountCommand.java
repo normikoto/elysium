@@ -16,6 +16,8 @@ import java.util.concurrent.Callable;
         name = "suspend-account",
         mixinStandardHelpOptions = true,
         description = "Suspends a local or remote account, keeping its data. Takes effect without restarting the server.")
+// picocli sets the spec and parameters before call().
+@SuppressWarnings("NullAway.Init")
 class SuspendAccountCommand implements Callable<Integer> {
 
     private ActorService actors;

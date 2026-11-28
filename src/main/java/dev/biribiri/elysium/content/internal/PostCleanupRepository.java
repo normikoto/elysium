@@ -1,6 +1,7 @@
 package dev.biribiri.elysium.content.internal;
 
 import dev.biribiri.elysium.content.PostCleanupPolicy;
+import org.jspecify.annotations.Nullable;
 import org.springframework.jdbc.core.RowMapper;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;
@@ -79,7 +80,7 @@ public class PostCleanupRepository {
                         SELECT actor_id FROM post_cleanup_policy WHERE enabled
                         ORDER BY last_run_at NULLS FIRST, actor_id LIMIT :limit
                         """)
-                .param("limit", limit).query(UUID.class).list();
+                .param("limit", limit).query((rs, _) -> rs.getObject(1, UUID.class)).list();
     }
 
     public Optional<UUID> findScannedTo(UUID actorId) {
@@ -96,7 +97,7 @@ public class PostCleanupRepository {
     /**
      * Moves the scan on, unless the policy was saved since it was read, which starts the scan again for the new policy.
      */
-    public void markScanned(UUID actorId, UUID from, UUID to) {
+    public void markScanned(UUID actorId, @Nullable UUID from, @Nullable UUID to) {
         jdbc.sql("""
                         UPDATE post_cleanup_policy SET scanned_to = :to
                         WHERE actor_id = :actorId AND scanned_to IS NOT DISTINCT FROM :from
@@ -111,7 +112,8 @@ public class PostCleanupRepository {
      *
      * @param after the last status an earlier scan looked at, or null to start from the oldest
      */
-    public List<Scanned> scan(UUID actorId, PostCleanupPolicy policy, Instant publishedBefore, UUID after, int limit) {
+    public List<Scanned> scan(UUID actorId, PostCleanupPolicy policy, Instant publishedBefore, @Nullable UUID after,
+                              int limit) {
         var keep = new ArrayList<String>();
         if (policy.keepPinned()) {
             keep.add("EXISTS (SELECT 1 FROM status_pin p WHERE p.status_id = s.id AND p.actor_id = s.actor_id)");

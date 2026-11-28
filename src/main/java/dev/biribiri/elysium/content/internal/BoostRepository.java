@@ -3,6 +3,7 @@ package dev.biribiri.elysium.content.internal;
 import dev.biribiri.elysium.actor.IdPage;
 import dev.biribiri.elysium.content.BoostStats;
 import dev.biribiri.elysium.content.StatusBoost;
+import org.jspecify.annotations.Nullable;
 import org.springframework.jdbc.core.RowMapper;
 import org.springframework.jdbc.core.SimplePropertyRowMapper;
 import org.springframework.jdbc.core.simple.JdbcClient;
@@ -126,7 +127,7 @@ public class BoostRepository {
     /**
      * Lists the boosts that anyone can see, newest first.
      */
-    public List<StatusBoost> pagePublic(UUID statusId, UUID maxId, int limit) {
+    public List<StatusBoost> pagePublic(UUID statusId, @Nullable UUID maxId, int limit) {
         return jdbc.sql("SELECT " + COLUMNS + " FROM status b JOIN actor a ON a.id = b.actor_id "
                         + "WHERE b.reblog_of_id = :status AND b.visibility IN ('public', 'unlisted') AND "
                         + LikeRepository.eligible("a") + (maxId == null ? "" : " AND b.id < :max")

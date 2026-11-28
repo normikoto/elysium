@@ -1,5 +1,6 @@
 package dev.biribiri.elysium.content.internal;
 
+import org.jspecify.annotations.Nullable;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;
 import org.springframework.transaction.annotation.Transactional;
@@ -62,15 +63,13 @@ public class RemoteStatusExpiryRepository {
      * @param scannedTo     the last status looked at, or null to start from the oldest
      * @param passStartedAt when the job last started from the oldest, or null if it never has
      */
-    public record Cursor(UUID scannedTo, Instant passStartedAt) {
+    public record Cursor(@Nullable UUID scannedTo, @Nullable Instant passStartedAt) {
     }
 
     public Cursor findCursor() {
         return jdbc.sql("SELECT scanned_to, pass_started_at FROM remote_status_expiry")
                 .query((rs, row) -> new Cursor(rs.getObject("scanned_to", UUID.class),
-                        rs.getObject("pass_started_at", OffsetDateTime.class) == null
-                                ? null
-                                : rs.getObject("pass_started_at", OffsetDateTime.class).toInstant()))
+                        ContentRows.instantOrNull(rs.getObject("pass_started_at", OffsetDateTime.class))))
                 .single();
     }
 
@@ -89,7 +88,7 @@ public class RemoteStatusExpiryRepository {
      *
      * @return empty if fewer than that many are left before the cutoff
      */
-    public Optional<UUID> findWindowEnd(Instant before, UUID after, int window) {
+    public Optional<UUID> findWindowEnd(Instant before, @Nullable UUID after, int window) {
         return jdbc.sql("""
                         SELECT id FROM status WHERE id > :after AND id < :idBefore ORDER BY id OFFSET :skip LIMIT 1
                         """)
@@ -109,7 +108,7 @@ public class RemoteStatusExpiryRepository {
      * @param references the other modules' conditions, as {@link #remove} takes them
      * @param upTo       the last status of the window, or null to go up to the cutoff
      */
-    public List<UUID> findExpired(String references, Instant before, UUID after, UUID upTo) {
+    public List<UUID> findExpired(String references, Instant before, @Nullable UUID after, @Nullable UUID upTo) {
         return jdbc.sql("SELECT s.id FROM status s JOIN actor a ON a.id = s.actor_id "
                         + "WHERE s.id > :after AND s.id <= :upTo AND s.id < :idBefore "
                         + "AND NOT a.is_local AND s.created_at < :before "
@@ -118,7 +117,7 @@ public class RemoteStatusExpiryRepository {
                 .param("upTo", upTo == null ? new UUID(-1, -1) : upTo)
                 .param("idBefore", StatusIds.firstAt(before))
                 .param("before", before.atOffset(ZoneOffset.UTC))
-                .query(UUID.class)
+                .query((rs, _) -> rs.getObject(1, UUID.class))
                 .list();
     }
 
@@ -161,7 +160,7 @@ public class RemoteStatusExpiryRepository {
                         + "AND NOT (" + keep(references) + ") RETURNING s.thread_id")
                 .param("ids", locked.stream().map(UUID::toString).toArray(String[]::new))
                 .param("before", before.atOffset(ZoneOffset.UTC))
-                .query(UUID.class)
+                .query((rs, _) -> rs.getObject(1, UUID.class))
                 .list();
         if (!threads.isEmpty()) {
             // A muted thread keeps its aliases, so that its mute still applies to statuses of it that come again.

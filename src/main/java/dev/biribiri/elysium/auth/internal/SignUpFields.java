@@ -1,6 +1,7 @@
 package dev.biribiri.elysium.auth.internal;
 
 import dev.biribiri.elysium.actor.Actor;
+import org.jspecify.annotations.Nullable;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -18,7 +19,12 @@ final class SignUpFields {
      * @param invited whether an invite is used, in which case there's no address to confirm
      * @return what's wrong, in the order the fields are shown, or nothing
      */
-    static List<Problem> check(String username, String password, boolean invited, String email, String reason) {
+    static List<Problem> check(
+            @Nullable String username,
+            @Nullable String password,
+            boolean invited,
+            @Nullable String email,
+            @Nullable String reason) {
         var problems = new ArrayList<Problem>();
         if (username == null || username.isBlank()) {
             problems.add(Problem.USERNAME_BLANK);

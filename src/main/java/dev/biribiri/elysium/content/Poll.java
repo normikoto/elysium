@@ -1,5 +1,7 @@
 package dev.biribiri.elysium.content;
 
+import org.jspecify.annotations.Nullable;
+
 import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
@@ -23,12 +25,12 @@ public record Poll(
         boolean local,
         boolean multiple,
         boolean hideTotals,
-        Instant expiresAt,
-        Instant closedAt,
+        @Nullable Instant expiresAt,
+        @Nullable Instant closedAt,
         List<Option> options,
         int votersCount,
-        Instant fetchedAt,
-        List<Integer> ownVotes
+        @Nullable Instant fetchedAt,
+        @Nullable List<Integer> ownVotes
 ) {
 
     /**
@@ -67,7 +69,7 @@ public record Poll(
     /**
      * When voting closed or will, or null if it never does.
      */
-    public Instant endsAt() {
+    public @Nullable Instant endsAt() {
         return endsAt(expiresAt, closedAt);
     }
 
@@ -94,14 +96,14 @@ public record Poll(
     /**
      * When voting closes: the earlier of when it's due to, and when its server said it closed.
      */
-    public static Instant endsAt(Instant expiresAt, Instant closedAt) {
+    public static @Nullable Instant endsAt(@Nullable Instant expiresAt, @Nullable Instant closedAt) {
         if (closedAt != null && (expiresAt == null || closedAt.isBefore(expiresAt))) {
             return closedAt;
         }
         return expiresAt;
     }
 
-    public static boolean isPast(Instant at, Instant now) {
+    public static boolean isPast(@Nullable Instant at, Instant now) {
         return at != null && !at.isAfter(now);
     }
 

@@ -1,5 +1,7 @@
 package dev.biribiri.elysium.content;
 
+import org.jspecify.annotations.Nullable;
+
 import java.time.Instant;
 import java.util.Collection;
 import java.util.Comparator;
@@ -27,7 +29,7 @@ public final class PostFilterMatcher {
     private static final Pattern WORD_CHARACTER = Pattern.compile("\\w", FLAGS);
 
     private final List<Compiled> filters;
-    private final Instant validUntil;
+    private final @Nullable Instant validUntil;
 
     PostFilterMatcher(List<PostFilter> filters) {
         this.filters = filters.stream().map(Compiled::of).toList();
@@ -38,7 +40,7 @@ public final class PostFilterMatcher {
     /**
      * @return when the first of its filters expires, after which it no longer matches what applies, or null if none do
      */
-    Instant validUntil() {
+    @Nullable Instant validUntil() {
         return validUntil;
     }
 
@@ -52,7 +54,7 @@ public final class PostFilterMatcher {
      *
      * @param poll the status's poll, or null
      */
-    public static String searchableText(Status status, Poll poll, Collection<MediaAttachment> media) {
+    public static String searchableText(Status status, @Nullable Poll poll, Collection<MediaAttachment> media) {
         return Stream.of(
                         Stream.of(status.spoilerText(), status.text()),
                         poll == null ? Stream.<String>empty() : poll.options().stream().map(Poll.Option::title),
@@ -70,7 +72,7 @@ public final class PostFilterMatcher {
         return filters.stream().flatMap(filter -> filter.match(status, text).stream()).toList();
     }
 
-    private record Compiled(PostFilter filter, Pattern keywords, Set<UUID> statusIds) {
+    private record Compiled(PostFilter filter, @Nullable Pattern keywords, Set<UUID> statusIds) {
 
         static Compiled of(PostFilter filter) {
             var pattern = filter.keywords().isEmpty() ? null : Pattern.compile(filter.keywords().stream()
@@ -99,8 +101,8 @@ public final class PostFilterMatcher {
                     keywordMatches.add(matcher.group());
                 }
             }
-            var statusMatches = Stream.of(status.id(), status.reblogOfId())
-                    .filter(id -> id != null && statusIds.contains(id)).distinct().toList();
+            var statusMatches = Stream.concat(Stream.of(status.id()), Stream.ofNullable(status.reblogOfId()))
+                    .filter(statusIds::contains).distinct().toList();
             if (keywordMatches.isEmpty() && statusMatches.isEmpty()) {
                 return Optional.empty();
             }

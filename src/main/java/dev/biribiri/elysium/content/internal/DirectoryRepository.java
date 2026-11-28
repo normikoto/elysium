@@ -45,6 +45,6 @@ public class DirectoryRepository {
         if (viewer.isPresent()) {
             query = query.param("viewer", viewer.get());
         }
-        return query.query(UUID.class).list();
+        return query.query((rs, _) -> rs.getObject(1, UUID.class)).list();
     }
 }

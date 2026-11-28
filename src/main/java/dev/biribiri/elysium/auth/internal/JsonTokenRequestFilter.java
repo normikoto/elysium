@@ -5,6 +5,7 @@ import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletRequestWrapper;
 import jakarta.servlet.http.HttpServletResponse;
+import org.jspecify.annotations.Nullable;
 import org.springframework.http.HttpMethod;
 import org.springframework.http.InvalidMediaTypeException;
 import org.springframework.http.MediaType;
@@ -24,6 +25,7 @@ import java.util.Enumeration;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 
 import static org.springframework.security.web.servlet.util.matcher.PathPatternRequestMatcher.pathPattern;
 
@@ -81,7 +83,8 @@ class JsonTokenRequestFilter extends OncePerRequestFilter {
             chain.doFilter(request, response);
             return;
         }
-        var charset = jsonType(request.getContentType()).getCharset();
+        var charset = Objects.requireNonNull(jsonType(request.getContentType()), "shouldNotFilter let only JSON in")
+                .getCharset();
         JsonNode root;
         try {
             // Without a declared charset, Jackson detects the UTF encoding from the bytes.
@@ -122,7 +125,7 @@ class JsonTokenRequestFilter extends OncePerRequestFilter {
      * @return the content type if it's JSON, or else null. A wildcard such as {@code *}{@code /*} isn't JSON, so its
      * body is left to Spring.
      */
-    private static MediaType jsonType(String contentType) {
+    private static @Nullable MediaType jsonType(@Nullable String contentType) {
         if (contentType == null) {
             return null;
         }
@@ -144,7 +147,7 @@ class JsonTokenRequestFilter extends OncePerRequestFilter {
         }
 
         @Override
-        public String getParameter(String name) {
+        public @Nullable String getParameter(String name) {
             var values = parameters.get(name);
             return values == null ? null : values[0];
         }
@@ -160,7 +163,7 @@ class JsonTokenRequestFilter extends OncePerRequestFilter {
         }
 
         @Override
-        public String[] getParameterValues(String name) {
+        public String @Nullable [] getParameterValues(String name) {
             var values = parameters.get(name);
             return values == null ? null : values.clone();
         }

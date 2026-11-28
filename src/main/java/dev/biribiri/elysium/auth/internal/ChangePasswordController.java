@@ -4,6 +4,7 @@ import dev.biribiri.elysium.actor.ActorService;
 import dev.biribiri.elysium.ratelimit.RateLimiter;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
+import org.jspecify.annotations.Nullable;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.core.Authentication;
@@ -38,16 +39,16 @@ class ChangePasswordController {
     }
 
     @GetMapping(SecurityConfig.CHANGE_PASSWORD_PATH)
-    String form(@RequestParam(required = false) String changed, Model model) {
+    String form(@RequestParam(required = false) @Nullable String changed, Model model) {
         model.addAttribute("changed", changed != null);
         return show(model);
     }
 
     @PostMapping(SecurityConfig.CHANGE_PASSWORD_PATH)
     String change(
-            @RequestParam(required = false) String currentPassword,
-            @RequestParam(required = false) String newPassword,
-            @RequestParam(required = false) String confirmation,
+            @RequestParam(required = false) @Nullable String currentPassword,
+            @RequestParam(required = false) @Nullable String newPassword,
+            @RequestParam(required = false) @Nullable String confirmation,
             Authentication authentication,
             Model model,
             HttpServletRequest request,

@@ -2,6 +2,7 @@ package dev.biribiri.elysium.auth.internal;
 
 import dev.biribiri.elysium.actor.Ids;
 import jakarta.servlet.http.HttpServletResponse;
+import org.jspecify.annotations.Nullable;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
@@ -52,8 +53,8 @@ class AdminInvitePagesController {
      */
     @PostMapping(PATH)
     String create(
-            @RequestParam(name = "max_uses", required = false) String maxUses,
-            @RequestParam(name = "expires_in", required = false) String expiresIn,
+            @RequestParam(name = "max_uses", required = false) @Nullable String maxUses,
+            @RequestParam(name = "expires_in", required = false) @Nullable String expiresIn,
             Model model,
             HttpServletResponse response) {
         Integer uses = null;

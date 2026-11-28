@@ -3,6 +3,7 @@ package dev.biribiri.elysium.content;
 import dev.biribiri.elysium.actor.Ids;
 import dev.biribiri.elysium.content.internal.PollRepository;
 import dev.biribiri.elysium.content.internal.StatusRepository;
+import org.jspecify.annotations.Nullable;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.PlatformTransactionManager;
@@ -302,7 +303,7 @@ public class PollService {
         return stripped.substring(0, stripped.offsetByCodePoints(0, RemotePoll.MAX_OPTION_CHARACTERS));
     }
 
-    private static Instant truncate(Instant at) {
+    private static @Nullable Instant truncate(@Nullable Instant at) {
         return at == null ? null : at.truncatedTo(ChronoUnit.MICROS);
     }
 

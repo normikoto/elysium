@@ -8,6 +8,7 @@ import dev.biribiri.elysium.notification.Notification;
 import dev.biribiri.elysium.notification.NotificationFilter;
 import dev.biribiri.elysium.notification.NotificationGroup;
 import dev.biribiri.elysium.notification.NotificationPolicy;
+import org.jspecify.annotations.Nullable;
 import org.springframework.jdbc.core.RowMapper;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;
@@ -20,6 +21,7 @@ import java.util.Arrays;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -70,7 +72,8 @@ public class NotificationRepository {
         jdbc.sql("SELECT last_id FROM notification_sequence WHERE singleton FOR UPDATE").query(UUID.class).single();
     }
 
-    public Optional<UUID> insert(UUID recipient, UUID sender, String type, UUID source, UUID status, UUID follow) {
+    public Optional<UUID> insert(
+            UUID recipient, UUID sender, String type, UUID source, @Nullable UUID status, @Nullable UUID follow) {
         return insert(recipient, sender, type, source, status, follow, null, null, null);
     }
 
@@ -211,14 +214,15 @@ public class NotificationRepository {
      * @return the new notification, or empty if nothing was added that the recipient is to be told of now
      */
     private Optional<UUID> insert(
-            UUID recipient, UUID sender, String type, UUID source, UUID status, UUID follow, UUID like, UUID reblog,
-            UUID report) {
+            UUID recipient, UUID sender, String type, UUID source, @Nullable UUID status, @Nullable UUID follow,
+            @Nullable UUID like, @Nullable UUID reblog, @Nullable UUID report) {
         return insert(recipient, sender, type, source, status, follow, like, reblog, report, null, null);
     }
 
     private Optional<UUID> insert(
-            UUID recipient, UUID sender, String type, UUID source, UUID status, UUID follow, UUID like, UUID reblog,
-            UUID report, UUID reaction, UUID target) {
+            UUID recipient, UUID sender, String type, UUID source, @Nullable UUID status, @Nullable UUID follow,
+            @Nullable UUID like, @Nullable UUID reblog, @Nullable UUID report, @Nullable UUID reaction,
+            @Nullable UUID target) {
         if (jdbc.sql("""
                         SELECT EXISTS (SELECT 1 FROM notification
                         WHERE recipient_id = :recipient AND type = :type AND source_id = :source)
@@ -279,7 +283,7 @@ public class NotificationRepository {
     /**
      * Newest first, from {@code upTo} itself down to just after {@code after}, or from the oldest if that's null.
      */
-    public List<Notification> upTo(UUID viewer, UUID after, UUID upTo, int limit) {
+    public List<Notification> upTo(UUID viewer, @Nullable UUID after, UUID upTo, int limit) {
         var sql = new StringBuilder("SELECT n.*" + FROM + " AND n.id <= :upTo");
         var parameters = new HashMap<String, Object>(Map.of("viewer", viewer, "upTo", upTo, "limit", limit));
         if (after != null) {
@@ -309,7 +313,7 @@ public class NotificationRepository {
                 .param("viewer", viewer).update();
     }
 
-    public long count(UUID viewer, NotificationFilter filter, int limit, UUID after) {
+    public long count(UUID viewer, NotificationFilter filter, int limit, @Nullable UUID after) {
         var parameters = parameters(viewer, filter);
         var sql = new StringBuilder("SELECT count(*) FROM (SELECT 1" + filtered(filter));
         if (after != null) {
@@ -356,8 +360,9 @@ public class NotificationRepository {
         }
         var parameters = parameters(viewer, filter);
         parameters.put("groupedTypes", groupedTypes(groupedTypes));
-        parameters.put("keys", found.stream().map(Notification::groupKey).toArray(String[]::new));
-        parameters.put("individuals", found.stream().map(Notification::groupKey).filter(key -> key.startsWith("ungrouped-"))
+        parameters.put("keys", found.stream().map(NotificationRepository::key).toArray(String[]::new));
+        parameters.put("individuals", found.stream().map(NotificationRepository::key)
+                .filter(key -> key.startsWith("ungrouped-"))
                 .map(key -> key.substring("ungrouped-".length())).toArray(String[]::new));
         parameters.put("upper", found.getFirst().id());
         parameters.put("lower", found.getLast().id());
@@ -381,8 +386,9 @@ public class NotificationRepository {
             return true;
         }).list();
         return found.stream().map(notification -> {
-            var detail = details.get(notification.groupKey());
-            return new NotificationGroup(notification.groupKey(), detail.count(), notification.type(), detail.latest(),
+            var key = key(notification);
+            var detail = Objects.requireNonNull(details.get(key), "Each representative is counted in its group");
+            return new NotificationGroup(key, detail.count(), notification.type(), detail.latest(),
                     detail.min(), detail.latest(), detail.at(), detail.sample(), notification.statusId(), notification.id(),
                     notification.reportId());
         }).toList();
@@ -401,7 +407,14 @@ public class NotificationRepository {
 
     public List<UUID> groupAccounts(UUID viewer, String key) {
         return jdbc.sql("SELECT n.sender_id" + FROM_ANY + groupCondition(key) + " GROUP BY n.sender_id ORDER BY max(n.id::text) DESC")
-                .param("viewer", viewer).params(groupParameters(key)).query(UUID.class).list();
+                .param("viewer", viewer).params(groupParameters(key)).query((rs, _) -> rs.getObject(1, UUID.class)).list();
+    }
+
+    /**
+     * {@link #representatives} gives each notification its group's key, even when it's in a group of its own.
+     */
+    private static String key(Notification representative) {
+        return Objects.requireNonNull(representative.groupKey(), "A representative has its group's key");
     }
 
     private static String groupCondition(String key) {
@@ -419,7 +432,8 @@ public class NotificationRepository {
                 .param("viewer", viewer).params(groupParameters(key)).update();
     }
 
-    public long countGroups(UUID viewer, NotificationFilter filter, int limit, UUID after, List<String> types) {
+    public long countGroups(
+            UUID viewer, NotificationFilter filter, int limit, @Nullable UUID after, List<String> types) {
         return representatives(viewer, filter, new IdPage(limit, null, null, after), types).size();
     }
 

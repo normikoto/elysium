@@ -11,6 +11,7 @@ import dev.biribiri.elysium.content.NewStatus;
 import dev.biribiri.elysium.content.StatusService;
 import dev.biribiri.elysium.content.Visibility;
 import dev.biribiri.elysium.media.MediaProperties;
+import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -41,6 +42,7 @@ import java.util.zip.ZipEntry;
 import java.util.zip.ZipInputStream;
 import java.util.zip.ZipOutputStream;
 
+import static java.util.Objects.requireNonNull;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.containsString;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
@@ -182,7 +184,8 @@ class EmojiPacksIntegrationTests {
             assertThat(record.path("fileName").stringValue()).matches("^[a-zA-Z0-9_]+(\\.[a-zA-Z0-9]+)*$");
             assertThat(files).containsKey(record.path("fileName").stringValue());
         }
-        assertThat(entry(meta, blob.shortcode()).path("emoji").path("category").stringValue()).isEqualTo("Blobs");
+        assertThat(requireNonNull(entry(meta, blob.shortcode())).path("emoji").path("category").stringValue())
+                .isEqualTo("Blobs");
         assertThat(entry(meta, hidden.shortcode())).isNotNull();
         assertThat(pack.path("files").path(blob.shortcode()).stringValue()).isEqualTo(blob.shortcode() + ".webp");
         assertThat(pack.path("files_count").intValue()).isEqualTo(pack.path("files").size());
@@ -227,7 +230,7 @@ class EmojiPacksIntegrationTests {
     }
 
     private org.springframework.test.web.servlet.ResultActions upload(MockHttpSession session, byte[] pack,
-                                                                       String category, boolean replace)
+                                                                       @Nullable String category, boolean replace)
             throws Exception {
         var request = multipart(PAGE + "/import")
                 .file(new MockMultipartFile("pack", "party.zip", "application/zip", pack))
@@ -248,7 +251,7 @@ class EmojiPacksIntegrationTests {
                 .execute(args);
     }
 
-    private static JsonNode entry(JsonNode meta, String shortcode) {
+    private static @Nullable JsonNode entry(JsonNode meta, String shortcode) {
         for (var record : meta.path("emojis")) {
             if (record.path("emoji").path("name").stringValue().equals(shortcode)) {
                 return record;
@@ -257,7 +260,8 @@ class EmojiPacksIntegrationTests {
         return null;
     }
 
-    private static byte[] misskeyMeta(String first, String firstCategory, String second, String secondCategory) {
+    private static byte[] misskeyMeta(String first, @Nullable String firstCategory, String second,
+                                      @Nullable String secondCategory) {
         return """
                 {"metaVersion": 2, "host": "misskey.example", "emojis": [
                   {"downloaded": true, "fileName": "%s.png", "emoji": {"name": "%s", "category": %s}},
@@ -266,7 +270,7 @@ class EmojiPacksIntegrationTests {
                 .getBytes(StandardCharsets.UTF_8);
     }
 
-    private static String quoted(String value) {
+    private static String quoted(@Nullable String value) {
         return value == null ? "null" : "\"" + value + "\"";
     }
 
@@ -294,7 +298,7 @@ class EmojiPacksIntegrationTests {
     }
 
     private CustomEmoji find(String shortcode) {
-        return emojis.findLocal(java.util.List.of(shortcode)).get(shortcode);
+        return requireNonNull(emojis.findLocal(java.util.List.of(shortcode)).get(shortcode));
     }
 
     private static String shortcode() {

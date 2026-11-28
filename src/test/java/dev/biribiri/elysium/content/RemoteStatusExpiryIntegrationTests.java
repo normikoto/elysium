@@ -7,6 +7,7 @@ import dev.biribiri.elysium.actor.ActorService;
 import dev.biribiri.elysium.actor.RemoteActorProfile;
 import dev.biribiri.elysium.moderation.ReportCategory;
 import dev.biribiri.elysium.moderation.Reports;
+import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -292,17 +293,17 @@ class RemoteStatusExpiryIntegrationTests {
         return store(author, Map.of(), null);
     }
 
-    private UUID store(Actor author, Map<UUID, Boolean> mentions, URI inReplyTo) {
+    private UUID store(Actor author, Map<UUID, Boolean> mentions, @Nullable URI inReplyTo) {
         return store(author, mentions, inReplyTo, null);
     }
 
-    private UUID store(Actor author, Map<UUID, Boolean> mentions, URI inReplyTo, RemoteQuote quote) {
+    private UUID store(Actor author, Map<UUID, Boolean> mentions, @Nullable URI inReplyTo, @Nullable RemoteQuote quote) {
         var uri = URI.create(author.uri() + "/notes/" + UUID.randomUUID());
         return remoteStatuses.storeRemote(remote(uri, author, mentions, inReplyTo, quote)).orElseThrow();
     }
 
-    private static RemoteStatus remote(URI uri, Actor author, Map<UUID, Boolean> mentions, URI inReplyTo,
-                                       RemoteQuote quote) {
+    private static RemoteStatus remote(URI uri, Actor author, Map<UUID, Boolean> mentions, @Nullable URI inReplyTo,
+                                       @Nullable RemoteQuote quote) {
         return new RemoteStatus(uri, null, author.id(), "<p>From afar</p>", null, null, Visibility.PUBLIC, false,
                 inReplyTo, Instant.now(), null, mentions, List.of(), List.of(), quote, null, null);
     }

@@ -1,6 +1,9 @@
 package dev.biribiri.elysium.auth.internal;
 
 import dev.biribiri.elysium.actor.InstanceProperties;
+import org.jspecify.annotations.Nullable;
+import org.springframework.jdbc.core.RowMapper;
+import org.springframework.jdbc.core.SimplePropertyRowMapper;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Service;
 import org.springframework.web.util.UriComponentsBuilder;
@@ -26,6 +29,8 @@ class Invites {
             AND (max_uses IS NULL OR uses < max_uses)
             """;
 
+    private static final RowMapper<Invite> INVITE = new SimplePropertyRowMapper<>(Invite.class);
+
     private final JdbcClient jdbc;
     private final InstanceProperties instance;
 
@@ -38,7 +43,7 @@ class Invites {
      * @param maxUses   how many accounts it can create, or null for no limit
      * @param expiresAt when it stops working, or null for never
      */
-    Created create(Integer maxUses, Instant expiresAt) {
+    Created create(@Nullable Integer maxUses, @Nullable Instant expiresAt) {
         if (maxUses != null && maxUses < 1) {
             throw new IllegalArgumentException("An invite has to allow at least one use");
         }
@@ -58,7 +63,7 @@ class Invites {
 
     List<Invite> list() {
         return jdbc.sql("SELECT * FROM invite ORDER BY created_at DESC")
-                .query(Invite.class)
+                .query(INVITE)
                 .list();
     }
 
@@ -75,7 +80,7 @@ class Invites {
      * Whether a code works right now. This is only for turning people away early, since it can change before they finish
      * signing up: {@link #use} is what counts.
      */
-    boolean isUsable(String code) {
+    boolean isUsable(@Nullable String code) {
         if (code == null || code.isBlank()) {
             return false;
         }
@@ -114,7 +119,13 @@ class Invites {
     record Created(UUID id, String code, URI url) {
     }
 
-    record Invite(UUID id, Integer maxUses, int uses, Instant expiresAt, Instant revokedAt, Instant createdAt) {
+    record Invite(
+            UUID id,
+            @Nullable Integer maxUses,
+            int uses,
+            @Nullable Instant expiresAt,
+            @Nullable Instant revokedAt,
+            Instant createdAt) {
 
         String usesText() {
             return maxUses == null ? uses + (uses == 1 ? " use" : " uses") : uses + " of " + maxUses + " uses";

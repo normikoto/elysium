@@ -4,6 +4,7 @@ import dev.biribiri.elysium.actor.Actor;
 import dev.biribiri.elysium.actor.ActorService;
 import dev.biribiri.elysium.actor.ProfileService;
 import dev.biribiri.elysium.content.internal.DirectoryRepository;
+import org.jspecify.annotations.Nullable;
 import org.springframework.stereotype.Service;
 
 import java.util.Arrays;
@@ -49,7 +50,7 @@ public class AccountDirectory {
          * @param value one of the {@link #value}s, or null or empty for {@link #ACTIVE}
          * @return empty for any other value
          */
-        public static Optional<Order> parse(String value) {
+        public static Optional<Order> parse(@Nullable String value) {
             if (value == null || value.isEmpty()) {
                 return Optional.of(ACTIVE);
             }

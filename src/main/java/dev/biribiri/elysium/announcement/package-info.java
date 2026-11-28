@@ -4,6 +4,8 @@
  * announcements to its own accounts, so only local accounts dismiss or react to them.
  */
 @ApplicationModule(allowedDependencies = {"actor", "content"})
+@NullMarked
 package dev.biribiri.elysium.announcement;
 
+import org.jspecify.annotations.NullMarked;
 import org.springframework.modulith.ApplicationModule;

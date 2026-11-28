@@ -1,6 +1,7 @@
 package dev.biribiri.elysium.content.internal;
 
 import dev.biribiri.elysium.actor.ActorSql;
+import org.jspecify.annotations.Nullable;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;
 
@@ -33,7 +34,7 @@ public class FollowersOnlyRecipientRepository {
                 .update();
     }
 
-    public List<URI> inboxes(UUID statusId, Collection<UUID> others, Collection<UUID> onlyThese) {
+    public List<URI> inboxes(UUID statusId, Collection<UUID> others, @Nullable Collection<UUID> onlyThese) {
         var sql = """
                 SELECT DISTINCT COALESCE(a.shared_inbox_uri, a.inbox_uri)
                 FROM actor a
@@ -45,14 +46,14 @@ public class FollowersOnlyRecipientRepository {
             return jdbc.sql(sql)
                     .param("statusId", statusId)
                     .param("others", ids(others))
-                    .query(URI.class)
+                    .query((rs, _) -> URI.create(rs.getString(1)))
                     .list();
         }
         return jdbc.sql(sql + " AND a.id = ANY (CAST(:onlyThese AS uuid[]))")
                 .param("statusId", statusId)
                 .param("others", ids(others))
                 .param("onlyThese", ids(onlyThese))
-                .query(URI.class)
+                .query((rs, _) -> URI.create(rs.getString(1)))
                 .list();
     }
 

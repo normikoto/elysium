@@ -1,5 +1,6 @@
 package dev.biribiri.elysium.push.internal;
 
+import org.jspecify.annotations.Nullable;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.PlatformTransactionManager;
@@ -21,7 +22,7 @@ public class ServerKeys {
 
     private final JdbcClient jdbc;
     private final TransactionTemplate ownTransaction;
-    private volatile Keys keys;
+    private volatile @Nullable Keys keys;
 
     ServerKeys(JdbcClient jdbc, PlatformTransactionManager transactionManager) {
         this.jdbc = jdbc;

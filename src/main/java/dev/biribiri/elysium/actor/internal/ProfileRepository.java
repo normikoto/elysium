@@ -2,6 +2,7 @@ package dev.biribiri.elysium.actor.internal;
 
 import dev.biribiri.elysium.actor.FollowerApproval;
 import dev.biribiri.elysium.media.StoredImage;
+import org.jspecify.annotations.Nullable;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;
 
@@ -35,18 +36,18 @@ public class ProfileRepository {
             UUID actorId,
             String displayName,
             String note,
-            StoredImage avatar,
-            StoredImage header,
-            StoredImage background,
+            @Nullable StoredImage avatar,
+            @Nullable StoredImage header,
+            @Nullable StoredImage background,
             boolean manuallyApprovesFollowers,
             boolean indexable,
             boolean discoverable,
             boolean bot,
             boolean cat,
-            Instant updatedAt,
-            Remote remote,
+            @Nullable Instant updatedAt,
+            @Nullable Remote remote,
             List<URI> alsoKnownAs,
-            URI movedTo) {
+            @Nullable URI movedTo) {
 
         public Row {
             alsoKnownAs = List.copyOf(alsoKnownAs);
@@ -56,11 +57,11 @@ public class ProfileRepository {
                 UUID actorId,
                 String displayName,
                 String note,
-                StoredImage avatar,
-                StoredImage header,
+                @Nullable StoredImage avatar,
+                @Nullable StoredImage header,
                 boolean manuallyApprovesFollowers,
                 boolean indexable,
-                Instant updatedAt) {
+                @Nullable Instant updatedAt) {
             this(actorId, displayName, note, avatar, header, null, manuallyApprovesFollowers, indexable, false, false,
                     false, updatedAt, null, List.of(), null);
         }
@@ -74,21 +75,23 @@ public class ProfileRepository {
      */
     public record Remote(
             String noteHtml,
-            URI avatarUrl,
+            @Nullable URI avatarUrl,
             boolean avatarGivenUp,
-            URI headerUrl,
+            @Nullable URI headerUrl,
             boolean headerGivenUp,
-            URI url,
+            @Nullable URI url,
             boolean group,
-            Instant published) {
+            @Nullable Instant published) {
     }
 
     /**
      * @param valueHtml null for a local account's field
      */
-    public record FieldRow(UUID actorId, int position, String name, String value, Instant verifiedAt, String valueHtml) {
+    public record FieldRow(
+            UUID actorId, int position, String name, String value, @Nullable Instant verifiedAt,
+            @Nullable String valueHtml) {
 
-        public FieldRow(UUID actorId, int position, String name, String value, Instant verifiedAt) {
+        public FieldRow(UUID actorId, int position, String name, String value, @Nullable Instant verifiedAt) {
             this(actorId, position, name, value, verifiedAt, null);
         }
     }
@@ -248,7 +251,7 @@ public class ProfileRepository {
      * Kept apart from {@link #save} for a change that's only the background, since other servers never see it, and
      * shouldn't be told the profile changed. The profile has to be locked.
      */
-    public void saveBackground(UUID actorId, StoredImage background) {
+    public void saveBackground(UUID actorId, @Nullable StoredImage background) {
         jdbc.sql("""
                         UPDATE profile SET background = :background, background_static = :backgroundStatic
                         WHERE actor_id = :actorId
@@ -280,7 +283,7 @@ public class ProfileRepository {
      * Saves everything about an account on another server's profile, which has to be locked.
      */
     public void saveRemote(Row row) {
-        var remote = row.remote();
+        var remote = Objects.requireNonNull(row.remote(), "Only a remote profile is saved this way");
         jdbc.sql("""
                         UPDATE profile SET display_name = :displayName, note = :note, avatar = :avatar,
                             avatar_static = :avatarStatic, header = :header, header_static = :headerStatic,
@@ -343,7 +346,7 @@ public class ProfileRepository {
      * @param movedTo null when it's no longer moved
      * @return when it was saved, from the database's clock
      */
-    public Instant saveMovedTo(UUID actorId, URI movedTo) {
+    public Instant saveMovedTo(UUID actorId, @Nullable URI movedTo) {
         return jdbc.sql("""
                         UPDATE profile SET moved_to_uri = :movedTo, updated_at = clock_timestamp()
                         WHERE actor_id = :actorId
@@ -492,7 +495,7 @@ public class ProfileRepository {
                         """.formatted(image))
                 .param("before", time(before))
                 .param("limit", limit)
-                .query((rs, rowNum) -> image(rs.getString("name"), rs.getString("static_name")))
+                .query((rs, rowNum) -> new StoredImage(rs.getString("name"), rs.getString("static_name")))
                 .list();
         return new Uncached(images.size(), images);
     }
@@ -557,7 +560,7 @@ public class ProfileRepository {
      *
      * @return whether it was marked
      */
-    public boolean markVerified(UUID actorId, int position, String value, String valueHtml, Instant at) {
+    public boolean markVerified(UUID actorId, int position, String value, @Nullable String valueHtml, Instant at) {
         return jdbc.sql("""
                         UPDATE profile_field SET verified_at = :at
                         FROM actor
@@ -623,23 +626,26 @@ public class ProfileRepository {
         return uris.stream().map(URI::toString).toArray(String[]::new);
     }
 
-    private static URI uri(String value) {
+    private static @Nullable URI uri(@Nullable String value) {
         return value == null ? null : URI.create(value);
     }
 
-    private static String string(URI uri) {
+    private static @Nullable String string(@Nullable URI uri) {
         return uri == null ? null : uri.toString();
     }
 
-    private static OffsetDateTime time(Instant instant) {
+    private static @Nullable OffsetDateTime time(@Nullable Instant instant) {
         return instant == null ? null : OffsetDateTime.ofInstant(instant, ZoneOffset.UTC);
     }
 
-    private static StoredImage image(String name, String staticName) {
-        return name == null ? null : new StoredImage(name, staticName);
+    private static @Nullable StoredImage image(@Nullable String name, @Nullable String staticName) {
+        if (name == null) {
+            return null;
+        }
+        return new StoredImage(name, Objects.requireNonNull(staticName, "The schema pairs an image with its first frame"));
     }
 
-    private static Instant instant(OffsetDateTime time) {
+    private static @Nullable Instant instant(@Nullable OffsetDateTime time) {
         return time == null ? null : time.toInstant();
     }
 }

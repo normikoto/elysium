@@ -1,5 +1,6 @@
 package dev.biribiri.elysium.auth.internal;
 
+import org.jspecify.annotations.Nullable;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.convert.DurationStyle;
 import picocli.CommandLine.Command;
@@ -15,6 +16,8 @@ import java.util.concurrent.Callable;
         mixinStandardHelpOptions = true,
         description = "Makes a link that lets someone create an account, even if sign-ups are closed. They don't need to "
                 + "confirm an email address or wait for approval. Prints the link, which can't be shown again.")
+// picocli sets the spec before call().
+@SuppressWarnings("NullAway.Init")
 class CreateInviteCommand implements Callable<Integer> {
 
     private Invites invites;
@@ -23,11 +26,11 @@ class CreateInviteCommand implements Callable<Integer> {
     private CommandSpec spec;
 
     @Option(names = "--max-uses", paramLabel = "N", description = "How many accounts it can make. Defaults to no limit.")
-    private Integer maxUses;
+    private @Nullable Integer maxUses;
 
     @Option(names = "--expires-in", paramLabel = "DURATION",
             description = "How long it works for, such as 12h or 7d. Defaults to forever.")
-    private String expiresIn;
+    private @Nullable String expiresIn;
 
     @Autowired
     void wire(Invites invites) {

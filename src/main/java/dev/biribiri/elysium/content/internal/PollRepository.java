@@ -3,6 +3,7 @@ package dev.biribiri.elysium.content.internal;
 import dev.biribiri.elysium.content.Poll;
 import dev.biribiri.elysium.content.PollEnded;
 import dev.biribiri.elysium.content.PollVote;
+import org.jspecify.annotations.Nullable;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;
 
@@ -37,8 +38,8 @@ public class PollRepository {
      * @param titles its options, in order
      */
     public record Row(
-            UUID statusId, boolean local, boolean multiple, boolean hideTotals, Instant expiresAt, Instant closedAt,
-            List<String> titles) {
+            UUID statusId, boolean local, boolean multiple, boolean hideTotals, @Nullable Instant expiresAt,
+            @Nullable Instant closedAt, List<String> titles) {
 
         public boolean isExpired(Instant now) {
             return Poll.isPast(Poll.endsAt(expiresAt, closedAt), now);
@@ -58,8 +59,9 @@ public class PollRepository {
      *               from what's stored
      */
     public void insert(
-            UUID statusId, boolean multiple, boolean hideTotals, Instant expiresAt, Instant closedAt, Integer votersCount,
-            Instant fetchedAt, List<String> titles, List<Integer> counts) {
+            UUID statusId, boolean multiple, boolean hideTotals, @Nullable Instant expiresAt, @Nullable Instant closedAt,
+            @Nullable Integer votersCount, @Nullable Instant fetchedAt, List<String> titles,
+            @Nullable List<Integer> counts) {
         jdbc.sql("""
                         INSERT INTO poll (status_id, multiple, hide_totals, expires_at, closed_at, voters_count, fetched_at)
                         VALUES (:statusId, :multiple, :hideTotals, :expiresAt, :closedAt, :votersCount, :fetchedAt)
@@ -130,13 +132,13 @@ public class PollRepository {
      * @param viewer whose own votes to include, or null for nobody's
      * @return an entry for each status that has a poll
      */
-    public Map<UUID, Poll> findAll(Collection<UUID> statusIds, UUID viewer) {
+    public Map<UUID, Poll> findAll(Collection<UUID> statusIds, @Nullable UUID viewer) {
         if (statusIds.isEmpty()) {
             return Map.of();
         }
-        record OptionRow(UUID statusId, boolean local, boolean multiple, boolean hideTotals, Instant expiresAt,
-                         Instant closedAt, Integer votersCount, Instant fetchedAt, long localVoters, String title,
-                         Integer remoteCount, long localCount) {
+        record OptionRow(UUID statusId, boolean local, boolean multiple, boolean hideTotals, @Nullable Instant expiresAt,
+                         @Nullable Instant closedAt, @Nullable Integer votersCount, @Nullable Instant fetchedAt,
+                         long localVoters, String title, @Nullable Integer remoteCount, long localCount) {
         }
         var rows = jdbc.sql("""
                         WITH votes AS (
@@ -220,7 +222,7 @@ public class PollRepository {
         return jdbc.sql("SELECT position FROM poll_vote WHERE status_id = :statusId AND voter_id = :voterId ORDER BY position")
                 .param("statusId", statusId)
                 .param("voterId", voterId)
-                .query(Integer.class)
+                .query((rs, _) -> rs.getInt(1))
                 .list();
     }
 
@@ -228,7 +230,7 @@ public class PollRepository {
      * @return whether it was stored, which it isn't if it's the voter's second vote for this option, or its URI has been
      * stored before
      */
-    public boolean insertVote(UUID id, UUID statusId, UUID voterId, int position, URI uri, Instant createdAt) {
+    public boolean insertVote(UUID id, UUID statusId, UUID voterId, int position, @Nullable URI uri, Instant createdAt) {
         return jdbc.sql("""
                         INSERT INTO poll_vote (id, status_id, voter_id, position, uri, created_at)
                         VALUES (:id, :statusId, :voterId, :position, :uri, :createdAt)
@@ -270,8 +272,8 @@ public class PollRepository {
      * Replaces a remote poll's counts and closing time with what its server says now.
      */
     public void refreshRemote(
-            UUID statusId, List<Integer> counts, Integer votersCount, Instant expiresAt, Instant closedAt,
-            Instant fetchedAt) {
+            UUID statusId, List<Integer> counts, @Nullable Integer votersCount, @Nullable Instant expiresAt,
+            @Nullable Instant closedAt, Instant fetchedAt) {
         jdbc.sql("""
                         UPDATE poll SET voters_count = :votersCount, expires_at = :expiresAt, closed_at = :closedAt,
                                         fetched_at = :fetchedAt
@@ -332,7 +334,7 @@ public class PollRepository {
     public List<UUID> findVoters(UUID statusId) {
         return jdbc.sql("SELECT DISTINCT voter_id FROM poll_vote WHERE status_id = :statusId")
                 .param("statusId", statusId)
-                .query(UUID.class)
+                .query((rs, _) -> rs.getObject(1, UUID.class))
                 .list();
     }
 
@@ -365,7 +367,7 @@ public class PollRepository {
                 .param("domain", domain)
                 .param("after", after)
                 .param("limit", limit)
-                .query(UUID.class)
+                .query((rs, _) -> rs.getObject(1, UUID.class))
                 .list();
     }
 

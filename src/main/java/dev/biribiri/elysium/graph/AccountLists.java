@@ -2,6 +2,7 @@ package dev.biribiri.elysium.graph;
 
 import dev.biribiri.elysium.actor.IdPage;
 import dev.biribiri.elysium.graph.internal.AccountListRepository;
+import org.jspecify.annotations.Nullable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.interceptor.TransactionAspectSupport;
@@ -68,7 +69,8 @@ public class AccountLists {
      * @throws InvalidAccountListException if the title is refused, or the owner has as many lists as they can
      */
     @Transactional
-    public AccountList create(UUID ownerId, String title, AccountList.RepliesPolicy repliesPolicy, Boolean exclusive) {
+    public AccountList create(UUID ownerId, @Nullable String title, AccountList.@Nullable RepliesPolicy repliesPolicy,
+                              @Nullable Boolean exclusive) {
         if (title == null) throw new InvalidAccountListException("Title can't be blank");
         var list = new AccountList(UUID.randomUUID(), ownerId, title(title),
                 repliesPolicy == null ? AccountList.RepliesPolicy.LIST : repliesPolicy, Boolean.TRUE.equals(exclusive));
@@ -87,8 +89,8 @@ public class AccountLists {
      * @throws InvalidAccountListException if the title is refused
      */
     @Transactional
-    public Optional<AccountList> update(UUID ownerId, UUID listId, String title,
-                                        AccountList.RepliesPolicy repliesPolicy, Boolean exclusive) {
+    public Optional<AccountList> update(UUID ownerId, UUID listId, @Nullable String title,
+                                        AccountList.@Nullable RepliesPolicy repliesPolicy, @Nullable Boolean exclusive) {
         var newTitle = title == null ? null : title(title);
         lists.lockOwner(ownerId);
         return lists.find(ownerId, listId).map(old -> {

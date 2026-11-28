@@ -1,5 +1,6 @@
 package dev.biribiri.elysium.actor.internal;
 
+import org.jspecify.annotations.Nullable;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;
 
@@ -12,7 +13,7 @@ import java.util.UUID;
 @Repository
 public class AccountMoveRepository {
 
-    public record Row(UUID id, UUID actorId, UUID targetId, String activityUri, Instant createdAt) {
+    public record Row(UUID id, UUID actorId, UUID targetId, @Nullable String activityUri, Instant createdAt) {
     }
 
     private final JdbcClient jdbc;
@@ -24,7 +25,7 @@ public class AccountMoveRepository {
     /**
      * @return when it was saved, from the database's clock, or empty if a move by this activity was already saved
      */
-    public Optional<Instant> insert(UUID id, UUID actorId, UUID targetId, String activityUri) {
+    public Optional<Instant> insert(UUID id, UUID actorId, UUID targetId, @Nullable String activityUri) {
         return jdbc.sql("""
                         INSERT INTO account_move (id, actor_id, target_id, activity_uri, created_at)
                         VALUES (:id, :actorId, :targetId, :activityUri, clock_timestamp())
