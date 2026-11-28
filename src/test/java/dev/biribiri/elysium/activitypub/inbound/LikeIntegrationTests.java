@@ -20,6 +20,7 @@ import dev.biribiri.elysium.content.internal.LikeRepository;
 import dev.biribiri.elysium.graph.FollowService;
 import dev.biribiri.elysium.moderation.DomainBlocks;
 import dev.biribiri.elysium.notification.Notifier;
+import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -438,7 +439,7 @@ class LikeIntegrationTests {
         return scoped(actor.id(), SCOPES);
     }
 
-    private RequestPostProcessor scoped(UUID actor, Set<String> scopes) {
+    private RequestPostProcessor scoped(@Nullable UUID actor, Set<String> scopes) {
         return opaqueToken().principal(new TokenPrincipal("test", Optional.ofNullable(actor), scopes,
                 Instant.now(), Instant.now().plusSeconds(3600), "test"));
     }

@@ -3,6 +3,7 @@ package dev.biribiri.elysium.activitypub.inbound;
 import dev.biribiri.elysium.content.RemoteEmoji;
 import dev.biribiri.elysium.text.Shortcodes;
 import dev.biribiri.elysium.text.UnicodeEmoji;
+import org.jspecify.annotations.Nullable;
 import tools.jackson.databind.JsonNode;
 
 import java.util.Optional;
@@ -16,7 +17,7 @@ import java.util.Optional;
  * @param emoji  the custom emoji, or null for a Unicode one
  * @param domain the server a custom emoji is from, when it names one, or null for the actor's own
  */
-record ReactionContent(String name, RemoteEmoji emoji, String domain) {
+record ReactionContent(String name, @Nullable RemoteEmoji emoji, @Nullable String domain) {
 
     /**
      * @param activity the activity's JSON

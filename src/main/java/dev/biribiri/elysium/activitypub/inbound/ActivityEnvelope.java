@@ -1,5 +1,6 @@
 package dev.biribiri.elysium.activitypub.inbound;
 
+import org.jspecify.annotations.Nullable;
 import tools.jackson.core.JacksonException;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
@@ -19,7 +20,7 @@ import java.util.Optional;
  *              This is null if there are several, since one signature can't speak for all of them.
  * @param body  the activity's JSON
  */
-record ActivityEnvelope(String id, String type, String actor, String body) {
+record ActivityEnvelope(@Nullable String id, String type, @Nullable String actor, String body) {
 
     /**
      * @return the activity, or empty if the body isn't one

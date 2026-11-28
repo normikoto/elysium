@@ -10,6 +10,7 @@ import dev.biribiri.elysium.actor.ProfileChange;
 import dev.biribiri.elysium.actor.ProfileService;
 import dev.biribiri.elysium.graph.FollowService;
 import dev.biribiri.elysium.moderation.DomainBlocks;
+import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -1136,7 +1137,7 @@ class FollowIntegrationTests {
                 .single();
     }
 
-    private List<String> follows() {
+    private List<@Nullable String> follows() {
         return jdbc.sql("SELECT activity_uri FROM follow WHERE followed_id = :id").param("id", followed.id())
                 .query(String.class).list();
     }
@@ -1164,20 +1165,20 @@ class FollowIntegrationTests {
 
     private List<UUID> followsFrom(String activityUri) {
         return jdbc.sql("SELECT followed_id FROM follow WHERE activity_uri = :uri").param("uri", activityUri)
-                .query(UUID.class).list();
+                .query((rs, _) -> rs.getObject(1, UUID.class)).list();
     }
 
     private List<String> acceptsOf(Actor account) {
         return jdbc.sql("SELECT body FROM outbound_activity WHERE actor_id = :id").param("id", account.id())
-                .query(String.class).list();
+                .query((rs, _) -> rs.getString(1)).list();
     }
 
     private List<String> accepts() {
         return jdbc.sql("SELECT body FROM outbound_activity WHERE actor_id = :id").param("id", followed.id())
-                .query(String.class).list();
+                .query((rs, _) -> rs.getString(1)).list();
     }
 
-    private List<String> deliveryInboxes() {
+    private List<@Nullable String> deliveryInboxes() {
         return jdbc.sql("""
                         SELECT convert_from(task_data, 'UTF8')::json ->> 'inbox' FROM scheduled_tasks
                         WHERE task_name = 'activity-delivery' AND convert_from(task_data, 'UTF8') LIKE :id

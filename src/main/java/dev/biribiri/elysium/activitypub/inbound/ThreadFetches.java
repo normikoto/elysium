@@ -18,6 +18,7 @@ import dev.biribiri.elysium.content.ThreadRefresh;
 import dev.biribiri.elysium.jobs.Jobs;
 import dev.biribiri.elysium.jobs.PermanentJobFailure;
 import dev.biribiri.elysium.moderation.DomainBlocks;
+import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.ObjectProvider;
@@ -683,7 +684,7 @@ class ThreadFetches implements RemoteThreadFetcher {
      * or one of its posts was sent here. A thread of this server's own status, or one whose status is gone, only counts
      * against the target's own limit.
      */
-    private String sender(ThreadFetchJob job) {
+    private @Nullable String sender(ThreadFetchJob job) {
         return statuses.findStored(job.statusId())
                 .map(Status::uri)
                 .filter(this::isFetchable)

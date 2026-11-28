@@ -231,11 +231,11 @@ class BlockIntegrationTests {
 
     private List<String> blocks() {
         return jdbc.sql("SELECT activity_uri FROM account_block WHERE target_id = :id").param("id", local.id())
-                .query(String.class).list();
+                .query((rs, _) -> rs.getString(1)).list();
     }
 
     private List<String> outbound() {
         return jdbc.sql("SELECT body FROM outbound_activity WHERE actor_id = :id ORDER BY created_at")
-                .param("id", local.id()).query(String.class).list();
+                .param("id", local.id()).query((rs, _) -> rs.getString(1)).list();
     }
 }

@@ -1,6 +1,7 @@
 package dev.biribiri.elysium.activitypub.inbound;
 
 import dev.biribiri.elysium.jobs.QueuedJob;
+import org.jspecify.annotations.Nullable;
 
 import java.net.URI;
 import java.time.Instant;
@@ -30,8 +31,8 @@ import java.util.UUID;
  *                  {@link Step#REPLIES} job, it means the collection was tried and couldn't be read, so the replies are
  *                  read instead. Null otherwise, and for jobs queued before there was a context.
  */
-record ThreadFetchJob(UUID statusId, Instant queuedAt, Step step, UUID parentId, String target, int depth, int pages,
-                      Instant turn, String contextId) implements QueuedJob {
+record ThreadFetchJob(UUID statusId, Instant queuedAt, Step step, @Nullable UUID parentId, @Nullable String target,
+                      int depth, int pages, @Nullable Instant turn, @Nullable String contextId) implements QueuedJob {
 
     enum Step {
         PARENTS,

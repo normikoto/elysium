@@ -9,6 +9,7 @@ import dev.biribiri.elysium.graph.FollowService;
 import dev.biribiri.elysium.content.BoostService;
 import dev.biribiri.elysium.content.LikeService;
 import dev.biribiri.elysium.content.ReactionService;
+import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Component;
@@ -101,7 +102,7 @@ class UndoHandler implements InboundActivityHandler {
         }
         if (type != null && !type.equals("Follow")) return;
         if (object.id() != null) {
-            undoById(activity, object);
+            undoById(activity, object, object.id());
         } else if (object.object() != null && "Follow".equals(object.type())) {
             undoByPair(activity, object.object());
         }
@@ -112,7 +113,7 @@ class UndoHandler implements InboundActivityHandler {
      * Its receipt is the one for likes, which the reaction checks too, so only an {@code Undo} that could be of an
      * {@code EmojiReact} leaves one of its own. Reactions are only undone by ID, which every server that sends them gives.
      */
-    private void undoReaction(InboundActivity activity, ActivityObject object, String type) {
+    private void undoReaction(InboundActivity activity, ActivityObject object, @Nullable String type) {
         if (object.id() == null || !InboundActivity.isStorableId(object.id())
                 || !canSpeakFor(activity.actorUri(), object.id())) return;
         if ("Like".equals(type)) {
@@ -181,9 +182,8 @@ class UndoHandler implements InboundActivityHandler {
      * that was accepted always has an ID on its actor's server, and an ID too long to store would fail every time this job
      * is tried.
      */
-    private void undoById(InboundActivity activity, ActivityObject object) {
+    private void undoById(InboundActivity activity, ActivityObject object, String followId) {
         var actorUri = activity.actorUri();
-        var followId = object.id();
         if (!InboundActivity.isStorableId(followId) || !canSpeakFor(actorUri, followId)) {
             log.debug("Ignoring an Undo from {} of an activity it can't speak for", actorUri);
             return;

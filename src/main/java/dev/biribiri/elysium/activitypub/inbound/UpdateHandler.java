@@ -17,6 +17,7 @@ import tools.jackson.databind.json.JsonMapper;
 import java.net.URI;
 import java.time.Duration;
 import java.time.Instant;
+import java.util.Objects;
 import java.util.Optional;
 
 /**
@@ -191,7 +192,8 @@ class UpdateHandler implements InboundActivityHandler {
                 : storage.store(activity, document, read);
         switch (stored) {
             case STORED, TAKEN -> threads.fetchParentsOf(read.note(), URI.create(activity.actorUri()));
-            case WAITING_FOR_PARENT -> replyParents.queue(activity, read.note().inReplyTo());
+            case WAITING_FOR_PARENT -> replyParents.queue(activity,
+                    Objects.requireNonNull(read.note().inReplyTo(), "Only a reply waits for its parent"));
             case IGNORED -> {
             }
         }

@@ -1,6 +1,7 @@
 package dev.biribiri.elysium.activitypub.inbound;
 
 import dev.biribiri.elysium.activitypub.vocab.ActivityStreams;
+import org.jspecify.annotations.Nullable;
 import tools.jackson.databind.JsonNode;
 
 import java.util.ArrayList;
@@ -25,7 +26,7 @@ final class ActivityJson {
     /**
      * @return the string, or null if the node isn't one that can be stored. A JSON string can spell out a NUL as an escape.
      */
-    static String text(JsonNode node) {
+    static @Nullable String text(JsonNode node) {
         var value = node.stringValue(null);
         return value == null || value.isEmpty() || value.indexOf('\0') != -1 ? null : value;
     }
@@ -33,14 +34,14 @@ final class ActivityJson {
     /**
      * @return the ID of a node that's an ID or an object with one, or null if it's neither
      */
-    static String idOf(JsonNode node) {
+    static @Nullable String idOf(JsonNode node) {
         return text(node.isObject() ? node.path("id") : node);
     }
 
     /**
      * @return the first string of a node that's a string or an array, or null if it has none
      */
-    static String firstText(JsonNode node) {
+    static @Nullable String firstText(JsonNode node) {
         if (!node.isArray()) {
             return text(node);
         }
@@ -93,7 +94,7 @@ final class ActivityJson {
      * @param name   the property, such as {@code content} or {@code summary}
      * @return the text, or null if there's none
      */
-    static String naturalText(JsonNode object, String name) {
+    static @Nullable String naturalText(JsonNode object, String name) {
         var plain = text(object.path(name));
         if (plain != null) {
             return plain;
@@ -144,6 +145,6 @@ final class ActivityJson {
      * @param name what it says, such as {@code @alice@example.com} or {@code #tag}
      * @param rels every {@code rel} of a {@code Link}, from one value or an array
      */
-    record Tag(String type, String href, String name, List<String> rels) {
+    record Tag(@Nullable String type, @Nullable String href, @Nullable String name, List<String> rels) {
     }
 }

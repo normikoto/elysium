@@ -1,6 +1,7 @@
 package dev.biribiri.elysium.activitypub.inbound;
 
 import dev.biribiri.elysium.jobs.QueuedJob;
+import org.jspecify.annotations.Nullable;
 
 import java.time.Instant;
 
@@ -24,12 +25,12 @@ import java.time.Instant;
 record ForwardedJob(
         String activityId,
         Instant queuedAt,
-        String deletedObject,
-        String createdObject,
-        String updatedObject,
-        String actorId,
-        Instant turn,
-        String sender)
+        @Nullable String deletedObject,
+        @Nullable String createdObject,
+        @Nullable String updatedObject,
+        @Nullable String actorId,
+        @Nullable Instant turn,
+        @Nullable String sender)
         implements QueuedJob {
 
     ForwardedJob withTurn(Instant turn) {

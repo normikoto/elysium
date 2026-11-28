@@ -1,6 +1,7 @@
 package dev.biribiri.elysium.activitypub.inbound;
 
 import dev.biribiri.elysium.jobs.QueuedJob;
+import org.jspecify.annotations.Nullable;
 
 import java.time.Instant;
 
@@ -13,7 +14,8 @@ import java.time.Instant;
  * @param sender    who {@link TargetFetchTurns} charges for the fetch, which is the server of the first reply that waited
  *                  for it, or null for a job queued before senders were counted
  */
-record ParentFetchJob(String parentUri, Instant queuedAt, Instant turn, String sender) implements QueuedJob {
+record ParentFetchJob(String parentUri, Instant queuedAt, @Nullable Instant turn, @Nullable String sender)
+        implements QueuedJob {
 
     ParentFetchJob withTurn(Instant turn) {
         return new ParentFetchJob(parentUri, queuedAt, turn, sender);

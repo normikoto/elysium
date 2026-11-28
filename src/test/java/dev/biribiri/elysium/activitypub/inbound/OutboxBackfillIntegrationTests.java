@@ -16,6 +16,7 @@ import dev.biribiri.elysium.content.Visibility;
 import dev.biribiri.elysium.graph.FollowService;
 import dev.biribiri.elysium.moderation.DomainBlocks;
 import dev.biribiri.elysium.timeline.TimelineService;
+import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -335,7 +336,7 @@ class OutboxBackfillIntegrationTests {
         return URI.create(remote.uri() + "/statuses/" + UUID.randomUUID());
     }
 
-    private Map<String, Object> collection(String first) {
+    private Map<String, Object> collection(@Nullable String first) {
         var collection = new LinkedHashMap<String, Object>();
         collection.put("@context", "https://www.w3.org/ns/activitystreams");
         collection.put("id", remote.outboxUri().toString());
@@ -368,7 +369,7 @@ class OutboxBackfillIntegrationTests {
         return create;
     }
 
-    private Map<String, Object> note(URI id, List<String> to, List<String> cc, Instant published) {
+    private Map<String, Object> note(URI id, List<String> to, List<String> cc, @Nullable Instant published) {
         var note = new LinkedHashMap<String, Object>();
         note.put("id", id.toString());
         note.put("type", "Note");

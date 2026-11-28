@@ -17,6 +17,7 @@ import dev.biribiri.elysium.content.Status;
 import dev.biribiri.elysium.content.StatusService;
 import dev.biribiri.elysium.content.Visibility;
 import dev.biribiri.elysium.moderation.DomainBlocks;
+import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.Mockito;
@@ -38,6 +39,7 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 
+import static java.util.Objects.requireNonNull;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.doReturn;
@@ -436,13 +438,13 @@ class ThreadFetchIntegrationTests {
         assertThat(waited).isNotNull();
         assertThat(remoteStatuses.isStored(child)).isFalse();
         store(other, parent, root);
-        assertThat(runOnce(waited)).isNull();
+        assertThat(runOnce(requireNonNull(waited))).isNull();
         assertThat(remoteStatuses.isStored(child)).isTrue();
 
         var orphan = noteUri(other);
         serve(orphan, note(orphan, other, noteUri(other), List.of(PUBLIC)));
         var orphanJob = job.contextPost(orphan);
-        assertThat(runOnce(runOnce(orphanJob))).isNull();
+        assertThat(runOnce(requireNonNull(runOnce(orphanJob)))).isNull();
         assertThat(remoteStatuses.isStored(orphan)).isFalse();
     }
 
@@ -464,7 +466,7 @@ class ThreadFetchIntegrationTests {
                 .orElseThrow();
         jdbc.sql("DELETE FROM scheduled_tasks WHERE task_name = :name").param("name", ThreadFetches.TASK_NAME).update();
 
-        var next = runOnce(replies);
+        var next = requireNonNull(runOnce(replies));
         assertThat(next.step()).isEqualTo(ThreadFetchJob.Step.CONTEXT);
         assertThat(runOnce(next)).isNull();
 
@@ -502,7 +504,7 @@ class ThreadFetchIntegrationTests {
      * @return what the job goes on to, or null if it's done
      */
     @SuppressWarnings("unchecked")
-    private ThreadFetchJob runOnce(ThreadFetchJob job) {
+    private @Nullable ThreadFetchJob runOnce(ThreadFetchJob job) {
         var completion = fetches.run(job);
         ExecutionComplete complete = mock();
         ExecutionOperations<ThreadFetchJob> operations = mock();
@@ -545,11 +547,11 @@ class ThreadFetchIntegrationTests {
     /**
      * Stores a public reply to a status that isn't stored.
      */
-    private UUID store(Actor author, URI inReplyTo) {
+    private UUID store(Actor author, @Nullable URI inReplyTo) {
         return store(author, noteUri(author), inReplyTo);
     }
 
-    private UUID store(Actor author, URI uri, URI inReplyTo) {
+    private UUID store(Actor author, URI uri, @Nullable URI inReplyTo) {
         return remoteStatuses.storeRemote(new RemoteStatus(uri, null, author.id(), "<p>stored</p>", null, null,
                 Visibility.PUBLIC, false, inReplyTo, Instant.now())).orElseThrow();
     }
@@ -557,12 +559,12 @@ class ThreadFetchIntegrationTests {
     /**
      * The note of a status stored by {@link #store}, as it was delivered.
      */
-    private RemoteNote arrived(URI uri, URI inReplyTo) {
+    private RemoteNote arrived(URI uri, @Nullable URI inReplyTo) {
         var document = json.readTree(json.writeValueAsString(note(uri, author, inReplyTo, List.of(PUBLIC))));
         return AttributedNote.of(uri, document).orElseThrow().note();
     }
 
-    private static Map<String, Object> note(URI id, Actor author, URI inReplyTo, List<String> to) {
+    private static Map<String, Object> note(URI id, Actor author, @Nullable URI inReplyTo, List<String> to) {
         var note = new LinkedHashMap<String, Object>();
         note.put("@context", "https://www.w3.org/ns/activitystreams");
         note.put("id", id.toString());

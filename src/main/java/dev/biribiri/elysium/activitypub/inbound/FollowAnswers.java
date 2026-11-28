@@ -3,6 +3,7 @@ package dev.biribiri.elysium.activitypub.inbound;
 import dev.biribiri.elysium.actor.Actor;
 import dev.biribiri.elysium.actor.ActorService;
 import dev.biribiri.elysium.actor.InstanceProperties;
+import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Component;
@@ -66,6 +67,6 @@ class FollowAnswers {
      * @param followId     the {@code Follow} it answered, if it said
      * @param follower     the local account whose follow it answered, if it didn't say which {@code Follow}
      */
-    record Answered(Actor followed, String followId, Actor follower) {
+    record Answered(Actor followed, @Nullable String followId, @Nullable Actor follower) {
     }
 }

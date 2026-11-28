@@ -20,6 +20,7 @@ import dev.biribiri.elysium.content.Status;
 import dev.biribiri.elysium.content.StatusQuote;
 import dev.biribiri.elysium.content.StatusService;
 import dev.biribiri.elysium.content.Visibility;
+import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.Mockito;
@@ -41,6 +42,7 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 
+import static java.util.Objects.requireNonNull;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.awaitility.Awaitility.await;
 import static org.mockito.Mockito.never;
@@ -101,8 +103,9 @@ class QuoteIntegrationTests {
             var note = new LinkedHashMap<String, Object>(Map.of("id", "https://example.test/notes/0", "type", "Note"));
             note.putAll(properties);
             var read = RemoteNote.read(json.readTree(json.writeValueAsString(note))).orElseThrow();
-            assertThat(read.quote().quotedUri()).as(properties.toString()).hasToString(quoted);
-            assertThat(read.quote().legacy()).as(properties.toString()).isEqualTo(!properties.containsKey("quote"));
+            var quote = requireNonNull(read.quote());
+            assertThat(quote.quotedUri()).as(properties.toString()).hasToString(quoted);
+            assertThat(quote.legacy()).as(properties.toString()).isEqualTo(!properties.containsKey("quote"));
         }
         var link = new LinkedHashMap<String, Object>(Map.of("id", "https://example.test/notes/0", "type", "Note",
                 "tag", List.of(Map.of("type", "Link", "href", quoted, "rel", "alternate"))));
@@ -563,7 +566,7 @@ class QuoteIntegrationTests {
         return new InboundActivity(id, actor.uri().toString(), "QuoteRequest", json.writeValueAsString(body), Instant.now());
     }
 
-    private InboundActivity answerTo(Actor actor, String type, String request, URI result) {
+    private InboundActivity answerTo(Actor actor, String type, String request, @Nullable URI result) {
         var id = actor.uri() + "/activities/" + UUID.randomUUID();
         var body = new LinkedHashMap<String, Object>(Map.of("id", id, "type", type, "actor", actor.uri().toString(),
                 "object", Map.of("id", request, "type", "QuoteRequest")));
@@ -610,7 +613,7 @@ class QuoteIntegrationTests {
                         + "ORDER BY created_at DESC")
                 .param("id", actor.id())
                 .param("kind", "%#" + (type.equals("Accept") ? "accepts" : "rejects") + "/quote_requests/%")
-                .query(String.class)
+                .query((rs, _) -> rs.getString(1))
                 .list()
                 .stream()
                 .filter(body -> body.contains(quoter.uri().toString()))

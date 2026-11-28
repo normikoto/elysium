@@ -9,6 +9,7 @@ import dev.biribiri.elysium.content.RemoteQuote;
 import dev.biribiri.elysium.content.StatusService;
 import dev.biribiri.elysium.text.PlainText;
 import dev.biribiri.elysium.text.RemoteHtml;
+import org.jspecify.annotations.Nullable;
 import tools.jackson.databind.JsonNode;
 
 import java.net.URI;
@@ -51,22 +52,22 @@ import java.util.regex.Pattern;
 record RemoteNote(
         URI id,
         List<String> attributedTo,
-        URI url,
-        String content,
-        String summary,
-        String language,
+        @Nullable URI url,
+        @Nullable String content,
+        @Nullable String summary,
+        @Nullable String language,
         boolean sensitive,
-        URI inReplyTo,
-        Instant published,
-        Instant updated,
+        @Nullable URI inReplyTo,
+        @Nullable Instant published,
+        @Nullable Instant updated,
         Addressing addressing,
         List<URI> mentions,
         List<String> hashtags,
         List<RemoteAttachment> attachments,
-        RemoteQuote quote,
-        QuotePolicy quotePolicy,
-        RemotePoll poll,
-        String name,
+        @Nullable RemoteQuote quote,
+        @Nullable QuotePolicy quotePolicy,
+        @Nullable RemotePoll poll,
+        @Nullable String name,
         List<RemoteEmoji> emojis) {
 
     private static final Set<String> STATUS_TYPES = Set.of("Note", "Question");
@@ -137,7 +138,7 @@ record RemoteNote(
      *
      * @param published when it was published, or null if that isn't known
      */
-    Instant editedAt(Instant published, Instant now) {
+    @Nullable Instant editedAt(@Nullable Instant published, Instant now) {
         if (updated == null || updated.isAfter(now.plus(CLOCK_SKEW))) {
             return null;
         }
@@ -217,7 +218,7 @@ record RemoteNote(
      * The text Mastodon shows for a converted type: its title, its summary as plain text, and a link to it, each in its own
      * paragraph.
      */
-    private static String convertedContent(String name, String summary, URI link) {
+    private static String convertedContent(@Nullable String name, @Nullable String summary, URI link) {
         var parts = new ArrayList<String>();
         if (name != null && !name.isBlank()) {
             parts.add(name.strip());
@@ -241,7 +242,7 @@ record RemoteNote(
      *
      * @return null if it has no options
      */
-    static RemotePoll poll(JsonNode node, Instant now) {
+    static @Nullable RemotePoll poll(JsonNode node, Instant now) {
         var multiple = node.path("anyOf").isArray() && !node.path("anyOf").isEmpty();
         var choices = node.path(multiple ? "anyOf" : "oneOf");
         var options = new ArrayList<String>();
@@ -271,7 +272,7 @@ record RemoteNote(
         return node.isNumber() && node.canConvertToInt() ? Math.max(node.asInt(), 0) : 0;
     }
 
-    private static RemoteQuote quote(JsonNode node) {
+    private static @Nullable RemoteQuote quote(JsonNode node) {
         URI quoted = null;
         for (var property : QUOTE_PROPERTIES) {
             quoted = firstId(node.path(property));
@@ -297,7 +298,7 @@ record RemoteNote(
     /**
      * The first value of a property that can be an ID, an object with one, or an array of them, as Mastodon reads it.
      */
-    private static URI firstId(JsonNode node) {
+    private static @Nullable URI firstId(JsonNode node) {
         var first = node.isArray() ? node.path(0) : node;
         return ActivityObject.uriOf(first).orElse(null);
     }
@@ -305,7 +306,7 @@ record RemoteNote(
     /**
      * An empty array is the same as none in JSON-LD, which FEP-044f points out, so a policy with neither is none.
      */
-    private static QuotePolicy quotePolicy(JsonNode canQuote) {
+    private static @Nullable QuotePolicy quotePolicy(JsonNode canQuote) {
         if (!canQuote.isObject()) {
             return null;
         }
@@ -355,7 +356,7 @@ record RemoteNote(
     /**
      * Like a note's {@code url}, except that a {@code Link}'s {@code mediaType} is the file's, so any is taken.
      */
-    private static URI attachmentUrl(JsonNode node) {
+    private static @Nullable URI attachmentUrl(JsonNode node) {
         for (var candidate : node.isArray() ? node.valueStream().toList() : List.of(node)) {
             var href = candidate.isObject() ? ActivityJson.text(candidate.path("href")) : ActivityJson.text(candidate);
             var uri = Optional.ofNullable(href)
@@ -372,7 +373,7 @@ record RemoteNote(
     /**
      * The {@code mediaType} decides, as on Mastodon, and the object's type only when there's none.
      */
-    private static AttachmentType attachmentType(String mediaType, List<String> types) {
+    private static AttachmentType attachmentType(@Nullable String mediaType, List<String> types) {
         if (mediaType != null) {
             var lower = mediaType.toLowerCase(Locale.ROOT);
             if (lower.startsWith("image/")) {
@@ -392,13 +393,13 @@ record RemoteNote(
                 : AttachmentType.UNKNOWN;
     }
 
-    private static Integer dimension(JsonNode node) {
+    private static @Nullable Integer dimension(JsonNode node) {
         return node.isIntegralNumber() && node.canConvertToInt() && node.intValue() > 0 && node.intValue() <= MAX_DIMENSION
                 ? node.intValue()
                 : null;
     }
 
-    private static Focus focus(JsonNode node) {
+    private static @Nullable Focus focus(JsonNode node) {
         if (!node.isArray() || node.size() != 2 || !node.get(0).isNumber() || !node.get(1).isNumber()) {
             return null;
         }
@@ -430,7 +431,7 @@ record RemoteNote(
      * {@code url} can be a string, a {@code Link}, or an array of them. Mastodon sends a string, and others send a
      * {@code Link} for each format, so a {@code Link} only counts if it's HTML or doesn't say what it is.
      */
-    private static URI url(JsonNode node) {
+    private static @Nullable URI url(JsonNode node) {
         for (var candidate : node.isArray() ? node.valueStream().toList() : List.of(node)) {
             String href;
             if (candidate.isObject()) {
@@ -464,7 +465,7 @@ record RemoteNote(
      * Mastodon sends the same text in {@code content} and under its language in {@code contentMap}. A note in several
      * languages can't be told apart by which one {@code content} is, so the first valid one is taken.
      */
-    private static String language(JsonNode contentMap) {
+    private static @Nullable String language(JsonNode contentMap) {
         if (!contentMap.isObject()) {
             return null;
         }
@@ -479,7 +480,7 @@ record RemoteNote(
      * @return null if it isn't a date, or is one outside the years 1 to 9999. PostgreSQL refuses some dates that Java can
      * parse, which would fail the whole transaction storing what has it, such as an actor and its profile.
      */
-    static Instant timestamp(JsonNode node) {
+    static @Nullable Instant timestamp(JsonNode node) {
         var text = ActivityJson.text(node);
         if (text == null) {
             return null;

@@ -18,6 +18,7 @@ import dev.biribiri.elysium.content.StatusService;
 import dev.biribiri.elysium.jobs.Jobs;
 import dev.biribiri.elysium.jobs.PermanentJobFailure;
 import dev.biribiri.elysium.moderation.DomainBlocks;
+import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.ObjectProvider;
@@ -171,7 +172,7 @@ class QuoteVerifications {
     }
 
     private CompletionHandler<QuoteVerificationJob> check(
-            QuoteVerificationJob job, StatusQuote quote, Status quoting, Status quoted, URI approvalUri) {
+            QuoteVerificationJob job, StatusQuote quote, Status quoting, Status quoted, @Nullable URI approvalUri) {
         var settlement = quotes.settleWithoutProof(quote, quoting, quoted);
         switch (settlement) {
             case ACCEPTED, REJECTED -> {
@@ -214,7 +215,7 @@ class QuoteVerifications {
         return Jobs.done();
     }
 
-    private void finish(StatusQuote quote, URI approvalUri, boolean accepted) {
+    private void finish(StatusQuote quote, @Nullable URI approvalUri, boolean accepted) {
         quotes.verified(quote.statusId(), quote.quotedUri(), approvalUri, accepted);
     }
 
@@ -232,7 +233,7 @@ class QuoteVerifications {
     /**
      * @param quoting charged for the fetch, since its server chose what to fetch
      */
-    private Optional<Instant> take(URI target, Status quoting, Instant held) {
+    private Optional<Instant> take(URI target, Status quoting, @Nullable Instant held) {
         var turn = turns.take(target, TargetFetchTurns.senderOf(quoting.uri()), held, Instant.now());
         if (turn.isEmpty()) {
             log.debug("Not checking a quote, since too many fetches are waiting for {}", target.getHost());

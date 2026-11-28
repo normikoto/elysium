@@ -1,5 +1,6 @@
 package dev.biribiri.elysium.activitypub.inbound;
 
+import org.jspecify.annotations.Nullable;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
@@ -25,13 +26,13 @@ import java.util.Optional;
  * @param addressing   who it's addressed to, which can differ from its activity's
  */
 record ActivityObject(
-        String id,
-        String type,
-        String actor,
-        String object,
+        @Nullable String id,
+        @Nullable String type,
+        @Nullable String actor,
+        @Nullable String object,
         List<String> attributedTo,
-        String content,
-        String summary,
+        @Nullable String content,
+        @Nullable String summary,
         boolean sensitive,
         List<ActivityJson.Tag> tags,
         Addressing addressing) {
@@ -118,7 +119,7 @@ record ActivityObject(
         return actor == null || actor.equals(actorUri);
     }
 
-    private static String singleId(JsonNode node) {
+    private static @Nullable String singleId(JsonNode node) {
         if (node.isArray()) {
             return node.size() == 1 ? ActivityJson.idOf(node.path(0)) : null;
         }

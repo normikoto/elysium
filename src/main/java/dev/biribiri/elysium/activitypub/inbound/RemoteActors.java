@@ -11,6 +11,7 @@ import dev.biribiri.elysium.actor.RemoteActorProfile;
 import dev.biribiri.elysium.content.CustomEmojis;
 import dev.biribiri.elysium.content.RemoteEmoji;
 import dev.biribiri.elysium.moderation.DomainBlocks;
+import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Component;
@@ -143,7 +144,7 @@ public class RemoteActors {
     /**
      * @param stored whether the actor was already stored, whose keys may then have changed
      */
-    private Optional<Actor> storeFetched(URI uri, JsonNode document, boolean stored, URI alias) {
+    private Optional<Actor> storeFetched(URI uri, JsonNode document, boolean stored, @Nullable URI alias) {
         if (stored) {
             // Before the document is checked, so that a key it drops isn't still trusted when the rest can't be used. The
             // document came from the actor's own URI, so it speaks for the actor's keys whatever else is wrong with it.

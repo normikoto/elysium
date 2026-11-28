@@ -1,6 +1,7 @@
 package dev.biribiri.elysium.activitypub.inbound;
 
 import dev.biribiri.elysium.jobs.QueuedJob;
+import org.jspecify.annotations.Nullable;
 
 import java.net.URI;
 import java.time.Instant;
@@ -14,7 +15,9 @@ import java.time.Instant;
  * @param note    a status that the first page only names, for a job that fetches it, or null
  * @param turn    the turn {@link TargetFetchTurns} gave it for the next fetch, or null if it hasn't waited for one
  */
-record OutboxBackfillJob(String actorId, Instant queuedAt, String page, String note, Instant turn) implements QueuedJob {
+record OutboxBackfillJob(
+        String actorId, Instant queuedAt, @Nullable String page, @Nullable String note, @Nullable Instant turn)
+        implements QueuedJob {
 
     static OutboxBackfillJob of(String actorId, Instant queuedAt) {
         return new OutboxBackfillJob(actorId, queuedAt, null, null, null);

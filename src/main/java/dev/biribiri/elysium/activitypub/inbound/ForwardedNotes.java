@@ -12,6 +12,7 @@ import dev.biribiri.elysium.activitypub.vocab.ActivityStreams;
 import dev.biribiri.elysium.actor.ActorService;
 import dev.biribiri.elysium.jobs.Jobs;
 import dev.biribiri.elysium.moderation.DomainBlocks;
+import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.ObjectProvider;
@@ -95,7 +96,7 @@ class ForwardedNotes {
      * @param queuedAt    when the forwarded copy arrived, which has already waited in another job
      * @param sender      who {@link TargetFetchTurns} charges for the fetch, or null if that isn't known
      */
-    void queue(URI note, URI actor, String type, String forwardedId, Instant queuedAt, String sender) {
+    void queue(URI note, URI actor, String type, String forwardedId, Instant queuedAt, @Nullable String sender) {
         var job = new ForwardedNoteJob(note.toString(), actor.toString(), type, queuedAt, null, sender);
         if (job.isUpdate()) {
             Jobs.schedule(scheduler, TASK, job, "forwarded-note", type, note.toString(), actor.toString(), forwardedId);

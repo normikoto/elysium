@@ -12,6 +12,7 @@ import dev.biribiri.elysium.actor.Actor;
 import dev.biribiri.elysium.actor.ActorService;
 import dev.biribiri.elysium.actor.RemoteActorProfile;
 import dev.biribiri.elysium.moderation.DomainBlocks;
+import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.BeforeEach;
 import org.mockito.ArgumentCaptor;
 import org.junit.jupiter.api.Test;
@@ -379,7 +380,7 @@ class ForwardedNotesIntegrationTests {
     private List<String> storedUpdates() {
         return jdbc.sql("SELECT activity_id FROM inbound_activity WHERE activity_id LIKE :prefix")
                 .param("prefix", actor + "#forwarded-update/%")
-                .query(String.class)
+                .query((rs, _) -> rs.getString(1))
                 .list();
     }
 
@@ -455,7 +456,7 @@ class ForwardedNotesIntegrationTests {
         return "https://" + URI.create(id).getHost() + "/users/a";
     }
 
-    private static String noteDocument(String id, String attributedTo, String to, Instant published) {
+    private static String noteDocument(String id, String attributedTo, String to, @Nullable Instant published) {
         var publishedProperty = published == null ? "" : ",\"published\":\"" + published + "\"";
         return "{\"id\":\"%s\",\"type\":\"Note\",\"attributedTo\":\"%s\",\"to\":[\"%s\"],\"content\":\"<p>Origin</p>\"%s}"
                 .formatted(id, attributedTo, to, publishedProperty);

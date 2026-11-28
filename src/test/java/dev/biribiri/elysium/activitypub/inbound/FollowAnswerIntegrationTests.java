@@ -5,6 +5,7 @@ import dev.biribiri.elysium.actor.Actor;
 import dev.biribiri.elysium.actor.ActorService;
 import dev.biribiri.elysium.actor.RemoteActorProfile;
 import dev.biribiri.elysium.graph.FollowService;
+import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -163,7 +164,7 @@ class FollowAnswerIntegrationTests {
         }
     }
 
-    private static String embedded(String id, Actor follower, Actor followed) {
+    private static String embedded(@Nullable String id, Actor follower, Actor followed) {
         return "{%s\"type\":\"Follow\",\"actor\":\"%s\",\"object\":\"%s\"}".formatted(
                 id == null ? "" : "\"id\":\"" + id + "\",", follower.uri(), followed.uri());
     }
@@ -180,7 +181,7 @@ class FollowAnswerIntegrationTests {
         return jdbc.sql("SELECT state FROM follow WHERE follower_id = :follower AND followed_id = :followed")
                 .param("follower", local.id())
                 .param("followed", remote.id())
-                .query(String.class)
+                .query((rs, _) -> rs.getString(1))
                 .list();
     }
 

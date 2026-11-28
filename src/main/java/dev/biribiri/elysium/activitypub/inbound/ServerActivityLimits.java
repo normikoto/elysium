@@ -6,6 +6,7 @@ import dev.biribiri.elysium.ratelimit.ClientAddresses;
 import dev.biribiri.elysium.ratelimit.RateLimiter;
 import org.apache.hc.client5.http.psl.PublicSuffixMatcher;
 import org.apache.hc.client5.http.psl.PublicSuffixMatcherLoader;
+import org.jspecify.annotations.Nullable;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 
@@ -128,7 +129,7 @@ public class ServerActivityLimits {
     /**
      * @return the address, or null if the host isn't one
      */
-    private static InetAddress address(String host) {
+    private static @Nullable InetAddress address(String host) {
         // URI keeps the brackets around IPv6 addresses.
         var literal = host.startsWith("[") && host.endsWith("]") ? host.substring(1, host.length() - 1) : host;
         try {

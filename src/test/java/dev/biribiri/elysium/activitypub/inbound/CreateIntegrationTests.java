@@ -19,6 +19,7 @@ import dev.biribiri.elysium.content.NewStatus;
 import dev.biribiri.elysium.content.StatusService;
 import dev.biribiri.elysium.content.Visibility;
 import dev.biribiri.elysium.moderation.DomainBlocks;
+import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -41,6 +42,7 @@ import java.util.Optional;
 import java.util.UUID;
 import java.util.stream.Stream;
 
+import static java.util.Objects.requireNonNull;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
@@ -125,7 +127,7 @@ class CreateIntegrationTests {
         assertThat(row.get("sensitive")).isEqualTo(true);
         assertThat(row.get("language")).isEqualTo("de");
         assertThat(row.get("url")).isEqualTo("https://" + host + "/@s/1");
-        assertThat(((Timestamp) row.get("published_at")).toInstant()).hasToString("2026-01-02T03:04:05Z");
+        assertThat(requireNonNull((Timestamp) row.get("published_at")).toInstant()).hasToString("2026-01-02T03:04:05Z");
         assertThat(row.get("reply")).isEqualTo(false);
     }
 
@@ -206,7 +208,7 @@ class CreateIntegrationTests {
         handler.handle(create(note));
 
         var id = statusId(noteId);
-        var stored = attachments.findByStatuses(List.of(id)).get(id);
+        var stored = requireNonNull(attachments.findByStatuses(List.of(id)).get(id));
         assertThat(stored).extracting(MediaAttachment::type)
                 .containsExactly(AttachmentType.IMAGE, AttachmentType.VIDEO, AttachmentType.UNKNOWN, AttachmentType.IMAGE);
         var image = stored.getFirst();
@@ -232,13 +234,14 @@ class CreateIntegrationTests {
 
         handler.handle(create(note));
 
-        var id = statusId((String) note.get("id"));
+        var id = statusId((String) requireNonNull(note.get("id")));
         assertThat(attachments.findByStatuses(List.of(id)).get(id)).singleElement()
                 .satisfies(attachment -> assertThat(attachment.rejected()).isTrue());
-        assertThat(attachments.findForDownload(attachments.findByStatuses(List.of(id)).get(id).getFirst().id())).isEmpty();
+        var attachment = requireNonNull(attachments.findByStatuses(List.of(id)).get(id)).getFirst();
+        assertThat(attachments.findForDownload(attachment.id())).isEmpty();
 
         // A limited server still federates.
-        assertThat(status((String) note.get("id"))).isPresent();
+        assertThat(status((String) requireNonNull(note.get("id")))).isPresent();
     }
 
     @Test
@@ -378,7 +381,7 @@ class CreateIntegrationTests {
 
         handler.handle(create(note));
 
-        assertThat(status((String) note.get("id"))).isEmpty();
+        assertThat(status((String) requireNonNull(note.get("id")))).isEmpty();
     }
 
     @Test
@@ -679,8 +682,9 @@ class CreateIntegrationTests {
         handler.handle(create(reply));
         handler.handle(create(topLevel));
 
-        assertThat(threadFetches(statusId((String) reply.get("id")))).containsExactly(ThreadFetchJob.Step.PARENTS);
-        assertThat(threadFetches(statusId((String) topLevel.get("id")))).isEmpty();
+        assertThat(threadFetches(statusId((String) requireNonNull(reply.get("id")))))
+                .containsExactly(ThreadFetchJob.Step.PARENTS);
+        assertThat(threadFetches(statusId((String) requireNonNull(topLevel.get("id"))))).isEmpty();
     }
 
     @Test
@@ -688,7 +692,7 @@ class CreateIntegrationTests {
         var reply = new HashMap<>(note(noteId(), List.of(PUBLIC), List.of(followers)));
         reply.put("inReplyTo", noteId());
         handler.handle(create(reply));
-        var statusId = statusId((String) reply.get("id"));
+        var statusId = statusId((String) requireNonNull(reply.get("id")));
         // As if the try that stored it had failed before queuing the fetch.
         forgetThreadFetches(statusId);
 
@@ -737,11 +741,12 @@ class CreateIntegrationTests {
     }
 
     private UUID statusId(String uri) {
-        return (UUID) status(uri).orElseThrow().get("id");
+        return (UUID) requireNonNull(status(uri).orElseThrow().get("id"));
     }
 
     private List<String> tags(UUID statusId) {
-        return jdbc.sql("SELECT name FROM status_tag WHERE status_id = :id").param("id", statusId).query(String.class).list();
+        return jdbc.sql("SELECT name FROM status_tag WHERE status_id = :id").param("id", statusId)
+                .query((rs, _) -> rs.getString(1)).list();
     }
 
     private Map<UUID, Boolean> mentions(UUID statusId) {
@@ -789,7 +794,7 @@ class CreateIntegrationTests {
         return createOf(id + "/activity", replier, json.writeValueAsString(note));
     }
 
-    private Optional<Map<String, Object>> status(String uri) {
+    private Optional<Map<String, @Nullable Object>> status(String uri) {
         return jdbc.sql("SELECT * FROM status WHERE uri = :uri").param("uri", uri).query().listOfRows().stream().findFirst();
     }
 

@@ -29,6 +29,7 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 
+import static java.util.Objects.requireNonNull;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.when;
 
@@ -190,7 +191,7 @@ class PollIntegrationTests {
         var poll = localPoll(Visibility.PUBLIC, false);
         var vote = voteNote(poll, "Tea");
         vote.put("attributedTo", "https://" + host + "/users/other");
-        create.handle(activity("Create", (String) vote.get("id"), vote));
+        create.handle(activity("Create", (String) requireNonNull(vote.get("id")), vote));
         assertThat(votes(poll)).isEmpty();
     }
 
@@ -201,7 +202,7 @@ class PollIntegrationTests {
 
     private InboundActivity vote(Status poll, String name) {
         var note = voteNote(poll, name);
-        return activity("Create", (String) note.get("id"), note);
+        return activity("Create", (String) requireNonNull(note.get("id")), note);
     }
 
     private Map<String, Object> voteNote(Status poll, String name) {
@@ -218,7 +219,7 @@ class PollIntegrationTests {
     private List<Integer> votes(Status poll) {
         return jdbc.sql("SELECT position FROM poll_vote WHERE status_id = :id ORDER BY position")
                 .param("id", poll.id())
-                .query(Integer.class)
+                .query((rs, _) -> rs.getInt(1))
                 .list();
     }
 
