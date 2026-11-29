@@ -14,16 +14,15 @@
             <p class="posts-notice" th:if="${view.status.visibility.name() == 'DIRECT'}">Only visible to mentioned accounts</p>
             <p class="posts-notice" th:if="${view.status.localOnly and view.status.visibility.isOpen()}">Only visible to people on this server</p>
             <p class="posts-notice" th:if="${view.status.localOnly and !view.status.visibility.isOpen()}">Not sent to other servers</p>
-            <th:block th:each="ancestor : ${ancestors}">
-                <th:block th:replace="~{status-card :: card(${ancestor}, false)}"></th:block>
+            <th:block th:each="post : ${thread}">
+                <th:block th:replace="~{status-card :: card(${post.view}, ${post.place})}"></th:block>
             </th:block>
-            <th:block th:replace="~{status-card :: card(${view}, true)}"></th:block>
         </section>
         <section class="replies" th:unless="${#lists.isEmpty(replyChains)}" aria-labelledby="replies-heading">
             <h2 class="sr-only" id="replies-heading">Replies</h2>
             <div class="posts thread" th:each="chain : ${replyChains}">
-                <th:block th:each="reply : ${chain}">
-                    <th:block th:replace="~{status-card :: card(${reply}, false)}"></th:block>
+                <th:block th:each="post : ${chain}">
+                    <th:block th:replace="~{status-card :: card(${post.view}, ${post.place})}"></th:block>
                 </th:block>
             </div>
         </section>

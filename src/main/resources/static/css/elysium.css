@@ -765,7 +765,7 @@ td {
     content: " · ";
 }
 
-/* Threads: a line under each avatar leads to the post that replies to it, as on Twitter. */
+/* Threads: a line under an avatar leads to the post below it when that post replies to it, as on Twitter. */
 .thread .post {
     position: relative;
 }
@@ -774,8 +774,7 @@ td {
     border-top: 0;
 }
 
-/* Of type, since a post's page ends its thread's panel with a link to more of its author's posts. */
-.thread .post:not(:last-of-type)::before {
+.thread .post-continues::before {
     background: var(--accent);
     border-radius: 1px;
     bottom: calc(-1rem + 6px);
@@ -808,6 +807,12 @@ td {
     flex-direction: column;
     gap: 0.75rem;
     margin-top: 0.75rem;
+}
+
+.post-replying {
+    color: var(--muted);
+    font-size: 0.9rem;
+    margin: 0.1rem 0 0;
 }
 
 .post-main .post-content {

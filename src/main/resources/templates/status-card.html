@@ -1,6 +1,8 @@
 <!doctype html>
 <html xmlns:th="http://www.thymeleaf.org">
-<article class="post" th:fragment="card(view, main)" th:classappend="${main} ? 'post-main'"
+<!--/* The place is only given on a status's page, which draws its thread. */-->
+<article class="post" th:fragment="card(view, place)"
+         th:classappend="${place != null} ? ${(place.main ? 'post-main ' : '') + (place.continues ? 'post-continues' : '')}"
          th:lang="${view.status.language} ?: 'und'">
     <p class="post-kicker" th:if="${view.boostedBy}">
         <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
@@ -17,6 +19,11 @@
             <a class="post-time" th:href="@{${view.url}}"><time th:datetime="${view.status.publishedAt}"
                     th:title="${view.publishedAt}" th:text="${view.publishedDay()}"></time></a>
         </p>
+        <p class="post-replying" th:if="${place?.repliesElsewhere}">
+            Replying to
+            <a th:if="${place.parentAuthor}" th:href="@{${place.parentAuthorUrl}}" th:text="${place.parentAuthor}"></a>
+            <th:block th:unless="${place.parentAuthor}">a post that isn't shown</th:block>
+        </p>
         <details th:if="${view.status.sensitive}">
             <summary th:utext="${#strings.isEmpty(view.status.spoilerText)} ? 'Sensitive content' : ${view.spoilerHtml()}"></summary>
             <div class="post-content" th:classappend="${view.quote} ? 'post-content-quoting'"
@@ -32,7 +39,7 @@
             <div th:replace="~{status-card :: poll(${view.poll})}"></div>
             <div th:replace="~{status-card :: quote(${view.quote})}"></div>
         </th:block>
-        <p class="post-date" th:if="${main}">
+        <p class="post-date" th:if="${place?.main}">
             <a th:href="@{${view.url}}"><time th:datetime="${view.status.publishedAt}" th:text="${view.publishedFull()}"></time></a>
         </p>
         <ul class="post-stats">

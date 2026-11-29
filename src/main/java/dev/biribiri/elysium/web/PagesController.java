@@ -263,12 +263,65 @@ class PagesController {
         var main = shown.stream().filter(view -> view.status().id().equals(status.id())).findFirst()
                 .orElseThrow(PagesController::notFound);
         var mainAt = shown.indexOf(main);
+        var parentAuthorIds = shown.stream()
+                .map(view -> view.status().inReplyToAccountId())
+                .filter(Objects::nonNull)
+                .collect(Collectors.toSet());
+        // The thread already leaves out the statuses of accounts the viewer hid, so their names aren't shown either.
+        Set<UUID> hiddenParentAuthors = viewer.isEmpty() ? Set.of() : blocks.hiddenFrom(viewer.get(), parentAuthorIds);
+        var parentAuthors = actors.findByIds(parentAuthorIds).stream()
+                .filter(Actor::isActive)
+                .filter(actor -> !hiddenParentAuthors.contains(actor.id()))
+                .collect(Collectors.toMap(Actor::id, Function.identity()));
 
         model.addAttribute("view", main);
         model.addAttribute("background", background == null ? null : background.url(instance, false));
-        model.addAttribute("ancestors", shown.subList(0, mainAt));
-        model.addAttribute("replyChains", replyChains(shown.subList(mainAt + 1, shown.size())));
+        model.addAttribute("thread", placed(shown.subList(0, mainAt + 1), null, status.id(), parentAuthors));
+        model.addAttribute("replyChains", replyChains(shown.subList(mainAt + 1, shown.size())).stream()
+                .map(chain -> placed(chain, status.id(), status.id(), parentAuthors))
+                .toList());
         return "status";
+    }
+
+    /**
+     * Places each of a run of statuses drawn one below another on the same panel.
+     *
+     * @param firstParent the status that the run's first card is drawn below, or null if it's drawn below none
+     */
+    private List<ThreadPost> placed(
+            List<StatusView> run, @Nullable UUID firstParent, UUID mainId, Map<UUID, Actor> parentAuthors) {
+        var placed = new ArrayList<ThreadPost>();
+        for (var i = 0; i < run.size(); i++) {
+            var status = run.get(i).status();
+            var above = i == 0 ? firstParent : run.get(i - 1).status().id();
+            // A reply whose parent was deleted has no parent ID, but still replies to something that isn't shown.
+            var elsewhere = status.reply() && !Objects.equals(status.inReplyToId(), above);
+            var parentAuthor = elsewhere && status.inReplyToAccountId() != null
+                    ? parentAuthors.get(status.inReplyToAccountId())
+                    : null;
+            var continues = i + 1 < run.size() && status.id().equals(run.get(i + 1).status().inReplyToId());
+            placed.add(new ThreadPost(run.get(i), new ThreadPlace(
+                    status.id().equals(mainId),
+                    elsewhere,
+                    parentAuthor == null ? null : address(parentAuthor),
+                    parentAuthor == null ? null : profileUrl(parentAuthor),
+                    continues)));
+        }
+        return placed;
+    }
+
+    private String address(Actor actor) {
+        return actors.isLocal(actor) ? "@" + actor.username() : "@" + actor.username() + "@" + actor.domain();
+    }
+
+    private String profileUrl(Actor actor) {
+        return actors.isLocal(actor) ? "/users/" + actor.username() : actor.uri().toString();
+    }
+
+    /**
+     * A status on a status's page, and how it joins the ones around it.
+     */
+    record ThreadPost(StatusView view, ThreadPlace place) {
     }
 
     /**

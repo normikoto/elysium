@@ -476,6 +476,41 @@ class WebPagesIntegrationTests {
     }
 
     @Test
+    void saysWhatAReplyAnswersWhenItIsNotThePostAboveIt() throws Exception {
+        var root = post(wanda, "the first post", Visibility.PUBLIC);
+        var reply = reply(walt, "a reply from walt", root);
+        reply(wanda, "an answer to walt", reply);
+        reply(wanda, "a second answer to walt", reply);
+
+        var page = mockMvc.perform(get(path(wanda, root))).andReturn().getResponse().getContentAsString();
+
+        assertThat(page).containsSubsequence(
+                "a reply from walt", "an answer to walt", "Replying to", "href=\"/users/walt\"", "@walt",
+                "a second answer to walt");
+        assertThat(page.split("Replying to", -1)).hasSize(2);
+    }
+
+    @Test
+    void breaksTheThreadWhereAParentIsHidden() throws Exception {
+        // Accounts of their own, since a block outlasts the test.
+        var vera = account("vera");
+        var otto = account("otto");
+        var first = post(wanda, "the first post", Visibility.PUBLIC);
+        var hidden = reply(vera, "a reply from vera", first);
+        var last = reply(wanda, "an answer to vera", hidden);
+        blocks.block(otto, vera);
+
+        var page = mockMvc.perform(get(path(wanda, last)).with(loggedIn(otto)))
+                .andReturn().getResponse().getContentAsString();
+
+        assertThat(page).containsSubsequence("the first post", "Replying to", "a post that isn't shown", "an answer to vera");
+        assertThat(page).doesNotContain("a reply from vera", "@vera", "post-continues");
+        mockMvc.perform(get(path(wanda, last)))
+                .andExpect(content().string(containsString("post-continues")))
+                .andExpect(content().string(not(containsString("Replying to"))));
+    }
+
+    @Test
     void showsTheStatusAQuoteQuotesInABox() throws Exception {
         var quoted = post(walt, "text being quoted", Visibility.PUBLIC);
         var quote = statuses.create(wanda.id(), new NewStatus(
