@@ -1,6 +1,7 @@
 <!doctype html>
 <html xmlns:th="http://www.thymeleaf.org">
-<article class="post" th:fragment="card(view)" th:lang="${view.status.language} ?: 'und'">
+<article class="post" th:fragment="card(view, main)" th:classappend="${main} ? 'post-main'"
+         th:lang="${view.status.language} ?: 'und'">
     <p class="post-kicker" th:if="${view.boostedBy}">
         <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
              stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -18,15 +19,22 @@
         </p>
         <details th:if="${view.status.sensitive}">
             <summary th:utext="${#strings.isEmpty(view.status.spoilerText)} ? 'Sensitive content' : ${view.spoilerHtml()}"></summary>
-            <div class="post-content" th:utext="${view.contentHtml()}"></div>
+            <div class="post-content" th:classappend="${view.quote} ? 'post-content-quoting'"
+                 th:utext="${view.contentHtml()}"></div>
             <div th:replace="~{status-card :: attachments(${view.attachments})}"></div>
             <div th:replace="~{status-card :: poll(${view.poll})}"></div>
+            <div th:replace="~{status-card :: quote(${view.quote})}"></div>
         </details>
         <th:block th:unless="${view.status.sensitive}">
-            <div class="post-content" th:utext="${view.contentHtml()}"></div>
+            <div class="post-content" th:classappend="${view.quote} ? 'post-content-quoting'"
+                 th:utext="${view.contentHtml()}"></div>
             <div th:replace="~{status-card :: attachments(${view.attachments})}"></div>
             <div th:replace="~{status-card :: poll(${view.poll})}"></div>
+            <div th:replace="~{status-card :: quote(${view.quote})}"></div>
         </th:block>
+        <p class="post-date" th:if="${main}">
+            <a th:href="@{${view.url}}"><time th:datetime="${view.status.publishedAt}" th:text="${view.publishedFull()}"></time></a>
+        </p>
         <ul class="post-stats">
             <li>
                 <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
@@ -52,6 +60,26 @@
         </ul>
     </div>
 </article>
+<div class="post-quote" th:fragment="quote(quote)" th:if="${quote}" th:lang="${quote.status.language} ?: 'und'">
+    <div class="post-head">
+        <th:block th:replace="~{status-card :: avatar(${quote.author})}"></th:block>
+        <a class="post-name" th:href="@{${quote.authorUrl}}" th:text="${quote.author.displayName}"></a>
+        <span class="post-handle" th:text="${quote.authorName}"></span>
+        <a class="post-time" th:href="@{${quote.url}}"><time th:datetime="${quote.status.publishedAt}"
+                th:title="${quote.publishedAt}" th:text="${quote.publishedDay()}"></time></a>
+    </div>
+    <details th:if="${quote.status.sensitive}">
+        <summary th:utext="${#strings.isEmpty(quote.status.spoilerText)} ? 'Sensitive content' : ${quote.spoilerHtml()}"></summary>
+        <div class="post-content" th:utext="${quote.contentHtml()}"></div>
+        <div th:replace="~{status-card :: attachments(${quote.attachments})}"></div>
+        <div th:replace="~{status-card :: poll(${quote.poll})}"></div>
+    </details>
+    <th:block th:unless="${quote.status.sensitive}">
+        <div class="post-content" th:utext="${quote.contentHtml()}"></div>
+        <div th:replace="~{status-card :: attachments(${quote.attachments})}"></div>
+        <div th:replace="~{status-card :: poll(${quote.poll})}"></div>
+    </th:block>
+</div>
 <div class="post-attachments" th:fragment="attachments(attachments)" th:unless="${#lists.isEmpty(attachments)}">
     <th:block th:each="attachment : ${attachments}">
         <a th:if="${attachment.kind == 'image'}" th:href="${attachment.href}">

@@ -49,7 +49,7 @@
 
         <section class="posts pinned" th:if="${!#lists.isEmpty(pinned)}" aria-labelledby="pinned-heading">
             <h2 class="posts-heading" id="pinned-heading">Pinned</h2>
-            <th:block th:each="view : ${pinned}" th:insert="~{status-card :: card(${view})}"></th:block>
+            <th:block th:each="view : ${pinned}" th:insert="~{status-card :: card(${view}, false)}"></th:block>
         </section>
 
         <nav class="tabs" aria-label="Posts">
@@ -62,7 +62,7 @@
         </nav>
         <div class="posts">
             <p class="posts-empty" th:if="${#lists.isEmpty(statuses)}">No posts to show.</p>
-            <th:block th:each="view : ${statuses}" th:insert="~{status-card :: card(${view})}"></th:block>
+            <th:block th:each="view : ${statuses}" th:insert="~{status-card :: card(${view}, false)}"></th:block>
             <p class="posts-more" th:if="${olderThan != null}">
                 <a th:href="@{|/users/${actor.username}${tab.path}|(max_id=${olderThan})}">Older posts</a>
             </p>

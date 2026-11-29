@@ -10,6 +10,9 @@ import dev.biribiri.elysium.actor.ProfileUpdated;
 import dev.biribiri.elysium.actor.RemoteActorProfile;
 import dev.biribiri.elysium.actor.RemoteProfile;
 import dev.biribiri.elysium.content.CustomEmojis;
+import dev.biribiri.elysium.content.NewStatus;
+import dev.biribiri.elysium.content.StatusService;
+import dev.biribiri.elysium.content.Visibility;
 import dev.biribiri.elysium.content.RemoteEmoji;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -87,6 +90,8 @@ class ProfileIntegrationTests {
     private JdbcClient jdbc;
     @Autowired
     private ActorService actors;
+    @Autowired
+    private StatusService statuses;
     @Autowired
     private ProfileService profiles;
     @Autowired
@@ -772,14 +777,22 @@ class ProfileIntegrationTests {
         assertThat(background).isNotNull();
         mockMvc.perform(get("/settings").session(session))
                 .andExpect(content().string(containsString("name=\"removeBackground\"")));
+        var backgroundStyle = "background-image: url(&#39;https://profiles.example"
+                + requireNonNull(requireNonNull(background).path()) + "&#39;)";
         mockMvc.perform(get("/users/alice").accept(MediaType.TEXT_HTML))
-                .andExpect(content().string(containsString("background-image: url(&#39;https://profiles.example"
-                        + requireNonNull(requireNonNull(background).path()) + "&#39;)")));
+                .andExpect(content().string(containsString(backgroundStyle)));
+        var post = statuses.create(account("alice").id(),
+                new NewStatus("over the background", null, null, Visibility.PUBLIC, false, null));
+        var postPath = "/users/alice/statuses/" + post.id();
+        mockMvc.perform(get(postPath).accept(MediaType.TEXT_HTML))
+                .andExpect(content().string(containsString(backgroundStyle)));
 
         mockMvc.perform(post("/settings").session(session).with(csrf()).param("removeBackground", "true"))
                 .andExpect(redirectedUrl("/settings?saved"));
         assertThat(profiles.find(account("alice").id()).background()).isNull();
         mockMvc.perform(get("/users/alice").accept(MediaType.TEXT_HTML))
+                .andExpect(content().string(not(containsString("background-image"))));
+        mockMvc.perform(get(postPath).accept(MediaType.TEXT_HTML))
                 .andExpect(content().string(not(containsString("background-image"))));
     }
 

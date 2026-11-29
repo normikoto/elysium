@@ -34,6 +34,7 @@ import static org.hamcrest.Matchers.allOf;
 import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.hasItem;
 import static org.hamcrest.Matchers.not;
+import static org.hamcrest.Matchers.stringContainsInOrder;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.head;
@@ -437,28 +438,70 @@ class WebPagesIntegrationTests {
     }
 
     @Test
-    void linksToAVisibleParent() throws Exception {
+    void showsAVisibleParentAboveTheStatus() throws Exception {
         var parent = post(walt, "text from walt", Visibility.PUBLIC);
         var reply = reply(wanda, "reply to walt", parent);
 
         mockMvc.perform(get(path(wanda, reply)))
-                .andExpect(content().string(containsString("In reply to")))
+                .andExpect(content().string(stringContainsInOrder("text from walt", "reply to walt")))
                 .andExpect(content().string(containsString("href=\"" + path(walt, parent) + "\"")));
     }
 
     @Test
-    void linksToAHiddenParentOnlyForAViewerWhoCanSeeIt() throws Exception {
+    void showsAHiddenParentOnlyToAViewerWhoCanSeeIt() throws Exception {
         var parent = post(wanda, "hidden text", Visibility.PRIVATE);
         var reply = reply(wanda, "reply to myself", parent);
 
         mockMvc.perform(get(path(wanda, reply)))
                 .andExpect(status().isOk())
-                .andExpect(content().string(not(containsString("In reply to"))))
+                .andExpect(content().string(not(containsString("hidden text"))))
                 .andExpect(content().string(not(containsString(parent.id().toString()))));
         mockMvc.perform(get(path(wanda, reply)).with(loggedIn(wanda)))
                 .andExpect(status().isOk())
-                .andExpect(content().string(containsString("In reply to")))
+                .andExpect(content().string(containsString("hidden text")))
                 .andExpect(content().string(containsString("href=\"" + path(wanda, parent) + "\"")));
+    }
+
+    @Test
+    void showsRepliesBelowTheStatusAsThreads() throws Exception {
+        var root = post(wanda, "the first post", Visibility.PUBLIC);
+        var reply = reply(walt, "a reply from walt", root);
+        reply(wanda, "an answer to walt", reply);
+        reply(wanda, "another reply", root);
+
+        mockMvc.perform(get(path(wanda, root)))
+                .andExpect(content().string(stringContainsInOrder(
+                        "the first post", "a reply from walt", "an answer to walt", "class=\"posts thread\"",
+                        "another reply")));
+    }
+
+    @Test
+    void showsTheStatusAQuoteQuotesInABox() throws Exception {
+        var quoted = post(walt, "text being quoted", Visibility.PUBLIC);
+        var quote = statuses.create(wanda.id(), new NewStatus(
+                "quoting walt", null, null, Visibility.PUBLIC, false, null, List.of(), quoted.id(), null));
+
+        mockMvc.perform(get(path(wanda, quote)))
+                .andExpect(content().string(stringContainsInOrder(
+                        "quoting walt", "class=\"post-quote\"", "text being quoted")));
+        mockMvc.perform(get("/users/wanda"))
+                .andExpect(content().string(stringContainsInOrder("class=\"post-quote\"", "text being quoted")));
+    }
+
+    @Test
+    void leavesOutAQuotedStatusWhoseAuthorTheViewerBlocked() throws Exception {
+        // Accounts of its own, since a block outlasts the test.
+        var wendy = account("wendy");
+        var vic = account("vic");
+        var quoted = post(wendy, "text from wendy", Visibility.PUBLIC);
+        var quote = statuses.create(wanda.id(), new NewStatus(
+                "quoting wendy", null, null, Visibility.PUBLIC, false, null, List.of(), quoted.id(), null));
+        blocks.block(vic, wendy);
+
+        mockMvc.perform(get(path(wanda, quote)).with(loggedIn(vic)))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString("quoting wendy")))
+                .andExpect(content().string(not(containsString("text from wendy"))));
     }
 
     // Followers

@@ -16,12 +16,16 @@ import dev.biribiri.elysium.content.LikeService;
 import dev.biribiri.elysium.content.LikeStats;
 import dev.biribiri.elysium.content.MediaAttachments;
 import dev.biribiri.elysium.content.PollService;
+import dev.biribiri.elysium.content.QuoteService;
+import dev.biribiri.elysium.content.QuoteState;
 import dev.biribiri.elysium.content.Status;
 import dev.biribiri.elysium.content.StatusOrigin;
 import dev.biribiri.elysium.actor.IdPage;
 import dev.biribiri.elysium.content.StatusPinService;
+import dev.biribiri.elysium.content.StatusQuote;
 import dev.biribiri.elysium.content.StatusService;
 import dev.biribiri.elysium.content.TagFilter;
+import dev.biribiri.elysium.graph.BlockService;
 import dev.biribiri.elysium.graph.FollowService;
 import dev.biribiri.elysium.text.Hashtags;
 import jakarta.servlet.http.HttpServletRequest;
@@ -44,8 +48,12 @@ import java.security.Principal;
 import java.time.LocalDate;
 import java.time.ZoneOffset;
 import java.time.format.DateTimeFormatter;
+import java.util.ArrayList;
 import java.util.HashSet;
+import java.util.Collection;
 import java.util.List;
+import java.util.Map;
+import java.util.Set;
 import java.util.Locale;
 import java.time.Instant;
 import java.util.Objects;
@@ -89,6 +97,8 @@ class PagesController {
     private final LikeService likes;
     private final BoostService boosts;
     private final TimelineService timelines;
+    private final QuoteService quotes;
+    private final BlockService blocks;
 
     PagesController(
             ActorService actors,
@@ -106,8 +116,12 @@ class PagesController {
             FollowService follows,
             LikeService likes,
             BoostService boosts,
-            TimelineService timelines) {
+            TimelineService timelines,
+            QuoteService quotes,
+            BlockService blocks) {
         this.timelines = timelines;
+        this.quotes = quotes;
+        this.blocks = blocks;
         this.likes = likes;
         this.boosts = boosts;
         this.admins = admins;
@@ -236,18 +250,42 @@ class PagesController {
                     .map(original -> "redirect:" + original.link())
                     .orElseThrow(PagesController::notFound);
         }
-        var view = found
-                .flatMap(this::view)
+        var status = found
                 // Otherwise any account's URL could show this status.
-                .filter(shown -> shown.authorName().equalsIgnoreCase("@" + username))
+                .filter(shown -> actors.findLocalById(shown.actorId())
+                        .filter(author -> author.username().equalsIgnoreCase(username)).isPresent())
                 .orElseThrow(PagesController::notFound);
+        var background = profiles.find(status.actorId()).background();
+        var context = statuses.findContext(status.id(), viewer).orElseThrow(PagesController::notFound);
+        var shown = threadViews(
+                Stream.of(context.ancestors(), List.of(status), context.descendants()).flatMap(List::stream).toList(),
+                viewer);
+        var main = shown.stream().filter(view -> view.status().id().equals(status.id())).findFirst()
+                .orElseThrow(PagesController::notFound);
+        var mainAt = shown.indexOf(main);
 
-        model.addAttribute("view", view);
-        model.addAttribute("parent", Optional.ofNullable(view.status().inReplyToId())
-                .flatMap(parentId -> statuses.findVisible(parentId, viewer))
-                .flatMap(this::view)
-                .orElse(null));
+        model.addAttribute("view", main);
+        model.addAttribute("background", background == null ? null : background.url(instance, false));
+        model.addAttribute("ancestors", shown.subList(0, mainAt));
+        model.addAttribute("replyChains", replyChains(shown.subList(mainAt + 1, shown.size())));
         return "status";
+    }
+
+    /**
+     * Splits replies, listed depth first, into runs in which each replies to the one before it, so that a conversation
+     * reads as one connected thread, as on Twitter.
+     */
+    private static List<List<StatusView>> replyChains(List<StatusView> replies) {
+        var chains = new ArrayList<List<StatusView>>();
+        for (var reply : replies) {
+            if (!chains.isEmpty()
+                    && chains.getLast().getLast().status().id().equals(reply.status().inReplyToId())) {
+                chains.getLast().add(reply);
+            } else {
+                chains.add(new ArrayList<>(List.of(reply)));
+            }
+        }
+        return chains;
     }
 
     /**
@@ -297,10 +335,60 @@ class PagesController {
         }
     }
 
-    private Optional<StatusView> view(Status status) {
-        return actors.findLocalById(status.actorId())
-                .map(author -> StatusView.from(status, author))
-                .map(found -> withAttachments(List.of(found)).getFirst());
+    /**
+     * A thread's statuses, which can be from any server. Leaves out those whose author can't be shown, as {@link #views}
+     * does.
+     */
+    private List<StatusView> threadViews(List<Status> found, Optional<UUID> viewer) {
+        var authors = activeAuthors(found);
+        return found.stream()
+                .flatMap(status -> Stream.ofNullable(authors.get(status.actorId()))
+                        .map(author -> StatusView.of(status, author, actors.isLocal(author))))
+                .collect(Collectors.collectingAndThen(Collectors.toList(), views -> detailed(views, viewer)));
+    }
+
+    private Map<UUID, Actor> activeAuthors(Collection<Status> found) {
+        return actors.findByIds(found.stream().map(Status::actorId).collect(Collectors.toSet())).stream()
+                .filter(Actor::isActive)
+                .collect(Collectors.toMap(Actor::id, Function.identity()));
+    }
+
+    /**
+     * Adds everything {@link #withAttachments} does, and the status each quotes. A quote is only shown once its author has
+     * approved it, and not when the viewer can't see the quoted status, or has blocked or muted its author. A quoted
+     * status doesn't show what it quotes in turn, as on Mastodon, so that quotes don't nest.
+     */
+    private List<StatusView> detailed(List<StatusView> views, Optional<UUID> viewer) {
+        var withDetails = withAttachments(views);
+        var rows = quotes.findAll(withDetails.stream().map(view -> view.status().id()).distinct().toList());
+        var quotedIds = rows.values().stream()
+                .filter(row -> row.state() == QuoteState.ACCEPTED)
+                .map(StatusQuote::quotedStatusId)
+                .filter(Objects::nonNull)
+                .distinct()
+                .toList();
+        if (quotedIds.isEmpty()) {
+            return withDetails;
+        }
+        var quoted = viewer.isPresent()
+                ? statuses.findVisible(quotedIds, viewer.get())
+                : statuses.findVisibleToAnyone(quotedIds);
+        var authors = activeAuthors(quoted);
+        Set<UUID> hidden = viewer.isEmpty() ? Set.of() : blocks.hiddenFrom(viewer.get(), authors.keySet());
+        var quotedViews = withAttachments(quoted.stream()
+                .filter(status -> !hidden.contains(status.actorId()))
+                .flatMap(status -> Stream.ofNullable(authors.get(status.actorId()))
+                        .map(author -> StatusView.of(status, author, actors.isLocal(author))))
+                .toList()).stream()
+                .collect(Collectors.toMap(view -> view.status().id(), Function.identity()));
+        return withDetails.stream()
+                .map(view -> Optional.ofNullable(rows.get(view.status().id()))
+                        .filter(row -> row.state() == QuoteState.ACCEPTED)
+                        .map(StatusQuote::quotedStatusId)
+                        .map(quotedViews::get)
+                        .map(view::withQuote)
+                        .orElse(view))
+                .toList();
     }
 
     /**
@@ -364,7 +452,7 @@ class PagesController {
                             ? StatusView.boosted(shown, author, actors.isLocal(author), booster)
                             : StatusView.of(status, author, actors.isLocal(author)));
                 })
-                .collect(Collectors.collectingAndThen(Collectors.toList(), this::withAttachments));
+                .collect(Collectors.collectingAndThen(Collectors.toList(), views -> detailed(views, ANONYMOUS)));
     }
 
     /**
@@ -378,7 +466,7 @@ class PagesController {
         return found.stream()
                 .flatMap(status -> Stream.ofNullable(authors.get(status.actorId()))
                         .map(author -> StatusView.from(status, author)))
-                .collect(Collectors.collectingAndThen(Collectors.toList(), this::withAttachments));
+                .collect(Collectors.collectingAndThen(Collectors.toList(), views -> detailed(views, ANONYMOUS)));
     }
 
     /**
