@@ -19,6 +19,7 @@ import dev.biribiri.elysium.graph.FollowService;
 import dev.biribiri.elysium.notification.NotificationAdded;
 import dev.biribiri.elysium.notification.NotificationService;
 import dev.biribiri.elysium.notification.Notifier;
+import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -485,7 +486,7 @@ class NotificationPolicyIntegrationTests {
         return actors.upsertRemote(new RemoteActorProfile(uri, "remote", domain, URI.create(uri + "/inbox"), null, null, null));
     }
 
-    private Status createStatus(Actor author, String text, Visibility visibility, UUID parent) {
+    private Status createStatus(Actor author, String text, Visibility visibility, @Nullable UUID parent) {
         return statuses.create(author.id(), new NewStatus(text, null, null, visibility, false, parent));
     }
 

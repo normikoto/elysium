@@ -1,6 +1,7 @@
 package dev.biribiri.elysium;
 
 import org.flywaydb.core.Flyway;
+import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -78,7 +79,8 @@ class RefetchPrunedAttachmentsMigrationTests {
         assertThat(cachedAt(rejectedAfterACopy)).isFalse();
     }
 
-    private UUID insert(UUID author, UUID status, String fileName, Long fileSize, boolean tried, boolean rejected) {
+    private UUID insert(
+            UUID author, UUID status, @Nullable String fileName, @Nullable Long fileSize, boolean tried, boolean rejected) {
         var id = UUID.randomUUID();
         jdbc.sql("INSERT INTO " + SCHEMA + ".media_attachment "
                         + "(id, account_id, status_id, type, file_name, file_size, remote_url, rejected, cached_at, created_at) "

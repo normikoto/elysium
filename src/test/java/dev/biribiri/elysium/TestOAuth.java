@@ -1,6 +1,7 @@
 package dev.biribiri.elysium;
 
 import com.jayway.jsonpath.JsonPath;
+import org.jspecify.annotations.Nullable;
 import org.springframework.http.MediaType;
 import org.springframework.mock.web.MockHttpSession;
 import org.springframework.test.web.servlet.MockMvc;
@@ -12,6 +13,7 @@ import java.net.URLDecoder;
 import java.nio.charset.StandardCharsets;
 import java.util.Map;
 
+import static java.util.Objects.requireNonNull;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -34,7 +36,7 @@ public final class TestOAuth {
     /**
      * @param website the application's homepage, or null
      */
-    public static Map<String, String> registerApp(MockMvc mockMvc, String name, String website, String scopes)
+    public static Map<String, String> registerApp(MockMvc mockMvc, String name, @Nullable String website, String scopes)
             throws Exception {
         var request = post("/api/v1/apps")
                 .contentType(MediaType.APPLICATION_FORM_URLENCODED)
@@ -82,13 +84,13 @@ public final class TestOAuth {
      */
     public static String authorize(MockMvc mockMvc, Map<String, String> app, MockHttpSession session, String scope)
             throws Exception {
-        return mockMvc.perform(get("/oauth/authorize").session(session)
+        return requireNonNull(mockMvc.perform(get("/oauth/authorize").session(session)
                         .queryParam("response_type", "code")
-                        .queryParam("client_id", app.get("client_id"))
+                        .queryParam("client_id", requireNonNull(app.get("client_id")))
                         .queryParam("redirect_uri", REDIRECT_URI)
                         .queryParam("scope", scope))
                 .andExpect(status().is3xxRedirection())
-                .andReturn().getResponse().getRedirectedUrl();
+                .andReturn().getResponse().getRedirectedUrl());
     }
 
     /**
@@ -97,14 +99,14 @@ public final class TestOAuth {
     public static String approve(MockMvc mockMvc, Map<String, String> app, MockHttpSession session, String consentUrl)
             throws Exception {
         var approve = post("/oauth/authorize").session(session)
-                .param("client_id", app.get("client_id"))
+                .param("client_id", requireNonNull(app.get("client_id")))
                 .param("state", queryParameter(consentUrl, "state"));
         for (var requested : queryParameter(consentUrl, "scope").split(" ")) {
             approve.param("scope", requested);
         }
-        return mockMvc.perform(approve)
+        return requireNonNull(mockMvc.perform(approve)
                 .andExpect(status().is3xxRedirection())
-                .andReturn().getResponse().getRedirectedUrl();
+                .andReturn().getResponse().getRedirectedUrl());
     }
 
     /**
@@ -113,7 +115,7 @@ public final class TestOAuth {
     public static void deny(MockMvc mockMvc, Map<String, String> app, MockHttpSession session, String consentUrl)
             throws Exception {
         mockMvc.perform(post("/oauth/authorize").session(session)
-                        .param("client_id", app.get("client_id"))
+                        .param("client_id", requireNonNull(app.get("client_id")))
                         .param("state", queryParameter(consentUrl, "state")))
                 .andExpect(status().is3xxRedirection());
     }
@@ -126,8 +128,8 @@ public final class TestOAuth {
         var body = mockMvc.perform(post("/oauth/token")
                         .param("grant_type", "client_credentials")
                         .param("scope", scope)
-                        .param("client_id", app.get("client_id"))
-                        .param("client_secret", app.get("client_secret")))
+                        .param("client_id", requireNonNull(app.get("client_id")))
+                        .param("client_secret", requireNonNull(app.get("client_secret"))))
                 .andExpect(status().isOk())
                 .andReturn().getResponse().getContentAsString();
         return JsonPath.read(body, "$.access_token");
@@ -144,7 +146,7 @@ public final class TestOAuth {
      * @param email the address to sign up with, or null to send none
      */
     public static MockHttpServletRequestBuilder signUpRequest(
-            String appToken, String username, String email, String password) {
+            String appToken, String username, @Nullable String email, String password) {
         var request = post("/api/v1/accounts")
                 .header("Authorization", "Bearer " + appToken)
                 .contentType(MediaType.APPLICATION_FORM_URLENCODED)
@@ -158,8 +160,8 @@ public final class TestOAuth {
     public static MockHttpServletRequestBuilder tokenRequest(Map<String, String> app, String callback) {
         return post("/oauth/token")
                 .param("grant_type", "authorization_code")
-                .param("client_id", app.get("client_id"))
-                .param("client_secret", app.get("client_secret"))
+                .param("client_id", requireNonNull(app.get("client_id")))
+                .param("client_secret", requireNonNull(app.get("client_secret")))
                 .param("code", queryParameter(callback, "code"))
                 .param("redirect_uri", REDIRECT_URI);
     }
@@ -173,6 +175,6 @@ public final class TestOAuth {
 
     private static String queryParameter(String url, String name) {
         var value = UriComponentsBuilder.fromUri(URI.create(url)).build().getQueryParams().getFirst(name);
-        return value == null ? null : URLDecoder.decode(value, StandardCharsets.UTF_8);
+        return URLDecoder.decode(requireNonNull(value, () -> name + " is in " + url), StandardCharsets.UTF_8);
     }
 }

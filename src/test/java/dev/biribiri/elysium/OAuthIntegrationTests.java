@@ -2,6 +2,7 @@ package dev.biribiri.elysium;
 
 import com.jayway.jsonpath.JsonPath;
 import dev.biribiri.elysium.actor.ActorService;
+import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -29,6 +30,7 @@ import java.util.concurrent.Executors;
 import java.util.regex.Pattern;
 import java.util.stream.IntStream;
 
+import static java.util.Objects.requireNonNull;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.hasItem;
@@ -327,14 +329,14 @@ class OAuthIntegrationTests {
         assertThat(callback).startsWith(REDIRECT_URI + "?code=");
         assertThat(parameters.getFirst("state")).isEqualTo("client-state");
 
-        mockMvc.perform(tokenRequest(app, parameters.getFirst("code"), REDIRECT_URI))
+        mockMvc.perform(tokenRequest(app, requireNonNull(parameters.getFirst("code")), REDIRECT_URI))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.token_type").value("Bearer"))
                 .andExpect(jsonPath("$.scope").value("read write"))
                 .andExpect(jsonPath("$.created_at").isNumber())
                 .andExpect(jsonPath("$.expires_in").doesNotExist())
                 .andExpect(jsonPath("$.refresh_token").doesNotExist());
-        mockMvc.perform(tokenRequest(app, parameters.getFirst("code"), REDIRECT_URI))
+        mockMvc.perform(tokenRequest(app, requireNonNull(parameters.getFirst("code")), REDIRECT_URI))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.error").value("invalid_grant"));
     }
@@ -364,7 +366,8 @@ class OAuthIntegrationTests {
                 .queryParam("code_challenge", challenge)
                 .queryParam("code_challenge_method", "S256");
         var code = queryParameter(
-                approve(app, session, mockMvc.perform(request).andReturn().getResponse().getRedirectedUrl()), "code");
+                approve(app, session, requireNonNull(mockMvc.perform(request).andReturn().getResponse().getRedirectedUrl())),
+                "code");
 
         mockMvc.perform(tokenRequest(app, code, REDIRECT_URI).param("code_verifier", "b".repeat(64)))
                 .andExpect(status().isBadRequest())
@@ -399,9 +402,9 @@ class OAuthIntegrationTests {
     void showsTheCodeForTheOutOfBandRedirect() throws Exception {
         var app = registerApp("read", OOB);
         var session = loggedInSession();
-        var consent = mockMvc.perform(authorizeRequest(app, session, "read", null, OOB))
+        var consent = requireNonNull(mockMvc.perform(authorizeRequest(app, session, "read", null, OOB))
                 .andExpect(status().is3xxRedirection())
-                .andReturn().getResponse().getRedirectedUrl();
+                .andReturn().getResponse().getRedirectedUrl());
 
         var page = mockMvc.perform(approveRequest(app, session, consent))
                 .andExpect(status().isOk())
@@ -421,8 +424,8 @@ class OAuthIntegrationTests {
     void keepsQueryParametersOnCustomSchemeRedirects() throws Exception {
         var app = registerApp("read", "myapp:callback");
         var session = loggedInSession();
-        var consent = mockMvc.perform(authorizeRequest(app, session, "read", "s", "myapp:callback"))
-                .andReturn().getResponse().getRedirectedUrl();
+        var consent = requireNonNull(mockMvc.perform(authorizeRequest(app, session, "read", "s", "myapp:callback"))
+                .andReturn().getResponse().getRedirectedUrl());
 
         var callback = mockMvc.perform(approveRequest(app, session, consent))
                 .andExpect(status().is3xxRedirection())
@@ -475,9 +478,9 @@ class OAuthIntegrationTests {
     void showsTheErrorForADeniedOutOfBandRedirect() throws Exception {
         var app = registerApp("read", OOB);
         var session = loggedInSession();
-        var consent = mockMvc.perform(authorizeRequest(app, session, "read", null, OOB))
+        var consent = requireNonNull(mockMvc.perform(authorizeRequest(app, session, "read", null, OOB))
                 .andExpect(status().is3xxRedirection())
-                .andReturn().getResponse().getRedirectedUrl();
+                .andReturn().getResponse().getRedirectedUrl());
 
         mockMvc.perform(post("/oauth/authorize").session(session)
                         .param("client_id", app.clientId())
@@ -894,19 +897,20 @@ class OAuthIntegrationTests {
     }
 
     private String logIn(MockHttpSession session, String username, String password) throws Exception {
-        return mockMvc.perform(post("/login").with(csrf()).session(session)
+        return requireNonNull(mockMvc.perform(post("/login").with(csrf()).session(session)
                         .param("username", username)
                         .param("password", password))
                 .andExpect(status().is3xxRedirection())
-                .andReturn().getResponse().getRedirectedUrl();
+                .andReturn().getResponse().getRedirectedUrl());
     }
 
-    private MockHttpServletRequestBuilder authorizeRequest(App app, MockHttpSession session, String scope, String state) {
+    private MockHttpServletRequestBuilder authorizeRequest(
+            App app, MockHttpSession session, @Nullable String scope, @Nullable String state) {
         return authorizeRequest(app, session, scope, state, REDIRECT_URI);
     }
 
     private MockHttpServletRequestBuilder authorizeRequest(
-            App app, MockHttpSession session, String scope, String state, String redirectUri) {
+            App app, MockHttpSession session, @Nullable String scope, @Nullable String state, String redirectUri) {
         var request = get("/oauth/authorize").session(session)
                 .queryParam("response_type", "code")
                 .queryParam("client_id", app.clientId())
@@ -920,10 +924,11 @@ class OAuthIntegrationTests {
         return request;
     }
 
-    private String authorize(App app, MockHttpSession session, String scope, String state) throws Exception {
-        return mockMvc.perform(authorizeRequest(app, session, scope, state))
+    private String authorize(App app, MockHttpSession session, @Nullable String scope, @Nullable String state)
+            throws Exception {
+        return requireNonNull(mockMvc.perform(authorizeRequest(app, session, scope, state))
                 .andExpect(status().is3xxRedirection())
-                .andReturn().getResponse().getRedirectedUrl();
+                .andReturn().getResponse().getRedirectedUrl());
     }
 
     /**
@@ -940,17 +945,17 @@ class OAuthIntegrationTests {
     }
 
     private String approve(App app, MockHttpSession session, String consentUrl) throws Exception {
-        return mockMvc.perform(approveRequest(app, session, consentUrl))
+        return requireNonNull(mockMvc.perform(approveRequest(app, session, consentUrl))
                 .andExpect(status().is3xxRedirection())
-                .andReturn().getResponse().getRedirectedUrl();
+                .andReturn().getResponse().getRedirectedUrl());
     }
 
     private String deny(App app, MockHttpSession session, String consentUrl) throws Exception {
-        return mockMvc.perform(post("/oauth/authorize").session(session)
+        return requireNonNull(mockMvc.perform(post("/oauth/authorize").session(session)
                         .param("client_id", app.clientId())
                         .param("state", queryParameter(consentUrl, "state")))
                 .andExpect(status().is3xxRedirection())
-                .andReturn().getResponse().getRedirectedUrl();
+                .andReturn().getResponse().getRedirectedUrl());
     }
 
     private String authorizationCode(App app, String scope) throws Exception {
@@ -1001,6 +1006,6 @@ class OAuthIntegrationTests {
 
     private static String queryParameter(String url, String name) {
         var value = UriComponentsBuilder.fromUri(URI.create(url)).build().getQueryParams().getFirst(name);
-        return value == null ? null : java.net.URLDecoder.decode(value, StandardCharsets.UTF_8);
+        return java.net.URLDecoder.decode(requireNonNull(value, () -> name + " is in " + url), StandardCharsets.UTF_8);
     }
 }

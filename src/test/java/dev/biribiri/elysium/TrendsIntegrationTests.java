@@ -10,6 +10,7 @@ import dev.biribiri.elysium.content.RemoteEdit;
 import dev.biribiri.elysium.content.RemoteStatus;
 import dev.biribiri.elysium.content.RemoteStatuses;
 import dev.biribiri.elysium.content.Visibility;
+import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -338,7 +339,7 @@ class TrendsIntegrationTests {
         return uri;
     }
 
-    private static RequestPostProcessor token(Actor actor, String scope) {
+    private static RequestPostProcessor token(@Nullable Actor actor, String scope) {
         var now = Instant.now();
         return opaqueToken().principal(new TokenPrincipal("trends-test", Optional.ofNullable(actor).map(Actor::id),
                 Set.of(scope), now, now.plusSeconds(3600), "trends-test"));

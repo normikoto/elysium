@@ -14,6 +14,7 @@ import dev.biribiri.elysium.content.RemoteStatus;
 import dev.biribiri.elysium.content.RemoteStatuses;
 import dev.biribiri.elysium.content.Visibility;
 import dev.biribiri.elysium.graph.BlockService;
+import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -35,6 +36,7 @@ import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 
+import static java.util.Objects.requireNonNull;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.awaitility.Awaitility.await;
 import static org.hamcrest.Matchers.containsString;
@@ -394,7 +396,8 @@ class QuotesIntegrationTests {
         var removal = await().atMost(WAIT).until(() -> bodiesOfType(alice, "Update", quote).stream()
                 .filter(body -> body.contains("quoting nobody")).toList(), found -> !found.isEmpty()).getFirst();
         assertThat(JsonPath.<Map<String, Object>>read(removal, "$.object")).doesNotContainKey("quote");
-        assertThat(deliveryInboxes(JsonPath.read(removal, "$.id"))).contains(remote.sharedInboxUri().toString());
+        assertThat(deliveryInboxes(JsonPath.read(removal, "$.id")))
+                .contains(requireNonNull(remote.sharedInboxUri()).toString());
     }
 
     @Test
@@ -421,7 +424,7 @@ class QuotesIntegrationTests {
         assertThat(JsonPath.<List<String>>read(create, "$.object.cc")).contains(remote.uri().toString());
         assertThat(JsonPath.<Map<String, Object>>read(create, "$.object"))
                 .doesNotContainKeys("_misskey_quote", "quoteUri", "quoteUrl", "quoteAuthorization");
-        assertThat(deliveryInboxes(quoteUri + "#create")).contains(remote.sharedInboxUri().toString());
+        assertThat(deliveryInboxes(quoteUri + "#create")).contains(requireNonNull(remote.sharedInboxUri()).toString());
 
         var stamp = URI.create(remote.uri() + "/quote_authorizations/1");
         assertThat(quotes.answerRequest(URI.create(quoteUri + "#quote_request"), remote.uri(), stamp)).isTrue();
@@ -432,7 +435,8 @@ class QuotesIntegrationTests {
         assertThat(JsonPath.<String>read(update, "$.object._misskey_quote")).isEqualTo(remote.uri() + "/statuses/1");
         assertThat(Instant.parse(JsonPath.<String>read(update, "$.object.updated")))
                 .isAfter(Instant.parse(JsonPath.<String>read(update, "$.object.published")));
-        assertThat(deliveryInboxes(JsonPath.read(update, "$.id"))).contains(remote.sharedInboxUri().toString());
+        assertThat(deliveryInboxes(JsonPath.read(update, "$.id")))
+                .contains(requireNonNull(remote.sharedInboxUri()).toString());
     }
 
     @Test
@@ -506,7 +510,8 @@ class QuotesIntegrationTests {
                 .getFirst();
         assertThat(JsonPath.<String>read(delete, "$.object.type")).isEqualTo("QuoteAuthorization");
         assertThat(JsonPath.<Map<String, Object>>read(delete, "$.object")).containsOnlyKeys("id", "type");
-        assertThat(deliveryInboxes(JsonPath.read(delete, "$.id"))).contains(remote.sharedInboxUri().toString());
+        assertThat(deliveryInboxes(JsonPath.read(delete, "$.id")))
+                .contains(requireNonNull(remote.sharedInboxUri()).toString());
     }
 
     @Test
@@ -553,7 +558,8 @@ class QuotesIntegrationTests {
         // Nothing is sent to a suspended actor, but the quoted author's followers may have seen the quote.
         var delete = await().atMost(WAIT).until(() -> bodiesOfType(bob, "Delete", stamp.toString()), found -> !found.isEmpty())
                 .getFirst();
-        assertThat(deliveryInboxes(JsonPath.read(delete, "$.id"))).containsExactly(follower.sharedInboxUri().toString());
+        assertThat(deliveryInboxes(JsonPath.read(delete, "$.id")))
+                .containsExactly(requireNonNull(follower.sharedInboxUri()).toString());
     }
 
     @Test
@@ -589,7 +595,8 @@ class QuotesIntegrationTests {
         var delete = await().atMost(WAIT).until(() -> bodiesOfType(bob, "Delete", stamp.toString()), found -> !found.isEmpty())
                 .getFirst();
         assertThat(JsonPath.<String>read(delete, "$.object.type")).isEqualTo("QuoteAuthorization");
-        assertThat(deliveryInboxes(JsonPath.read(delete, "$.id"))).contains(remote.sharedInboxUri().toString());
+        assertThat(deliveryInboxes(JsonPath.read(delete, "$.id")))
+                .contains(requireNonNull(remote.sharedInboxUri()).toString());
         mockMvc.perform(get("/users/qbob/quote_authorizations/" + stamp).accept("application/activity+json"))
                 .andExpect(status().isNotFound());
     }
@@ -859,7 +866,7 @@ class QuotesIntegrationTests {
 
     private List<UUID> silentMentions(String status) {
         return jdbc.sql("SELECT actor_id FROM status_mention WHERE status_id = :id AND silent")
-                .param("id", UUID.fromString(status)).query(UUID.class).list();
+                .param("id", UUID.fromString(status)).query((rs, _) -> rs.getObject(1, UUID.class)).list();
     }
 
     private org.springframework.test.web.servlet.ResultActions askAgain(String username, String quote) throws Exception {
@@ -901,7 +908,7 @@ class QuotesIntegrationTests {
         return ((QuoteService.RequestAnswer.Accept) answer).stampId();
     }
 
-    private UUID storeRemote(Actor author, QuoteApproval policy) {
+    private UUID storeRemote(Actor author, @Nullable QuoteApproval policy) {
         jdbc.sql("DELETE FROM status WHERE uri = :uri").param("uri", author.uri() + "/statuses/1").update();
         return remoteStatuses.storeRemote(new RemoteStatus(URI.create(author.uri() + "/statuses/1"), null, author.id(),
                 "<p>remote</p>", null, null, Visibility.PUBLIC, false, null, Instant.now(), null, Map.of(), List.of(),
@@ -923,14 +930,14 @@ class QuotesIntegrationTests {
         return jdbc.sql("SELECT body FROM outbound_activity WHERE actor_id = :actorId AND activity_id LIKE :status")
                 .param("actorId", actor.id())
                 .param("status", "%" + status + "%")
-                .query(String.class)
+                .query((rs, _) -> rs.getString(1))
                 .list()
                 .stream()
                 .filter(body -> JsonPath.<String>read(body, "$.type").equals(type))
                 .toList();
     }
 
-    private List<String> deliveryInboxes(String activityId) {
+    private List<@Nullable String> deliveryInboxes(String activityId) {
         return jdbc.sql("""
                         SELECT convert_from(task_data, 'UTF8')::json ->> 'inbox' FROM scheduled_tasks
                         WHERE task_name = 'activity-delivery'

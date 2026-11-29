@@ -1,6 +1,7 @@
 package dev.biribiri.elysium;
 
 import org.flywaydb.core.Flyway;
+import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -96,7 +97,7 @@ class QuoteOthersMigrationTests {
         assertThat(draft(both).has("quoteReview")).isFalse();
     }
 
-    private UUID defaults(String policy, String review) {
+    private UUID defaults(@Nullable String policy, @Nullable String review) {
         var id = UUID.randomUUID();
         jdbc.sql("INSERT INTO " + SCHEMA + ".actor (id, uri, username, domain, inbox_uri, is_local) "
                         + "VALUES (:id, :uri, 'remote', 'migration.test', :uri, false)")
@@ -112,7 +113,7 @@ class QuoteOthersMigrationTests {
                 .param("id", actorId).query((rs, n) -> List.of(rs.getString(1), rs.getString(2))).single();
     }
 
-    private UUID draft(UUID actorId, String policy, String review) {
+    private UUID draft(UUID actorId, @Nullable String policy, @Nullable String review) {
         var id = UUID.randomUUID();
         var params = json.createObjectNode().put("text", "later").put("quotePolicy", policy).put("quoteReview", review);
         jdbc.sql("INSERT INTO " + SCHEMA + ".scheduled_status (id, actor_id, scheduled_at, params) "

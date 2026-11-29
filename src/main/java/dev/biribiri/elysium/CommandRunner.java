@@ -17,6 +17,7 @@ import picocli.CommandLine.ParseResult;
 
 import java.util.Arrays;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 import java.util.concurrent.Callable;
 import java.util.function.Function;
@@ -103,7 +104,8 @@ final class CommandRunner {
 
         var commandLine = new CommandLine(new Root());
         for (var candidate : scanner.findCandidateComponents(ElysiumApplication.class.getPackageName())) {
-            commandLine.addSubcommand(ClassUtils.resolveClassName(candidate.getBeanClassName(), null));
+            commandLine.addSubcommand(ClassUtils.resolveClassName(
+                    Objects.requireNonNull(candidate.getBeanClassName(), "A scanned class has a name"), null));
         }
         return commandLine;
     }

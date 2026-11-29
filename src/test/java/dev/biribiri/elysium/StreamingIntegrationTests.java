@@ -26,6 +26,7 @@ import dev.biribiri.elysium.graph.BlockService;
 import dev.biribiri.elysium.graph.FollowService;
 import dev.biribiri.elysium.graph.TagFollows;
 import dev.biribiri.elysium.timeline.TimelineService;
+import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -60,6 +61,7 @@ import java.util.concurrent.LinkedBlockingQueue;
 import java.util.concurrent.TimeUnit;
 import java.util.function.Predicate;
 
+import static java.util.Objects.requireNonNull;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.awaitility.Awaitility.await;
@@ -326,7 +328,7 @@ class StreamingIntegrationTests {
         follows.follow(alice, bob);
         var query = connect("?stream=user&access_token=" + aliceToken, Map.of(), Optional.empty());
         var protocol = connect("?stream=user", Map.of(), Optional.of(aliceToken));
-        assertThat(protocol.socket.getSubprotocol()).isEqualTo(aliceToken);
+        assertThat(requireNonNull(protocol.socket).getSubprotocol()).isEqualTo(aliceToken);
         await().atMost(Duration.ofSeconds(10)).until(() -> registry.connections().size() == 2);
 
         post(bob, "both of you", Visibility.PUBLIC);
@@ -446,7 +448,7 @@ class StreamingIntegrationTests {
      * Connects with the token in the {@code Authorization} header, and waits until the stream in the query, if any, has been
      * subscribed to, which the server only does after the handshake has been answered.
      */
-    private Client webSocket(String query, String token) throws Exception {
+    private Client webSocket(String query, @Nullable String token) throws Exception {
         var before = registry.connections().size();
         var client = connect(query, token == null ? Map.of() : Map.of("Authorization", "Bearer " + token),
                 Optional.empty());
@@ -493,10 +495,10 @@ class StreamingIntegrationTests {
         final BlockingQueue<String> messages = new LinkedBlockingQueue<>();
         final CompletableFuture<Void> closed = new CompletableFuture<>();
         private final StringBuilder partial = new StringBuilder();
-        WebSocket socket;
+        @Nullable WebSocket socket;
 
         @Override
-        public CompletionStage<?> onText(WebSocket webSocket, CharSequence data, boolean last) {
+        public @Nullable CompletionStage<?> onText(WebSocket webSocket, CharSequence data, boolean last) {
             partial.append(data);
             if (last) {
                 messages.add(partial.toString());
@@ -507,7 +509,7 @@ class StreamingIntegrationTests {
         }
 
         @Override
-        public CompletionStage<?> onClose(WebSocket webSocket, int statusCode, String reason) {
+        public @Nullable CompletionStage<?> onClose(WebSocket webSocket, int statusCode, String reason) {
             closed.complete(null);
             return null;
         }
@@ -518,7 +520,7 @@ class StreamingIntegrationTests {
         }
 
         void send(String text) {
-            socket.sendText(text, true).join();
+            requireNonNull(socket).sendText(text, true).join();
         }
 
         /**

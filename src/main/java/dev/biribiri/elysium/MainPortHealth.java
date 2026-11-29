@@ -1,6 +1,7 @@
 package dev.biribiri.elysium;
 
 import io.swagger.v3.oas.annotations.Hidden;
+import org.jspecify.annotations.Nullable;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.boot.actuate.autoconfigure.web.server.ConditionalOnManagementPort;
 import org.springframework.boot.actuate.autoconfigure.web.server.ManagementPortType;
@@ -50,7 +51,7 @@ class MainPortHealth {
         return respond(health.healthForPath("readiness"));
     }
 
-    private ResponseEntity<Map<String, String>> respond(HealthDescriptor descriptor) {
+    private ResponseEntity<Map<String, String>> respond(@Nullable HealthDescriptor descriptor) {
         if (descriptor == null) {
             return ResponseEntity.notFound().build();
         }

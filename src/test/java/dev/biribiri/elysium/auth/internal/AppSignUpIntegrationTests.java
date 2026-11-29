@@ -20,6 +20,7 @@ import org.springframework.test.web.servlet.ResultActions;
 
 import java.util.UUID;
 
+import static java.util.Objects.requireNonNull;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.not;
@@ -98,7 +99,7 @@ class AppSignUpIntegrationTests {
     @Test
     void anInviteCreatesTheAccountStraightAway() throws Exception {
         var invite = invites.create(1, null);
-        var body = mockMvc.perform(TestOAuth.signUpRequest(appToken, "invitedfromapp", null, PASSWORD)
+        var body = mockMvc.perform(TestOAuth.signUpRequest(requireNonNull(appToken), "invitedfromapp", null, PASSWORD)
                         .param("invite_code", invite.code()))
                 .andExpect(status().isOk())
                 .andReturn().getResponse().getContentAsString();
@@ -108,7 +109,8 @@ class AppSignUpIntegrationTests {
                 .andExpect(jsonPath("$.username").value("invitedfromapp"));
         assertThat(mailer.sentTo("invitedfromapp@mail.example")).isEmpty();
 
-        mockMvc.perform(TestOAuth.signUpRequest(appToken, "secondinvited", PASSWORD).param("invite_code", invite.code()))
+        mockMvc.perform(TestOAuth.signUpRequest(requireNonNull(appToken), "secondinvited", PASSWORD)
+                        .param("invite_code", invite.code()))
                 .andExpect(status().isUnprocessableContent())
                 .andExpect(jsonPath("$.details.invite_code[0].error").value("ERR_INVALID"));
         assertThat(actors.findAnyLocalByUsername("secondinvited")).isEmpty();
@@ -160,7 +162,8 @@ class AppSignUpIntegrationTests {
                 .andExpect(status().isUnprocessableContent())
                 .andExpect(jsonPath("$.error").value("Validation failed: Username has already been taken"))
                 .andExpect(jsonPath("$.details.username[0].error").value("ERR_TAKEN"));
-        mockMvc.perform(TestOAuth.signUpRequest(appToken, "otherfromapp", "takenfromapp@mail.example", PASSWORD))
+        mockMvc.perform(TestOAuth.signUpRequest(
+                        requireNonNull(appToken), "otherfromapp", "takenfromapp@mail.example", PASSWORD))
                 .andExpect(status().isUnprocessableContent())
                 .andExpect(jsonPath("$.details.email[0].error").value("ERR_TAKEN"));
     }
@@ -217,7 +220,7 @@ class AppSignUpIntegrationTests {
     }
 
     private ResultActions signUp(String username) throws Exception {
-        return mockMvc.perform(TestOAuth.signUpRequest(appToken, username, PASSWORD));
+        return mockMvc.perform(TestOAuth.signUpRequest(requireNonNull(appToken), username, PASSWORD));
     }
 
     private ResultActions verifyCredentials(String token) throws Exception {

@@ -7,6 +7,7 @@ import dev.biribiri.elysium.actor.RemoteActorProfile;
 import dev.biribiri.elysium.actor.RemoteActorResolver;
 import dev.biribiri.elysium.content.RemoteUrlResolver;
 import dev.biribiri.elysium.moderation.DomainBlocks;
+import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -27,6 +28,7 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 
+import static java.util.Objects.requireNonNull;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.awaitility.Awaitility.await;
 import static org.hamcrest.Matchers.contains;
@@ -584,7 +586,7 @@ class FollowsIntegrationTests {
                 .andExpect(jsonPath("$[*].username", contains("carol")))
                 .andExpect(header().string("Link", containsString("rel=\"next\"")))
                 .andReturn().getResponse();
-        var next = response.getHeader("Link").replaceAll(".*<([^>]*)>; rel=\"next\".*", "$1");
+        var next = requireNonNull(response.getHeader("Link")).replaceAll(".*<([^>]*)>; rel=\"next\".*", "$1");
 
         mockMvc.perform(withToken(get(URI.create(next)), token("alice")))
                 .andExpect(jsonPath("$[*].username", contains("bob")));
@@ -702,7 +704,7 @@ class FollowsIntegrationTests {
                 .andExpect(jsonPath("$[*].username", contains("carol")))
                 .andExpect(header().string("Link", containsString("rel=\"next\"")))
                 .andReturn().getResponse();
-        var next = response.getHeader("Link").replaceAll(".*<([^>]*)>; rel=\"next\".*", "$1");
+        var next = requireNonNull(response.getHeader("Link")).replaceAll(".*<([^>]*)>; rel=\"next\".*", "$1");
 
         mockMvc.perform(get(URI.create(next))).andExpect(jsonPath("$[*].username", contains("bob")));
     }
@@ -1227,7 +1229,7 @@ class FollowsIntegrationTests {
         return createStatus(token, text, visibility, null);
     }
 
-    private String createStatus(String token, String text, String visibility, String language) throws Exception {
+    private String createStatus(String token, String text, String visibility, @Nullable String language) throws Exception {
         var request = withToken(post("/api/v1/statuses"), token)
                 .contentType(MediaType.APPLICATION_FORM_URLENCODED)
                 .param("status", text)
@@ -1285,7 +1287,7 @@ class FollowsIntegrationTests {
                         """)
                 .param("actorId", actor.id())
                 .param("mentioned", "%" + mentioned.uri() + "%")
-                .query(String.class)
+                .query((rs, _) -> rs.getString(1))
                 .list();
     }
 
@@ -1296,7 +1298,7 @@ class FollowsIntegrationTests {
                 .toList();
     }
 
-    private List<String> deliveryInboxes(Actor actor, Actor followed) {
+    private List<@Nullable String> deliveryInboxes(Actor actor, Actor followed) {
         return jdbc.sql("""
                         SELECT convert_from(task_data, 'UTF8')::json ->> 'inbox' FROM scheduled_tasks
                         WHERE task_name = 'activity-delivery' AND convert_from(task_data, 'UTF8') LIKE :id

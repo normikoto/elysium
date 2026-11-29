@@ -32,6 +32,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 
+import static java.util.Objects.requireNonNull;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.endsWith;
@@ -470,7 +471,7 @@ class MediaIntegrationTests {
                         new Focus(0, 0)),
                 new RemoteAttachment(video, AttachmentType.VIDEO, "video/mp4", null, null, null, null, null))))
                 .orElseThrow();
-        var attachment = attachments.findByStatuses(List.of(id)).get(id).getFirst();
+        var attachment = requireNonNull(attachments.findByStatuses(List.of(id)).get(id)).getFirst();
         var proxy = "https://media.example/media_proxy/" + attachment.id() + "/";
 
         mockMvc.perform(get("/api/v1/statuses/" + id))

@@ -39,6 +39,7 @@ import java.util.Optional;
 import java.util.UUID;
 import java.util.function.Function;
 
+import static java.util.Objects.requireNonNull;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.endsWith;
@@ -466,7 +467,7 @@ class ProfileIntegrationTests {
     void removingAProfileRemovesItsBackground() throws Exception {
         var erin = account("erin");
         profiles.update(erin.id(), ProfileChange.NONE.withBackground(ProfileChange.Image.upload(TestImages.png(20, 20))));
-        var path = profiles.find(erin.id()).background().path();
+        var path = requireNonNull(requireNonNull(profiles.find(erin.id()).background()).path());
         mockMvc.perform(get(path)).andExpect(status().isOk());
 
         profiles.removeAll(erin.id());
@@ -773,7 +774,7 @@ class ProfileIntegrationTests {
                 .andExpect(content().string(containsString("name=\"removeBackground\"")));
         mockMvc.perform(get("/users/alice").accept(MediaType.TEXT_HTML))
                 .andExpect(content().string(containsString("background-image: url(&#39;https://profiles.example"
-                        + background.path() + "&#39;)")));
+                        + requireNonNull(requireNonNull(background).path()) + "&#39;)")));
 
         mockMvc.perform(post("/settings").session(session).with(csrf()).param("removeBackground", "true"))
                 .andExpect(redirectedUrl("/settings?saved"));
