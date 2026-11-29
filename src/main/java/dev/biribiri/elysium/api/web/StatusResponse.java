@@ -21,7 +21,8 @@ import java.util.UUID;
         original status in `reblog` and has no content of its own. Local followers-only and direct status URLs \
         require a website login with permission to view the status.
 
-        When the viewer cannot see a reply's parent, `in_reply_to_id` and `in_reply_to_account_id` are null. \
+        When the viewer cannot see a reply's parent, `in_reply_to_id` and `in_reply_to_account_id` are null. Once a \
+        followers-only or direct parent is deleted, `in_reply_to_account_id` is null on replies from other accounts. \
         `reblogs_count`, `favourites_count`, and `quotes_count` count only interactions Elysium knows about. `mentions` \
         excludes suspended or deleted accounts, and recipients of a remote status that it did not mention. `edited_at` \
         is the last edit time, or null if there was no edit.""")

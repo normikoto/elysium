@@ -9,6 +9,7 @@ import dev.biribiri.elysium.activitypub.signature.VerifiedSignature;
 import dev.biribiri.elysium.actor.Actor;
 import dev.biribiri.elysium.actor.ActorService;
 import dev.biribiri.elysium.actor.RemoteActorProfile;
+import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -86,6 +87,20 @@ class DeleteIntegrationTests {
 
         assertThat(exists(byId)).isFalse();
         assertThat(exists(byTombstone)).isFalse();
+    }
+
+    @Test
+    void deletingAFollowersOnlyStatusForgetsItsAuthorOnRepliesFromOthers() {
+        var parent = stored(author);
+        jdbc.sql("UPDATE status SET visibility = 'private' WHERE uri = :uri").param("uri", parent).update();
+        var reply = replyTo(neighbour, parent);
+        var ownReply = replyTo(author, parent);
+
+        handler.handle(delete(author, "\"" + parent + "\""));
+
+        assertThat(exists(parent)).isFalse();
+        assertThat(inReplyTo(reply)).containsEntry("in_reply_to_id", null).containsEntry("in_reply_to_account_id", null);
+        assertThat(inReplyTo(ownReply)).containsEntry("in_reply_to_account_id", author.id());
     }
 
     @Test
@@ -317,6 +332,24 @@ class DeleteIntegrationTests {
         creates.handle(create(actor, id));
         assertThat(exists(id)).isTrue();
         return id;
+    }
+
+    /**
+     * @return the URI of a new status by this actor, made a reply to the parent with this URI after it's stored
+     */
+    private String replyTo(Actor actor, String parent) {
+        var reply = stored(actor);
+        jdbc.sql("""
+                        UPDATE status r SET reply = true, in_reply_to_id = p.id, in_reply_to_account_id = p.actor_id
+                        FROM status p WHERE r.uri = :reply AND p.uri = :parent
+                        """)
+                .param("reply", reply).param("parent", parent).update();
+        return reply;
+    }
+
+    private Map<String, @Nullable Object> inReplyTo(String uri) {
+        return jdbc.sql("SELECT in_reply_to_id, in_reply_to_account_id FROM status WHERE uri = :uri").param("uri", uri)
+                .query().singleRow();
     }
 
     private Map<String, Object> note(String id) {

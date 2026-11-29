@@ -62,6 +62,7 @@ import static org.hamcrest.Matchers.contains;
 import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.empty;
 import static org.hamcrest.Matchers.equalTo;
+import static org.hamcrest.Matchers.hasItem;
 import static org.hamcrest.Matchers.hasSize;
 import static org.hamcrest.Matchers.matchesPattern;
 import static org.hamcrest.Matchers.not;
@@ -819,6 +820,28 @@ class StatusesIntegrationTests {
         mockMvc.perform(get("/api/v1/accounts/" + bobId() + "/statuses").param("exclude_replies", "true"))
                 .andExpect(jsonPath("$", empty()));
         mockMvc.perform(get("/api/v1/accounts/" + bobId() + "/statuses")).andExpect(jsonPath("$", hasSize(1)));
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"private", "direct"})
+    void aReplyDoesNotNameTheAuthorOfAHiddenParentOnceItsDeleted(String visibility) throws Exception {
+        var hidden = create(alice(), "@bob Secret", visibility);
+        follow(bobId(), aliceId(), "accepted");
+        var reply = create(bob(), "Public reply", "public", hidden);
+        var ownReply = create(alice(), "Own reply", "public", hidden);
+
+        mockMvc.perform(withToken(delete("/api/v1/statuses/" + hidden), alice())).andExpect(status().isOk());
+
+        for (var request : List.of(get("/api/v1/statuses/" + reply), withToken(get("/api/v1/statuses/" + reply), bob()))) {
+            mockMvc.perform(request)
+                    .andExpect(jsonPath("$.in_reply_to_id").value(nullValue()))
+                    .andExpect(jsonPath("$.in_reply_to_account_id").value(nullValue()));
+        }
+        mockMvc.perform(get("/api/v1/statuses/" + ownReply))
+                .andExpect(jsonPath("$.in_reply_to_id").value(nullValue()))
+                .andExpect(jsonPath("$.in_reply_to_account_id").value(aliceId()));
+        mockMvc.perform(get("/api/v1/accounts/" + aliceId() + "/statuses").param("exclude_replies", "true"))
+                .andExpect(jsonPath("$[*].id", hasItem(ownReply)));
     }
 
     @Test

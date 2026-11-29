@@ -155,9 +155,11 @@ public class RemoteStatusExpiryRepository {
             polls.stream().filter(poll -> !lockedPolls.contains(poll)).forEach(locked::remove);
         }
         if (locked.isEmpty()) return 0;
-        var threads = jdbc.sql("DELETE FROM status s USING actor a WHERE s.id = ANY(CAST(:ids AS uuid[])) "
-                        + "AND a.id = s.actor_id AND NOT a.is_local AND s.created_at < :before "
-                        + "AND NOT (" + keep(references) + ") RETURNING s.thread_id")
+        var threads = jdbc.sql("WITH gone AS (SELECT s.id FROM status s JOIN actor a ON a.id = s.actor_id "
+                        + "WHERE s.id = ANY(CAST(:ids AS uuid[])) AND NOT a.is_local AND s.created_at < :before "
+                        + "AND NOT (" + keep(references) + ")), "
+                        + StatusRepository.forgetHiddenParentAuthors("SELECT id FROM gone")
+                        + " DELETE FROM status s WHERE s.id IN (SELECT id FROM gone) RETURNING s.thread_id")
                 .param("ids", locked.stream().map(UUID::toString).toArray(String[]::new))
                 .param("before", before.atOffset(ZoneOffset.UTC))
                 .query((rs, _) -> rs.getObject(1, UUID.class))

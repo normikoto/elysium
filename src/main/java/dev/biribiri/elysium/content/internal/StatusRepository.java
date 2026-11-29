@@ -77,6 +77,29 @@ public class StatusRepository {
             DELETE FROM followers_only_recipient r USING status b
             WHERE b.reblog_of_id IN (SELECT id FROM batch) AND r.status_id = b.id""";
 
+    private static final String FORGET_HIDDEN_PARENT_AUTHORS_OF_BATCH = forgetHiddenParentAuthors("SELECT id FROM batch");
+
+    /**
+     * A data-modifying CTE, named {@code forgotten_parents}, that forgets the author of each followers-only or direct
+     * status among those being removed on the replies to it from other accounts. Removing a status keeps its author on
+     * its replies, as on Mastodon, but with the parent gone nothing says who could see it, so the API and the status page
+     * would name a hidden status's author to everyone. The author's own replies keep it, since a self-thread is
+     * recognised by it. Replies removed in the same statement are left out, since one statement can't change a row twice.
+     *
+     * <p>It sees the replies before the foreign key's {@code ON DELETE SET NULL} takes their parent away, which happens
+     * once the statement's {@code DELETE} has run.
+     *
+     * @param removed a query of the IDs of the statuses that the statement removes
+     */
+    static String forgetHiddenParentAuthors(String removed) {
+        return """
+                forgotten_parents AS (
+                    UPDATE status r SET in_reply_to_account_id = NULL FROM status p
+                    WHERE p.id IN (%1$s) AND p.visibility IN ('private', 'direct')
+                    AND r.in_reply_to_id = p.id AND r.actor_id <> p.actor_id AND r.id NOT IN (%1$s)
+                )""".formatted(removed);
+    }
+
     /**
      * How many versions of a status are kept, counting the current one.
      */
@@ -274,7 +297,10 @@ public class StatusRepository {
      * @return whether a status was removed, which it's only if it's a remote status by the actor with this URI
      */
     public boolean deleteRemote(URI uri, URI actorUri) {
-        return jdbc.sql("""
+        return jdbc.sql("WITH " + forgetHiddenParentAuthors("""
+                        SELECT s.id FROM status s JOIN actor a ON a.id = s.actor_id
+                        WHERE s.uri = :uri AND a.uri = :actorUri AND NOT a.is_local""") + """
+
                         DELETE FROM status s USING actor a
                         WHERE s.uri = :uri AND a.id = s.actor_id AND a.uri = :actorUri AND NOT a.is_local
                         """)
@@ -711,7 +737,10 @@ public class StatusRepository {
      * @return the deleted status, or empty if this actor has no status with this ID
      */
     public Optional<Status> delete(UUID id, UUID actorId) {
-        return jdbc.sql("WITH replies AS (SELECT (" + COUNT_REPLIES.formatted(":id") + ") AS replies_count) "
+        return jdbc.sql("WITH replies AS (SELECT (" + COUNT_REPLIES.formatted(":id") + ") AS replies_count), "
+                        + forgetHiddenParentAuthors(
+                                "SELECT id FROM status WHERE id = :id AND actor_id = :actorId AND reblog_of_id IS NULL")
+                        + " "
                         + "DELETE FROM status s USING replies WHERE s.id = :id AND s.actor_id = :actorId "
                         + "AND s.reblog_of_id IS NULL "
                         + "RETURNING " + COLUMNS + ", replies.replies_count")
@@ -730,9 +759,10 @@ public class StatusRepository {
         do {
             removed = jdbc.sql("""
                             WITH batch AS (SELECT id FROM status WHERE actor_id = :actorId LIMIT :limit),
-                            boost_recipients AS (%s)
+                            boost_recipients AS (%s),
+                            %s
                             DELETE FROM status WHERE id IN (SELECT id FROM batch)
-                            """.formatted(FORGET_BOOSTS_OF_BATCH))
+                            """.formatted(FORGET_BOOSTS_OF_BATCH, FORGET_HIDDEN_PARENT_AUTHORS_OF_BATCH))
                     .param("actorId", actorId)
                     .param("limit", REMOVAL_BATCH_SIZE)
                     .update();
@@ -765,9 +795,10 @@ public class StatusRepository {
                                 WHERE a.domain = :domain AND NOT a.is_local
                                 LIMIT :limit
                             ),
-                            boost_recipients AS (%s)
+                            boost_recipients AS (%s),
+                            %s
                             DELETE FROM status WHERE id IN (SELECT id FROM batch)
-                            """.formatted(FORGET_BOOSTS_OF_BATCH))
+                            """.formatted(FORGET_BOOSTS_OF_BATCH, FORGET_HIDDEN_PARENT_AUTHORS_OF_BATCH))
                     .param("domain", domain)
                     .param("limit", REMOVAL_BATCH_SIZE)
                     .update();
