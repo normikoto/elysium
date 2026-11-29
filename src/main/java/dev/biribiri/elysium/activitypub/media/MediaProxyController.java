@@ -90,7 +90,8 @@ class MediaProxyController {
             summary = "Get the first frame of an account on another server's avatar, header, or background",
             description = """
                     Where an account's `avatar_static` and `header_static` lead, like \
-                    `GET /media_proxy/accounts/{actorId}/{image}`.""",
+                    `GET /media_proxy/accounts/{actorId}/{image}`. A background's first frame is served here too, \
+                    though no field of an account leads to it.""",
             parameters = @Parameter(name = "image", description = "`avatar`, `header`, or `background`."),
             responses = {
                     @ApiResponse(responseCode = "302", description = "Leads to the copy, or to its server's."),
