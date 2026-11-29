@@ -30,9 +30,8 @@ import java.util.List;
         Mastodon's Account entity. Remote profiles reflect the last fetched actor document. When an account has no \
         name, `display_name` uses its username.
 
-        The `/media_proxy/` URLs download remote avatars and headers on demand. If Elysium cannot cache them or their \
-        media is rejected, the URLs point to the original files. Pleroma's `pleroma.background_image` is only available \
-        for local accounts.""")
+        The `/media_proxy/` URLs download remote avatars, headers, and backgrounds on demand. If Elysium cannot cache \
+        them or their media is rejected, the URLs point to the original files.""")
 record AccountResponse(
         String id,
         String username,
@@ -90,14 +89,13 @@ record AccountResponse(
     /**
      * Pleroma's extensions.
      *
-     * @param backgroundImage null if there isn't one, which is always so for an account on another server, since
-     *                        backgrounds don't federate
+     * @param backgroundImage null if there isn't one
      */
     @Schema(name = "AccountPleroma", description = "Pleroma's extensions.")
     record Pleroma(
             @Schema(description = """
-                    The profile's background, or null if it has none. Only a local account can have one, since \
-                    backgrounds aren't sent to other servers.""")
+                    The profile's background, or null if it has none. An account on another server has one when its \
+                    actor document has Sharkey's `backgroundUrl`, as Sharkey and Akkoma send.""")
             @JsonProperty("background_image") @Nullable String backgroundImage) {
     }
 

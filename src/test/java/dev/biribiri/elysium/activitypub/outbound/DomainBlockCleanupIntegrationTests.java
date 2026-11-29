@@ -5,6 +5,7 @@ import dev.biribiri.elysium.TestImages;
 import dev.biribiri.elysium.TestcontainersConfiguration;
 import dev.biribiri.elysium.actor.Actor;
 import dev.biribiri.elysium.actor.ActorService;
+import dev.biribiri.elysium.actor.ProfileImage;
 import dev.biribiri.elysium.actor.ProfileService;
 import dev.biribiri.elysium.actor.RemoteActorProfile;
 import dev.biribiri.elysium.actor.RemoteProfile;
@@ -152,7 +153,7 @@ class DomainBlockCleanupIntegrationTests {
         var actor = actors.upsertRemote(new RemoteActorProfile(uri, "bob", domain, URI.create(uri + "/inbox"), null, null,
                 null, null, null, new RemoteProfile("Bob", "", "", avatar, null, List.of(), false, false, false, false, false, false, null,
                 null)));
-        assertThat(profiles.cacheRemoteImage(actor.id(), false, avatar, TestImages.png(10, 10))).isTrue();
+        assertThat(profiles.cacheRemoteImage(actor.id(), ProfileImage.Slot.AVATAR, avatar, TestImages.png(10, 10))).isTrue();
         var path = requireNonNull(requireNonNull(profiles.find(actor.id()).avatar()).path());
         var file = media.directory().resolve(path.substring(path.lastIndexOf('/') + 1));
 

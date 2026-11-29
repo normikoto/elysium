@@ -90,7 +90,10 @@ public final class ActivityStreams {
                     Map.entry("indexable", "toot:indexable"),
                     Map.entry("discoverable", "toot:discoverable"),
                     Map.entry("misskey", "https://misskey-hub.net/ns#"),
-                    Map.entry("isCat", "misskey:isCat")),
+                    Map.entry("isCat", "misskey:isCat"),
+                    // Sharkey's term, without the "@type": "@id" Akkoma gives it, since its value is an Image.
+                    Map.entry("sharkey", "https://joinsharkey.org/ns#"),
+                    Map.entry("backgroundUrl", "sharkey:backgroundUrl")),
             MULTIKEY_TERMS);
 
     /**

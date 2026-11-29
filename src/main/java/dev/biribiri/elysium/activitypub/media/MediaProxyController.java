@@ -70,11 +70,11 @@ class MediaProxyController {
     @GetMapping(ProfileImage.PROXY_PATH + "{actorId}/{image}")
     @Operation(
             operationId = "mediaProxyProfileImage",
-            summary = "Get an account on another server's avatar or header",
+            summary = "Get an account on another server's avatar, header, or background",
             description = """
-                    Where an account's `avatar` and `header` lead for an account on another server whose image isn't \
-                    kept here. It's downloaded as an attachment is.""",
-            parameters = @Parameter(name = "image", description = "`avatar` or `header`."),
+                    Where an account's `avatar`, `header`, and `pleroma.background_image` lead for an account on another \
+                    server whose image isn't kept here. It's downloaded as an attachment is.""",
+            parameters = @Parameter(name = "image", description = "`avatar`, `header`, or `background`."),
             responses = {
                     @ApiResponse(responseCode = "302", description = "Leads to the copy, or to its server's."),
                     @ApiResponse(responseCode = "404", description = """
@@ -87,11 +87,12 @@ class MediaProxyController {
     @GetMapping(ProfileImage.PROXY_PATH + "{actorId}/{image}/" + ProfileImage.STATIC)
     @Operation(
             operationId = "mediaProxyStaticProfileImage",
-            summary = "Get the first frame of an account on another server's avatar or header",
+            summary = "Get the first frame of an account on another server's avatar, header, or background",
             description = """
                     Where an account's `avatar_static` and `header_static` lead, like \
-                    `GET /media_proxy/accounts/{actorId}/{image}`.""",
-            parameters = @Parameter(name = "image", description = "`avatar` or `header`."),
+                    `GET /media_proxy/accounts/{actorId}/{image}`. A background's first frame is served here too, \
+                    though no field of an account leads to it.""",
+            parameters = @Parameter(name = "image", description = "`avatar`, `header`, or `background`."),
             responses = {
                     @ApiResponse(responseCode = "302", description = "Leads to the copy, or to its server's."),
                     @ApiResponse(responseCode = "404", description = """
@@ -102,11 +103,11 @@ class MediaProxyController {
     }
 
     private ResponseEntity<Void> profileImage(String actorId, String image, boolean still) {
-        var header = ProfileImage.HEADER.equals(image);
-        if (!header && !ProfileImage.AVATAR.equals(image)) {
+        var slot = ProfileImage.Slot.ofKey(image);
+        if (slot.isEmpty()) {
             return ResponseEntity.notFound().build();
         }
-        var found = Ids.parse(actorId).flatMap(id -> downloads.downloadProfileImageNow(id, header));
+        var found = Ids.parse(actorId).flatMap(id -> downloads.downloadProfileImageNow(id, slot.get()));
         if (found.isEmpty()) {
             return ResponseEntity.notFound().build();
         }

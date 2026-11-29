@@ -192,8 +192,8 @@ Profile images can be PNG, JPEG, GIF, or WebP, up to [`elysium.profiles.max-imag
 converts them to WebP, strips metadata such as location, and preserves animation. It crops avatars and headers and
 scales down backgrounds as needed.
 
-Backgrounds appear on local profile pages and in apps that support Pleroma backgrounds. Elysium keeps them local. It
-deletes replaced images and images from deleted accounts. Images from suspended accounts remain accessible by their
+Backgrounds appear on local profile pages and in apps that support Pleroma backgrounds. They're also sent to other
+servers, and Sharkey and Akkoma show them. Backgrounds from those servers show in apps too. Elysium deletes replaced images and images from deleted accounts. Images from suspended accounts remain accessible by their
 URLs even though the profile is hidden.
 
 A field whose value is only a link starting with `https://` is marked as verified if the page there links back to the

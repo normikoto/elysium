@@ -1,6 +1,7 @@
 package dev.biribiri.elysium.actor.internal;
 
 import dev.biribiri.elysium.actor.FollowerApproval;
+import dev.biribiri.elysium.actor.ProfileImage;
 import dev.biribiri.elysium.media.StoredImage;
 import org.jspecify.annotations.Nullable;
 import org.springframework.jdbc.core.simple.JdbcClient;
@@ -26,7 +27,7 @@ public class ProfileRepository {
     /**
      * @param avatar the copy kept here, or null if there isn't one
      * @param header the copy kept here, or null if there isn't one
-     * @param background a local account's, or null if there isn't one. Other servers never see it
+     * @param background the copy kept here, or null if there isn't one
      * @param bot        whether it's an automated account
      * @param cat        Misskey's {@code isCat}
      * @param remote null for a local account's profile
@@ -72,6 +73,7 @@ public class ProfileRepository {
      *
      * @param avatarGivenUp whether the avatar is linked to rather than downloaded, until its URL changes
      * @param headerGivenUp likewise for the header
+     * @param backgroundGivenUp likewise for the background
      */
     public record Remote(
             String noteHtml,
@@ -79,6 +81,8 @@ public class ProfileRepository {
             boolean avatarGivenUp,
             @Nullable URI headerUrl,
             boolean headerGivenUp,
+            @Nullable URI backgroundUrl,
+            boolean backgroundGivenUp,
             @Nullable URI url,
             boolean group,
             @Nullable Instant published) {
@@ -99,8 +103,8 @@ public class ProfileRepository {
     private static final String COLUMNS = """
             actor_id, display_name, note, avatar, avatar_static, header, header_static, background, background_static,
             manually_approves_followers,
-            indexable, updated_at, note_html, avatar_remote_url, avatar_cache_given_up, header_remote_url, header_cache_given_up, url,
-            discoverable, bot, cat, group_actor, published, also_known_as, moved_to_uri""";
+            indexable, updated_at, note_html, avatar_remote_url, avatar_cache_given_up, header_remote_url, header_cache_given_up,
+            background_remote_url, background_cache_given_up, url, discoverable, bot, cat, group_actor, published, also_known_as, moved_to_uri""";
 
     private final JdbcClient jdbc;
 
@@ -247,21 +251,6 @@ public class ProfileRepository {
                 .toInstant();
     }
 
-    /**
-     * Kept apart from {@link #save} for a change that's only the background, since other servers never see it, and
-     * shouldn't be told the profile changed. The profile has to be locked.
-     */
-    public void saveBackground(UUID actorId, @Nullable StoredImage background) {
-        jdbc.sql("""
-                        UPDATE profile SET background = :background, background_static = :backgroundStatic
-                        WHERE actor_id = :actorId
-                        """)
-                .param("actorId", actorId)
-                .param("background", background == null ? null : background.name())
-                .param("backgroundStatic", background == null ? null : background.staticName())
-                .update();
-    }
-
     public void replaceFields(UUID actorId, List<FieldRow> fields) {
         jdbc.sql("DELETE FROM profile_field WHERE actor_id = :actorId").param("actorId", actorId).update();
         for (var field : fields) {
@@ -287,14 +276,19 @@ public class ProfileRepository {
         jdbc.sql("""
                         UPDATE profile SET display_name = :displayName, note = :note, avatar = :avatar,
                             avatar_static = :avatarStatic, header = :header, header_static = :headerStatic,
+                            background = :background, background_static = :backgroundStatic,
                             manually_approves_followers = :manuallyApprovesFollowers, indexable = :indexable,
                             discoverable = :discoverable, note_html = :noteHtml,
                             avatar_remote_url = :avatarUrl, avatar_cache_given_up = :avatarGivenUp,
-                            header_remote_url = :headerUrl, header_cache_given_up = :headerGivenUp, url = :url, bot = :bot,
+                            header_remote_url = :headerUrl, header_cache_given_up = :headerGivenUp,
+                            background_remote_url = :backgroundUrl, background_cache_given_up = :backgroundGivenUp,
+                            url = :url, bot = :bot,
                             cat = :cat, group_actor = :group, published = :published, also_known_as = CAST(:alsoKnownAs AS text[]),
                             moved_to_uri = :movedTo, updated_at = clock_timestamp(),
                             avatar_cached_at = CASE WHEN CAST(:avatar AS text) IS NULL THEN NULL ELSE avatar_cached_at END,
-                            header_cached_at = CASE WHEN CAST(:header AS text) IS NULL THEN NULL ELSE header_cached_at END
+                            header_cached_at = CASE WHEN CAST(:header AS text) IS NULL THEN NULL ELSE header_cached_at END,
+                            background_cached_at
+                                = CASE WHEN CAST(:background AS text) IS NULL THEN NULL ELSE background_cached_at END
                         WHERE actor_id = :actorId
                         """)
                 .param("actorId", row.actorId())
@@ -304,6 +298,8 @@ public class ProfileRepository {
                 .param("avatarStatic", row.avatar() == null ? null : row.avatar().staticName())
                 .param("header", row.header() == null ? null : row.header().name())
                 .param("headerStatic", row.header() == null ? null : row.header().staticName())
+                .param("background", row.background() == null ? null : row.background().name())
+                .param("backgroundStatic", row.background() == null ? null : row.background().staticName())
                 .param("manuallyApprovesFollowers", row.manuallyApprovesFollowers())
                 .param("indexable", row.indexable())
                 .param("discoverable", row.discoverable())
@@ -312,6 +308,8 @@ public class ProfileRepository {
                 .param("avatarGivenUp", remote.avatarGivenUp())
                 .param("headerUrl", string(remote.headerUrl()))
                 .param("headerGivenUp", remote.headerGivenUp())
+                .param("backgroundUrl", string(remote.backgroundUrl()))
+                .param("backgroundGivenUp", remote.backgroundGivenUp())
                 .param("url", string(remote.url()))
                 .param("bot", row.bot())
                 .param("cat", row.cat())
@@ -371,11 +369,10 @@ public class ProfileRepository {
     }
 
     /**
-     * @param header whether it's the header rather than the avatar
      * @return the URL of an image on another server that should be downloaded, if there is one
      */
-    public Optional<URI> findImageToDownload(UUID actorId, boolean header) {
-        var image = header ? "header" : "avatar";
+    public Optional<URI> findImageToDownload(UUID actorId, ProfileImage.Slot slot) {
+        var image = slot.key();
         return jdbc.sql("""
                         SELECT %1$s_remote_url FROM profile
                         WHERE actor_id = :actorId AND note_html IS NOT NULL AND %1$s IS NULL
@@ -392,8 +389,8 @@ public class ProfileRepository {
      *
      * @return whether it was kept
      */
-    public boolean cacheImage(UUID actorId, boolean header, URI url, StoredImage stored) {
-        var image = header ? "header" : "avatar";
+    public boolean cacheImage(UUID actorId, ProfileImage.Slot slot, URI url, StoredImage stored) {
+        var image = slot.key();
         return jdbc.sql("""
                         UPDATE profile SET %1$s = :name, %1$s_static = :staticName, %1$s_cached_at = now()
                         WHERE actor_id = :actorId AND note_html IS NOT NULL AND %1$s IS NULL
@@ -409,8 +406,8 @@ public class ProfileRepository {
     /**
      * Links to the image from then on, until its URL changes.
      */
-    public void giveUpCaching(UUID actorId, boolean header, URI url) {
-        var image = header ? "header" : "avatar";
+    public void giveUpCaching(UUID actorId, ProfileImage.Slot slot, URI url) {
+        var image = slot.key();
         jdbc.sql("""
                         UPDATE profile SET %1$s_cache_given_up = true
                         WHERE actor_id = :actorId AND note_html IS NOT NULL AND %1$s IS NULL AND %1$s_remote_url = :url
@@ -445,43 +442,46 @@ public class ProfileRepository {
     public Uncached uncacheImagesForDomain(String domain, int limit) {
         return uncacheImages("""
                         actor_id IN (SELECT id FROM actor WHERE domain = :domain AND NOT is_local)
-                          AND (avatar IS NOT NULL OR header IS NOT NULL OR NOT avatar_cache_given_up
-                               OR NOT header_cache_given_up)""",
+                          AND (avatar IS NOT NULL OR header IS NOT NULL OR background IS NOT NULL
+                               OR NOT avatar_cache_given_up OR NOT header_cache_given_up
+                               OR NOT background_cache_given_up)""",
                 Map.of("domain", domain, "limit", limit));
     }
 
     private Uncached uncacheImages(String condition, Map<String, Object> params) {
         var rows = jdbc.sql("""
                         WITH old AS (
-                            SELECT actor_id, avatar, avatar_static, header, header_static FROM profile
+                            SELECT actor_id, avatar, avatar_static, header, header_static, background, background_static
+                            FROM profile
                             WHERE note_html IS NOT NULL AND %s
                             LIMIT :limit
                             FOR UPDATE
                         )
                         UPDATE profile p SET avatar = NULL, avatar_static = NULL, header = NULL, header_static = NULL,
-                            avatar_cache_given_up = true, header_cache_given_up = true, avatar_cached_at = NULL,
-                            header_cached_at = NULL
+                            background = NULL, background_static = NULL, avatar_cache_given_up = true,
+                            header_cache_given_up = true, background_cache_given_up = true, avatar_cached_at = NULL,
+                            header_cached_at = NULL, background_cached_at = NULL
                         FROM old WHERE p.actor_id = old.actor_id
-                        RETURNING old.avatar, old.avatar_static, old.header, old.header_static
+                        RETURNING old.avatar, old.avatar_static, old.header, old.header_static, old.background,
+                            old.background_static
                         """.formatted(condition))
                 .params(params)
                 .query((rs, rowNum) -> new StoredImage[]{
                         image(rs.getString("avatar"), rs.getString("avatar_static")),
-                        image(rs.getString("header"), rs.getString("header_static"))})
+                        image(rs.getString("header"), rs.getString("header_static")),
+                        image(rs.getString("background"), rs.getString("background_static"))})
                 .list();
         var images = rows.stream().flatMap(Arrays::stream).filter(Objects::nonNull).toList();
         return new Uncached(rows.size(), images);
     }
 
     /**
-     * Drops a batch of the copies of avatars or headers of accounts on another server that were kept before a time. Unlike
+     * Drops a batch of the copies of one of the images of accounts on another server that were kept before a time. Unlike
      * {@link #uncacheImages(UUID)}, they're downloaded again, through the proxy when they're next viewed, or the next time
      * their profile is fetched.
-     *
-     * @param header whether it's headers rather than avatars
      */
-    public Uncached uncacheImagesBefore(boolean header, Instant before, int limit) {
-        var image = header ? "header" : "avatar";
+    public Uncached uncacheImagesBefore(ProfileImage.Slot slot, Instant before, int limit) {
+        var image = slot.key();
         var images = jdbc.sql("""
                         WITH old AS (
                             SELECT actor_id, %1$s AS name, %1$s_static AS static_name FROM profile
@@ -505,7 +505,8 @@ public class ProfileRepository {
      */
     public void allowImages(UUID actorId) {
         jdbc.sql("""
-                        UPDATE profile SET avatar_cache_given_up = false, header_cache_given_up = false
+                        UPDATE profile SET avatar_cache_given_up = false, header_cache_given_up = false,
+                            background_cache_given_up = false
                         WHERE actor_id = :actorId AND note_html IS NOT NULL
                         """)
                 .param("actorId", actorId)
@@ -521,11 +522,13 @@ public class ProfileRepository {
      */
     public int allowImagesForDomain(String domain, int limit) {
         return jdbc.sql("""
-                        UPDATE profile SET avatar_cache_given_up = false, header_cache_given_up = false
+                        UPDATE profile SET avatar_cache_given_up = false, header_cache_given_up = false,
+                            background_cache_given_up = false
                         WHERE actor_id IN (
                             SELECT p.actor_id FROM profile p JOIN actor a ON a.id = p.actor_id
                             WHERE a.domain = :domain AND NOT a.is_local AND a.media_rejected_at IS NULL
-                              AND p.note_html IS NOT NULL AND (p.avatar_cache_given_up OR p.header_cache_given_up)
+                              AND p.note_html IS NOT NULL AND (p.avatar_cache_given_up OR p.header_cache_given_up
+                                   OR p.background_cache_given_up)
                             LIMIT :limit
                         )
                         """)
@@ -597,6 +600,8 @@ public class ProfileRepository {
                 rs.getBoolean("avatar_cache_given_up"),
                 uri(rs.getString("header_remote_url")),
                 rs.getBoolean("header_cache_given_up"),
+                uri(rs.getString("background_remote_url")),
+                rs.getBoolean("background_cache_given_up"),
                 uri(rs.getString("url")),
                 rs.getBoolean("group_actor"),
                 instant(rs.getObject("published", OffsetDateTime.class)));

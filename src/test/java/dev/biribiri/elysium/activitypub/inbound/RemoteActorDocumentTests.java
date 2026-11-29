@@ -253,6 +253,23 @@ class RemoteActorDocumentTests {
     }
 
     @Test
+    void readsABackgroundAsSharkeyAndAkkomaSendIt() {
+        var sharkey = RemoteActorDocument.read(ACTOR, document("""
+                ,"backgroundUrl":{"type":"Image","mediaType":"image/webp","url":"https://media.remote.test/bg.webp",
+                 "name":"Stars","sensitive":false}""")).profile();
+        var inArray = RemoteActorDocument.read(ACTOR, document("""
+                ,"backgroundUrl":[{"type":"Image","url":"https://media.remote.test/bg.png"}]""")).profile();
+        var insecure = RemoteActorDocument.read(ACTOR, document("""
+                ,"backgroundUrl":{"type":"Image","url":"http://media.remote.test/bg.png"}""")).profile();
+        var none = RemoteActorDocument.read(ACTOR, document("")).profile();
+
+        assertThat(sharkey.backgroundUrl()).hasToString("https://media.remote.test/bg.webp");
+        assertThat(inArray.backgroundUrl()).hasToString("https://media.remote.test/bg.png");
+        assertThat(insecure.backgroundUrl()).isNull();
+        assertThat(none.backgroundUrl()).isNull();
+    }
+
+    @Test
     void leavesOutImagesThatAreNotHttps() {
         var profile = RemoteActorDocument.read(ACTOR, document(
                 ",\"icon\":\"http://media.remote.test/a.png\",\"image\":\"javascript:alert(1)\"")).profile();

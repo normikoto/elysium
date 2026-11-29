@@ -104,11 +104,9 @@ public class ProfileService {
             found.put(row.actorId(), new Profile(
                     row.displayName(),
                     row.note(),
-                    remote == null ? image(row.avatar(), null) : remoteImage(row.actorId(), false, row.avatar(),
-                            remote.avatarUrl(), remote.avatarGivenUp()),
-                    remote == null ? image(row.header(), null) : remoteImage(row.actorId(), true, row.header(),
-                            remote.headerUrl(), remote.headerGivenUp()),
-                    image(row.background(), null),
+                    image(row, ProfileImage.Slot.AVATAR),
+                    image(row, ProfileImage.Slot.HEADER),
+                    image(row, ProfileImage.Slot.BACKGROUND),
                     fields.getOrDefault(row.actorId(), List.of()),
                     row.manuallyApprovesFollowers(),
                     row.indexable(),
@@ -141,12 +139,16 @@ public class ProfileService {
         var removed = new ArrayList<StoredImage>();
         var avatar = keptImage(old.avatar(), oldRemote == null ? null : oldRemote.avatarUrl(), profile.avatarUrl(), removed);
         var header = keptImage(old.header(), oldRemote == null ? null : oldRemote.headerUrl(), profile.headerUrl(), removed);
+        var background = keptImage(old.background(), oldRemote == null ? null : oldRemote.backgroundUrl(),
+                profile.backgroundUrl(), removed);
         var remote = new ProfileRepository.Remote(
                 profile.noteHtml(),
                 profile.avatarUrl(),
-                givenUp(oldRemote, false, profile.avatarUrl()),
+                givenUp(oldRemote, ProfileImage.Slot.AVATAR, profile.avatarUrl()),
                 profile.headerUrl(),
-                givenUp(oldRemote, true, profile.headerUrl()),
+                givenUp(oldRemote, ProfileImage.Slot.HEADER, profile.headerUrl()),
+                profile.backgroundUrl(),
+                givenUp(oldRemote, ProfileImage.Slot.BACKGROUND, profile.backgroundUrl()),
                 profile.url(),
                 profile.group(),
                 profile.published());
@@ -156,7 +158,7 @@ public class ProfileService {
                 profile.note(),
                 avatar,
                 header,
-                old.background(),
+                background,
                 profile.manuallyApprovesFollowers(),
                 profile.indexable(),
                 profile.discoverable(),
@@ -199,55 +201,46 @@ public class ProfileService {
         }
         var downloadAvatar = needsDownload(row.avatar(), remote.avatarUrl(), remote.avatarGivenUp());
         var downloadHeader = needsDownload(row.header(), remote.headerUrl(), remote.headerGivenUp());
+        var downloadBackground = needsDownload(row.background(), remote.backgroundUrl(), remote.backgroundGivenUp());
         // Published each time until it's kept, so that an image whose server was over its budget is tried again.
-        if (downloadAvatar || downloadHeader) {
-            events.publishEvent(new RemoteProfileImageAdded(actorId, downloadAvatar, downloadHeader));
+        if (downloadAvatar || downloadHeader || downloadBackground) {
+            events.publishEvent(new RemoteProfileImageAdded(actorId, downloadAvatar, downloadHeader, downloadBackground));
         }
     }
 
     /**
      * Like {@link #find}, for only one image, without reading the rest of the profile.
      *
-     * @param header whether it's the header rather than the avatar
      * @return empty if the account has no such image
      */
-    public Optional<ProfileImage> findImage(UUID actorId, boolean header) {
-        return profiles.find(List.of(actorId)).stream().findFirst().map(row -> {
-            var remote = row.remote();
-            if (remote == null) {
-                return image(header ? row.header() : row.avatar(), null);
-            }
-            return header
-                    ? remoteImage(actorId, true, row.header(), remote.headerUrl(), remote.headerGivenUp())
-                    : remoteImage(actorId, false, row.avatar(), remote.avatarUrl(), remote.avatarGivenUp());
-        });
+    public Optional<ProfileImage> findImage(UUID actorId, ProfileImage.Slot slot) {
+        return profiles.find(List.of(actorId)).stream().findFirst().map(row -> image(row, slot));
     }
 
     /**
-     * @param header whether it's the header rather than the avatar
      * @return where to download an account on another server's image from, if it isn't kept here and should be
      */
-    public Optional<URI> findImageToDownload(UUID actorId, boolean header) {
-        return profiles.findImageToDownload(actorId, header);
+    public Optional<URI> findImageToDownload(UUID actorId, ProfileImage.Slot slot) {
+        return profiles.findImageToDownload(actorId, slot);
     }
 
     /**
-     * Keeps a downloaded avatar or header of an account on another server, re-encoded as an upload would be.
+     * Keeps a downloaded image of an account on another server, re-encoded as an upload would be.
      *
      * @param url where it was downloaded from, so that an image the profile no longer has isn't kept
      * @return whether it's kept. One that isn't an image that can be used, or is too large, stays a link
      */
-    public boolean cacheRemoteImage(UUID actorId, boolean header, URI url, byte[] image) {
+    public boolean cacheRemoteImage(UUID actorId, ProfileImage.Slot slot, URI url, byte[] image) {
         StoredImage stored;
         try {
-            stored = images.store(image, header ? ImageKind.HEADER : ImageKind.AVATAR, properties.maxImageSize());
+            stored = images.store(image, slot.kind(), properties.maxImageSize());
         } catch (InvalidImageException e) {
-            profiles.giveUpCaching(actorId, header, url);
+            profiles.giveUpCaching(actorId, slot, url);
             return false;
         }
         boolean kept;
         try {
-            kept = profiles.cacheImage(actorId, header, url, stored);
+            kept = profiles.cacheImage(actorId, slot, url, stored);
         } catch (RuntimeException e) {
             images.delete(stored);
             throw e;
@@ -261,12 +254,12 @@ public class ProfileService {
     /**
      * Links to an image of an account on another server from then on, until its URL changes.
      */
-    public void giveUpCaching(UUID actorId, boolean header, URI url) {
-        profiles.giveUpCaching(actorId, header, url);
+    public void giveUpCaching(UUID actorId, ProfileImage.Slot slot, URI url) {
+        profiles.giveUpCaching(actorId, slot, url);
     }
 
     /**
-     * The largest avatar or header that's kept, which a download can stop at.
+     * The largest image of a profile on another server that's kept, which a download can stop at.
      */
     public DataSize maxImageSize() {
         return properties.maxImageSize();
@@ -295,15 +288,15 @@ public class ProfileService {
     }
 
     /**
-     * Removes the copies of accounts on other servers' avatars and headers that were kept before a time. Each is downloaded
+     * Removes the copies of accounts on other servers' profile images that were kept before a time. Each is downloaded
      * again through {@link ProfileImage#PROXY_PATH} when it's next viewed, or when its account is next fetched. Safe to
      * stop partway, and to repeat.
      */
     public void pruneRemoteImages(Instant before) {
-        for (var header : new boolean[]{false, true}) {
+        for (var slot : ProfileImage.Slot.values()) {
             ProfileRepository.Uncached batch;
             do {
-                batch = transaction.execute(status -> profiles.uncacheImagesBefore(header, before, REMOVAL_BATCH));
+                batch = transaction.execute(status -> profiles.uncacheImagesBefore(slot, before, REMOVAL_BATCH));
                 batch.images().forEach(images::delete);
             } while (batch.profiles() > 0);
         }
@@ -365,8 +358,7 @@ public class ProfileService {
 
     /**
      * Changes a local account's profile. New images are stored before the change is saved, and replaced ones are deleted
-     * once it is. Followers' servers are told through {@link ProfileUpdated}, unless only the background changed, which
-     * they never see. Turning on
+     * once it is. Followers' servers are told through {@link ProfileUpdated}. Turning on
      * {@link ProfileChange#approvesFollowed} publishes {@link FollowedApprovalTurnedOn}, so that the requests already
      * waiting from accounts it follows are approved.
      *
@@ -420,10 +412,7 @@ public class ProfileService {
                 var oldFields = fields.isPresent() ? profiles.findFields(List.of(actorId)) : List.<ProfileRepository.FieldRow>of();
                 var newFields = fields.map(list -> keepVerification(list, actorId, oldFields));
                 // A form sends everything each time it's saved, and other servers shouldn't hear about nothing.
-                if (sameButBackground(row, old) && newFields.map(oldFields::equals).orElse(true)) {
-                    if (!Objects.equals(row.background(), old.background())) {
-                        profiles.saveBackground(actorId, row.background());
-                    }
+                if (row.equals(old) && newFields.map(oldFields::equals).orElse(true)) {
                     return removed;
                 }
                 var at = profiles.save(row);
@@ -484,15 +473,6 @@ public class ProfileService {
     }
 
     /**
-     * Whether nothing that other servers see has changed.
-     */
-    private static boolean sameButBackground(ProfileRepository.Row row, ProfileRepository.Row old) {
-        return new ProfileRepository.Row(row.actorId(), row.displayName(), row.note(), row.avatar(), row.header(),
-                old.background(), row.manuallyApprovesFollowers(), row.indexable(), row.discoverable(), row.bot(),
-                row.cat(), row.updatedAt(), row.remote(), row.alsoKnownAs(), row.movedTo()).equals(old);
-    }
-
-    /**
      * @param removed gets the old copy, if the image's URL changed
      * @return the copy that's still the image at {@code newUrl}, or null
      */
@@ -508,13 +488,16 @@ public class ProfileService {
     /**
      * Giving up lasts until the image's URL changes, which is a new image.
      */
-    private static boolean givenUp(ProfileRepository.@Nullable Remote old, boolean header, @Nullable URI newUrl) {
+    private static boolean givenUp(
+            ProfileRepository.@Nullable Remote old, ProfileImage.Slot slot, @Nullable URI newUrl) {
         if (old == null) {
             return false;
         }
-        return header
-                ? old.headerGivenUp() && Objects.equals(old.headerUrl(), newUrl)
-                : old.avatarGivenUp() && Objects.equals(old.avatarUrl(), newUrl);
+        return switch (slot) {
+            case AVATAR -> old.avatarGivenUp() && Objects.equals(old.avatarUrl(), newUrl);
+            case HEADER -> old.headerGivenUp() && Objects.equals(old.headerUrl(), newUrl);
+            case BACKGROUND -> old.backgroundGivenUp() && Objects.equals(old.backgroundUrl(), newUrl);
+        };
     }
 
     private static boolean needsDownload(@Nullable StoredImage copy, @Nullable URI url, boolean givenUp) {
@@ -637,13 +620,26 @@ public class ProfileService {
      * One that isn't kept here, but can be, is served through the proxy, which downloads it, so that browsers don't fetch
      * it from its server, even after its copy has been removed to save space. With copies turned off, it's a link.
      */
-    private @Nullable ProfileImage remoteImage(
-            UUID actorId, boolean header, @Nullable StoredImage image, @Nullable URI remoteUrl, boolean givenUp) {
-        if (image != null || remoteUrl == null || givenUp || !remoteCopies) {
+    private @Nullable ProfileImage image(ProfileRepository.Row row, ProfileImage.Slot slot) {
+        var image = switch (slot) {
+            case AVATAR -> row.avatar();
+            case HEADER -> row.header();
+            case BACKGROUND -> row.background();
+        };
+        var remote = row.remote();
+        if (remote == null) {
+            return image(image, null);
+        }
+        var remoteUrl = switch (slot) {
+            case AVATAR -> remote.avatarUrl();
+            case HEADER -> remote.headerUrl();
+            case BACKGROUND -> remote.backgroundUrl();
+        };
+        if (image != null || remoteUrl == null || givenUp(remote, slot, remoteUrl) || !remoteCopies) {
             return image(image, remoteUrl);
         }
-        return new ProfileImage(ProfileImage.proxyPathOf(actorId, header, false),
-                ProfileImage.proxyPathOf(actorId, header, true), remoteUrl);
+        return new ProfileImage(ProfileImage.proxyPathOf(row.actorId(), slot, false),
+                ProfileImage.proxyPathOf(row.actorId(), slot, true), remoteUrl);
     }
 
     /**
