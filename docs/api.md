@@ -82,7 +82,9 @@ Follows [Mastodon's statuses API](https://docs.joinmastodon.org/methods/statuses
 - `mentions` leaves out accounts that have been suspended or deleted since. For a status from another server, it also
   leaves out local accounts that it was sent to without mentioning them, which can still see it.
 - If the viewer cannot see the parent of a reply, both `in_reply_to_id` and `in_reply_to_account_id` are null.
-  Mastodon exposes these IDs to anyone who can see the reply.
+  Mastodon exposes these IDs to anyone who can see the reply. Once a followers-only or direct parent is deleted,
+  `in_reply_to_account_id` is null for everyone on replies from other accounts, and only its author's own replies keep
+  it.
 - `local_only=true` keeps a status on this server, as on glitch-soc, alongside any `visibility`.
   - It isn't sent to other servers, and only accounts on this server can see it, through an app or logged in to the
     website. Anyone else gets a 404, and it's left out of what they can list, such as the public timeline and an

@@ -55,6 +55,8 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   [Federation](FEDERATION.md#receiving-statuses).
 - When several copies of Elysium share a database and one stops in the middle of delivering a post, deleting that post
   no longer holds up the deletion's delivery to that server for half an hour.
+- Once a followers-only or direct post is deleted, or removed from another server, replies to it from other people no
+  longer show who wrote it to people who couldn't see it.
 
 ## [0.4.0] - 2026-11-26
 

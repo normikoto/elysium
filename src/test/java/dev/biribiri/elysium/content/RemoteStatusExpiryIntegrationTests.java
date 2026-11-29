@@ -119,6 +119,41 @@ class RemoteStatusExpiryIntegrationTests {
     }
 
     @Test
+    void forgetsWhoWroteARemovedFollowersOnlyParentOnRepliesFromOthers() {
+        var author = remoteAuthor();
+        var replier = remoteAuthor();
+        var local = account();
+        var parent = remoteStatus(author);
+        jdbc.sql("UPDATE status SET visibility = 'private' WHERE id = :id").param("id", parent).update();
+        var kept = store(replier, Map.of(), uriOf(parent));
+        bookmarks.bookmark(kept, local).orElseThrow();
+        var ownReply = store(author, Map.of(), uriOf(parent));
+        bookmarks.bookmark(ownReply, local).orElseThrow();
+        // Removed with the parent, in the same statement.
+        var removed = store(replier, Map.of(), uriOf(parent));
+
+        expiry.run(Instant.now().plus(LATER));
+
+        assertThat(exists(parent)).isFalse();
+        assertThat(exists(removed)).isFalse();
+        assertThat(inReplyToAccount(kept)).isNull();
+        assertThat(inReplyToAccount(ownReply)).isEqualTo(author.id());
+    }
+
+    @Test
+    void keepsWhoWroteARemovedPublicParent() {
+        var author = remoteAuthor();
+        var parent = remoteStatus(author);
+        var reply = store(remoteAuthor(), Map.of(), uriOf(parent));
+        bookmarks.bookmark(reply, account()).orElseThrow();
+
+        expiry.run(Instant.now().plus(LATER));
+
+        assertThat(exists(parent)).isFalse();
+        assertThat(inReplyToAccount(reply)).isEqualTo(author.id());
+    }
+
+    @Test
     void keepsWhatsInNotificationsAndConversations() {
         var author = remoteAuthor();
         var local = account();
@@ -331,6 +366,11 @@ class RemoteStatusExpiryIntegrationTests {
     private URI uriOf(UUID statusId) {
         return URI.create(jdbc.sql("SELECT uri FROM status WHERE id = :id").param("id", statusId)
                 .query(String.class).single());
+    }
+
+    private @Nullable Object inReplyToAccount(UUID statusId) {
+        return jdbc.sql("SELECT in_reply_to_account_id FROM status WHERE id = :id").param("id", statusId)
+                .query().singleRow().get("in_reply_to_account_id");
     }
 
     private boolean exists(UUID statusId) {
