@@ -9,8 +9,7 @@ import java.util.Optional;
  * Changes to a profile. Whatever's empty or {@link Image#KEEP} stays as it is.
  *
  * @param fields all the fields the profile should have, in order, replacing the ones it has
- * @param background Pleroma's profile background. Other servers never see it, so changing only this isn't a profile
- *                   update
+ * @param background Pleroma's profile background
  * @param manuallyApprovesFollowers whether requests to follow the account should wait for its approval
  * @param indexable whether anyone's search should find its public statuses
  * @param discoverable whether it should be listed in the directory

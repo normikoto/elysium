@@ -173,17 +173,20 @@ public class MediaDownloads {
             return;
         }
         if (event.avatar()) {
-            scheduleProfileImage(event.actorId(), false);
+            scheduleProfileImage(event.actorId(), ProfileImage.Slot.AVATAR);
         }
         if (event.header()) {
-            scheduleProfileImage(event.actorId(), true);
+            scheduleProfileImage(event.actorId(), ProfileImage.Slot.HEADER);
+        }
+        if (event.background()) {
+            scheduleProfileImage(event.actorId(), ProfileImage.Slot.BACKGROUND);
         }
     }
 
-    private void scheduleProfileImage(UUID actorId, boolean header) {
-        profiles.findImageToDownload(actorId, header).ifPresent(url -> Jobs.schedule(scheduler, PROFILE_IMAGE_TASK,
-                new ProfileImageDownloadJob(actorId, header, Instant.now()),
-                actorId.toString(), header ? "header" : "avatar", url.toString()));
+    private void scheduleProfileImage(UUID actorId, ProfileImage.Slot slot) {
+        profiles.findImageToDownload(actorId, slot).ifPresent(url -> Jobs.schedule(scheduler, PROFILE_IMAGE_TASK,
+                new ProfileImageDownloadJob(actorId, slot, Instant.now()),
+                actorId.toString(), slot.key(), url.toString()));
     }
 
     @Bean
@@ -247,25 +250,25 @@ public class MediaDownloads {
     }
 
     /**
-     * Avatars and headers are fetched as attachments are, sharing the same slots and each server's budget.
+     * Profile images are fetched as attachments are, sharing the same slots and each server's budget.
      */
     CompletionHandler<ProfileImageDownloadJob> run(ProfileImageDownloadJob job) {
         if (!properties.remoteCacheEnabled()) {
             return Jobs.done();
         }
-        var url = profiles.findImageToDownload(job.actorId(), job.header());
+        var url = profiles.findImageToDownload(job.actorId(), job.slot());
         var actor = actors.findById(job.actorId()).filter(Actor::isActive);
         if (url.isEmpty() || actor.isEmpty() || url.get().getHost() == null) {
             return Jobs.done();
         }
         // A filter added since the profile was stored. Its job removes copies already kept.
         if (rejections.isRejected(actor.get().id(), actor.get().uri())) {
-            profiles.giveUpCaching(job.actorId(), job.header(), url.get());
+            profiles.giveUpCaching(job.actorId(), job.slot(), url.get());
             return Jobs.done();
         }
         var server = ServerActivityLimits.serverKey(actor.get().uri());
         return withRoom(url.get(), host -> download(url.get(), host, server,
-                profileImageTarget(job.actorId(), job.header(), url.get())));
+                profileImageTarget(job.actorId(), job.slot(), url.get())));
     }
 
     /**
@@ -295,28 +298,28 @@ public class MediaDownloads {
     }
 
     /**
-     * Like {@link #downloadAttachmentNow}, for an account on another server's avatar or header.
+     * Like {@link #downloadAttachmentNow}, for an image of an account on another server's profile.
      *
      * @return empty if the account isn't active, or has no such image. A local account's is its own copy
      */
-    public Optional<ProfileImage> downloadProfileImageNow(UUID actorId, boolean header) {
+    public Optional<ProfileImage> downloadProfileImageNow(UUID actorId, ProfileImage.Slot slot) {
         var actor = actors.findById(actorId).filter(Actor::isActive);
         if (actor.isEmpty()) {
             return Optional.empty();
         }
-        var image = profiles.findImage(actorId, header);
+        var image = profiles.findImage(actorId, slot);
         if (image.isEmpty() || !image.get().isProxied() || !properties.remoteCacheEnabled()) {
             return image;
         }
-        var url = profiles.findImageToDownload(actorId, header);
+        var url = profiles.findImageToDownload(actorId, slot);
         if (url.isEmpty() || url.get().getHost() == null || rejections.isRejected(actor.get().id(), actor.get().uri())) {
             return image;
         }
         var server = ServerActivityLimits.serverKey(actor.get().uri());
-        onDemand("profile " + actorId + (header ? " header " : " avatar ") + url.get(), url.get(), server,
-                profileImageTarget(actorId, header, url.get()),
-                () -> profiles.findImageToDownload(actorId, header).filter(url.get()::equals).isPresent());
-        return profiles.findImage(actorId, header);
+        onDemand("profile " + actorId + " " + slot.key() + " " + url.get(), url.get(), server,
+                profileImageTarget(actorId, slot, url.get()),
+                () -> profiles.findImageToDownload(actorId, slot).filter(url.get()::equals).isPresent());
+        return profiles.findImage(actorId, slot);
     }
 
     /**
@@ -518,7 +521,7 @@ public class MediaDownloads {
         });
     }
 
-    private Target<byte[]> profileImageTarget(UUID actorId, boolean header, URI url) {
+    private Target<byte[]> profileImageTarget(UUID actorId, ProfileImage.Slot slot, URI url) {
         return new Target<>() {
             @Override
             public long maxBytes() {
@@ -537,7 +540,7 @@ public class MediaDownloads {
 
             @Override
             public void giveUp() {
-                profiles.giveUpCaching(actorId, header, url);
+                profiles.giveUpCaching(actorId, slot, url);
             }
 
             // Tried again the next time the profile is refreshed or viewed, rather than linked for good.
@@ -547,7 +550,7 @@ public class MediaDownloads {
 
             @Override
             public void keep(byte[] body) {
-                profiles.cacheRemoteImage(actorId, header, url, body);
+                profiles.cacheRemoteImage(actorId, slot, url, body);
             }
 
             @Override

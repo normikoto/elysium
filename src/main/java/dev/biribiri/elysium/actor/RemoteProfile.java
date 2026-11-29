@@ -14,6 +14,7 @@ import java.util.List;
  * @param noteHtml  the bio as sanitized HTML, which is empty if there's none
  * @param avatarUrl an HTTPS URL, or null if there isn't one
  * @param headerUrl an HTTPS URL, or null if there isn't one
+ * @param backgroundUrl an HTTPS URL, or null if there isn't one, from Sharkey's {@code backgroundUrl}
  * @param discoverable whether it's listed in directories, as its {@code discoverable} says
  * @param cat       Misskey's {@code isCat}
  * @param published when its server says it was created, or null if it doesn't
@@ -27,6 +28,7 @@ public record RemoteProfile(
         String noteHtml,
         @Nullable URI avatarUrl,
         @Nullable URI headerUrl,
+        @Nullable URI backgroundUrl,
         List<Field> fields,
         boolean manuallyApprovesFollowers,
         boolean indexable,
@@ -55,7 +57,7 @@ public record RemoteProfile(
     }
 
     /**
-     * One that doesn't say it's moved, or is also another account.
+     * One that doesn't say it's moved, or is also another account, and has no background.
      */
     public RemoteProfile(
             String displayName,
@@ -72,7 +74,7 @@ public record RemoteProfile(
             boolean group,
             @Nullable Instant published,
             @Nullable URI url) {
-        this(displayName, note, noteHtml, avatarUrl, headerUrl, fields, manuallyApprovesFollowers, indexable,
+        this(displayName, note, noteHtml, avatarUrl, headerUrl, null, fields, manuallyApprovesFollowers, indexable,
                 discoverable, bot, cat, group, published, url, List.of(), null);
     }
 }

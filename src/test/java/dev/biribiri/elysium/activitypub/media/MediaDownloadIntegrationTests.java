@@ -1,5 +1,6 @@
 package dev.biribiri.elysium.activitypub.media;
 
+import com.github.kagkarlsson.scheduler.serializer.Jackson3Serializer;
 import com.sun.net.httpserver.HttpServer;
 import dev.biribiri.elysium.TestImages;
 import dev.biribiri.elysium.TestMedia;
@@ -46,6 +47,7 @@ import java.io.IOException;
 import java.net.InetAddress;
 import java.net.InetSocketAddress;
 import java.net.URI;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.time.Duration;
 import java.time.Instant;
@@ -195,14 +197,14 @@ class MediaDownloadIntegrationTests {
         serve("/avatar2.png", 200, "image/png", TestImages.png(32, 32));
         withImages(fileUrl("/avatar.png"), null);
 
-        downloads.run(new ProfileImageDownloadJob(author.id(), false, Instant.now()));
+        downloads.run(new ProfileImageDownloadJob(author.id(), ProfileImage.Slot.AVATAR, Instant.now()));
 
         var cached = requireNonNull(profiles.find(author.id()).avatar());
         assertThat(cached.url(instance, false).toString()).startsWith("https://downloads.example/media/");
         var cachedPath = requireNonNull(cached.path());
         var file = media.directory().resolve(cachedPath.substring(cachedPath.lastIndexOf('/') + 1));
         assertThat(file).exists();
-        downloads.run(new ProfileImageDownloadJob(author.id(), false, Instant.now()));
+        downloads.run(new ProfileImageDownloadJob(author.id(), ProfileImage.Slot.AVATAR, Instant.now()));
         assertThat(requests.get("/avatar.png")).hasValue(1);
 
         // Fetching the same profile again keeps the copy, and a new image replaces it.
@@ -211,9 +213,52 @@ class MediaDownloadIntegrationTests {
         withImages(fileUrl("/avatar2.png"), null);
         assertThat(file).doesNotExist();
         assertThat(requireNonNull(profiles.find(author.id()).avatar()).url(instance, false))
-                .isEqualTo(instance.resolve(ProfileImage.proxyPathOf(author.id(), false, false)));
-        downloads.run(new ProfileImageDownloadJob(author.id(), false, Instant.now()));
+                .isEqualTo(instance.resolve(ProfileImage.proxyPathOf(author.id(), ProfileImage.Slot.AVATAR, false)));
+        downloads.run(new ProfileImageDownloadJob(author.id(), ProfileImage.Slot.AVATAR, Instant.now()));
         assertThat(requireNonNull(profiles.find(author.id()).avatar()).path()).isNotNull();
+    }
+
+    @Test
+    void keepsACopyOfABackgroundAndRemovesItWhenTheAccountsMediaIsRejected() throws Exception {
+        serve("/background.png", 200, "image/png", TestImages.png(64, 32));
+        var profile = new RemoteProfile("", "", "", null, null, fileUrl("/background.png"), List.of(), false, false,
+                false, false, false, false, null, null, List.of(), null);
+        actors.upsertRemote(new RemoteActorProfile(author.uri(), "s", host, author.inboxUri(), null, null, null, null, null,
+                profile));
+        assertThat(requireNonNull(profiles.find(author.id()).background()).url(instance, false))
+                .isEqualTo(instance.resolve(ProfileImage.proxyPathOf(author.id(), ProfileImage.Slot.BACKGROUND, false)));
+
+        downloads.run(new ProfileImageDownloadJob(author.id(), ProfileImage.Slot.BACKGROUND, Instant.now()));
+
+        var path = requireNonNull(requireNonNull(profiles.find(author.id()).background()).path());
+        assertThat(path).startsWith("/media/");
+        var file = media.directory().resolve(path.substring(path.lastIndexOf('/') + 1));
+        assertThat(file).exists();
+        mvc.perform(get(ProfileImage.proxyPathOf(author.id(), ProfileImage.Slot.BACKGROUND, false)))
+                .andExpect(status().isFound())
+                .andExpect(header().string("Location", instance.resolve(path).toString()));
+
+        assertThat(actors.setMediaRejected(author.id(), true)).isTrue();
+        rejections.run(new MediaRejectionJob(null, author.id(), Instant.now()));
+
+        assertThat(file).doesNotExist();
+        assertThat(requireNonNull(profiles.find(author.id()).background()).url(instance, false))
+                .isEqualTo(fileUrl("/background.png"));
+        assertThat(profiles.findImageToDownload(author.id(), ProfileImage.Slot.BACKGROUND)).isEmpty();
+    }
+
+    /**
+     * Jobs queued before backgrounds were downloaded have no {@code background}.
+     */
+    @Test
+    void readsAProfileImageJobQueuedBeforeBackgrounds() {
+        var json = """
+                {"actorId":"%s","header":true,"queuedAt":"2026-01-02T03:04:05Z"}""".formatted(author.id());
+
+        var job = new Jackson3Serializer().deserialize(ProfileImageDownloadJob.class,
+                json.getBytes(StandardCharsets.UTF_8));
+
+        assertThat(job.slot()).isEqualTo(ProfileImage.Slot.HEADER);
     }
 
     @Test
@@ -221,18 +266,18 @@ class MediaDownloadIntegrationTests {
         serve("/header.png", 200, "image/png", "not an image".getBytes());
         withImages(null, fileUrl("/header.png"));
 
-        downloads.run(new ProfileImageDownloadJob(author.id(), true, Instant.now()));
+        downloads.run(new ProfileImageDownloadJob(author.id(), ProfileImage.Slot.HEADER, Instant.now()));
 
         assertThat(requireNonNull(profiles.find(author.id()).header()).url(instance, false))
                 .isEqualTo(fileUrl("/header.png"));
-        assertThat(profiles.findImageToDownload(author.id(), true)).isEmpty();
+        assertThat(profiles.findImageToDownload(author.id(), ProfileImage.Slot.HEADER)).isEmpty();
     }
 
     @Test
     void rejectingAnAccountsMediaRemovesItsProfileImageCopies() throws Exception {
         serve("/mine.png", 200, "image/png", TestImages.png(10, 10));
         withImages(fileUrl("/mine.png"), null);
-        downloads.run(new ProfileImageDownloadJob(author.id(), false, Instant.now()));
+        downloads.run(new ProfileImageDownloadJob(author.id(), ProfileImage.Slot.AVATAR, Instant.now()));
         var path = requireNonNull(requireNonNull(profiles.find(author.id()).avatar()).path());
         var file = media.directory().resolve(path.substring(path.lastIndexOf('/') + 1));
 
@@ -241,17 +286,17 @@ class MediaDownloadIntegrationTests {
 
         assertThat(file).doesNotExist();
         assertThat(requireNonNull(profiles.find(author.id()).avatar()).url(instance, false)).isEqualTo(fileUrl("/mine.png"));
-        assertThat(profiles.findImageToDownload(author.id(), false)).isEmpty();
+        assertThat(profiles.findImageToDownload(author.id(), ProfileImage.Slot.AVATAR)).isEmpty();
 
         actors.setMediaRejected(author.id(), false);
-        await().atMost(Duration.ofSeconds(10)).until(() -> profiles.findImageToDownload(author.id(), false).isPresent());
+        await().atMost(Duration.ofSeconds(10)).until(() -> profiles.findImageToDownload(author.id(), ProfileImage.Slot.AVATAR).isPresent());
     }
 
     @Test
     void rejectingAServersMediaRemovesItsProfileImageCopies() throws Exception {
         serve("/theirs.png", 200, "image/png", TestImages.png(10, 10));
         withImages(fileUrl("/theirs.png"), null);
-        downloads.run(new ProfileImageDownloadJob(author.id(), false, Instant.now()));
+        downloads.run(new ProfileImageDownloadJob(author.id(), ProfileImage.Slot.AVATAR, Instant.now()));
         var path = requireNonNull(requireNonNull(profiles.find(author.id()).avatar()).path());
         var file = media.directory().resolve(path.substring(path.lastIndexOf('/') + 1));
 
@@ -262,11 +307,11 @@ class MediaDownloadIntegrationTests {
         assertThat(requireNonNull(profiles.find(author.id()).avatar()).path()).isNull();
         // Nothing more is downloaded from it.
         withImages(fileUrl("/theirs.png"), null);
-        downloads.run(new ProfileImageDownloadJob(author.id(), false, Instant.now()));
+        downloads.run(new ProfileImageDownloadJob(author.id(), ProfileImage.Slot.AVATAR, Instant.now()));
         assertThat(requests.get("/theirs.png")).hasValue(1);
 
         blocks.delete(block.id());
-        await().atMost(Duration.ofSeconds(10)).until(() -> profiles.findImageToDownload(author.id(), false).isPresent());
+        await().atMost(Duration.ofSeconds(10)).until(() -> profiles.findImageToDownload(author.id(), ProfileImage.Slot.AVATAR).isPresent());
     }
 
     @Test
@@ -782,15 +827,15 @@ class MediaDownloadIntegrationTests {
     void anOldAvatarIsDownloadedAgainWhenItsViewed() throws Exception {
         serve("/pruned.gif", 200, "image/gif", TestImages.animatedGif(2, 16, 16));
         withImages(fileUrl("/pruned.gif"), null);
-        downloads.run(new ProfileImageDownloadJob(author.id(), false, Instant.now()));
+        downloads.run(new ProfileImageDownloadJob(author.id(), ProfileImage.Slot.AVATAR, Instant.now()));
         jdbc.sql("UPDATE profile SET avatar_cached_at = now() - interval '31 days' WHERE actor_id = :id")
                 .param("id", author.id()).update();
 
         profiles.pruneRemoteImages(Instant.now().minus(Duration.ofDays(30)));
 
         var proxied = requireNonNull(profiles.find(author.id()).avatar());
-        var path = ProfileImage.proxyPathOf(author.id(), false, false);
-        var still = ProfileImage.proxyPathOf(author.id(), false, true);
+        var path = ProfileImage.proxyPathOf(author.id(), ProfileImage.Slot.AVATAR, false);
+        var still = ProfileImage.proxyPathOf(author.id(), ProfileImage.Slot.AVATAR, true);
         assertThat(proxied.url(instance, false)).isEqualTo(instance.resolve(path));
         assertThat(proxied.url(instance, true)).isEqualTo(instance.resolve(still));
 
@@ -804,7 +849,7 @@ class MediaDownloadIntegrationTests {
                 .andExpect(header().string("Location", kept.url(instance, false).toString()));
         assertThat(requests.get("/pruned.gif")).hasValue(2);
 
-        mvc.perform(get(ProfileImage.proxyPathOf(author.id(), true, false))).andExpect(status().isNotFound());
+        mvc.perform(get(ProfileImage.proxyPathOf(author.id(), ProfileImage.Slot.HEADER, false))).andExpect(status().isNotFound());
         mvc.perform(get(ProfileImage.PROXY_PATH + author.id() + "/banner")).andExpect(status().isNotFound());
     }
 
@@ -813,7 +858,7 @@ class MediaDownloadIntegrationTests {
         serve("/text.png", 200, "image/png", "not an image".getBytes());
         withImages(fileUrl("/text.png"), null);
 
-        mvc.perform(get(ProfileImage.proxyPathOf(author.id(), false, false)))
+        mvc.perform(get(ProfileImage.proxyPathOf(author.id(), ProfileImage.Slot.AVATAR, false)))
                 .andExpect(status().isFound())
                 .andExpect(header().string("Location", fileUrl("/text.png").toString()));
 

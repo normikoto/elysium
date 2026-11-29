@@ -855,7 +855,8 @@ token with `write:accounts`, including one from `client_credentials`. It follows
 - An account on another server shows its profile as of when this server last fetched it, so a change can take a while
   to show if its server doesn't announce it.
 - One with no name has its username as `display_name`, where Mastodon sends an empty one.
-- `avatar`, `header`, and their `_static` forms use `/media_proxy/accounts/:id/…` until they are cached. That URL
+- `avatar`, `header`, their `_static` forms, and `pleroma.background_image` use `/media_proxy/accounts/:id/…` until
+  they are cached. That URL
   downloads the image and redirects to the local copy. If Elysium cannot download the media or an admin rejects it for
   the account or domain, these fields use the original URL, which may be on another host.
 - A `fields` entry containing only an HTTPS URL can get a `verified_at` after the profile is fetched. If the URL is an
@@ -901,8 +902,8 @@ token with `write:accounts`, including one from `client_credentials`. It follows
   leaves it as it is. It's re-encoded as WebP, but not cropped: only scaled down to fit 3840 × 2160 pixels in area.
 
   Akkoma's `pleroma_background_image_description` isn't supported, so a value for it gets a 422.
-- Every account has Pleroma's `pleroma.background_image`, its background's URL, or null. Backgrounds aren't sent to or
-  read from other servers, so an account on another server's is always null.
+- Every account has Pleroma's `pleroma.background_image`, its background's URL, or null. Backgrounds are sent to and
+  read from other servers as Sharkey and Akkoma do, so an account on one of those can have one too.
 - Turning `locked` off approves the requests that are waiting, as on Mastodon, but in the background, so they can still
   be listed just after the response. Turning it on keeps the account's followers.
 

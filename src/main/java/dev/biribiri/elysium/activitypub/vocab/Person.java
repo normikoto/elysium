@@ -23,6 +23,8 @@ import java.util.Objects;
  * @param type       {@code Service} for a bot, which is what Mastodon sends and reads as one, and {@code Person} otherwise
  * @param name       the display name, left out if there isn't one
  * @param summary    the bio as HTML, left out if there isn't one
+ * @param backgroundUrl the profile's background, as Sharkey and Akkoma send it: an {@code Image}, despite its name. It's
+ *                   left out if there isn't one
  * @param attachment the profile's fields, as Mastodon sends them
  * @param tag        the hashtags in the bio, and the custom emoji in the profile, as Mastodon sends them, left out if there
  *                   are none
@@ -66,6 +68,7 @@ public record Person(
         @Nullable List<Multikey> assertionMethod,
         @Nullable Image icon,
         @Nullable Image image,
+        @Nullable Image backgroundUrl,
         @Nullable List<PropertyValue> attachment,
         @Nullable List<Tag> tag,
         @Nullable Boolean manuallyApprovesFollowers,
@@ -156,6 +159,7 @@ public record Person(
                 assertionMethod(actor, proofKeyPem),
                 Image.of(profile.avatar(), instance),
                 Image.of(profile.header(), instance),
+                Image.of(profile.background(), instance),
                 profile.fields().isEmpty()
                         ? null
                         : profile.fields().stream()
@@ -223,6 +227,7 @@ public record Person(
                 null,
                 null,
                 null,
+                null,
                 actor.isSuspended() ? true : null);
     }
 
@@ -247,7 +252,7 @@ public record Person(
         return new Person(
                 context, id, type, preferredUsername, name, summary, url, inbox, outbox, followers, following, featured,
                 featuredTags, endpoints,
-                publicKey, assertionMethod, icon, image, attachment, tag, manuallyApprovesFollowers, indexable,
+                publicKey, assertionMethod, icon, image, backgroundUrl, attachment, tag, manuallyApprovesFollowers, indexable,
                 discoverable, isCat, published, updated, alsoKnownAs, movedTo, suspended);
     }
 }

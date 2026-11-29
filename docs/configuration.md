@@ -20,7 +20,7 @@ Set these in your `application.properties`:
 | `elysium.statuses.remote-retention` | Optional. Removes other servers' posts once they've been stored this long, such as `90d`, unless people here interacted with them. At least `1d`. Unset by default, which keeps them for good. See [Posts from other servers](#posts-from-other-servers). |
 | `elysium.profiles.max-fields`      | Optional. How many fields each profile can have, from 0 to 50. Defaults to `4`, as on Mastodon. Lowering it doesn't remove any, but a profile with more can't save its fields until it has few enough. |
 | `elysium.profiles.directory`       | Optional. Whether the directory lists the accounts that choose to be in it, at `/directory` and for apps. Defaults to `true`. Turning it off keeps each account's choice, which other servers still see. |
-| `elysium.profiles.max-image-size`  | Optional. The largest avatar, header, or background that can be uploaded, or avatar or header downloaded from another server, such as `4MB`. Defaults to `8MB`. Larger ones from other servers are linked to their server. |
+| `elysium.profiles.max-image-size`  | Optional. The largest avatar, header, or background that can be uploaded, or downloaded from another server, such as `4MB`. Defaults to `8MB`. Larger ones from other servers are linked to their server. |
 | `elysium.custom-emojis.max-image-size` | Optional. The largest image a [custom emoji](accounts.md#custom-emoji) can have, before it's re-encoded, for those admins add and those downloaded from other servers. Defaults to `256KB`, as on Mastodon. Other servers' emoji with larger images are linked to their server. |
 | `elysium.custom-emojis.max-pack-size` | Optional. The largest [emoji pack](accounts.md#importing-and-exporting-packs) that can be imported on the admin page. Defaults to `50MB`. The `import-emojis` command has no limit. |
 | `elysium.custom-emojis.max-pack-files` | Optional. How many files an emoji pack imported on the admin page can have, since each image is converted while the page waits. Defaults to `1000`. The `import-emojis` command has no limit. |
@@ -31,7 +31,7 @@ Set these in your `application.properties`:
 | `elysium.attachments.unattached-retention` | Optional. How long an upload is kept for a post, such as `12h`. Defaults to `1d`. |
 | `elysium.attachments.redraft-retention` | Optional. How long a deleted post's attachments are kept, so that it can be posted again, such as `30m`. Defaults to `1h`. |
 | `elysium.attachments.remote-cache-enabled` | Optional. Set to `false` to link to other servers' attachments rather than keep copies of them. Defaults to `true`. See [Media](#media). |
-| `elysium.attachments.remote-cache-retention` | Optional. How long a copy of another server's attachment, avatar, or header is kept, such as `7d`. Defaults to `30d`. See [Media](#media). |
+| `elysium.attachments.remote-cache-retention` | Optional. How long a copy of another server's attachment, avatar, header, or background is kept, such as `7d`. Defaults to `30d`. See [Media](#media). |
 | `elysium.attachments.remote-download-budget` | Optional. How much each other server's attachments can add up to in an hour, such as `500MB`. Defaults to `2GB`. |
 | `elysium.media.directory`          | Optional. Writable directory for uploaded images, video, and audio. Defaults to `media` in the working directory. Back up the directory with the database, using the path set by `compose.yaml` or `elysium.service` if applicable. |
 | `elysium.streaming.max-connections` | Optional. How many [streaming](#streaming) connections can be open at once, from all clients together. Past that, new ones are refused until others close. Defaults to `1000`. |
@@ -130,7 +130,7 @@ and someone views them again.
 Lowering retention saves disk space but can make frequently viewed attachments download more often. If disk space is
 limited, you can turn off caching.
 
-Remote avatars and headers use the same cache and hourly budget. Elysium downloads expired copies when someone views
+Remote avatars, headers, and backgrounds use the same cache and hourly budget. Elysium downloads expired copies when someone views
 the account or when its profile is refreshed. It replaces copies when the account changes its images and removes them
 when the server is suspended or its media is rejected.
 

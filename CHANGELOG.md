@@ -26,6 +26,10 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 - Admins can have other servers' old posts removed, as Mastodon's content cache retention does, by setting
   `elysium.statuses.remote-retention`, such as to `90d`. Posts that people here interacted with are kept. It's off
   unless set. See [Posts from other servers](docs/configuration.md#posts-from-other-servers).
+- Profile backgrounds now federate, as on Sharkey and Akkoma. Other servers that support them show the backgrounds
+  people set here. Backgrounds of accounts on those servers show in apps that support Pleroma's backgrounds, such as
+  Akkoma-FE, and are downloaded and kept like their avatars and headers. Changing only a background now tells
+  followers' servers that the profile changed. See [Federation](FEDERATION.md#actors).
 
 ### Changed
 

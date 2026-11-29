@@ -132,6 +132,8 @@ final class RemoteActorDocument {
                 noteHtml,
                 RemoteEmojis.iconUrl(document.path("icon")).orElse(null),
                 RemoteEmojis.iconUrl(document.path("image")).orElse(null),
+                // Sharkey's, which Akkoma also sends. Despite its name, it's an Image, as icon and image are.
+                RemoteEmojis.iconUrl(document.path("backgroundUrl")).orElse(null),
                 fields(document.path("attachment")),
                 ActivityJson.flag(document.path("manuallyApprovesFollowers")),
                 ActivityJson.flag(document.path("indexable")),

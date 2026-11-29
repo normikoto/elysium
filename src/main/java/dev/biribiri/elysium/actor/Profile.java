@@ -18,8 +18,7 @@ import java.util.SequencedSet;
  *                  emoji in.
  * @param avatar    null if there isn't one
  * @param header    null if there isn't one
- * @param background Pleroma's profile background, which only a local account can have, or null if there isn't one.
- *                   Other servers never see it
+ * @param background Pleroma's profile background, which Sharkey and Akkoma send, or null if there isn't one
  * @param manuallyApprovesFollowers whether requests to follow the account wait for its approval
  * @param indexable whether anyone's search can find its public statuses
  * @param discoverable whether it's listed in the directory

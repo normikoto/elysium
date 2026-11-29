@@ -5,6 +5,7 @@ import dev.biribiri.elysium.actor.Actor;
 import dev.biribiri.elysium.actor.ActorService;
 import dev.biribiri.elysium.actor.Profile;
 import dev.biribiri.elysium.actor.ProfileChange;
+import dev.biribiri.elysium.actor.ProfileImage;
 import dev.biribiri.elysium.actor.ProfileService;
 import dev.biribiri.elysium.actor.ProfileUpdated;
 import dev.biribiri.elysium.actor.RemoteActorProfile;
@@ -445,27 +446,93 @@ class ProfileIntegrationTests {
                 .andExpect(jsonPath("$.error").value(containsString("multipart")));
     }
 
-    /**
-     * Other servers never see it, so they aren't told about it.
-     */
     @Test
-    void changingOnlyTheBackgroundIsntAProfileUpdate() throws Exception {
+    void changingOnlyTheBackgroundIsAProfileUpdate() throws Exception {
         var alice = account("alice");
         mockMvc.perform(withToken(patch(UPDATE)).contentType(MediaType.APPLICATION_FORM_URLENCODED)
                         .param("display_name", "Before"))
                 .andExpect(status().isOk());
-        var updatedAt = profiles.find(alice.id()).updatedAt();
+        var updatedAt = requireNonNull(profiles.find(alice.id()).updatedAt());
         events.clear();
 
-        uploadBackground(TestImages.png(30, 30));
+        var background = uploadBackground(TestImages.png(30, 30));
+
+        assertThat(events.stream(ProfileUpdated.class)).hasSize(1);
+        assertThat(profiles.find(alice.id()).updatedAt()).isAfter(updatedAt);
+        mockMvc.perform(get("/users/alice").accept("application/activity+json"))
+                .andExpect(jsonPath("$.backgroundUrl.type").value("Image"))
+                .andExpect(jsonPath("$.backgroundUrl.mediaType").value("image/webp"))
+                .andExpect(jsonPath("$.backgroundUrl.url").value(background))
+                .andExpect(jsonPath("$['@context'][2].sharkey").value("https://joinsharkey.org/ns#"))
+                .andExpect(jsonPath("$['@context'][2].backgroundUrl").value("sharkey:backgroundUrl"));
+
+        // A form sends everything each time, and saving it unchanged still isn't an update.
+        events.clear();
         mockMvc.perform(withToken(patch(UPDATE)).contentType(MediaType.APPLICATION_FORM_URLENCODED)
-                        .param("display_name", "Before")
+                        .param("display_name", "Before"))
+                .andExpect(status().isOk());
+        assertThat(events.stream(ProfileUpdated.class)).isEmpty();
+
+        mockMvc.perform(withToken(patch(UPDATE)).contentType(MediaType.APPLICATION_FORM_URLENCODED)
                         .param("pleroma_background_image", ""))
                 .andExpect(status().isOk());
+        assertThat(events.stream(ProfileUpdated.class)).hasSize(1);
+        mockMvc.perform(get("/users/alice").accept("application/activity+json"))
+                .andExpect(jsonPath("$.backgroundUrl").doesNotExist());
+    }
 
-        assertThat(events.stream(ProfileUpdated.class)).isEmpty();
-        assertThat(profiles.find(alice.id()).updatedAt()).isEqualTo(updatedAt);
-        assertThat(profiles.find(alice.id()).background()).isNull();
+    @Test
+    void showsTheBackgroundOfAnAccountOnAnotherServerAndReplacesItWhenItChanges() throws Exception {
+        var host = "r" + UUID.randomUUID() + ".test";
+        var uri = URI.create("https://" + host + "/users/frank");
+        var first = URI.create("https://media." + host + "/first.png");
+        var second = URI.create("https://media." + host + "/second.png");
+        var frank = transaction.execute(status -> actors.upsertRemote(new RemoteActorProfile(
+                uri, "frank", host, URI.create(uri + "/inbox"), null, null, null, null, null, withBackground(first))));
+        var proxy = "https://profiles.example/media_proxy/accounts/" + frank.id() + "/background";
+
+        // Not downloaded yet, so it's the proxy, which downloads it.
+        mockMvc.perform(get("/api/v1/accounts/" + frank.id()))
+                .andExpect(jsonPath("$.pleroma.background_image").value(proxy));
+        assertThat(profiles.findImageToDownload(frank.id(), ProfileImage.Slot.BACKGROUND)).contains(first);
+        assertThat(profiles.cacheRemoteImage(frank.id(), ProfileImage.Slot.BACKGROUND, first, TestImages.png(64, 32)))
+                .isTrue();
+        var copy = JsonPath.<String>read(mockMvc.perform(get("/api/v1/accounts/" + frank.id()))
+                .andReturn().getResponse().getContentAsString(), "$.pleroma.background_image");
+        assertThat(copy).startsWith("https://profiles.example/media/");
+        mockMvc.perform(get(URI.create(copy).getPath())).andExpect(status().isOk());
+
+        transaction.executeWithoutResult(status -> profiles.replaceRemote(frank.id(), withBackground(second)));
+
+        mockMvc.perform(get("/api/v1/accounts/" + frank.id()))
+                .andExpect(jsonPath("$.pleroma.background_image").value(proxy));
+        mockMvc.perform(get(URI.create(copy).getPath())).andExpect(status().isNotFound());
+        assertThat(profiles.findImageToDownload(frank.id(), ProfileImage.Slot.BACKGROUND)).contains(second);
+    }
+
+    @Test
+    void anOldCopyOfAnAccountOnAnotherServersBackgroundIsRemoved() throws Exception {
+        var host = "r" + UUID.randomUUID() + ".test";
+        var uri = URI.create("https://" + host + "/users/grace");
+        var background = URI.create("https://media." + host + "/background.png");
+        var grace = transaction.execute(status -> actors.upsertRemote(new RemoteActorProfile(
+                uri, "grace", host, URI.create(uri + "/inbox"), null, null, null, null, null, withBackground(background))));
+        assertThat(profiles.cacheRemoteImage(grace.id(), ProfileImage.Slot.BACKGROUND, background, TestImages.png(64, 32)))
+                .isTrue();
+        jdbc.sql("UPDATE profile SET background_cached_at = now() - interval '31 days' WHERE actor_id = :id")
+                .param("id", grace.id()).update();
+
+        profiles.pruneRemoteImages(Instant.now().minus(Duration.ofDays(30)));
+
+        mockMvc.perform(get("/api/v1/accounts/" + grace.id()))
+                .andExpect(jsonPath("$.pleroma.background_image")
+                        .value("https://profiles.example/media_proxy/accounts/" + grace.id() + "/background"));
+        assertThat(profiles.findImageToDownload(grace.id(), ProfileImage.Slot.BACKGROUND)).contains(background);
+    }
+
+    private static RemoteProfile withBackground(URI background) {
+        return new RemoteProfile("", "", "", null, null, background, List.of(), false, false, false, false, false, false,
+                null, null, List.of(), null);
     }
 
     @Test
@@ -552,7 +619,7 @@ class ProfileIntegrationTests {
             emojis.replaceForRemoteProfile(stored.id(), ids.values());
             return stored;
         });
-        assertThat(profiles.cacheRemoteImage(bob.id(), true, header, TestImages.png(64, 32))).isTrue();
+        assertThat(profiles.cacheRemoteImage(bob.id(), ProfileImage.Slot.HEADER, header, TestImages.png(64, 32))).isTrue();
 
         mockMvc.perform(get("/api/v1/accounts/" + bob.id()))
                 .andExpect(status().isOk())
@@ -588,8 +655,8 @@ class ProfileIntegrationTests {
                 null);
         var carol = transaction.execute(status -> actors.upsertRemote(new RemoteActorProfile(
                 uri, "carol", host, URI.create(uri + "/inbox"), null, null, null, null, null, profile)));
-        assertThat(profiles.cacheRemoteImage(carol.id(), false, avatar, TestImages.png(64, 64))).isTrue();
-        assertThat(profiles.cacheRemoteImage(carol.id(), true, header, TestImages.png(64, 32))).isTrue();
+        assertThat(profiles.cacheRemoteImage(carol.id(), ProfileImage.Slot.AVATAR, avatar, TestImages.png(64, 64))).isTrue();
+        assertThat(profiles.cacheRemoteImage(carol.id(), ProfileImage.Slot.HEADER, header, TestImages.png(64, 32))).isTrue();
         var copy = JsonPath.<String>read(mockMvc.perform(get("/api/v1/accounts/" + carol.id()))
                 .andReturn().getResponse().getContentAsString(), "$.avatar");
         assertThat(copy).startsWith("https://profiles.example/media/");
@@ -605,8 +672,8 @@ class ProfileIntegrationTests {
                         .value("https://profiles.example/media_proxy/accounts/" + carol.id() + "/avatar/static"))
                 .andExpect(jsonPath("$.header").value(startsWith("https://profiles.example/media/")));
         mockMvc.perform(get(URI.create(copy).getPath())).andExpect(status().isNotFound());
-        assertThat(profiles.findImageToDownload(carol.id(), false)).contains(avatar);
-        assertThat(profiles.findImageToDownload(carol.id(), true)).isEmpty();
+        assertThat(profiles.findImageToDownload(carol.id(), ProfileImage.Slot.AVATAR)).contains(avatar);
+        assertThat(profiles.findImageToDownload(carol.id(), ProfileImage.Slot.HEADER)).isEmpty();
     }
 
     @Test
@@ -617,7 +684,7 @@ class ProfileIntegrationTests {
         var second = URI.create("https://media." + host + "/second.png");
         var dave = transaction.execute(status -> actors.upsertRemote(new RemoteActorProfile(
                 uri, "dave", host, URI.create(uri + "/inbox"), null, null, null, null, null, remoteProfile(first))));
-        assertThat(profiles.cacheRemoteImage(dave.id(), false, first, TestImages.png(64, 64))).isTrue();
+        assertThat(profiles.cacheRemoteImage(dave.id(), ProfileImage.Slot.AVATAR, first, TestImages.png(64, 64))).isTrue();
         jdbc.sql("UPDATE profile SET avatar_cached_at = now() - interval '31 days' WHERE actor_id = :id")
                 .param("id", dave.id()).update();
 
@@ -627,10 +694,10 @@ class ProfileIntegrationTests {
         transaction.executeWithoutResult(status -> profiles.replaceRemote(dave.id(), remoteProfile(second)));
         assertThat(avatarCachedAt(dave.id())).isEmpty();
 
-        assertThat(profiles.cacheRemoteImage(dave.id(), false, second, TestImages.png(32, 32))).isTrue();
+        assertThat(profiles.cacheRemoteImage(dave.id(), ProfileImage.Slot.AVATAR, second, TestImages.png(32, 32))).isTrue();
         profiles.pruneRemoteImages(Instant.now().minus(Duration.ofDays(30)));
         assertThat(avatarCachedAt(dave.id()).orElseThrow()).isAfter(Instant.now().minus(Duration.ofMinutes(1)));
-        assertThat(profiles.findImageToDownload(dave.id(), false)).isEmpty();
+        assertThat(profiles.findImageToDownload(dave.id(), ProfileImage.Slot.AVATAR)).isEmpty();
     }
 
     private static RemoteProfile remoteProfile(URI avatar) {

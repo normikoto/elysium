@@ -76,8 +76,13 @@ An actor document also has the user's profile, as Mastodon sends it, and leaves 
 - `tag`, a `Hashtag` for each hashtag in the bio, as a `Note` has them, and an `Emoji` for each
   [custom emoji](#custom-emoji) in the display name, bio, or fields.
 - `icon` and `image`, the avatar and header, as `Image`s with a `url` and a `mediaType` of `image/webp`. They're always WebP,
-  and can be animated. An avatar is 400 × 400, and a header 1500 × 500. A profile's background, which local clients can
-  set through Pleroma's API, isn't sent, and backgrounds in other servers' actor documents aren't read.
+  and can be animated. An avatar is 400 × 400, and a header 1500 × 500.
+- `backgroundUrl`, the profile's background, as Sharkey and Akkoma send it. Despite its name, it's an `Image` like
+  `icon` and `image`, scaled down to fit 3840 × 2160 pixels in area without being cropped.
+
+  ```json
+  "backgroundUrl": {"type": "Image", "mediaType": "image/webp", "url": "https://elysium.example/media/…webp"}
+  ```
 - `attachment`, the fields, as `PropertyValue`s (`schema:PropertyValue`), each with a `name` and a `value` that's HTML. A
   URL in a value is a link with `rel="me nofollow noopener noreferrer"`. Whether this server has verified the link isn't
   sent, since each server checks for itself.
@@ -97,7 +102,9 @@ The `@context` adds `schema` (`http://schema.org#`), `PropertyValue`, and `value
 (`http://joinmastodon.org/ns#`) with `featured` (`toot:featured`, an `@id`), `featuredTags` (`toot:featuredTags`, an
 `@id`), `indexable` (`toot:indexable`), `discoverable`
 (`toot:discoverable`), and `Emoji`
-(`toot:Emoji`), and `misskey` (`https://misskey-hub.net/ns#`) with `isCat` (`misskey:isCat`). It also adds `alsoKnownAs` (`as:alsoKnownAs`) and `movedTo` (`as:movedTo`), both `@id`s, as Mastodon
+(`toot:Emoji`), `misskey` (`https://misskey-hub.net/ns#`) with `isCat` (`misskey:isCat`), and `sharkey`
+(`https://joinsharkey.org/ns#`) with `backgroundUrl` (`sharkey:backgroundUrl`), as Sharkey defines it. Akkoma's
+definition adds `"@type": "@id"`, which only matters for a string value. It also adds `alsoKnownAs` (`as:alsoKnownAs`) and `movedTo` (`as:movedTo`), both `@id`s, as Mastodon
 defines them, rather than FEP-7628's IRIs. `featured` is the user's
 [pinned statuses](#pinned-statuses), at `/users/{username}/collections/featured`, and `featuredTags` is their
 [featured tags](#featured-tags), at `/users/{username}/collections/tags`. A suspended user's document leaves both out.
@@ -563,8 +570,9 @@ was stored before. A part that can't be used is left out, without refusing the a
   20,000 characters once sanitized is left out.
 - `attachment` items of type `PropertyValue`, as Mastodon sends profile fields: `name` as plain text, of up to 255
   characters, and `value` as sanitized HTML, of up to 2,000 characters. Up to 16 are kept, in order.
-- `icon` and `image`, as the avatar and header, which can each be a URL, an `Image` whose `url` is a URL or a `Link`, or
-  an array of those, whose first item is taken. Only HTTPS URLs are kept.
+- `icon` and `image`, as the avatar and header, and `backgroundUrl`, as the background, as Sharkey and Akkoma send it.
+  Each can be a URL, an `Image` whose `url` is a URL or a `Link`, or an array of those, whose first item is taken. Only
+  HTTPS URLs are kept.
 - `tag` items of type `Emoji`, read as they are [for statuses](#receiving-custom-emoji), and stored under the actor's
   domain.
 - `manuallyApprovesFollowers`, `indexable`, `published`, and `url`, a URL or a `Link`, of which the first with an HTTP
@@ -584,7 +592,7 @@ If the URL is an HTML link, its text has to match its destination. The linked pa
 the actor's URI or its `url` on the same HTTPS origin, matching the case of the path and query. Requests are rate
 limited and otherwise follow the same rules as [link checks for local profiles](#actors).
 
-Avatars and headers are downloaded [as attachments are](#receiving-statuses), and count toward the same hourly limit.
+Avatars, headers, and backgrounds are downloaded [as attachments are](#receiving-statuses), and count toward the same hourly limit.
 Each has to be within 8 MB by default, which an admin [can change](docs/configuration.md), and is kept as WebP. One
 that's too large or isn't an image is linked to instead, until its URL changes. A new URL replaces the copy.
 
