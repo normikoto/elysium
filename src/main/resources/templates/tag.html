@@ -4,7 +4,7 @@
     <div class="wide">
         <div class="posts">
             <p class="posts-empty" th:if="${#lists.isEmpty(statuses)}">No posts to show.</p>
-            <th:block th:each="view : ${statuses}" th:insert="~{status-card :: card(${view})}"></th:block>
+            <th:block th:each="view : ${statuses}" th:insert="~{status-card :: card(${view}, null)}"></th:block>
             <p class="posts-more" th:if="${olderThan != null}">
                 <a th:href="@{/tags/{name}(name=${tag},max_id=${olderThan})}">Older posts</a>
             </p>

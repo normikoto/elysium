@@ -34,6 +34,7 @@ import static org.hamcrest.Matchers.allOf;
 import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.hasItem;
 import static org.hamcrest.Matchers.not;
+import static org.hamcrest.Matchers.stringContainsInOrder;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.head;
@@ -437,28 +438,105 @@ class WebPagesIntegrationTests {
     }
 
     @Test
-    void linksToAVisibleParent() throws Exception {
+    void showsAVisibleParentAboveTheStatus() throws Exception {
         var parent = post(walt, "text from walt", Visibility.PUBLIC);
         var reply = reply(wanda, "reply to walt", parent);
 
         mockMvc.perform(get(path(wanda, reply)))
-                .andExpect(content().string(containsString("In reply to")))
+                .andExpect(content().string(stringContainsInOrder("text from walt", "reply to walt")))
                 .andExpect(content().string(containsString("href=\"" + path(walt, parent) + "\"")));
     }
 
     @Test
-    void linksToAHiddenParentOnlyForAViewerWhoCanSeeIt() throws Exception {
+    void showsAHiddenParentOnlyToAViewerWhoCanSeeIt() throws Exception {
         var parent = post(wanda, "hidden text", Visibility.PRIVATE);
         var reply = reply(wanda, "reply to myself", parent);
 
         mockMvc.perform(get(path(wanda, reply)))
                 .andExpect(status().isOk())
-                .andExpect(content().string(not(containsString("In reply to"))))
+                .andExpect(content().string(not(containsString("hidden text"))))
                 .andExpect(content().string(not(containsString(parent.id().toString()))));
         mockMvc.perform(get(path(wanda, reply)).with(loggedIn(wanda)))
                 .andExpect(status().isOk())
-                .andExpect(content().string(containsString("In reply to")))
+                .andExpect(content().string(containsString("hidden text")))
                 .andExpect(content().string(containsString("href=\"" + path(wanda, parent) + "\"")));
+    }
+
+    @Test
+    void showsRepliesBelowTheStatusAsThreads() throws Exception {
+        var root = post(wanda, "the first post", Visibility.PUBLIC);
+        var reply = reply(walt, "a reply from walt", root);
+        reply(wanda, "an answer to walt", reply);
+        reply(wanda, "another reply", root);
+
+        mockMvc.perform(get(path(wanda, root)))
+                .andExpect(content().string(stringContainsInOrder(
+                        "the first post", "a reply from walt", "an answer to walt", "class=\"posts thread\"",
+                        "another reply")));
+    }
+
+    @Test
+    void saysWhatAReplyAnswersWhenItIsNotThePostAboveIt() throws Exception {
+        var root = post(wanda, "the first post", Visibility.PUBLIC);
+        var reply = reply(walt, "a reply from walt", root);
+        reply(wanda, "an answer to walt", reply);
+        reply(wanda, "a second answer to walt", reply);
+
+        var page = mockMvc.perform(get(path(wanda, root))).andReturn().getResponse().getContentAsString();
+
+        assertThat(page).containsSubsequence(
+                "a reply from walt", "an answer to walt", "Replying to", "href=\"/users/walt\"", "@walt",
+                "a second answer to walt");
+        assertThat(page.split("Replying to", -1)).hasSize(2);
+    }
+
+    @Test
+    void breaksTheThreadWhereAParentIsHidden() throws Exception {
+        // Accounts of their own, since a block outlasts the test.
+        var vera = account("vera");
+        var otto = account("otto");
+        var first = post(wanda, "the first post", Visibility.PUBLIC);
+        var hidden = reply(vera, "a reply from vera", first);
+        var last = reply(wanda, "an answer to vera", hidden);
+        blocks.block(otto, vera);
+
+        var page = mockMvc.perform(get(path(wanda, last)).with(loggedIn(otto)))
+                .andReturn().getResponse().getContentAsString();
+
+        assertThat(page).containsSubsequence("the first post", "Replying to", "a post that isn't shown", "an answer to vera");
+        assertThat(page).doesNotContain("a reply from vera", "@vera", "post-continues");
+        mockMvc.perform(get(path(wanda, last)))
+                .andExpect(content().string(containsString("post-continues")))
+                .andExpect(content().string(not(containsString("Replying to"))));
+    }
+
+    @Test
+    void showsTheStatusAQuoteQuotesInABox() throws Exception {
+        var quoted = post(walt, "text being quoted", Visibility.PUBLIC);
+        var quote = statuses.create(wanda.id(), new NewStatus(
+                "quoting walt", null, null, Visibility.PUBLIC, false, null, List.of(), quoted.id(), null));
+
+        mockMvc.perform(get(path(wanda, quote)))
+                .andExpect(content().string(stringContainsInOrder(
+                        "quoting walt", "class=\"post-quote\"", "text being quoted")));
+        mockMvc.perform(get("/users/wanda"))
+                .andExpect(content().string(stringContainsInOrder("class=\"post-quote\"", "text being quoted")));
+    }
+
+    @Test
+    void leavesOutAQuotedStatusWhoseAuthorTheViewerBlocked() throws Exception {
+        // Accounts of its own, since a block outlasts the test.
+        var wendy = account("wendy");
+        var vic = account("vic");
+        var quoted = post(wendy, "text from wendy", Visibility.PUBLIC);
+        var quote = statuses.create(wanda.id(), new NewStatus(
+                "quoting wendy", null, null, Visibility.PUBLIC, false, null, List.of(), quoted.id(), null));
+        blocks.block(vic, wendy);
+
+        mockMvc.perform(get(path(wanda, quote)).with(loggedIn(vic)))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString("quoting wendy")))
+                .andExpect(content().string(not(containsString("text from wendy"))));
     }
 
     // Followers

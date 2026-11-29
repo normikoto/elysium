@@ -1,18 +1,35 @@
 <!doctype html>
-<html xmlns:th="http://www.thymeleaf.org" th:replace="~{layout :: page(|Post by ${view.authorName}|, ~{::content})}">
-<th:block th:fragment="content">
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<!--/* Shown over its author's profile background, as the profile is, so this page doesn't use the layout's card. */-->
+<head th:replace="~{layout :: head(|Post by ${view.authorName}|)}"></head>
+<!--/* The background's URL is one of this server's media paths, so it can't break out of the style. */-->
+<body th:classappend="${background != null} ? 'profile-background'"
+      th:style="${background != null} ? |background-image: url('${background}')|">
+<header th:replace="~{layout :: topbar}"></header>
+<main class="page">
     <div class="wide">
-        <p class="muted" th:if="${parent != null}">
-            In reply to <a th:href="@{${parent.url}}" th:text="${parent.authorName}"></a>
-        </p>
-        <p class="muted" th:if="${view.status.visibility.name() == 'PRIVATE'}">Only visible to followers and mentioned accounts</p>
-        <p class="muted" th:if="${view.status.visibility.name() == 'DIRECT'}">Only visible to mentioned accounts</p>
-        <p class="muted" th:if="${view.status.localOnly and view.status.visibility.isOpen()}">Only visible to people on this server</p>
-        <p class="muted" th:if="${view.status.localOnly and !view.status.visibility.isOpen()}">Not sent to other servers</p>
-        <div class="posts">
-            <th:block th:insert="~{status-card :: card(${view})}"></th:block>
+        <section class="posts thread" aria-labelledby="post-heading">
+            <h1 class="posts-heading" id="post-heading" th:text="|Post by ${view.authorName}|"></h1>
+            <p class="posts-notice" th:if="${view.status.visibility.name() == 'PRIVATE'}">Only visible to followers and mentioned accounts</p>
+            <p class="posts-notice" th:if="${view.status.visibility.name() == 'DIRECT'}">Only visible to mentioned accounts</p>
+            <p class="posts-notice" th:if="${view.status.localOnly and view.status.visibility.isOpen()}">Only visible to people on this server</p>
+            <p class="posts-notice" th:if="${view.status.localOnly and !view.status.visibility.isOpen()}">Not sent to other servers</p>
+            <th:block th:each="post : ${thread}">
+                <th:block th:replace="~{status-card :: card(${post.view}, ${post.place})}"></th:block>
+            </th:block>
+        </section>
+        <section class="replies" th:unless="${#lists.isEmpty(replyChains)}" aria-labelledby="replies-heading">
+            <h2 class="sr-only" id="replies-heading">Replies</h2>
+            <div class="posts thread" th:each="chain : ${replyChains}">
+                <th:block th:each="post : ${chain}">
+                    <th:block th:replace="~{status-card :: card(${post.view}, ${post.place})}"></th:block>
+                </th:block>
+            </div>
+        </section>
+        <div class="posts posts-after">
+            <p class="posts-more"><a th:href="@{${view.authorUrl}}" th:text="|More from ${view.authorName}|"></a></p>
         </div>
-        <p class="site-footer"><a th:href="@{${view.authorUrl}}" th:text="|More from ${view.authorName}|"></a></p>
     </div>
-</th:block>
+</main>
+</body>
 </html>

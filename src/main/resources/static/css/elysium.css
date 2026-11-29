@@ -765,6 +765,102 @@ td {
     content: " · ";
 }
 
+/* Threads: a line under an avatar leads to the post below it when that post replies to it, as on Twitter. */
+.thread .post {
+    position: relative;
+}
+
+.thread .post + .post {
+    border-top: 0;
+}
+
+.thread .post-continues::before {
+    background: var(--accent);
+    border-radius: 1px;
+    bottom: calc(-1rem + 6px);
+    content: "";
+    left: calc(1.25rem + 23px);
+    opacity: 0.45;
+    position: absolute;
+    top: calc(1rem + 48px + 6px);
+    width: 2px;
+}
+
+/* Beside its heading, on the post's panel rather than on the page, which can have a background image behind it. */
+.posts-notice {
+    border-bottom: 1px solid var(--border);
+    color: var(--muted);
+    margin: 0;
+    padding: 0.6rem 1.25rem;
+}
+
+.posts-after {
+    margin-top: 0.75rem;
+}
+
+.posts-after .posts-more {
+    border-top: 0;
+}
+
+.replies {
+    display: flex;
+    flex-direction: column;
+    gap: 0.75rem;
+    margin-top: 0.75rem;
+}
+
+.post-replying {
+    color: var(--muted);
+    font-size: 0.9rem;
+    margin: 0.1rem 0 0;
+}
+
+.post-main .post-content {
+    font-size: 1.15rem;
+}
+
+.post-date {
+    font-size: 0.9rem;
+    margin: 0.6rem 0 0;
+}
+
+.post-date a {
+    color: var(--muted);
+}
+
+.post-date a:hover {
+    color: var(--text);
+}
+
+/* Quotes */
+.post-quote {
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    margin: 0.6rem 0 0;
+    padding: 0.6rem 0.8rem;
+}
+
+.post-quote .post-head {
+    align-items: center;
+}
+
+.post-quote .post-avatar {
+    border-radius: 4px;
+    font-size: 0.7rem;
+    height: 20px;
+    width: 20px;
+}
+
+/* At the size of an ordinary post's, even inside the larger text of the post a page is about. */
+.post-quote .post-content {
+    font-size: inherit;
+}
+
+/* The link that a quote's text keeps for servers that can't show quotes, which the box below it replaces. */
+.post-content-quoting .quote-inline {
+    display: none;
+}
+
 /* Profiles */
 /* Behind the profile's cards, which keep their own surfaces, so their text stays readable on any image. */
 .profile-background {

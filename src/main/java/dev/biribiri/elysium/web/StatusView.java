@@ -25,10 +25,11 @@ import java.util.Map;
  * @param author      the author's name and avatar
  * @param boosts      how many times the status was boosted
  * @param likes       how many times the status was liked
+ * @param quote       the status it quotes, if its author approved the quote and the viewer can see it, or null
  */
 record StatusView(Status status, String authorName, String authorUrl, String url, String publishedAt,
                   @Nullable String boostedBy, List<AttachmentView> attachments, @Nullable PollView poll,
-                  Map<String, String> emojis, AuthorView author, long boosts, long likes) {
+                  Map<String, String> emojis, AuthorView author, long boosts, long likes, @Nullable StatusView quote) {
 
     static final DateTimeFormatter DISPLAY =
             DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm 'UTC'").withZone(ZoneOffset.UTC);
@@ -38,6 +39,9 @@ record StatusView(Status status, String authorName, String authorUrl, String url
      */
     private static final DateTimeFormatter DAY =
             DateTimeFormatter.ofPattern("MMM d, yyyy", Locale.ENGLISH).withZone(ZoneOffset.UTC);
+
+    private static final DateTimeFormatter FULL =
+            DateTimeFormatter.ofPattern("MMM d, yyyy · h:mm a 'UTC'", Locale.ENGLISH).withZone(ZoneOffset.UTC);
 
     static StatusView from(Status status, Actor author) {
         return new StatusView(
@@ -52,7 +56,8 @@ record StatusView(Status status, String authorName, String authorUrl, String url
                 Map.of(),
                 AuthorView.of(author),
                 0,
-                0);
+                0,
+                null);
     }
 
     /**
@@ -74,7 +79,8 @@ record StatusView(Status status, String authorName, String authorUrl, String url
                 Map.of(),
                 AuthorView.of(author),
                 0,
-                0);
+                0,
+                null);
     }
 
     /**
@@ -83,32 +89,37 @@ record StatusView(Status status, String authorName, String authorUrl, String url
     static StatusView boosted(Status status, Actor author, boolean local, Actor booster) {
         var view = of(status, author, local);
         return new StatusView(status, view.authorName, view.authorUrl, view.url, view.publishedAt, booster.username(),
-                List.of(), null, Map.of(), view.author, 0, 0);
+                List.of(), null, Map.of(), view.author, 0, 0, null);
     }
 
     StatusView withAttachments(List<AttachmentView> attachments) {
         return new StatusView(status, authorName, authorUrl, url, publishedAt, boostedBy, List.copyOf(attachments), poll,
-                emojis, author, boosts, likes);
+                emojis, author, boosts, likes, quote);
     }
 
     StatusView withPoll(PollView poll) {
         return new StatusView(status, authorName, authorUrl, url, publishedAt, boostedBy, attachments, poll, emojis,
-                author, boosts, likes);
+                author, boosts, likes, quote);
     }
 
     StatusView withEmojis(Map<String, String> emojis) {
         return new StatusView(status, authorName, authorUrl, url, publishedAt, boostedBy, attachments, poll,
-                Map.copyOf(emojis), author, boosts, likes);
+                Map.copyOf(emojis), author, boosts, likes, quote);
     }
 
     StatusView withAuthor(AuthorView author) {
         return new StatusView(status, authorName, authorUrl, url, publishedAt, boostedBy, attachments, poll, emojis,
-                author, boosts, likes);
+                author, boosts, likes, quote);
     }
 
     StatusView withCounts(long boosts, long likes) {
         return new StatusView(status, authorName, authorUrl, url, publishedAt, boostedBy, attachments, poll, emojis,
-                author, boosts, likes);
+                author, boosts, likes, quote);
+    }
+
+    StatusView withQuote(StatusView quote) {
+        return new StatusView(status, authorName, authorUrl, url, publishedAt, boostedBy, attachments, poll, emojis,
+                author, boosts, likes, quote);
     }
 
     /**
@@ -116,6 +127,13 @@ record StatusView(Status status, String authorName, String authorUrl, String url
      */
     public String publishedDay() {
         return DAY.format(status.publishedAt());
+    }
+
+    /**
+     * When it was published, to the minute, for the status a page is about.
+     */
+    public String publishedFull() {
+        return FULL.format(status.publishedAt());
     }
 
     /**

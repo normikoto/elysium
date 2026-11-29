@@ -14,7 +14,7 @@
         <section class="posts" aria-labelledby="recent-heading">
             <h2 class="posts-heading" id="recent-heading">Recent posts</h2>
             <p class="posts-empty" th:if="${#lists.isEmpty(statuses)}">No posts yet.</p>
-            <th:block th:each="view : ${statuses}" th:insert="~{status-card :: card(${view})}"></th:block>
+            <th:block th:each="view : ${statuses}" th:insert="~{status-card :: card(${view}, null)}"></th:block>
         </section>
     </div>
 </th:block>
