@@ -3,6 +3,7 @@ package dev.biribiri.elysium.federation.webfinger;
 import dev.biribiri.elysium.actor.InstanceProperties;
 import dev.biribiri.elysium.federation.http.FederationHttpClient;
 import dev.biribiri.elysium.federation.vocab.ActivityStreams;
+import dev.biribiri.elysium.moderation.DomainBlocks;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpHeaders;
@@ -13,6 +14,7 @@ import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
 import java.io.IOException;
+import java.io.UncheckedIOException;
 import java.net.URI;
 import java.net.URISyntaxException;
 import java.nio.charset.StandardCharsets;
@@ -39,7 +41,10 @@ public class WebFingerRequests {
     private final FederationHttpClient http;
     private final JsonMapper json;
 
-    public WebFingerRequests(FederationHttpClient http, JsonMapper json) {
+    private final DomainBlocks blocks;
+
+    public WebFingerRequests(FederationHttpClient http, JsonMapper json, DomainBlocks blocks) {
+        this.blocks = blocks;
         this.http = http;
         this.json = json;
     }
@@ -55,6 +60,9 @@ public class WebFingerRequests {
 
     /**
      * Checks an address read from the actor's own document. The account domain has to point back to the exact actor ID.
+     *
+     * @return the address, or empty if it isn't confirmed
+     * @throws UncheckedIOException if the server couldn't be asked for now, which says nothing about the address
      */
     public Optional<String> verifiedAddress(URI actor, String value, InstanceProperties instance) {
         var address = value.regionMatches(true, 0, "acct:", 0, 5) ? value.substring(5) : value;
@@ -67,7 +75,13 @@ public class WebFingerRequests {
         if (instance.isLocalDomain(domain)) {
             return Optional.empty();
         }
-        return lookUp(username, domain)
+        Optional<JsonNode> descriptor;
+        try {
+            descriptor = request(username, domain);
+        } catch (IOException e) {
+            throw new UncheckedIOException("Couldn't look up " + username + "@" + domain, e);
+        }
+        return descriptor
                 .flatMap(WebFingerRequests::actorLink)
                 .filter(link -> link.toString().equals(actor.toString()))
                 .map(_ -> username + "@" + domain);
@@ -100,21 +114,36 @@ public class WebFingerRequests {
      * @return the descriptor, or empty if the server couldn't be reached or didn't give one
      */
     public Optional<JsonNode> lookUp(String username, String domain) {
+        try {
+            return request(username, domain);
+        } catch (IOException e) {
+            log.debug("Couldn't look up {}@{}: {}", username, domain, e.getMessage());
+            return Optional.empty();
+        }
+    }
+
+    /**
+     * @return the descriptor, or empty if there isn't one to be had
+     * @throws IOException if there might be one later, such as when the server is down or overloaded
+     */
+    private Optional<JsonNode> request(String username, String domain) throws IOException {
         if (!isAddress(username, domain)) {
             return Optional.empty();
         }
         var resource = UriUtils.encodeQueryParam("acct:" + username + "@" + domain, StandardCharsets.UTF_8)
                 .replace("+", "%2B");
         var url = URI.create("https://" + domain + "/.well-known/webfinger?resource=" + resource);
-        FederationHttpClient.Response response;
-        try {
-            response = fetch(url);
-        } catch (IOException e) {
-            log.debug("Couldn't look up {}@{}: {}", username, domain, e.getMessage());
+        var answer = fetch(url);
+        if (answer.isEmpty()) {
             return Optional.empty();
         }
-        if (response.status() != 200) {
-            log.debug("Looking up {}@{} returned {}", username, domain, response.status());
+        var response = answer.get();
+        var status = response.status();
+        if (status == 408 || status == 429 || status >= 500) {
+            throw new IOException("WebFinger returned " + status);
+        }
+        if (status != 200) {
+            log.debug("Looking up {}@{} returned {}", username, domain, status);
             return Optional.empty();
         }
         try {
@@ -124,20 +153,28 @@ public class WebFingerRequests {
         }
     }
 
-    private FederationHttpClient.Response fetch(URI url) throws IOException {
+    /**
+     * @return the response, or empty if it's on a blocked server, or redirects somewhere that won't be followed
+     */
+    private Optional<FederationHttpClient.Response> fetch(URI url) throws IOException {
         var current = url;
-        for (var redirects = 0; ; redirects++) {
+        for (var redirects = 0; redirects <= MAX_REDIRECTS; redirects++) {
+            // Checked on every hop, since any server can redirect to a blocked one.
+            if (blocks.isBlocked(current.getHost())) {
+                return Optional.empty();
+            }
             var response = http.get(current, JRD_ACCEPT, new HttpHeaders());
             var location = response.redirectLocation();
             if (location == null) {
-                return response;
+                return Optional.of(response);
             }
-            if (redirects == MAX_REDIRECTS) {
-                throw new IOException("Too many WebFinger redirects");
+            var next = resolveRedirect(current, location);
+            if (next.isEmpty()) {
+                return Optional.empty();
             }
-            current = resolveRedirect(current, location)
-                    .orElseThrow(() -> new IOException("Invalid WebFinger redirect"));
+            current = next.get();
         }
+        return Optional.empty();
     }
 
     private static Optional<URI> resolveRedirect(URI base, String location) {

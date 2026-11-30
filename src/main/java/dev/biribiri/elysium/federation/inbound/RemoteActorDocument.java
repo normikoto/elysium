@@ -10,6 +10,7 @@ import dev.biribiri.elysium.text.RemoteHtml;
 import org.jspecify.annotations.Nullable;
 import tools.jackson.databind.JsonNode;
 
+import java.io.UncheckedIOException;
 import java.net.URI;
 import java.util.ArrayList;
 import java.util.List;
@@ -79,6 +80,7 @@ final class RemoteActorDocument {
      * @param alias an account to keep in {@code alsoKnownAs} if the document lists it, even past {@link #MAX_ALIASES}, for
      *              a fetch made to check whether a move from that account is allowed. Null for none.
      * @param verifyAddress confirms that the advertised WebFinger address links back to this actor
+     * @throws UncheckedIOException if the address can't be checked for now, and the actor has no other username
      */
     static RemoteActorProfile read(
             URI uri, JsonNode document, @Nullable URI alias, Function<String, Optional<String>> verifyAddress) {
@@ -93,10 +95,20 @@ final class RemoteActorDocument {
         if (inbox == null) {
             throw refused(uri, "doesn't have an inbox that's an HTTPS URL on the actor's host");
         }
-        var webfinger = Optional.ofNullable(document.path("webfinger").stringValue(null)).flatMap(verifyAddress);
         var username = document.path("preferredUsername").stringValue(null);
-        if (username == null || username.isEmpty() || username.length() > MAX_USERNAME_LENGTH
-                || username.chars().anyMatch(Character::isISOControl)) {
+        var usable = username != null && !username.isEmpty() && username.length() <= MAX_USERNAME_LENGTH
+                && username.chars().noneMatch(Character::isISOControl);
+        Optional<String> webfinger;
+        try {
+            webfinger = Optional.ofNullable(document.path("webfinger").stringValue(null)).flatMap(verifyAddress);
+        } catch (UncheckedIOException e) {
+            // Without a username of its own, refusing the actor now would lose it over a passing failure.
+            if (!usable) {
+                throw e;
+            }
+            webfinger = Optional.empty();
+        }
+        if (username == null || !usable) {
             var address = webfinger.orElseThrow(() -> refused(uri, "doesn't have a usable preferredUsername"));
             username = address.substring(0, address.indexOf('@'));
         }

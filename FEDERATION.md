@@ -2017,6 +2017,11 @@ Elysium accepts `webfinger` from a remote actor document fetched from its `id`, 
 the actor `id` verbatim. WebFinger requests are unsigned and follow up to three HTTPS redirects. Without a verified
 address, Elysium uses the actor's `preferredUsername` and host for its displayed address.
 
+A timeout, `408`, `429`, or `5xx` doesn't remove an address that was verified before. If nothing was verified yet and
+the actor has no `preferredUsername`, the actor is tried again later. Nothing is sent to a
+[blocked domain](#domain-blocks), including by redirect. When an address is verified for another actor, the previous
+actor loses it.
+
 For users, WebFinger includes two remote-follow templates, as in Mastodon. The
 `http://ostatus.org/schema/1.0/subscribe` template is `{base-url}/authorize_interaction?uri={uri}`. The
 [FEP-3b86](https://codeberg.org/fediverse/fep/src/branch/main/fep/3b86/fep-3b86.md) `https://w3id.org/fep/3b86/Follow`

@@ -48,7 +48,7 @@ class RemoteActorLookupTests {
     @BeforeEach
     void setUp() {
         lookup = new RemoteActorLookup(
-                actors, remoteActors, new WebFingerRequests(http, JSON), blocks,
+                actors, remoteActors, new WebFingerRequests(http, JSON, blocks), blocks,
                 new InstanceProperties(URI.create("https://local.example")), new ResolveLimits());
         when(actors.findRemoteByAcct(anyString(), anyString())).thenReturn(Optional.empty());
     }

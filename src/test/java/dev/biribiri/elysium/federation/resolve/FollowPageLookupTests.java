@@ -34,7 +34,7 @@ class FollowPageLookupTests {
 
     @BeforeEach
     void setUp() {
-        lookup = new FollowPageLookup(new WebFingerRequests(http, JsonMapper.builder().build()), blocks,
+        lookup = new FollowPageLookup(new WebFingerRequests(http, JsonMapper.builder().build(), blocks), blocks,
                 new InstanceProperties(URI.create("https://local.example")));
     }
 

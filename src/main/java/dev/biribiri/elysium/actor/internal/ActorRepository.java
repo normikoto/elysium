@@ -335,7 +335,7 @@ public class ActorRepository {
      * @return the stored actor, which is the one already stored if it's suspended or deleted
      */
     public Actor upsertRemote(RemoteActorProfile profile) {
-        return jdbc.sql("""
+        var written = jdbc.sql("""
                         INSERT INTO actor (id, uri, username, domain, inbox_uri, outbox_uri, shared_inbox_uri, public_key_pem,
                                            followers_uri, featured_uri, featured_tags_uri, webfinger)
                         VALUES (:id, :uri, :username, :domain, :inboxUri, :outboxUri, :sharedInboxUri, :publicKeyPem,
@@ -366,9 +366,26 @@ public class ActorRepository {
                 .param("featuredTagsUri", text(profile.featuredTagsUri()), Types.VARCHAR)
                 .param("webfinger", profile.webfinger(), Types.VARCHAR)
                 .query(ACTOR)
-                .optional()
-                .or(() -> findByUri(profile.uri()))
-                .orElseThrow();
+                .optional();
+        written.ifPresent(actor -> {
+            if (actor.webfinger() != null) {
+                forgetWebfinger(actor.webfinger(), actor.id());
+            }
+        });
+        return written.or(() -> findByUri(profile.uri())).orElseThrow();
+    }
+
+    /**
+     * Clears an address from the remote actors other than its holder, which had it before it was reassigned.
+     */
+    public void forgetWebfinger(String address, UUID holder) {
+        jdbc.sql("""
+                        UPDATE actor SET webfinger = NULL
+                        WHERE NOT is_local AND lower(webfinger) = lower(:address) AND id <> :holder
+                        """)
+                .param("address", address)
+                .param("holder", holder)
+                .update();
     }
 
     /**
@@ -434,8 +451,9 @@ public class ActorRepository {
     }
 
     /**
-     * Finds the remote actor with this address, preferring a verified WebFinger address. A server can reassign an
-     * address while a copy of its previous holder is still stored, so the most recent copy wins among equally verified ones.
+     * Finds the remote actor with this address, preferring an active one, and then a verified WebFinger address. A
+     * server can reassign an address while a copy of its previous holder is still stored, so the most recent copy wins
+     * among equally verified ones.
      *
      * @param domain in lowercase, as remote actors' domains are stored, so that the domain's index is used
      */
@@ -445,9 +463,10 @@ public class ActorRepository {
                         WHERE NOT is_local AND %s AND %s
                           AND (lower(webfinger) = lower(:address)
                                OR (domain = :domain AND lower(username) = lower(:username)))
-                        ORDER BY (lower(webfinger) IS NOT DISTINCT FROM lower(:address)) DESC, updated_at DESC
+                        ORDER BY (%s) DESC, (lower(webfinger) IS NOT DISTINCT FROM lower(:address)) DESC, updated_at DESC
                         LIMIT 1
-                        """.formatted(ActorSql.domainNotSuspended("actor.domain"), ActorSql.domainNotSuspended(":domain")))
+                        """.formatted(ActorSql.domainNotSuspended("actor.domain"), ActorSql.domainNotSuspended(":domain"),
+                        ActorSql.active("actor")))
                 .param("address", username + "@" + domain)
                 .param("username", username)
                 .param("domain", domain)

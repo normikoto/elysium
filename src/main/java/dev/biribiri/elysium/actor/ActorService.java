@@ -369,6 +369,14 @@ public class ActorService {
     }
 
     /**
+     * Clears a verified WebFinger address from the remote actors other than the one that has it now.
+     */
+    @Transactional
+    public void forgetWebfinger(String address, UUID holder) {
+        actors.forgetWebfinger(address, holder);
+    }
+
+    /**
      * Whether a local account hides who's in its followers and following collections. Their sizes are still shown.
      */
     public boolean hidesCollections(UUID actorId) {

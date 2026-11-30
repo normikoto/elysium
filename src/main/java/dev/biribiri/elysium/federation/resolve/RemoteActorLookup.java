@@ -76,11 +76,27 @@ class RemoteActorLookup implements RemoteActorResolver {
             return stored.filter(Actor::isActive);
         }
         count.run();
-        return webFinger(username, normalized)
-                .flatMap(answer -> fetch(remoteActors, blocks, answer.actor()))
-                .or(() -> stored)
-                .filter(Actor::isActive)
-                .filter(found -> hasAddress(found, username, normalized));
+        var fetched = webFinger(username, normalized)
+                .flatMap(answer -> fetch(remoteActors, blocks, answer.actor()));
+        var confirmed = fetched.filter(found -> found.isActive() && hasAddress(found, username, normalized));
+        if (confirmed.isPresent()) {
+            forgetPreviousHolder(stored, confirmed.get(), username, normalized);
+            return confirmed;
+        }
+        // A copy that was just refreshed and no longer has the address mustn't be answered with its older self.
+        return stored.filter(copy -> fetched.map(Actor::id).filter(copy.id()::equals).isEmpty())
+                .filter(Actor::isActive);
+    }
+
+    /**
+     * An actor can get an address without advertising it, which leaves the previous holder's copy ranked above it.
+     */
+    private void forgetPreviousHolder(Optional<Actor> stored, Actor holder, String username, String domain) {
+        var address = username + "@" + domain;
+        if (stored.filter(copy -> !copy.id().equals(holder.id()) && address.equalsIgnoreCase(copy.webfinger()))
+                .isPresent()) {
+            actors.forgetWebfinger(address, holder.id());
+        }
     }
 
     @Override
@@ -97,10 +113,20 @@ class RemoteActorLookup implements RemoteActorResolver {
         limits.count(requester);
         var stored = actors.findRemoteByAcct(username, normalized);
         // A stored actor can be fetched from its URI because its address was checked when it was stored.
-        var uri = stored.map(Actor::uri).or(() -> webFinger(username, normalized).map(WebFingerAnswer::actor));
-        return uri.flatMap(found -> fetchFresh(found, alias))
-                .filter(Actor::isActive)
-                .filter(found -> hasAddress(found, username, normalized));
+        var known = stored.map(Actor::uri)
+                .flatMap(uri -> fetchFresh(uri, alias))
+                .filter(found -> found.isActive() && hasAddress(found, username, normalized));
+        if (known.isPresent()) {
+            return known;
+        }
+        // The address can have moved to another actor since the copy was stored.
+        var current = webFinger(username, normalized)
+                .map(WebFingerAnswer::actor)
+                .filter(uri -> stored.map(Actor::uri).filter(uri::equals).isEmpty())
+                .flatMap(uri -> fetchFresh(uri, alias))
+                .filter(found -> found.isActive() && hasAddress(found, username, normalized));
+        current.ifPresent(found -> forgetPreviousHolder(stored, found, username, normalized));
+        return current;
     }
 
     /**

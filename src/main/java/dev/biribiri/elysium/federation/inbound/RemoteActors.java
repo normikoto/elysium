@@ -20,6 +20,7 @@ import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
 import tools.jackson.databind.JsonNode;
 
+import java.io.UncheckedIOException;
 import java.net.URI;
 import java.time.Duration;
 import java.time.Instant;
@@ -164,7 +165,22 @@ public class RemoteActors {
     }
 
     private RemoteActorProfile readProfile(URI uri, JsonNode document, @Nullable URI alias) {
-        return RemoteActorDocument.read(uri, document, alias, value -> webFinger.verifiedAddress(uri, value, instance));
+        return RemoteActorDocument.read(uri, document, alias, value -> verifiedAddress(uri, value));
+    }
+
+    private Optional<String> verifiedAddress(URI uri, String value) {
+        try {
+            return webFinger.verifiedAddress(uri, value, instance);
+        } catch (UncheckedIOException e) {
+            // An outage says nothing about an address that was confirmed before, so it's kept.
+            var kept = actors.findByUri(uri)
+                    .map(Actor::webfinger)
+                    .filter(address -> value.equalsIgnoreCase(address) || value.equalsIgnoreCase("acct:" + address));
+            if (kept.isPresent()) {
+                return kept;
+            }
+            throw e;
+        }
     }
 
     /**
