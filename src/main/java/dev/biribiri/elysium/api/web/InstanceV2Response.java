@@ -21,6 +21,7 @@ record InstanceV2Response(
         String title,
         String version,
         String sourceUrl,
+        @Schema(description = "A plain-text excerpt of the description, or an empty string if it is unset.")
         String description,
         Usage usage,
         @Nullable Object thumbnail,
