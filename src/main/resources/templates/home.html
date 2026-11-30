@@ -6,6 +6,8 @@
             <span th:text="${#numbers.formatInteger(userCount, 1, 'COMMA')}"></span> users ·
             <span th:text="${#numbers.formatInteger(statusCount, 1, 'COMMA')}"></span> posts
         </p>
+        <div id="instance-description" class="post-content" th:if="${!descriptionHtml.isEmpty()}"
+             th:utext="${descriptionHtml}"></div>
         <p>
             <a class="button" href="/signup" th:if="${registrationEnabled}">Create an account</a>
             <a class="button button-quiet" href="/directory" th:if="${directoryShown}">Directory</a>

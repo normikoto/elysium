@@ -302,6 +302,11 @@ other servers.
 - People can react with Unicode emoji and this server's custom emoji, up to 8 different ones on each announcement.
 - Removing an announcement can't be undone, and removes its reactions.
 
+## Instance description
+Admins can edit the server's description at `/admin/description`. Use Markdown to format it, or save a blank
+description to clear it. It appears on the server's front page, and apps can show it on the server's about page.
+See [Using the API](api.md#instance).
+
 ## Background
 Admins set the server's background at `/admin/background`. Apps such as pleroma-fe and akkoma-fe show it behind
 everything, in place of their own, unless the person using them chose a background of their own. Without one, apps show

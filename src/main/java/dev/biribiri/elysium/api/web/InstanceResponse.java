@@ -13,12 +13,13 @@ import java.util.List;
  * empty, because some clients fail to parse a response with fields missing.
  */
 @Schema(name = "Instance", description = """
-        Mastodon's V1 Instance entity, plus Pleroma's `max_toot_chars` and `background_image`. Settings that don't \
-        exist yet, such as the description and contact account, are empty or null.""")
+        Mastodon's V1 Instance entity, plus Pleroma's `max_toot_chars` and `background_image`. The legacy `description` \
+        field is empty. The contact account is null.""")
 @JsonNaming(PropertyNamingStrategies.SnakeCaseStrategy.class)
 record InstanceResponse(
         String uri,
         String title,
+        @Schema(description = "The extended description as plain text, or an empty string if it is unset.")
         String shortDescription,
         String description,
         String email,

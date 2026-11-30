@@ -116,6 +116,7 @@ class SecurityConfig {
      */
     private static final String[] PUBLIC_API_PATHS = {
             "/api/v1/instance", "/api/v1/instance/peers", "/api/v1/instance/rules", "/api/v1/instance/activity",
+            "/api/v1/instance/extended_description",
             "/api/v2/instance",
             "/api/pleroma/frontend_configurations",
             "/api/v1/statuses/*", "/api/v1/statuses/*/context",

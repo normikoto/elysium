@@ -3,6 +3,7 @@ package dev.biribiri.elysium.web;
 import dev.biribiri.elysium.actor.Actor;
 import dev.biribiri.elysium.actor.ActorService;
 import dev.biribiri.elysium.actor.Ids;
+import dev.biribiri.elysium.actor.InstanceDescription;
 import dev.biribiri.elysium.actor.InstanceProperties;
 import dev.biribiri.elysium.actor.Profile;
 import dev.biribiri.elysium.actor.ProfileService;
@@ -84,6 +85,7 @@ class PagesController {
     private final ActorService actors;
     private final StatusService statuses;
     private final InstanceProperties instance;
+    private final InstanceDescription description;
     private final ContentNegotiationManager contentNegotiation;
     private final RegistrationProperties registration;
     private final ProfileService profiles;
@@ -104,6 +106,7 @@ class PagesController {
             ActorService actors,
             StatusService statuses,
             InstanceProperties instance,
+            InstanceDescription description,
             ContentNegotiationManager contentNegotiation,
             RegistrationProperties registration,
             ProfileService profiles,
@@ -135,6 +138,7 @@ class PagesController {
         this.profiles = profiles;
         this.statuses = statuses;
         this.instance = instance;
+        this.description = description;
         this.contentNegotiation = contentNegotiation;
         this.registration = registration;
     }
@@ -142,6 +146,7 @@ class PagesController {
     @GetMapping("/")
     String home(@Nullable Principal principal, Model model) {
         model.addAttribute("domain", instance.accountDomain());
+        model.addAttribute("descriptionHtml", description.get().html());
         model.addAttribute("userCount", actors.countLocal());
         model.addAttribute("statusCount", statuses.countLocal());
         model.addAttribute("showAdmin", viewer(principal).filter(admins::isAdmin).isPresent());

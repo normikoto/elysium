@@ -3,6 +3,7 @@ package dev.biribiri.elysium.api.web;
 import dev.biribiri.elysium.actor.ActiveAccounts;
 import dev.biribiri.elysium.actor.ActorService;
 import dev.biribiri.elysium.actor.InstanceBackground;
+import dev.biribiri.elysium.actor.InstanceDescription;
 import dev.biribiri.elysium.actor.InstanceProperties;
 import dev.biribiri.elysium.actor.ProfileService;
 import dev.biribiri.elysium.actor.RegistrationProperties;
@@ -63,6 +64,7 @@ public class InstanceController {
     private final WeeklyCounts weeklyCounts;
     private final PushSubscriptions push;
     private final InstanceBackground background;
+    private final InstanceDescription description;
     private final boolean publishPeers;
 
     InstanceController(
@@ -79,9 +81,11 @@ public class InstanceController {
             WeeklyCounts weeklyCounts,
             PushSubscriptions push,
             InstanceBackground background,
+            InstanceDescription description,
             @Value("${elysium.peers.publish:true}") boolean publishPeers) {
         this.publishPeers = publishPeers;
         this.background = background;
+        this.description = description;
         this.push = push;
         this.usage = usage;
         this.activeAccounts = activeAccounts;
@@ -108,7 +112,9 @@ public class InstanceController {
                     clients that check it to decide what to use. `configuration.accounts.max_profile_fields` says how many fields a \
                     profile can have, which Mastodon doesn't send. `background_image` is Pleroma's: the server's \
                     background, which admins set on the `/admin/background` page, or null. `stats.domain_count` counts \
-                    the domains `GET /api/v1/instance/peers` lists, even if `elysium.peers.publish` is off.""",
+                    the domains `GET /api/v1/instance/peers` lists, even if `elysium.peers.publish` is off.
+
+                    `short_description` contains the extended description as plain text. It is empty when no description is set.""",
             externalDocs = @ExternalDocumentation(url = ApiDocs.MASTODON_DOCS + "instance/#v1"),
             responses = @ApiResponse(responseCode = "200", description = "Information about the server."))
     public InstanceResponse instance() {
@@ -117,7 +123,7 @@ public class InstanceController {
         return new InstanceResponse(
                 domain,
                 domain,
-                "",
+                description.get().plainText(),
                 "",
                 "",
                 VERSION,
@@ -175,6 +181,22 @@ public class InstanceController {
         return rules.list().stream().map(RuleResponse::from).toList();
     }
 
+    @GetMapping("/v1/instance/extended_description")
+    @Operation(
+            operationId = "getInstanceExtendedDescription",
+            summary = "View the server's extended description",
+            description = """
+                    Admins set the description on the `/admin/description` page. `content` is Markdown rendered as HTML, \
+                    with raw HTML escaped. It is empty when no description is set. `updated_at` is null until the first save.""",
+            externalDocs = @ExternalDocumentation(url = ApiDocs.MASTODON_DOCS + "instance/#extended-description"),
+            responses = @ApiResponse(responseCode = "200", description = "The server's extended description."))
+    public ExtendedDescriptionResponse extendedDescription() {
+        var saved = description.get();
+        var updatedAt = saved.updatedAt();
+        return new ExtendedDescriptionResponse(
+                updatedAt == null ? null : updatedAt.toString(), saved.html());
+    }
+
     @GetMapping("/v1/instance/activity")
     @Operation(
             operationId = "getInstanceActivity",
@@ -214,6 +236,8 @@ public class InstanceController {
                     , which is when Mastodon added quotes, though some of what Mastodon added in the versions before it \
                     isn't here, as `docs/api.md` lists. Elysium omits the thumbnail, icon, and contact account.
 
+                    `description` contains the extended description as plain text. It is empty when no description is set.
+
                     `usage.users.active_month` counts the local accounts active in the last\s"""
                     + ActiveAccounts.MONTH_DAYS + """
                     \sdays. The count may be up to an hour old. It counts all local accounts if \
@@ -228,7 +252,7 @@ public class InstanceController {
                 domain,
                 VERSION,
                 "https://github.com/normikoto/elysium",
-                "",
+                description.get().plainText(),
                 new InstanceV2Response.Usage(new InstanceV2Response.Users(activeMonth())),
                 null,
                 List.of(),
