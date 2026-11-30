@@ -1,11 +1,12 @@
 package dev.biribiri.elysium.api.web;
 
 import com.fasterxml.jackson.annotation.JsonInclude;
-import com.fasterxml.jackson.annotation.JsonProperty;
 import dev.biribiri.elysium.actor.InstanceProperties;
 import dev.biribiri.elysium.content.ReactionSummary;
 import io.swagger.v3.oas.annotations.media.Schema;
 import org.jspecify.annotations.Nullable;
+import tools.jackson.databind.PropertyNamingStrategies;
+import tools.jackson.databind.annotation.JsonNaming;
 
 import java.util.List;
 
@@ -19,12 +20,13 @@ import java.util.List;
         custom emoji's shortcode, followed by `@` and its server's domain for one from another server. A custom emoji has \
         `url` and `static_url`. `accounts` is only in a listing of a status's reactions.""")
 @JsonInclude(JsonInclude.Include.NON_NULL)
+@JsonNaming(PropertyNamingStrategies.SnakeCaseStrategy.class)
 record ReactionResponse(
         String name,
         long count,
         boolean me,
         @Nullable String url,
-        @JsonProperty("static_url") @Nullable String staticUrl,
+        @Nullable String staticUrl,
         @Nullable List<AccountResponse> accounts
 ) {
 
@@ -44,6 +46,7 @@ record ReactionResponse(
      * Where Pleroma's extensions to a status go.
      */
     @Schema(name = "PleromaStatus")
-    record Pleroma(@JsonProperty("emoji_reactions") List<ReactionResponse> emojiReactions) {
+    @JsonNaming(PropertyNamingStrategies.SnakeCaseStrategy.class)
+    record Pleroma(List<ReactionResponse> emojiReactions) {
     }
 }

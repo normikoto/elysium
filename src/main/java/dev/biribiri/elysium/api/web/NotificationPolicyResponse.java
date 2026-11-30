@@ -1,16 +1,18 @@
 package dev.biribiri.elysium.api.web;
 
-import com.fasterxml.jackson.annotation.JsonProperty;
 import dev.biribiri.elysium.notification.NotificationPolicy;
 import dev.biribiri.elysium.notification.NotificationRequest;
+import tools.jackson.databind.PropertyNamingStrategies;
+import tools.jackson.databind.annotation.JsonNaming;
 
+@JsonNaming(PropertyNamingStrategies.SnakeCaseStrategy.class)
 record NotificationPolicyResponse(
-        @JsonProperty("for_not_following") String forNotFollowing,
-        @JsonProperty("for_not_followers") String forNotFollowers,
-        @JsonProperty("for_new_accounts") String forNewAccounts,
-        @JsonProperty("for_private_mentions") String forPrivateMentions,
-        @JsonProperty("for_limited_accounts") String forLimitedAccounts,
-        @JsonProperty("for_bots") String forBots,
+        String forNotFollowing,
+        String forNotFollowers,
+        String forNewAccounts,
+        String forPrivateMentions,
+        String forLimitedAccounts,
+        String forBots,
         Summary summary) {
 
     static NotificationPolicyResponse from(NotificationPolicy policy, NotificationRequest.Summary summary) {
@@ -19,7 +21,8 @@ record NotificationPolicyResponse(
                 policy.forBots().value(), new Summary(summary.requests(), summary.notifications()));
     }
 
-    record Summary(@JsonProperty("pending_requests_count") long pendingRequestsCount,
-                   @JsonProperty("pending_notifications_count") long pendingNotificationsCount) {
+    @JsonNaming(PropertyNamingStrategies.SnakeCaseStrategy.class)
+    record Summary(long pendingRequestsCount,
+                   long pendingNotificationsCount) {
     }
 }

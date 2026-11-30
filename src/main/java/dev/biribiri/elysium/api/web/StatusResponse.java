@@ -1,12 +1,13 @@
 package dev.biribiri.elysium.api.web;
 
 import com.fasterxml.jackson.annotation.JsonInclude;
-import com.fasterxml.jackson.annotation.JsonProperty;
 import dev.biribiri.elysium.content.Status;
 import dev.biribiri.elysium.content.BoostStats;
 import dev.biribiri.elysium.content.LikeStats;
 import io.swagger.v3.oas.annotations.media.Schema;
 import org.jspecify.annotations.Nullable;
+import tools.jackson.databind.PropertyNamingStrategies;
+import tools.jackson.databind.annotation.JsonNaming;
 
 import java.util.List;
 import java.util.UUID;
@@ -26,25 +27,26 @@ import java.util.UUID;
         `reblogs_count`, `favourites_count`, and `quotes_count` count only interactions Elysium knows about. `mentions` \
         excludes suspended or deleted accounts, and recipients of a remote status that it did not mention. `edited_at` \
         is the last edit time, or null if there was no edit.""")
+@JsonNaming(PropertyNamingStrategies.SnakeCaseStrategy.class)
 record StatusResponse(
         String id,
-        @JsonProperty("created_at") String createdAt,
-        @JsonProperty("edited_at") @Nullable String editedAt,
-        @JsonProperty("in_reply_to_id") @Nullable String inReplyToId,
-        @JsonProperty("in_reply_to_account_id") @Nullable String inReplyToAccountId,
+        String createdAt,
+        @Nullable String editedAt,
+        @Nullable String inReplyToId,
+        @Nullable String inReplyToAccountId,
         boolean sensitive,
-        @JsonProperty("spoiler_text") @Nullable String spoilerText,
+        @Nullable String spoilerText,
         String visibility,
         @Schema(description = """
                 Whether the status stays on this server, as on glitch-soc. Only accounts logged in here can see it. A \
                 boost of one is local-only too.""")
-        @JsonProperty("local_only") boolean localOnly,
+        boolean localOnly,
         @Nullable String language,
         String uri,
         @Nullable String url,
-        @JsonProperty("replies_count") long repliesCount,
-        @JsonProperty("reblogs_count") long reblogsCount,
-        @JsonProperty("favourites_count") long favouritesCount,
+        long repliesCount,
+        long reblogsCount,
+        long favouritesCount,
         String content,
         @Schema(description = "The source text, only when the status has just been deleted.")
         @JsonInclude(JsonInclude.Include.NON_NULL) @Nullable String text,
@@ -52,7 +54,7 @@ record StatusResponse(
         @Nullable StatusResponse reblog,
         @Nullable Object application,
         AccountResponse account,
-        @JsonProperty("media_attachments") List<MediaAttachmentResponse> mediaAttachments,
+        List<MediaAttachmentResponse> mediaAttachments,
         List<MentionResponse> mentions,
         List<StatusTagResponse> tags,
         List<CustomEmojiResponse> emojis,
@@ -69,8 +71,8 @@ record StatusResponse(
                 What the status quotes, as a Quote, with the quoted status in `quoted_status`, or as a ShallowQuote, with \
                 only its ID in `quoted_status_id`, for a status that's itself quoted. Null if it doesn't quote one.""")
         @Nullable Object quote,
-        @JsonProperty("quote_approval") QuoteApprovalResponse quoteApproval,
-        @JsonProperty("quotes_count") long quotesCount,
+        QuoteApprovalResponse quoteApproval,
+        long quotesCount,
         @Schema(description = """
                 The viewer's unexpired filters that the status matches, whatever their contexts, as on Mastodon. The \
                 viewer's own statuses never match. Left out without a user.""")
@@ -87,22 +89,25 @@ record StatusResponse(
      * @param quotedStatus the quoted status, only when it can be shown
      */
     @Schema(name = "Quote")
-    record QuoteResponse(String state, @JsonProperty("quoted_status") @Nullable StatusResponse quotedStatus) {
+    @JsonNaming(PropertyNamingStrategies.SnakeCaseStrategy.class)
+    record QuoteResponse(String state, @Nullable StatusResponse quotedStatus) {
     }
 
     /**
      * Mastodon's ShallowQuote entity, for a quote inside a quote.
      */
     @Schema(name = "ShallowQuote")
-    record ShallowQuoteResponse(String state, @JsonProperty("quoted_status_id") @Nullable String quotedStatusId) {
+    @JsonNaming(PropertyNamingStrategies.SnakeCaseStrategy.class)
+    record ShallowQuoteResponse(String state, @Nullable String quotedStatusId) {
     }
 
     /**
      * @param currentUser what would happen to the viewer's quote of the status
      */
     @Schema(name = "QuoteApproval")
+    @JsonNaming(PropertyNamingStrategies.SnakeCaseStrategy.class)
     record QuoteApprovalResponse(List<String> automatic, List<String> manual,
-                                 @JsonProperty("current_user") String currentUser) {
+                                 String currentUser) {
     }
 
     /**
