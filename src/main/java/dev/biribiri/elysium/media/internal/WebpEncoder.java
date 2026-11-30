@@ -58,7 +58,8 @@ public final class WebpEncoder {
 
     /**
      * An encoded image. {@code still} is the first frame of an animation, and null for a still image. {@code preview} is
-     * a still at the preview's size, and null if none was asked for.
+     * a still at the preview's size, and null if none was asked for. {@code blurhash} is the preview's, or the image's
+     * when it's encoded as an attachment preview itself, and null otherwise.
      */
     public record Encoded(byte[] image, byte @Nullable [] still, int width, int height, byte @Nullable [] preview,
                           int previewWidth,
