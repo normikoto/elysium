@@ -1001,8 +1001,9 @@ misskey_unfollow() {
     expect_followers misskey.test 0
 }
 
-# Twice, because each Undo between two actors has the same ID, with a new ID for each Follow. The Follow it embeds has an ID
-# that's never sent, so each one only works by matching the two actors.
+# Twice, because up to 2026.10, each Undo between two actors has the same ID, with a new ID for each Follow. The Follow it
+# embeds has an ID that's never sent, so each one only works by matching the two actors. From 2026.11.1, the Undo embeds
+# the Follow it undoes, and takes its ID from it.
 follow_from_misskey() {
     misskey_follow
     misskey_unfollow
@@ -1013,14 +1014,23 @@ follow_from_misskey() {
     echo 'Following a third time'
     misskey_follow
 
-    # Without this, the checks above would still pass if Misskey stopped reusing IDs, and test nothing new.
-    local counts expected='Follow 3 0
-Undo 1 1'
+    # Without this, the checks above would still pass if Misskey changed its IDs again, and nobody would notice that the lab
+    # had stopped sending what it used to. FollowIntegrationTests covers reused IDs whichever version the lab runs.
+    local counts
     counts=$(docker compose exec -T postgres psql -U elysium -d elysium -tA -F ' ' -c \
         "SELECT type, count(*), count(*) FILTER (WHERE activity_id LIKE '%/undo') FROM inbound_activity
          WHERE actor_uri LIKE 'https://misskey.test/%' AND type IN ('Follow', 'Undo') GROUP BY type ORDER BY type")
-    [[ $counts == "$expected" ]] || fail "Expected 3 Follow IDs and 1 reused Undo ID from Misskey, but found: $counts"
-    echo 'Misskey used a new ID for each Follow, and the same ID for each Undo'
+    case $counts in
+        $'Follow 3 0\nUndo 1 1')
+            echo 'Misskey used a new ID for each Follow, and the same ID for each Undo'
+            ;;
+        $'Follow 3 0\nUndo 2 2')
+            echo 'Misskey used a new ID for each Follow, and for each Undo'
+            ;;
+        *)
+            fail "Expected 3 Follow IDs, and 1 reused Undo ID or 2 new ones, from Misskey, but found: $counts"
+            ;;
+    esac
 }
 
 misskey_expect_status() {
