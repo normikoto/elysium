@@ -141,7 +141,7 @@ class QuoteRequestHandler implements InboundActivityHandler {
     private void send(InboundActivity activity, Actor quotedAuthor, Actor requester, QuoteRequestAnswer answer) {
         transaction.executeWithoutResult(tx -> {
             // Fetching can take a while, and a block or suspension can have landed since the job started.
-            if (blocks.isBlocked(requester.uri().getHost()) || actors.isInactive(requester.uri())) {
+            if (blocks.isBlocked(requester) || actors.isInactive(requester.uri())) {
                 return;
             }
             deliveries.enqueue(

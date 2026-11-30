@@ -522,7 +522,7 @@ public class AccountsController {
         if (followed.id().equals(follower.id())) {
             throw new InvalidRequestException("Validation failed: you can't follow yourself");
         }
-        if (!actors.isLocal(followed) && blocks.isBlocked(followed.uri().getHost())) {
+        if (!actors.isLocal(followed) && blocks.isBlocked(followed)) {
             throw new InvalidRequestException("Validation failed: this account's server is blocked");
         }
         follows.follow(follower, followed, followOptions(json.readAny(request, MAX_FOLLOW_BODY_BYTES)));

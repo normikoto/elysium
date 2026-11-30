@@ -96,8 +96,9 @@ public class Inbox {
             log.debug("Ignoring activity {}, which has several actors", envelope.id());
             return Result.of(Outcome.IGNORED);
         }
-        // The signature check has already refused keys on a blocked server, but a block can have been added since then.
-        if (blocks.isBlocked(signer.owner().getHost())) {
+        // The signature check has already refused keys on a blocked server, but a block can have been added since then, and
+        // it didn't look at the domain of the signer's address.
+        if (blocks.isActorBlocked(signer.owner())) {
             log.debug("Refusing activity {} from {}, whose server is blocked", envelope.id(), signer.owner());
             return Result.of(Outcome.FORBIDDEN);
         }
@@ -158,7 +159,7 @@ public class Inbox {
                 || !"Delete".equals(envelope.get().type())
                 || !actor.toString().equals(envelope.get().actor())
                 || !DeleteHandler.objectOf(envelope.get().body(), json).equals(Optional.of(actor))
-                || blocks.isBlocked(actor.getHost())) {
+                || blocks.isActorBlocked(actor)) {
             return Optional.empty();
         }
         var stored = actors.findByUri(actor).filter(found -> !found.isDeleted() && !actors.isLocal(found));
@@ -187,6 +188,7 @@ public class Inbox {
                 || !InboundActivity.isStorableId(id)
                 || RemoteActorDocument.isOnDomain(parsedId.get(), instance.authority())
                 || blocks.isBlocked(parsedId.get().getHost())
+                || blocks.isActorBlocked(actor.get())
                 || actors.isInactive(actor.get())) {
             log.debug("Ignoring activity {} from {}, signed by {}, which can't be fetched from its origin",
                     envelope.id(), envelope.actor(), signer.owner());

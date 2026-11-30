@@ -543,9 +543,10 @@ public class MediaAttachmentRepository {
     }
 
     /**
-     * Matches an actor on a domain or its subdomains, ignoring a port, as domain blocks do.
+     * Matches an actor on a domain or its subdomains, by its own domain or its address's, ignoring a port, as domain blocks
+     * do.
      */
-    private static final String ON_DOMAIN = ActorSql.domainCovers(":domain", "a.domain");
+    private static final String ON_DOMAIN = ActorSql.actorCovered(":domain", "a");
 
     /**
      * Rejects the attachments of a server's actors, and removes the copies of them, in one batch.
@@ -591,7 +592,7 @@ public class MediaAttachmentRepository {
      * Whether an actor is still covered by a block that rejects its server's media. A narrower block and a broader one
      * can both cover it, so lifting one doesn't lift the other.
      */
-    private static final String STILL_REJECTED_BY_A_BLOCK = ActorSql.mediaRejected("a.domain");
+    private static final String STILL_REJECTED_BY_A_BLOCK = ActorSql.actorMediaRejected("a");
 
     /**
      * Stops rejecting a server's actors' attachments, other than those of actors whose own are rejected, or that another

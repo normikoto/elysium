@@ -197,7 +197,7 @@ class RemoteActorLookup implements RemoteActorResolver {
      * @return the stored actor, or empty if it can't be fetched or stored
      */
     static Optional<Actor> fetch(RemoteActors remoteActors, DomainBlocks blocks, URI actorUri) {
-        if (blocks.isBlocked(actorUri.getHost())) {
+        if (blocks.isActorBlocked(actorUri)) {
             return Optional.empty();
         }
         try {

@@ -71,6 +71,6 @@ class InboundActivityTask {
     }
 
     private boolean isRefused(URI actor) {
-        return blocks.isBlocked(actor.getHost()) || actors.isInactive(actor);
+        return blocks.isActorBlocked(actor) || actors.isInactive(actor);
     }
 }

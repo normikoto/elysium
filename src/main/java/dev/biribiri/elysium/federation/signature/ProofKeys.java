@@ -48,7 +48,8 @@ public class ProofKeys {
         try {
             var parsed = KeyId.parse(keyId, instance);
             // Activities from this server's own actors don't arrive from other servers.
-            if (parsed.local() || blocks.isBlocked(parsed.host()) || actors.isInactive(parsed.document())) {
+            if (parsed.local() || blocks.isBlocked(parsed.host()) || blocks.isActorBlocked(parsed.document())
+                    || actors.isInactive(parsed.document())) {
                 return Optional.empty();
             }
             var key = keys.resolve(parsed, budget);

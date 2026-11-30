@@ -23,10 +23,11 @@ public interface ActorDataRemoval {
     }
 
     /**
-     * Removes what's stored by and about the remote actors on a server that's been suspended. A local account's own choices
-     * about them, such as blocks and mutes, are kept, since the domain block can be lifted.
+     * Removes what's stored by and about the remote actors on a server that's been suspended, and those whose verified
+     * address is on it, matched with {@link ActorSql#onDomain}. A local account's own choices about them, such as blocks
+     * and mutes, are kept, since the domain block can be lifted.
      *
-     * @param domain a domain as {@link Actor#domain} has it, from {@link ActorService#remoteDomains}
+     * @param domain a domain from {@link ActorService#remoteDomains}
      */
     void removeForDomain(String domain);
 }

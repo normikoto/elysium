@@ -95,7 +95,7 @@ class FollowHandler implements InboundActivityHandler {
         var body = json.writeValueAsString(accept);
         transaction.executeWithoutResult(status -> {
             // Fetching the follower can take a while, and its server can have been blocked since the job started.
-            if (blocks.isBlocked(follower.uri().getHost())) {
+            if (blocks.isBlocked(follower)) {
                 return;
             }
             // The same goes for either actor being suspended. AccountCleanups looks again later for what gets past this.

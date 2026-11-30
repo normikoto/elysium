@@ -44,21 +44,58 @@ public final class ActorSql {
     }
 
     /**
-     * Whether the actor is local, or its server isn't suspended. A block that only limits a server, such as by rejecting its
-     * media, doesn't count.
+     * The domain of a remote actor's verified address, in lowercase, or null if it has none. Instance domain blocks match
+     * it as well as the actor's own domain, as Mastodon's do, since it's the one people see and the actor's server can't
+     * claim it without that domain's agreement.
      */
-    public static String serverNotSuspended(String actor) {
-        return "(" + actor + ".is_local OR " + domainNotSuspended(actor + ".domain") + ")";
+    public static String addressDomain(String actor) {
+        return "lower(split_part(" + actor + ".webfinger, '@', 2))";
     }
 
     /**
-     * Whether no block that suspends covers a remote domain, for a query that has domains without their actors.
+     * Whether a remote actor's own domain, or its address's domain, is exactly a domain from
+     * {@link ActorService#remoteDomains}, for removing what a domain block covers.
+     *
+     * @param parameter the name of a parameter holding the domain, without its colon
+     */
+    public static String onDomain(String actor, String parameter) {
+        return "(" + actor + ".domain = :" + parameter + " OR " + addressDomain(actor) + " = :" + parameter + ")";
+    }
+
+    /**
+     * Whether a domain as blocks have it covers a remote actor's own domain or its address's domain, as
+     * {@link #domainCovers} matches each.
+     */
+    public static String actorCovered(String blockDomain, String actor) {
+        return "(" + domainCovers(blockDomain, actor + ".domain") + " OR "
+                + domainCovers(blockDomain, addressDomain(actor)) + ")";
+    }
+
+    /**
+     * Whether the actor is local, or no suspension covers its server or its address's domain. A block that only limits a
+     * server, such as by rejecting its media, doesn't count.
+     */
+    public static String serverNotSuspended(String actor) {
+        return "(" + actor + ".is_local OR (" + domainNotSuspended(actor + ".domain") + " AND "
+                + domainNotSuspended(addressDomain(actor)) + "))";
+    }
+
+    /**
+     * Whether no block that suspends covers a remote domain, for a query that has domains without their actors. A null
+     * domain isn't covered.
      *
      * @param domainColumn a column holding a domain as actors have it, which can have a port
      */
     public static String domainNotSuspended(String domainColumn) {
         return "NOT EXISTS (SELECT 1 FROM domain_block sb WHERE sb.severity = 'suspend' AND "
                 + domainCovers("sb.domain", domainColumn) + ")";
+    }
+
+    /**
+     * Whether a block that rejects media, or suspends, covers a remote actor's own domain or its address's domain.
+     */
+    public static String actorMediaRejected(String actor) {
+        return "(" + mediaRejected(actor + ".domain") + " OR " + mediaRejected(addressDomain(actor)) + ")";
     }
 
     /**

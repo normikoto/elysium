@@ -151,8 +151,8 @@ class NotificationResponses {
 
     private Map<UUID, AccountResponse> accounts(Collection<UUID> ids) {
         var found = actors.findByIds(ids).stream().filter(Actor::isActive).toList();
-        var blocked = blocks.blockedHosts(found.stream().filter(a -> !actors.isLocal(a)).map(Actor::domain).toList());
-        return accounts.byId(found.stream().filter(a -> actors.isLocal(a) || !blocked.contains(a.domain())).toList());
+        var blocked = blocks.blockedAmong(found.stream().filter(a -> !actors.isLocal(a)).toList());
+        return accounts.byId(found.stream().filter(a -> !blocked.contains(a.id())).toList());
     }
 
     /**

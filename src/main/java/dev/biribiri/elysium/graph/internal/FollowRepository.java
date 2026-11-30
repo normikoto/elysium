@@ -744,10 +744,10 @@ public class FollowRepository {
     public List<UUID> findRemoteActorIds(String domain, UUID after, int limit) {
         return jdbc.sql("""
                         SELECT id FROM actor
-                        WHERE domain = :domain AND NOT is_local AND id > :after
+                        WHERE %s AND NOT is_local AND id > :after
                         ORDER BY id
                         LIMIT :limit
-                        """)
+                        """.formatted(ActorSql.onDomain("actor", "domain")))
                 .param("domain", domain)
                 .param("after", after)
                 .param("limit", limit)

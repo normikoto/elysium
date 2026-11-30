@@ -1091,8 +1091,9 @@ with the `admin:read:accounts` and `admin:write:accounts` scopes.
   listed.
 - An account only has `id`, `username`, `domain`, `email`, `created_at`, `role`, `suspended`, and `account`.
   - `role` only has a `name`, of `Admin` or `User`, or is null for a remote account.
-  - `domain` is the host of a remote account's actor URL, which [domain blocks](#admin-domain-blocks) match. It can
-    differ from the domain in `account.acct`, which uses the account's verified WebFinger address.
+  - `domain` is the host of a remote account's actor URL. It can differ from the domain in `account.acct`, which uses
+    the account's verified WebFinger address. [Domain blocks](#admin-domain-blocks) cover both, but `by_domain` only
+    matches `domain`.
   - `email` is null for a remote account, and for a local one that signed up with an invite or was made from the command
     line.
 - Sign-ups waiting for approval aren't accounts yet, so they aren't listed, and the `pending` filter and the `approve`

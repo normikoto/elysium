@@ -70,7 +70,7 @@ class PollRefreshes implements RemotePollRefresher {
         var status = statuses.findStored(job.statusId());
         var author = status.flatMap(found -> actors.findById(found.actorId()))
                 .filter(found -> found.isActive() && !actors.isLocal(found));
-        if (status.isEmpty() || author.isEmpty() || blocks.isBlocked(author.get().uri().getHost())) {
+        if (status.isEmpty() || author.isEmpty() || blocks.isBlocked(author.get())) {
             return Jobs.done();
         }
         // Noted first, so that a poll whose server fails isn't asked for again on every view.

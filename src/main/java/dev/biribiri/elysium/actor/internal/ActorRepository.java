@@ -116,8 +116,8 @@ public class ActorRepository {
     }
 
     /**
-     * Finds which of these inboxes only suspended actors use. Some servers give all of their actors the same inbox, so one
-     * that an active actor also uses doesn't count.
+     * Finds which of these inboxes only suspended actors use, counting an actor whose address is on a suspended domain as
+     * suspended. Some servers give all of their actors the same inbox, so one that an active actor also uses doesn't count.
      */
     public List<String> findSuspendedInboxes(Collection<String> inboxes) {
         if (inboxes.isEmpty()) {
@@ -125,14 +125,15 @@ public class ActorRepository {
         }
         return jdbc.sql("""
                         SELECT DISTINCT s.inbox_uri FROM actor s
-                        WHERE s.suspended_at IS NOT NULL
+                        WHERE (s.suspended_at IS NOT NULL OR NOT %1$s)
                           AND s.inbox_uri IN (:inboxes)
                           AND NOT EXISTS (
                               SELECT 1 FROM actor o
                               WHERE o.suspended_at IS NULL
                                 AND o.deleted_at IS NULL
+                                AND %2$s
                                 AND (o.inbox_uri = s.inbox_uri OR o.shared_inbox_uri = s.inbox_uri))
-                        """)
+                        """.formatted(ActorSql.serverNotSuspended("s"), ActorSql.serverNotSuspended("o")))
                 .param("inboxes", inboxes)
                 .query((rs, _) -> rs.getString(1))
                 .list();
@@ -220,10 +221,11 @@ public class ActorRepository {
     }
 
     /**
-     * @return the domain of every remote actor
+     * @return the domain of every remote actor, and of every remote actor's verified address
      */
     public List<String> findRemoteDomains() {
-        return jdbc.sql("SELECT DISTINCT domain FROM actor WHERE NOT is_local")
+        return jdbc.sql("SELECT domain FROM actor WHERE NOT is_local UNION SELECT " + ActorSql.addressDomain("actor")
+                        + " FROM actor WHERE NOT is_local AND webfinger IS NOT NULL")
                 .query((rs, _) -> rs.getString(1))
                 .list();
     }
@@ -465,7 +467,7 @@ public class ActorRepository {
                                OR (domain = :domain AND lower(username) = lower(:username)))
                         ORDER BY (%s) DESC, (lower(webfinger) IS NOT DISTINCT FROM lower(:address)) DESC, updated_at DESC
                         LIMIT 1
-                        """.formatted(ActorSql.domainNotSuspended("actor.domain"), ActorSql.domainNotSuspended(":domain"),
+                        """.formatted(ActorSql.serverNotSuspended("actor"), ActorSql.domainNotSuspended(":domain"),
                         ActorSql.active("actor")))
                 .param("address", username + "@" + domain)
                 .param("username", username)

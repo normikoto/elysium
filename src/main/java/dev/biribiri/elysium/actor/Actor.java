@@ -4,6 +4,7 @@ import org.jspecify.annotations.Nullable;
 
 import java.net.URI;
 import java.time.Instant;
+import java.util.Locale;
 import java.util.UUID;
 import java.util.regex.Pattern;
 
@@ -68,15 +69,21 @@ public record Actor(
     }
 
     /**
-     * The host of a remote actor's own server, when its verified address shows another domain, or null. Instance domain
-     * blocks match the actor's own server, so this is what an admin has to block to cover it.
+     * The domain of a remote actor's verified address, in lowercase, or null if it has none. Instance domain blocks cover
+     * it as well as the actor's own domain.
+     */
+    public @Nullable String addressDomain() {
+        return webfinger == null ? null : webfinger.substring(webfinger.indexOf('@') + 1).toLowerCase(Locale.ROOT);
+    }
+
+    /**
+     * The host of a remote actor's own server, when its verified address shows another domain, or null. A domain block on
+     * either one covers the actor, so admins are shown both.
      */
     public @Nullable String serverNotInAddress() {
-        if (webfinger == null) {
-            return null;
-        }
+        var address = addressDomain();
         var server = domain.replaceFirst(":[0-9]+$", "");
-        return webfinger.substring(webfinger.indexOf('@') + 1).equalsIgnoreCase(server) ? null : server;
+        return address == null || address.equalsIgnoreCase(server) ? null : server;
     }
 
     public boolean isSuspended() {

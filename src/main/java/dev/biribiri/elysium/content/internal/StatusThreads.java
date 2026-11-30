@@ -1,5 +1,6 @@
 package dev.biribiri.elysium.content.internal;
 
+import dev.biribiri.elysium.actor.ActorSql;
 import dev.biribiri.elysium.content.Status;
 import dev.biribiri.elysium.content.StatusThreadsMerged;
 import org.jspecify.annotations.Nullable;
@@ -91,8 +92,8 @@ public class StatusThreads {
         statuses.lockIdAssignment();
         removeOrphans(jdbc.sql("""
                         DELETE FROM status_thread_alias t USING actor a
-                        WHERE t.actor_id = a.id AND NOT a.is_local AND a.domain = :domain RETURNING t.thread_id
-                        """).param("domain", domain).query((rs, _) -> rs.getObject(1, UUID.class)).list());
+                        WHERE t.actor_id = a.id AND NOT a.is_local AND %s RETURNING t.thread_id
+                        """.formatted(ActorSql.onDomain("a", "domain"))).param("domain", domain).query((rs, _) -> rs.getObject(1, UUID.class)).list());
     }
 
     /**

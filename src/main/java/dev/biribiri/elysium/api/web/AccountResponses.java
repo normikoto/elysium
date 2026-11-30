@@ -142,11 +142,8 @@ class AccountResponses {
             return;
         }
         var active = actors.findByUris(movedTo.values()).stream().filter(Actor::isActive).toList();
-        var blocked = domainBlocks.blockedHosts(active.stream().filter(target -> !actors.isLocal(target))
-                .map(Actor::domain).toList());
-        var targets = active.stream()
-                .filter(target -> actors.isLocal(target) || !blocked.contains(target.domain()))
-                .toList();
+        var blocked = domainBlocks.blockedAmong(active.stream().filter(target -> !actors.isLocal(target)).toList());
+        var targets = active.stream().filter(target -> !blocked.contains(target.id())).toList();
         var targetResponses = byId(targets, profiles.findAll(targets.stream().map(Actor::id).toList()), false);
         var byUri = targets.stream().collect(Collectors.toMap(Actor::uri, target -> targetResponses.get(target.id())));
         movedTo.forEach((id, uri) -> {

@@ -1,5 +1,6 @@
 package dev.biribiri.elysium.actor.internal;
 
+import dev.biribiri.elysium.actor.ActorSql;
 import dev.biribiri.elysium.actor.FollowerApproval;
 import dev.biribiri.elysium.actor.ProfileImage;
 import dev.biribiri.elysium.media.StoredImage;
@@ -437,14 +438,14 @@ public class ProfileRepository {
      * Like {@link #uncacheImages(UUID)}, for a batch of a server's accounts. Each one is only changed once, so repeating
      * this until it changes nothing ends.
      *
-     * @param domain as actors have it
+     * @param domain a domain from {@link dev.biribiri.elysium.actor.ActorService#remoteDomains}
      */
     public Uncached uncacheImagesForDomain(String domain, int limit) {
         return uncacheImages("""
-                        actor_id IN (SELECT id FROM actor WHERE domain = :domain AND NOT is_local)
+                        actor_id IN (SELECT id FROM actor WHERE %s AND NOT is_local)
                           AND (avatar IS NOT NULL OR header IS NOT NULL OR background IS NOT NULL
                                OR NOT avatar_cache_given_up OR NOT header_cache_given_up
-                               OR NOT background_cache_given_up)""",
+                               OR NOT background_cache_given_up)""".formatted(ActorSql.onDomain("actor", "domain")),
                 Map.of("domain", domain, "limit", limit));
     }
 
@@ -515,9 +516,9 @@ public class ProfileRepository {
 
     /**
      * Like {@link #allowImages(UUID)}, for a batch of a server's accounts, other than those whose own media is still
-     * rejected.
+     * rejected, or that another block still covers, such as one on the other of their two domains.
      *
-     * @param domain as actors have it
+     * @param domain a domain from {@link dev.biribiri.elysium.actor.ActorService#remoteDomains}
      * @return how many were changed
      */
     public int allowImagesForDomain(String domain, int limit) {
@@ -526,12 +527,12 @@ public class ProfileRepository {
                             background_cache_given_up = false
                         WHERE actor_id IN (
                             SELECT p.actor_id FROM profile p JOIN actor a ON a.id = p.actor_id
-                            WHERE a.domain = :domain AND NOT a.is_local AND a.media_rejected_at IS NULL
+                            WHERE %s AND NOT a.is_local AND a.media_rejected_at IS NULL AND NOT %s
                               AND p.note_html IS NOT NULL AND (p.avatar_cache_given_up OR p.header_cache_given_up
                                    OR p.background_cache_given_up)
                             LIMIT :limit
                         )
-                        """)
+                        """.formatted(ActorSql.onDomain("a", "domain"), ActorSql.actorMediaRejected("a")))
                 .param("domain", domain)
                 .param("limit", limit)
                 .update();
@@ -540,17 +541,17 @@ public class ProfileRepository {
     /**
      * Deletes a batch of the profiles of accounts on another server, and their fields.
      *
-     * @param domain as actors have it
+     * @param domain a domain from {@link dev.biribiri.elysium.actor.ActorService#remoteDomains}
      * @return what they had, for removing their images. It's empty once there are none left.
      */
     public List<Row> deleteBatchForDomain(String domain, int limit) {
         return jdbc.sql("""
                         DELETE FROM profile WHERE actor_id IN (
                             SELECT p.actor_id FROM profile p JOIN actor a ON a.id = p.actor_id
-                            WHERE a.domain = :domain AND NOT a.is_local
+                            WHERE %s AND NOT a.is_local
                             LIMIT :limit
                         )
-                        RETURNING\s""" + COLUMNS)
+                        RETURNING\s""".formatted(ActorSql.onDomain("a", "domain")) + COLUMNS)
                 .param("domain", domain)
                 .param("limit", limit)
                 .query(ProfileRepository::row)

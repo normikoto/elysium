@@ -1838,6 +1838,13 @@ If its media is rejected, its actors' attachments aren't downloaded, and are sho
 the file's host is, and neither are its custom emoji. An admin can also reject the media of one account on another
 server, which doesn't cover emoji, since they belong to the server. A suspension rejects media too.
 
+A block also covers a stored actor whose [verified address](#webfinger) is on the blocked domain, whatever server hosts
+it, as Mastodon's blocks cover the domain in an account's `acct`. Its activities and signed fetches are refused, nothing
+new is sent to an inbox that only such actors use, and its data is removed as for the blocked domain's own actors. It
+isn't fetched again while the block lasts, so that its server can't drop the address to get out from under the block.
+Deliveries already queued to its inbox are still sent. An actor that isn't stored yet is only checked by its host, and an
+address on a blocked domain isn't verified.
+
 - **Inbound:** A delivery signed with a key on a blocked domain gets a `403`, before any key is fetched, so it doesn't use up
   any limits. This also applies to keys this server has already cached. A signature that's malformed or out of date still
   gets its usual `400` or `401`, because those are checked first. Activities that were already queued are dropped without

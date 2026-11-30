@@ -137,7 +137,7 @@ class UpdateHandler implements InboundActivityHandler {
         }
         var note = read.get().note();
         // Fetching can take a while, and a block or suspension can have landed since the job started.
-        if (blocks.isBlocked(actorUri.getHost()) || actors.isInactive(actorUri)) {
+        if (blocks.isActorBlocked(actorUri) || actors.isInactive(actorUri)) {
             return;
         }
         applyEdit(activity, actorUri, document, read.get());

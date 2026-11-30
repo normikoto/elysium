@@ -277,7 +277,7 @@ public class ProfileService {
     /**
      * Like {@link #uncacheRemoteImages(UUID)}, for all of a server's accounts. Safe to stop partway, and to repeat.
      *
-     * @param domain as actors have it
+     * @param domain a domain from {@link ActorService#remoteDomains}
      */
     public void uncacheRemoteImagesForDomain(String domain) {
         ProfileRepository.Uncached batch;
@@ -313,7 +313,7 @@ public class ProfileService {
     /**
      * Like {@link #allowRemoteImages(UUID)}, for all of a server's accounts.
      *
-     * @param domain as actors have it
+     * @param domain a domain from {@link ActorService#remoteDomains}
      */
     public void allowRemoteImagesForDomain(String domain) {
         while (profiles.allowImagesForDomain(domain, REMOVAL_BATCH) > 0) {
@@ -325,7 +325,7 @@ public class ProfileService {
      * Removes the profiles of a server's accounts and their images, for when it's blocked. Safe to stop partway, and to
      * repeat.
      *
-     * @param domain as actors have it
+     * @param domain a domain from {@link ActorService#remoteDomains}
      */
     public void removeForDomain(String domain) {
         List<ProfileRepository.Row> batch;

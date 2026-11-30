@@ -22,8 +22,8 @@ record AdminAccountResponse(
         String id,
         String username,
         @Schema(description = """
-                The host of the actor URL, which domain blocks match, or null for a local account. It can differ from the \
-                domain in `account.acct`, which uses a verified WebFinger address.""")
+                The host of the actor URL, or null for a local account. It can differ from the domain in `account.acct`, \
+                which uses a verified WebFinger address. Domain blocks cover both.""")
         @Nullable String domain,
         @Schema(description = "Null for an account that signed up with an invite, was made with a command, or is on another "
                 + "server, since only accounts that confirmed an address have one.")

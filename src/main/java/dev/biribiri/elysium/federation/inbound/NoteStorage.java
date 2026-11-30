@@ -122,7 +122,7 @@ class NoteStorage {
             return Result.IGNORED;
         }
         // Fetching can take a while, and a block or suspension can have landed since the job started.
-        if (blocks.isBlocked(actorUri.getHost()) || actors.isInactive(actorUri)) {
+        if (blocks.isActorBlocked(actorUri) || actors.isInactive(actorUri)) {
             return Result.IGNORED;
         }
         if (forWhom.isEmpty() && !(everyone && note.inReplyTo() != null
@@ -161,7 +161,7 @@ class NoteStorage {
     }
 
     private Result storeByAuthorUri(RemoteNote note, URI author, Function<RemoteStatus, Optional<UUID>> store) {
-        if (blocks.isBlocked(author.getHost())) {
+        if (blocks.isActorBlocked(author)) {
             return Result.IGNORED;
         }
         return storeFetched(note, remoteActors.fetchOrRefresh(author), Instant.now(), false, store);
@@ -183,7 +183,7 @@ class NoteStorage {
         if (!visibility.isOpen() && !recipients.named(note.addressing()).contains(quotedAuthor)) {
             return Result.IGNORED;
         }
-        if (blocks.isBlocked(actorUri.getHost()) || actors.isInactive(actorUri)) {
+        if (blocks.isActorBlocked(actorUri) || actors.isInactive(actorUri)) {
             return Result.IGNORED;
         }
         return save(note, author, visibility, activity.firstReceivedAt(), note.addressing(), statuses::storeRemote);
@@ -254,7 +254,7 @@ class NoteStorage {
             log.debug("Ignoring fetched note {}, which this fetch can't show to anyone here", note.id());
             return Result.IGNORED;
         }
-        if (blocks.isBlocked(author.uri().getHost()) || actors.isInactive(author.uri())) {
+        if (blocks.isBlocked(author) || actors.isInactive(author.uri())) {
             return Result.IGNORED;
         }
         return save(note, author, visibility, arrivedAt, note.addressing(), store);
@@ -338,7 +338,7 @@ class NoteStorage {
         if (note.attachments().isEmpty()) {
             return List.of();
         }
-        var rejected = blocks.rejectsMedia(author.uri().getHost()) || actors.isMediaRejected(author.id());
+        var rejected = blocks.rejectsMedia(author) || actors.isMediaRejected(author.id());
         return note.attachments().stream().map(attachment -> attachment.rejected(rejected)).toList();
     }
 

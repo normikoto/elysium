@@ -131,7 +131,7 @@ class Boosts {
         var noteUri = boosted(document);
         var actorUri = URI.create(activity.get().actorUri());
         if (noteUri.isEmpty() || boosts.wasWithdrawn(URI.create(job.announceId()), actorUri)
-                || blocks.isBlocked(noteUri.get().getHost()) || blocks.isBlocked(actorUri.getHost())) {
+                || blocks.isBlocked(noteUri.get().getHost()) || blocks.isActorBlocked(actorUri)) {
             return Jobs.done();
         }
         try {
