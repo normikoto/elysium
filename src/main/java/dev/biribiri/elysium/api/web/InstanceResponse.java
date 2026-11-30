@@ -8,13 +8,13 @@ import tools.jackson.databind.annotation.JsonNaming;
 import java.util.List;
 
 /**
- * Mastodon's V1 Instance entity, plus Pleroma's {@code max_toot_chars}. Clients read the post length limit from one or
- * the other, so both are included. Fields with no setting yet are
+ * Mastodon's V1 Instance entity, plus Pleroma's {@code max_toot_chars} and {@code background_image}. Clients read the
+ * post length limit from one or the other, so both are included. Fields with no setting yet are
  * empty, because some clients fail to parse a response with fields missing.
  */
 @Schema(name = "Instance", description = """
-        Mastodon's V1 Instance entity, plus Pleroma's `max_toot_chars`. Settings that don't exist yet, such as the \
-        description and contact account, are empty or null.""")
+        Mastodon's V1 Instance entity, plus Pleroma's `max_toot_chars` and `background_image`. Settings that don't \
+        exist yet, such as the description and contact account, are empty or null.""")
 @JsonNaming(PropertyNamingStrategies.SnakeCaseStrategy.class)
 record InstanceResponse(
         String uri,
@@ -34,7 +34,11 @@ record InstanceResponse(
         int maxTootChars,
         Configuration configuration,
         @Nullable Object contactAccount,
-        List<RuleResponse> rules
+        List<RuleResponse> rules,
+        @Schema(description = """
+                The URL of the server's background, which admins set on the `/admin/background` page, or null if \
+                there isn't one. Pleroma sends this.""")
+        @Nullable String backgroundImage
 ) {
 
     @JsonNaming(PropertyNamingStrategies.SnakeCaseStrategy.class)

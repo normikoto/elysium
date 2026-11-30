@@ -9,6 +9,9 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Added
 
+- Admins can give the server a background on `/admin/background`, which pleroma-fe and akkoma-fe show behind
+  everything in place of their own. It's an image of up to `elysium.profiles.max-image-size`, kept as profile
+  backgrounds are. See [Accounts](docs/accounts.md#background) and [Using the API](docs/api.md#instance).
 - Articles, Lemmy posts, PeerTube videos, events, and other kinds of posts from other servers now show up as posts with
   their title and a link to the original, as on Mastodon, instead of being left out. Replies to them now show as
   replies too. See [Federation](FEDERATION.md#other-object-types).

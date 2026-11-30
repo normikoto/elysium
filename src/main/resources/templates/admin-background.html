@@ -1,0 +1,26 @@
+<!doctype html>
+<html xmlns:th="http://www.thymeleaf.org" th:replace="~{layout :: page('Background', ~{::content})}">
+<th:block th:fragment="content">
+    <div class="wide">
+        <p>
+            Apps such as pleroma-fe and akkoma-fe show this image behind everything, in place of their own. An image can be
+            PNG, GIF, WebP, or JPEG, of up to <span th:text="${maxImageSize}">8 MB</span>, and is kept as WebP, animated if
+            it was. Apps that already show a background a person chose for themselves keep showing theirs.
+        </p>
+        <p class="notice" role="alert" th:if="${error != null}" th:text="${error}"></p>
+        <p th:if="${url == null}">There's no background, so apps show their own.</p>
+        <th:block th:if="${url != null}">
+            <img class="admin-background" th:src="${url}" alt="The server's background">
+            <form class="actions" method="post" th:action="@{/admin/background/delete}">
+                <button type="submit">Remove</button>
+            </form>
+        </th:block>
+        <form method="post" enctype="multipart/form-data" th:action="@{/admin/background}">
+            <label for="image">Image</label>
+            <input type="file" id="image" name="image" accept="image/png,image/gif,image/webp,image/jpeg" required>
+            <button type="submit" th:text="${url == null} ? 'Set' : 'Replace'">Set</button>
+        </form>
+        <p><a href="/admin">Back to admin</a></p>
+    </div>
+</th:block>
+</html>

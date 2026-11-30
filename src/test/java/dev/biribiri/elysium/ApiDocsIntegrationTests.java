@@ -177,7 +177,8 @@ class ApiDocsIntegrationTests {
     void everyApiEndpointThatNeedsATokenSaysSo() throws Exception {
         var noToken = Set.of("post /api/v1/apps", "get /api/v1/instance", "get /api/v1/instance/rules",
                 "get /api/v1/instance/activity", "get /api/v2/instance",
-                "get /api/v1/streaming/health", "get /api/v1/custom_emojis");
+                "get /api/v1/streaming/health", "get /api/v1/custom_emojis",
+                "get /api/pleroma/frontend_configurations");
         var undocumented = new ArrayList<String>();
         for (var path : document().get("paths").properties()) {
             if (!path.getKey().startsWith("/api/")) {
@@ -206,7 +207,8 @@ class ApiDocsIntegrationTests {
                 // Pleroma's extensions, which Mastodon doesn't have, link to Akkoma's documentation of them, and
                 // GoToSocial's to GoToSocial's.
                 var linksToMastodon = docs.startsWith("https://docs.joinmastodon.org/methods/")
-                        || (path.getKey().startsWith("/api/v1/pleroma/") && docs.startsWith("https://docs.akkoma.dev/"))
+                        || ((path.getKey().startsWith("/api/v1/pleroma/") || path.getKey().startsWith("/api/pleroma/"))
+                        && docs.startsWith("https://docs.akkoma.dev/"))
                         || (path.getKey().startsWith("/api/v1/interaction_requests")
                         && docs.startsWith("https://docs.gotosocial.org/"));
                 if (op.path("summary").asString("").isEmpty()

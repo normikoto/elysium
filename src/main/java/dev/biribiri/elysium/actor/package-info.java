@@ -1,5 +1,5 @@
 /**
- * Local and remote actors, their profiles, and their keys.
+ * Local and remote actors, their profiles and keys, and the server's background.
  */
 @ApplicationModule(allowedDependencies = {"jobs", "media", "text"})
 @NullMarked

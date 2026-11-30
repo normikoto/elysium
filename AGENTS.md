@@ -46,7 +46,7 @@ boundaries. Allowed dependencies are declared in each module's `package-info.jav
 | `text`        | Rendering plain text as HTML               | nothing                                        |
 | `jobs`        | Background jobs, and retrying event listeners | nothing                                     |
 | `http`        | Requests to untrusted servers that can't reach private addresses | nothing                     |
-| `actor`       | Local and remote actors, profiles, keys    | `jobs`, `media`, `text`                        |
+| `actor`       | Local and remote actors, profiles, keys, and the server's background | `jobs`, `media`, `text`                        |
 | `ratelimit`   | Counting attempts per client               | `actor`                                        |
 | `auth`        | Logins, sign-ups, OAuth, HTTP security     | `actor`, `mail`, `moderation`, `ratelimit`     |
 | `content`     | Posts and related records, and attachments | `actor`, `graph`, `media`, `text`              |

@@ -145,6 +145,10 @@ Follows [Mastodon's statuses API](https://docs.joinmastodon.org/methods/statuses
 - Admins set the server's rules on the `/admin/rules` page. `GET /api/v1/instance/rules` lists them in order, as do
   `rules` in `GET /api/v1/instance` and `GET /api/v2/instance`. Their IDs are UUIDs rather than numbers, and they have
   no `translations`. The sign-up page lists them too.
+- Admins set the server's background on the `/admin/background` page. `GET /api/pleroma/frontend_configurations`, which
+  pleroma-fe and akkoma-fe read when they start, gives its URL as `pleroma_fe.background`, and `GET /api/v1/instance`
+  gives it as Pleroma's `background_image`. Without one, `pleroma_fe` is empty, so frontends keep their own, and
+  `background_image` is null. Neither needs a token, and the endpoint has no other settings.
 
 ### Pins
 
