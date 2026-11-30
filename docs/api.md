@@ -9,6 +9,8 @@ documentation.
   Media uploads allow the largest configured attachment size plus one image’s size limit for a thumbnail. For
   `PATCH /api/v1/accounts/update_credentials`, the budget is the larger of three profile images and one custom emoji
   image, using their configured limits. Both budgets include another 4 MB for form data.
+- A method that an endpoint doesn't support gets 405, or 401 without a valid token, where Mastodon answers 404. An
+  endpoint that doesn't exist gets 404, as on Mastodon.
 
 ## OAuth
 

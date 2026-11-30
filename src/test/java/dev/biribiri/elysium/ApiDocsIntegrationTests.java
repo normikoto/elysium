@@ -321,9 +321,9 @@ class ApiDocsIntegrationTests {
 
     @Test
     void theDefaultPathsAreClosed() throws Exception {
-        mockMvc.perform(get("/v3/api-docs")).andExpect(status().isForbidden());
-        mockMvc.perform(get("/swagger-ui.html")).andExpect(status().isForbidden());
-        mockMvc.perform(get("/swagger-ui/index.html")).andExpect(status().isForbidden());
+        mockMvc.perform(get("/v3/api-docs")).andExpect(status().isNotFound());
+        mockMvc.perform(get("/swagger-ui.html")).andExpect(status().isNotFound());
+        mockMvc.perform(get("/swagger-ui/index.html")).andExpect(status().isNotFound());
     }
 
     @Test

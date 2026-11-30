@@ -65,19 +65,19 @@ class AdminRoleIntegrationTests {
         TestAccounts.makeSureAnAccountExists(actors);
     }
 
-    // Admin pages. Nothing is mounted there yet, so getting past security gives a 404.
+    // Admin pages
 
     @Test
     void removingAndGivingTheRoleApplyToAnExistingSession() throws Exception {
         var account = account(AccountRole.ADMIN);
         var session = logIn(account);
-        mockMvc.perform(get("/admin/jobs").session(session)).andExpect(status().isNotFound());
+        mockMvc.perform(get("/admin").session(session)).andExpect(status().isOk());
 
         accounts.setRole(account.id(), AccountRole.USER);
-        mockMvc.perform(get("/admin/jobs").session(session)).andExpect(status().isForbidden());
+        mockMvc.perform(get("/admin").session(session)).andExpect(status().isForbidden());
 
         accounts.setRole(account.id(), AccountRole.ADMIN);
-        mockMvc.perform(get("/admin/jobs").session(session)).andExpect(status().isNotFound());
+        mockMvc.perform(get("/admin").session(session)).andExpect(status().isOk());
     }
 
     @Test
@@ -85,7 +85,7 @@ class AdminRoleIntegrationTests {
         var account = account(AccountRole.ADMIN);
         var token = userToken(registerApp("read admin:read"), logIn(account), "read admin:read");
 
-        mockMvc.perform(get("/admin/jobs").header("Authorization", "Bearer " + token))
+        mockMvc.perform(get("/admin").header("Authorization", "Bearer " + token))
                 .andExpect(status().isForbidden());
     }
 

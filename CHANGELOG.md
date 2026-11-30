@@ -49,6 +49,8 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Changed
 
+- A path that doesn't exist now gets 404 instead of 403, or 401 under `/api`, as on Mastodon. A path that exists still
+  gets 403 or 401 when the request isn't allowed.
 - `compose.yaml` passes every setting in `.env` to the server, so any setting from [Configuration](docs/configuration.md)
   can go there, not only those in `.env.example`. A variable in `.env` that the server reads as a setting now takes
   effect, where before it was ignored. To upgrade, download the release's `compose.yaml` over yours.
