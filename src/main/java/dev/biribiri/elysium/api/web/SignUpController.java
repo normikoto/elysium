@@ -1,6 +1,5 @@
 package dev.biribiri.elysium.api.web;
 
-import com.fasterxml.jackson.annotation.JsonProperty;
 import dev.biribiri.elysium.auth.AppSignUps;
 import dev.biribiri.elysium.auth.InvalidSignUpException;
 import dev.biribiri.elysium.auth.SignUpLimitException;
@@ -26,6 +25,8 @@ import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
+import tools.jackson.databind.PropertyNamingStrategies;
+import tools.jackson.databind.annotation.JsonNaming;
 
 import java.io.IOException;
 import java.util.Map;
@@ -147,12 +148,13 @@ class SignUpController {
      * Mastodon's Token entity, as {@code /oauth/token} returns it.
      */
     @Schema(name = "Token")
+    @JsonNaming(PropertyNamingStrategies.SnakeCaseStrategy.class)
     record TokenResponse(
-            @JsonProperty("access_token") String accessToken,
-            @JsonProperty("token_type") String tokenType,
+            String accessToken,
+            String tokenType,
             @Schema(description = "The token's scopes, separated by spaces.") String scope,
             @Schema(description = "When the token was issued, in seconds since the epoch.")
-            @JsonProperty("created_at") long createdAt) {
+            long createdAt) {
     }
 
     /**

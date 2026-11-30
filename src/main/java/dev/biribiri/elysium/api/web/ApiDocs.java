@@ -1,5 +1,9 @@
 package dev.biribiri.elysium.api.web;
 
+import com.fasterxml.jackson.core.Version;
+import com.fasterxml.jackson.databind.Module;
+import com.fasterxml.jackson.databind.introspect.AnnotatedClass;
+import com.fasterxml.jackson.databind.introspect.NopAnnotationIntrospector;
 import io.swagger.v3.oas.models.Components;
 import io.swagger.v3.oas.models.OpenAPI;
 import io.swagger.v3.oas.models.Operation;
@@ -12,10 +16,15 @@ import io.swagger.v3.oas.models.media.StringSchema;
 import io.swagger.v3.oas.models.parameters.Parameter;
 import io.swagger.v3.oas.models.responses.ApiResponse;
 import io.swagger.v3.oas.models.security.SecurityRequirement;
+import org.jspecify.annotations.Nullable;
 import org.springdoc.core.customizers.OpenApiCustomizer;
+import org.springdoc.core.providers.ObjectMapperProvider;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.boot.info.BuildProperties;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import tools.jackson.databind.PropertyNamingStrategies;
+import tools.jackson.databind.annotation.JsonNaming;
 
 import java.util.Comparator;
 import java.util.List;
@@ -78,6 +87,11 @@ class ApiDocs {
             "Featured tags", "Statuses", "Bookmarks", "Timelines",
             "Filters", "Filters (v1)", "Notifications", "Grouped notifications", "Conversations", "Markers", "Streaming",
             "Search", "Instance", "Announcements", "Admin: accounts", "Admin: domain blocks", "ActivityPub", "WebFinger", "NodeInfo");
+
+    ApiDocs(ObjectProvider<ObjectMapperProvider> mappers) {
+        // There's no provider when the documentation is turned off.
+        mappers.ifAvailable(provider -> provider.jsonMapper().registerModule(new SnakeCaseNamingModule()));
+    }
 
     @Bean
     OpenApiCustomizer clientApiDocs(BuildProperties build) {
@@ -183,5 +197,40 @@ class ApiDocs {
         var description = operation.getDescription();
         operation.setDescription(description == null || description.isBlank()
                 ? paragraph : description.stripTrailing() + "\n\n" + paragraph);
+    }
+
+    /**
+     * springdoc reads models with Jackson 2, which ignores Jackson 3's {@code @JsonNaming}, so without this the schemas
+     * would name properties differently from the responses.
+     */
+    private static final class SnakeCaseNamingModule extends Module {
+
+        @Override
+        public String getModuleName() {
+            return "snake-case-naming";
+        }
+
+        @Override
+        public Version version() {
+            return Version.unknownVersion();
+        }
+
+        @Override
+        public void setupModule(SetupContext context) {
+            context.insertAnnotationIntrospector(new SnakeCaseNamingIntrospector());
+        }
+    }
+
+    private static final class SnakeCaseNamingIntrospector extends NopAnnotationIntrospector {
+
+        private static final long serialVersionUID = 1L;
+
+        @Override
+        public @Nullable Object findNamingStrategy(AnnotatedClass type) {
+            var naming = type.getAnnotation(JsonNaming.class);
+            return naming != null && naming.value() == PropertyNamingStrategies.SnakeCaseStrategy.class
+                    ? com.fasterxml.jackson.databind.PropertyNamingStrategies.SNAKE_CASE
+                    : null;
+        }
     }
 }

@@ -4,17 +4,20 @@ import com.fasterxml.jackson.annotation.JsonInclude;
 import com.fasterxml.jackson.annotation.JsonProperty;
 import io.swagger.v3.oas.annotations.media.Schema;
 import org.jspecify.annotations.Nullable;
+import tools.jackson.databind.PropertyNamingStrategies;
+import tools.jackson.databind.annotation.JsonNaming;
 
 @Schema(name = "Notification", description = "An account notification.  Currently only mention, status, follow, follow_request, favourite, reblog, quote, quoted_update, update, poll, move, admin.report, pending.quote, and Pleroma's pleroma:emoji_reaction events are generated.")
+@JsonNaming(PropertyNamingStrategies.SnakeCaseStrategy.class)
 record NotificationResponse(
-        String id, String type, @JsonProperty("created_at") String createdAt, AccountResponse account,
+        String id, String type, String createdAt, AccountResponse account,
         @JsonInclude(JsonInclude.Include.NON_NULL) @Nullable StatusResponse status,
-        @JsonProperty("group_key") String groupKey,
+        String groupKey,
         @JsonInclude(JsonInclude.Include.NON_NULL) @Nullable ReportResponse report,
         @Schema(description = "For `pleroma:emoji_reaction`, the emoji, named as in an EmojiReaction.")
         @JsonInclude(JsonInclude.Include.NON_NULL) @Nullable String emoji,
         @Schema(description = "For `pleroma:emoji_reaction` with a custom emoji, its image.")
-        @JsonProperty("emoji_url") @JsonInclude(JsonInclude.Include.NON_NULL) @Nullable String emojiUrl,
+        @JsonInclude(JsonInclude.Include.NON_NULL) @Nullable String emojiUrl,
         @Schema(description = "For `move`, the account that `account` moved to.")
         @JsonInclude(JsonInclude.Include.NON_NULL) @Nullable AccountResponse target,
         @Schema(description = "Pleroma's extensions, which only have `is_seen`.")

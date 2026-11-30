@@ -1,7 +1,6 @@
 package dev.biribiri.elysium.api.web;
 
 import com.fasterxml.jackson.annotation.JsonInclude;
-import com.fasterxml.jackson.annotation.JsonProperty;
 import dev.biribiri.elysium.actor.Actor;
 import dev.biribiri.elysium.actor.InstanceProperties;
 import dev.biribiri.elysium.actor.Profile;
@@ -11,6 +10,8 @@ import dev.biribiri.elysium.content.AccountStats;
 import dev.biribiri.elysium.graph.FollowCounts;
 import io.swagger.v3.oas.annotations.media.Schema;
 import org.jspecify.annotations.Nullable;
+import tools.jackson.databind.PropertyNamingStrategies;
+import tools.jackson.databind.annotation.JsonNaming;
 
 import java.time.LocalDate;
 import java.time.ZoneOffset;
@@ -32,11 +33,12 @@ import java.util.List;
 
         The `/media_proxy/` URLs download remote avatars, headers, and backgrounds on demand. If Elysium cannot cache \
         them or their media is rejected, the URLs point to the original files.""")
+@JsonNaming(PropertyNamingStrategies.SnakeCaseStrategy.class)
 record AccountResponse(
         String id,
         String username,
         String acct,
-        @JsonProperty("display_name") String displayName,
+        String displayName,
         @Schema(description = "Whether the account approves its followers by hand.")
         boolean locked,
         @Schema(description = """
@@ -55,27 +57,27 @@ record AccountResponse(
         @Schema(description = """
                 Whether the account is a cat, as Misskey's `isCat` says. Mastodon has no such field, so this is \
                 Elysium's own, and only clients that know it read it.""")
-        @JsonProperty("is_cat") boolean isCat,
-        @JsonProperty("created_at") String createdAt,
+        boolean isCat,
+        String createdAt,
         String note,
         String url,
         String uri,
         String avatar,
-        @JsonProperty("avatar_static") String avatarStatic,
+        String avatarStatic,
         String header,
-        @JsonProperty("header_static") String headerStatic,
+        String headerStatic,
         @Schema(description = "For an account on another server, only its followers on this server.")
-        @JsonProperty("followers_count") long followersCount,
+        long followersCount,
         @Schema(description = "For an account on another server, only the accounts on this server that it follows.")
-        @JsonProperty("following_count") long followingCount,
-        @JsonProperty("statuses_count") long statusesCount,
-        @JsonProperty("last_status_at") @Nullable String lastStatusAt,
+        long followingCount,
+        long statusesCount,
+        @Nullable String lastStatusAt,
         List<CustomEmojiResponse> emojis,
         List<Field> fields,
         @Schema(description = """
                 Whether the account hides who's in its followers and following, or null for an account on another \
                 server.""")
-        @JsonProperty("hide_collections") @Nullable Boolean hideCollections,
+        @Nullable Boolean hideCollections,
         @Schema(description = """
                 The account this one has moved to, which is omitted if it hasn't moved, or that account is \
                 suspended, deleted, or on a blocked server. That account's own `moved` is always left out. A local \
@@ -92,11 +94,12 @@ record AccountResponse(
      * @param backgroundImage null if there isn't one
      */
     @Schema(name = "AccountPleroma", description = "Pleroma's extensions.")
+    @JsonNaming(PropertyNamingStrategies.SnakeCaseStrategy.class)
     record Pleroma(
             @Schema(description = """
                     The profile's background, or null if it has none. An account on another server has one when its \
                     actor document has Sharkey's `backgroundUrl`, as Sharkey and Akkoma send.""")
-            @JsonProperty("background_image") @Nullable String backgroundImage) {
+            @Nullable String backgroundImage) {
     }
 
     /**
@@ -106,12 +109,13 @@ record AccountResponse(
      * @param verifiedAt when the page the value links to was found to link back to the profile, or null
      */
     @Schema(name = "Field")
+    @JsonNaming(PropertyNamingStrategies.SnakeCaseStrategy.class)
     record Field(
             String name,
             String value,
             @Schema(description = "When the linked page was found to link back to the account with `rel=\"me\"`. "
                     + "Remote fields are checked after the actor document is stored and can be null until then.")
-            @JsonProperty("verified_at") @Nullable String verifiedAt) {
+            @Nullable String verifiedAt) {
 
         static Field of(ProfileField field, String value) {
             return new Field(

@@ -1,11 +1,12 @@
 package dev.biribiri.elysium.api.web;
 
 import com.fasterxml.jackson.annotation.JsonInclude;
-import com.fasterxml.jackson.annotation.JsonProperty;
 import dev.biribiri.elysium.content.QuoteState;
 import dev.biribiri.elysium.content.StatusQuote;
 import io.swagger.v3.oas.annotations.media.Schema;
 import org.jspecify.annotations.Nullable;
+import tools.jackson.databind.PropertyNamingStrategies;
+import tools.jackson.databind.annotation.JsonNaming;
 
 import java.time.Instant;
 
@@ -14,15 +15,16 @@ import java.time.Instant;
         decided, and both are missing while it's waiting. A rejected request that's approved later has only \
         `accepted_at`.""")
 @JsonInclude(JsonInclude.Include.NON_NULL)
+@JsonNaming(PropertyNamingStrategies.SnakeCaseStrategy.class)
 record InteractionRequestResponse(
         String id,
         @Schema(allowableValues = "quote") String type,
-        @Schema(description = "When the quote was last asked for.") @JsonProperty("created_at") String createdAt,
+        @Schema(description = "When the quote was last asked for.") String createdAt,
         @Schema(description = "Who quoted the status.") AccountResponse account,
         @Schema(description = "The user's status that's quoted.") StatusResponse status,
         @Schema(description = "Not in GoToSocial. The quote.") StatusResponse quote,
-        @JsonProperty("accepted_at") @Nullable String acceptedAt,
-        @JsonProperty("rejected_at") @Nullable String rejectedAt
+        @Nullable String acceptedAt,
+        @Nullable String rejectedAt
 ) {
 
     static InteractionRequestResponse of(

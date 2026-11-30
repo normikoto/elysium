@@ -1,9 +1,10 @@
 package dev.biribiri.elysium.api.web;
 
-import com.fasterxml.jackson.annotation.JsonProperty;
 import dev.biribiri.elysium.push.PushAlerts;
 import dev.biribiri.elysium.push.PushSubscription;
 import io.swagger.v3.oas.annotations.media.Schema;
+import tools.jackson.databind.PropertyNamingStrategies;
+import tools.jackson.databind.annotation.JsonNaming;
 
 import java.util.LinkedHashMap;
 import java.util.Map;
@@ -12,6 +13,7 @@ import java.util.Map;
  * Mastodon's WebPushSubscription entity.
  */
 @Schema(name = "WebPushSubscription")
+@JsonNaming(PropertyNamingStrategies.SnakeCaseStrategy.class)
 record PushSubscriptionResponse(
         @Schema(description = "A UUID, where Mastodon has a number.") String id,
         String endpoint,
@@ -22,7 +24,7 @@ record PushSubscriptionResponse(
                 reactions.""")
         Map<String, Boolean> alerts,
         @Schema(allowableValues = {"all", "followed", "follower", "none"}) String policy,
-        @JsonProperty("server_key") String serverKey
+        String serverKey
 ) {
 
     static PushSubscriptionResponse from(PushSubscription subscription, String serverKey) {
