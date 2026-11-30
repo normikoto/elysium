@@ -49,6 +49,9 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Changed
 
+- `compose.yaml` passes every setting in `.env` to the server, so any setting from [Configuration](docs/configuration.md)
+  can go there, not only those in `.env.example`. A variable in `.env` that the server reads as a setting now takes
+  effect, where before it was ignored. To upgrade, download the release's `compose.yaml` over yours.
 - The settings page and the server's other pages now match the look of profiles: each sits on a card like a
   profile's, with its sections divided, and the settings page lists the pages for your account together at the bottom.
 - Profile fields on the settings page now show each name beside its value, with a button to remove a field and one to

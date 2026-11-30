@@ -60,8 +60,10 @@ Elysium listens on `127.0.0.1:8080`, so run the HTTPS proxy on the same host. Co
 `server.forward-headers-strategy=native`. The proxy must still [set the forwarded
 headers](configuration.md#reverse-proxies) to stop clients from bypassing IP-based rate limits.
 
-To upgrade, keep your `.env` and replace `compose.yaml` with the release copy so the container receives any new
-settings. Then pull and start the new image.
+Compose passes every setting in `.env` to the server, except the ones `compose.yaml` sets itself: the database
+connection, the upload directory, and the forwarded headers.
+
+To upgrade, keep your `.env` and replace `compose.yaml` with the release copy. Then pull and start the new image.
 ```shell
 docker compose pull
 docker compose up -d

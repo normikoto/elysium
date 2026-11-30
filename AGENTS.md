@@ -123,8 +123,9 @@ There's no ORM. Repositories use `JdbcClient` with hand-written SQL, and the sch
 
 - `src/main/resources/application.properties` holds defaults built into the JAR, and deployments only override what
   they change.
-- New settings an operator would use also belong in `application.properties.example`, `docs/configuration.md`,
-  `.env.example`, and the `environment` section of `compose.yaml`, which passes them to the container.
+- New settings an operator would use also belong in `application.properties.example`, `docs/configuration.md`, and
+  `.env.example`. `compose.yaml` passes everything in `.env` to the container, so it only needs a setting that depends
+  on the rest of that file.
 - `elysium.instance.base-url` is required, and actor URIs are derived from it.
 
 ### Area rules
