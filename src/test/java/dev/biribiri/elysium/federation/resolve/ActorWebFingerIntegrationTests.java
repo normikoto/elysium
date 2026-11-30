@@ -15,6 +15,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.context.annotation.Import;
+import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 
@@ -60,6 +61,8 @@ class ActorWebFingerIntegrationTests {
     private AccountDomainBlockService domainBlocks;
     @Autowired
     private FollowService follows;
+    @Autowired
+    private JdbcClient jdbc;
     @MockitoBean
     private FederationHttpClient http;
 
@@ -182,6 +185,32 @@ class ActorWebFingerIntegrationTests {
         assertThat(actorService.findActiveByUsernamePrefix("gi", 10, 0)).extracting(Actor::id).contains(stored.id());
         domainBlocks.block(viewer, "handles.remote.test");
         assertThat(follows.relationships(viewer, List.of(stored.id())).getFirst().domainBlocking()).isTrue();
+    }
+
+    @Test
+    void anAdminBlockOnTheAddressDomainCoversTheActorWhoseServerCannotDropTheAddress() throws IOException {
+        var actor = URI.create("https://social.remote.test/users/" + UUID.randomUUID());
+        var handles = "h" + UUID.randomUUID() + ".remote.test";
+        var address = "hal@" + handles;
+        serveActor(actor, "\"preferredUsername\":\"hal\",\"webfinger\":\"" + address + "\"");
+        serveWebFinger(webFingerFor(address), actor.toString());
+        var stored = remoteActors.fetchOrRefresh(actor);
+        var block = blocks.create(handles, null);
+        try {
+            assertThat(blocks.isBlocked(actor.getHost())).isFalse();
+            assertThat(blocks.isBlocked(stored)).isTrue();
+            assertThat(blocks.isActorBlocked(actor)).isTrue();
+
+            serveActor(actor, "\"preferredUsername\":\"hal\"");
+            jdbc.sql("UPDATE actor SET updated_at = now() - interval '30 days' WHERE uri = :uri")
+                    .param("uri", actor.toString())
+                    .update();
+            assertThat(remoteActors.fetchOrRefresh(actor).webfinger()).isEqualTo(address);
+            assertThat(remoteActors.refresh(actor)).isEmpty();
+            assertThat(actorService.findByUri(actor).orElseThrow().webfinger()).isEqualTo(address);
+        } finally {
+            blocks.delete(block.id());
+        }
     }
 
     private static URI webFingerFor(String address) {

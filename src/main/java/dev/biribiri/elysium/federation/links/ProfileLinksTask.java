@@ -75,7 +75,7 @@ class ProfileLinksTask {
         var actorUri = actor.get().uri();
         var local = actors.isLocal(actor.get());
         var remoteHost = local ? null : actorUri.getHost().toLowerCase(Locale.ROOT);
-        if (!local && blocks.isBlocked(remoteHost)) {
+        if (!local && blocks.isBlocked(actor.get())) {
             return Jobs.done();
         }
         var profile = profiles.find(job.actorId());

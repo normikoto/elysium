@@ -792,13 +792,14 @@ public class StatusRepository {
                             WITH batch AS (
                                 SELECT s.id FROM status s
                                 JOIN actor a ON a.id = s.actor_id
-                                WHERE a.domain = :domain AND NOT a.is_local
+                                WHERE %s AND NOT a.is_local
                                 LIMIT :limit
                             ),
                             boost_recipients AS (%s),
                             %s
                             DELETE FROM status WHERE id IN (SELECT id FROM batch)
-                            """.formatted(FORGET_BOOSTS_OF_BATCH, FORGET_HIDDEN_PARENT_AUTHORS_OF_BATCH))
+                            """.formatted(ActorSql.onDomain("a", "domain"), FORGET_BOOSTS_OF_BATCH,
+                            FORGET_HIDDEN_PARENT_AUTHORS_OF_BATCH))
                     .param("domain", domain)
                     .param("limit", REMOVAL_BATCH_SIZE)
                     .update();
@@ -806,14 +807,14 @@ public class StatusRepository {
         // Mentions of the domain's actors in statuses from elsewhere.
         jdbc.sql("""
                         DELETE FROM status_mention m USING actor a
-                        WHERE a.id = m.actor_id AND a.domain = :domain AND NOT a.is_local
-                        """)
+                        WHERE a.id = m.actor_id AND %s AND NOT a.is_local
+                        """.formatted(ActorSql.onDomain("a", "domain")))
                 .param("domain", domain)
                 .update();
         jdbc.sql("""
                         DELETE FROM deleted_remote_status d USING actor a
-                        WHERE a.domain = :domain AND NOT a.is_local AND d.actor_uri = a.uri
-                        """)
+                        WHERE %s AND NOT a.is_local AND d.actor_uri = a.uri
+                        """.formatted(ActorSql.onDomain("a", "domain")))
                 .param("domain", domain)
                 .update();
     }

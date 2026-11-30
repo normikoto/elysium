@@ -78,7 +78,10 @@ public class RemoteActors {
         if (existing.filter(actor -> !actor.isActive()).isPresent()) {
             throw new PermanentJobFailure("The actor " + uri + " is suspended or deleted");
         }
-        if (existing.filter(RemoteActors::isFresh).isPresent()) {
+        // Refreshing one whose address is on a blocked domain could drop the address, and with it the block, so its stored
+        // copy is used as it is. Callers check blocks themselves, as they do for one on a blocked server.
+        if (existing.filter(RemoteActors::isFresh).isPresent()
+                || existing.map(Actor::addressDomain).filter(blocks::isBlocked).isPresent()) {
             return existing.get();
         }
         var document = fetch(uri, existing.isPresent());
@@ -89,6 +92,11 @@ public class RemoteActors {
         // It can have been suspended or deleted while it was being fetched, which the upsert leaves alone.
         if (!stored.isActive()) {
             throw new PermanentJobFailure("The actor " + uri + " is suspended or deleted");
+        }
+        // Callers check for blocks before fetching, when a new address isn't known yet. It's stored all the same, so that
+        // the block covers the actor from then on.
+        if (blocks.isBlocked(stored.addressDomain())) {
+            throw new PermanentJobFailure("The actor " + uri + " has an address on a blocked domain");
         }
         return stored;
     }
@@ -106,7 +114,8 @@ public class RemoteActors {
      */
     public Optional<Actor> refresh(URI uri) {
         checkUri(uri);
-        var existing = actors.findByUri(uri).filter(actor -> actor.isActive() && !actors.isLocal(actor));
+        var existing = actors.findByUri(uri)
+                .filter(actor -> actor.isActive() && !actors.isLocal(actor) && !blocks.isBlocked(actor));
         if (existing.isEmpty()) {
             return Optional.empty();
         }
@@ -136,7 +145,7 @@ public class RemoteActors {
      */
     public Optional<Actor> fetchFresh(URI uri, URI alias) {
         checkUri(uri);
-        if (blocks.isBlocked(uri.getHost())) {
+        if (blocks.isActorBlocked(uri)) {
             return Optional.empty();
         }
         var existing = actors.findByUri(uri);
@@ -157,11 +166,13 @@ public class RemoteActors {
         }
         var profile = readProfile(uri, document, alias);
         // Fetching can take a while, and a block can have landed since the job started. A suspension or deletion is left
-        // alone by the upsert.
-        if (blocks.isBlocked(uri.getHost())) {
+        // alone by the upsert. A block on the stored address's domain counts, since storing could change the address.
+        if (blocks.isActorBlocked(uri)) {
             return Optional.empty();
         }
-        return Optional.of(store(profile, RemoteActorDocument.emoji(document))).filter(Actor::isActive);
+        // An address on a blocked domain is stored, so that the block covers the actor from then on, but not answered with.
+        return Optional.of(store(profile, RemoteActorDocument.emoji(document)))
+                .filter(actor -> actor.isActive() && !blocks.isBlocked(actor.addressDomain()));
     }
 
     private RemoteActorProfile readProfile(URI uri, JsonNode document, @Nullable URI alias) {

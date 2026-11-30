@@ -137,14 +137,19 @@ class AdminAccountPagesController {
         return UUID.fromString(authentication.getName());
     }
 
-    record Row(UUID id, String username, String handle, boolean admin, boolean local, boolean suspended,
-               boolean mediaRejected) {
+    /**
+     * @param server the account's own server, shown when its address names another domain, since that's the one a domain
+     *               block has to name
+     */
+    record Row(UUID id, String username, String handle, @Nullable String server, boolean admin, boolean local,
+               boolean suspended, boolean mediaRejected) {
 
         static Row from(Actor account, boolean admin, boolean local, boolean mediaRejected) {
             return new Row(
                     account.id(),
                     account.username(),
                     local ? account.username() : account.address(),
+                    local ? null : account.serverNotInAddress(),
                     admin,
                     local,
                     account.isSuspended(),

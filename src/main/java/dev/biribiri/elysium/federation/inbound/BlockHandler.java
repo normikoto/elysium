@@ -71,7 +71,7 @@ class BlockHandler implements InboundActivityHandler {
         var blocker = remoteActors.fetchOrRefresh(URI.create(activity.actorUri()));
         transaction.executeWithoutResult(status -> {
             // Fetching the actor can take a while, and its server can have been blocked since the job started.
-            if (domainBlocks.isBlocked(blocker.uri().getHost()) || actors.isInactive(blocker.uri())) {
+            if (domainBlocks.isBlocked(blocker) || actors.isInactive(blocker.uri())) {
                 return;
             }
             blocks.receive(blocker, target.get(), activity.id(), activity.firstReceivedAt())

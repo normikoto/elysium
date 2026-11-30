@@ -1,5 +1,7 @@
 package dev.biribiri.elysium.moderation;
 
+import dev.biribiri.elysium.actor.Actor;
+import dev.biribiri.elysium.actor.ActorService;
 import dev.biribiri.elysium.actor.IdPage;
 import dev.biribiri.elysium.actor.Ids;
 import dev.biribiri.elysium.actor.InstanceProperties;
@@ -9,17 +11,20 @@ import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.net.URI;
 import java.time.Instant;
 import java.util.Collection;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 import java.util.function.Function;
 import java.util.stream.Collectors;
+import java.util.stream.Stream;
 
 /**
  * The servers this one has cut off or limited. A block is either a suspension, which cuts a server off, or a {@code noop}
@@ -34,11 +39,14 @@ public class DomainBlocks {
     private final DomainBlockRepository blocks;
     private final InstanceProperties instance;
     private final ApplicationEventPublisher events;
+    private final ActorService actors;
 
-    DomainBlocks(DomainBlockRepository blocks, InstanceProperties instance, ApplicationEventPublisher events) {
+    DomainBlocks(DomainBlockRepository blocks, InstanceProperties instance, ApplicationEventPublisher events,
+                 ActorService actors) {
         this.blocks = blocks;
         this.instance = instance;
         this.events = events;
+        this.actors = actors;
     }
 
     /**
@@ -146,10 +154,62 @@ public class DomainBlocks {
     /**
      * @param host a host from another server, with or without a port. A host that can't be read isn't blocked, so callers
      *             still have to deal with it the way they would anyway.
-     * @return whether this host is covered by a suspension. A block that only limits a server doesn't count
+     * @return whether this host is covered by a suspension. A block that only limits a server doesn't count. For an actor,
+     *         {@link #isBlocked(Actor)} and {@link #isActorBlocked} also cover its address's domain.
      */
     public boolean isBlocked(@Nullable String host) {
         return host != null && !blockedHosts(Collections.singleton(host)).isEmpty();
+    }
+
+    /**
+     * Whether a suspension covers an actor's server or the domain of its verified address, as Mastodon's blocks cover the
+     * domain in an account's address. A local actor never is.
+     */
+    public boolean isBlocked(Actor actor) {
+        return !blockedHosts(domainsOf(actor)).isEmpty();
+    }
+
+    /**
+     * Like {@link #isBlocked(Actor)}, for an actor known by its URI: its host is checked, and if it's stored, its address's
+     * domain. Its server can't escape a block on the address's domain, because everything that would change the stored
+     * address checks this first.
+     */
+    public boolean isActorBlocked(URI actorUri) {
+        return isBlocked(actorUri.getHost()) || actors.findByUri(actorUri)
+                .map(Actor::addressDomain)
+                .filter(this::isBlocked)
+                .isPresent();
+    }
+
+    /**
+     * @return whether an actor's attachments are rejected by a block on its server or on its address's domain, whether
+     *         the block rejects them or suspends. An admin's rejection of the actor's own isn't counted.
+     */
+    public boolean rejectsMedia(Actor actor) {
+        return !covered(domainsOf(actor), blocks::findMediaRejected).isEmpty();
+    }
+
+    /**
+     * Like {@link #isBlocked(Actor)}, with a single query for all of them.
+     *
+     * @return the IDs of those that are covered by a suspension
+     */
+    public Set<UUID> blockedAmong(Collection<Actor> actors) {
+        var blocked = blockedHosts(actors.stream().flatMap(actor -> domainsOf(actor).stream()).toList());
+        return actors.stream()
+                .filter(actor -> domainsOf(actor).stream().anyMatch(blocked::contains))
+                .map(Actor::id)
+                .collect(Collectors.toSet());
+    }
+
+    /**
+     * The actor's URI's host, as federation has always checked, its domain, as SQL checks, and its address's domain.
+     */
+    private static List<String> domainsOf(Actor actor) {
+        return Stream.of(actor.uri().getHost(), actor.domain(), actor.addressDomain())
+                .filter(Objects::nonNull)
+                .distinct()
+                .toList();
     }
 
     /**

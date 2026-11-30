@@ -217,7 +217,7 @@ class FollowPagesController {
     private Actor followable(String id) {
         var account = Ids.parse(id).flatMap(actors::findById).filter(Actor::isActive)
                 .orElseThrow(FollowPagesController::notFound);
-        if (!actors.isLocal(account) && domainBlocks.isBlocked(account.uri().getHost())) {
+        if (!actors.isLocal(account) && domainBlocks.isBlocked(account)) {
             throw notFound();
         }
         return account;

@@ -83,7 +83,7 @@ class FetchSigners {
             var signature = verifier.verify(
                     HttpRequestData.from(request, new byte[0]), budgets.forAddress(clients.keyFor(request)));
             // A block or suspension can have been added since the key was checked.
-            if (blocks.isBlocked(signature.owner().getHost())) {
+            if (blocks.isActorBlocked(signature.owner())) {
                 return refused(request, Failure.DOMAIN_BLOCKED, "key's server is blocked");
             }
             // Keys are kept apart from actors, so most signers, such as other servers' instance actors, aren't stored.

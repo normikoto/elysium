@@ -24,6 +24,7 @@ import dev.biribiri.elysium.content.Visibility;
 import dev.biribiri.elysium.media.MediaProperties;
 import dev.biribiri.elysium.moderation.DomainBlock;
 import dev.biribiri.elysium.moderation.DomainBlocks;
+import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -259,6 +260,23 @@ class DomainBlockCleanupIntegrationTests {
         assertThat(statusExists(kept)).isTrue();
     }
 
+    @Test
+    void removesWhatTheActorsWithAnAddressOnItHaveOnOtherServers() {
+        var elsewhere = remote("social." + domain + ".other", "bob@" + domain);
+        var other = remote("social." + domain + ".other");
+        follow(local, elsewhere);
+        follow(local, other);
+        var removed = post(elsewhere);
+        var kept = post(other);
+
+        blocks.create(domain, null);
+
+        await().atMost(WAIT).until(() -> !statusExists(removed) && follows(elsewhere) == 0);
+        assertThat(statusExists(kept)).isTrue();
+        assertThat(follows(other)).isOne();
+        assertThat(actors.findById(elsewhere.id())).isPresent();
+    }
+
     /**
      * A thread that a local reply is still part of keeps its mute.
      */
@@ -366,9 +384,13 @@ class DomainBlockCleanupIntegrationTests {
     }
 
     private Actor remote(String domain) {
+        return remote(domain, null);
+    }
+
+    private Actor remote(String domain, @Nullable String webfinger) {
         var uri = URI.create("https://" + domain + "/users/" + UUID.randomUUID());
-        return actors.upsertRemote(new RemoteActorProfile(
-                uri, "bob", domain, URI.create(uri + "/inbox"), null, null, null));
+        return actors.upsertRemote(new RemoteActorProfile(uri, "bob", domain, URI.create(uri + "/inbox"), null, null, null,
+                null, null, null, RemoteProfile.EMPTY, webfinger));
     }
 
     private void follow(Actor follower, Actor followed) {

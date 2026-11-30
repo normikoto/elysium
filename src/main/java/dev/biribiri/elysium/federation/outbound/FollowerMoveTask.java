@@ -68,6 +68,6 @@ class FollowerMoveTask {
     private Optional<Actor> usable(UUID actorId) {
         return actors.findById(actorId)
                 .filter(Actor::isActive)
-                .filter(actor -> actors.isLocal(actor) || !domainBlocks.isBlocked(actor.uri().getHost()));
+                .filter(actor -> actors.isLocal(actor) || !domainBlocks.isBlocked(actor));
     }
 }

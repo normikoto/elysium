@@ -1,5 +1,6 @@
 package dev.biribiri.elysium.notification.internal;
 
+import dev.biribiri.elysium.actor.ActorSql;
 import dev.biribiri.elysium.actor.IdPage;
 import dev.biribiri.elysium.content.StatusSql;
 import dev.biribiri.elysium.notification.Conversation;
@@ -272,7 +273,8 @@ public class ConversationRepository {
 
     /** @return the IDs of remote actors on a domain that sort after {@code after}, in order */
     public List<UUID> actorsOn(String domain, UUID after, int limit) {
-        return jdbc.sql("SELECT id FROM actor WHERE NOT is_local AND domain = :domain AND id > :after ORDER BY id LIMIT :limit")
+        return jdbc.sql("SELECT id FROM actor WHERE NOT is_local AND " + ActorSql.onDomain("actor", "domain")
+                        + " AND id > :after ORDER BY id LIMIT :limit")
                 .param("domain", domain).param("after", after).param("limit", limit)
                 .query((rs, _) -> rs.getObject(1, UUID.class)).list();
     }

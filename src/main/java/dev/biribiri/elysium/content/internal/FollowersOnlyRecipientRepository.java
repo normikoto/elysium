@@ -82,8 +82,8 @@ public class FollowersOnlyRecipientRepository {
     public void removeForDomain(String domain) {
         jdbc.sql("""
                         DELETE FROM followers_only_recipient
-                        WHERE actor_id IN (SELECT id FROM actor WHERE domain = :domain AND NOT is_local)
-                        """)
+                        WHERE actor_id IN (SELECT id FROM actor WHERE %s AND NOT is_local)
+                        """.formatted(ActorSql.onDomain("actor", "domain")))
                 .param("domain", domain)
                 .update();
     }

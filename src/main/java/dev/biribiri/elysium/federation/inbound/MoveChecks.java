@@ -94,7 +94,7 @@ class MoveChecks {
     CompletionHandler<MoveCheckJob> run(MoveCheckJob job) {
         var target = URI.create(job.targetId());
         if (!isLocal(target)) {
-            if (blocks.isBlocked(target.getHost())) {
+            if (blocks.isActorBlocked(target)) {
                 return Jobs.done();
             }
             var now = Instant.now();
@@ -143,7 +143,7 @@ class MoveChecks {
         }
         Optional<UUID> moved = transaction.execute(status -> {
             // Fetching can take a while, and either server can have been blocked, or either account suspended, since.
-            if (blocks.isBlocked(actorUri.getHost()) || (!isLocal(targetUri) && blocks.isBlocked(targetUri.getHost()))) {
+            if (blocks.isActorBlocked(actorUri) || (!isLocal(targetUri) && blocks.isActorBlocked(targetUri))) {
                 return Optional.empty();
             }
             return migrations.recordRemoteMove(actor.get().id(), target.get().id(), activityId);

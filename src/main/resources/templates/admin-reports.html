@@ -16,6 +16,7 @@
         <div class="status" th:each="report : ${reports}">
             <p class="status-meta">
                 <strong th:text="${report.target()}"></strong>
+                <span th:if="${report.targetServer() != null}" th:text="|On ${report.targetServer()}|"></span>
                 <span th:if="${report.targetSuspended()}">Suspended</span>
                 <span th:text="${report.category()}"></span>
                 <time th:datetime="${report.createdAt()}" th:text="${report.createdAt()}"></time>

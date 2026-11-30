@@ -119,7 +119,7 @@ class FeaturedTagFetch {
     CompletionHandler<FeaturedTagFetchJob> run(FeaturedTagFetchJob job) {
         var actorId = UUID.fromString(job.actorId());
         var uri = actors.findById(actorId).filter(found -> found.isActive() && !actors.isLocal(found)).map(Actor::uri);
-        if (uri.isEmpty() || blocks.isBlocked(uri.get().getHost())) {
+        if (uri.isEmpty() || blocks.isActorBlocked(uri.get())) {
             return Jobs.done();
         }
         Actor actor;

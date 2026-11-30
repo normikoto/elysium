@@ -395,9 +395,9 @@ through the [API](api.md).
 Admins can suspend or limit a server at `/admin/domain-blocks` or through the [API](api.md). A block takes effect
 immediately and also covers subdomains.
 
-A block covers the domain in an account's actor URL, which can differ from the domain in its displayed address. To block
-such an account's server, use the actor URL's domain. Blocking only the address's domain leaves accounts that this
-server already knows in place. Users' own server blocks match either domain.
+The server that hosts an account can differ from the domain in its displayed address. A block on either domain covers
+the account, as on Mastodon, and so do users' own server blocks. For such an account, `/admin/accounts` and
+`/admin/reports` show the server that hosts it next to its address, as in "On social.example".
 
 - **Suspending** a server permanently removes its follows and posts and stops deliveries in both directions. If you
   lift the suspension or change it to a limit, users on that server have to follow again. The server can still fetch

@@ -141,7 +141,7 @@ class ReplyParentChecks {
         }
         var sender = URI.create(activity.get().actorUri());
         // A block or suspension can have landed while this waited.
-        if (blocks.isBlocked(sender.getHost()) || actors.isInactive(sender)) {
+        if (blocks.isActorBlocked(sender) || actors.isInactive(sender)) {
             return Jobs.done();
         }
         var parent = URI.create(job.parentUri());

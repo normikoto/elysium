@@ -140,7 +140,7 @@ class FeaturedFetch {
             }
         }
         var uri = actors.findById(actorId).filter(found -> found.isActive() && !actors.isLocal(found)).map(Actor::uri);
-        if (uri.isEmpty() || blocks.isBlocked(uri.get().getHost())) {
+        if (uri.isEmpty() || blocks.isActorBlocked(uri.get())) {
             return Jobs.done();
         }
         // Empty if unfollowed while this waited, or never followed here at all, such as for a job an admin retried.

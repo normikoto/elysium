@@ -81,7 +81,7 @@ public class QuoteReviewAnswers {
     private void answer(StatusQuote quote, UUID requesterId, UUID quotedAuthorId, boolean accepted) {
         var quotedAuthor = actors.findLocalById(quotedAuthorId);
         var requester = actors.findById(requesterId)
-                .filter(actor -> actor.isActive() && !actors.isLocal(actor) && !blocks.isBlocked(actor.uri().getHost()));
+                .filter(actor -> actor.isActive() && !actors.isLocal(actor) && !blocks.isBlocked(actor));
         var quoting = statuses.findStored(quote.statusId());
         // Both callers only answer quotes that were requested and whose quoted status is known.
         var quoted = statuses.findStored(Objects.requireNonNull(quote.quotedStatusId()));

@@ -227,7 +227,7 @@ public class AccountMigrations {
      * Removes the moves made by a server's accounts, for when it's blocked. Moves to them stay, as for
      * {@link #removeForActor}. Safe to stop partway, and to repeat.
      *
-     * @param domain as actors have it
+     * @param domain a domain from {@link ActorService#remoteDomains}
      */
     public void removeForDomain(String domain) {
         while (moves.deleteBatchForDomain(domain, REMOVAL_BATCH) > 0) {

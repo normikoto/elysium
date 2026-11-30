@@ -1,5 +1,6 @@
 package dev.biribiri.elysium.content.internal;
 
+import dev.biribiri.elysium.actor.ActorSql;
 import dev.biribiri.elysium.actor.Ids;
 import dev.biribiri.elysium.content.FeaturedTag;
 import org.springframework.jdbc.core.RowMapper;
@@ -167,10 +168,10 @@ public class FeaturedTagRepository {
         return jdbc.sql("""
                         DELETE FROM featured_tag WHERE id IN (
                             SELECT f.id FROM featured_tag f JOIN actor a ON a.id = f.account_id
-                            WHERE NOT a.is_local AND a.domain = :domain
+                            WHERE NOT a.is_local AND %s
                             LIMIT :limit
                         )
-                        """)
+                        """.formatted(ActorSql.onDomain("a", "domain")))
                 .param("domain", domain)
                 .param("limit", limit)
                 .update();

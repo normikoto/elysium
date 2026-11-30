@@ -93,7 +93,7 @@ public class MediaRejections {
         attachments.allowForAccount(event.actorId());
         // Unless a block on its server still rejects its media, as for its attachments.
         actors.findById(event.actorId())
-                .filter(actor -> !blocks.rejectsMedia(actor.uri().getHost()))
+                .filter(actor -> !blocks.rejectsMedia(actor))
                 .ifPresent(actor -> profiles.allowRemoteImages(actor.id()));
     }
 
@@ -150,6 +150,7 @@ public class MediaRejections {
      * For a download that's about to start, so that one from a server or account whose media is rejected doesn't.
      */
     boolean isRejected(UUID authorId, URI authorUri) {
-        return blocks.rejectsMedia(authorUri.getHost()) || actors.isMediaRejected(authorId);
+        return blocks.rejectsMedia(authorUri.getHost()) || actors.isMediaRejected(authorId)
+                || actors.findById(authorId).filter(blocks::rejectsMedia).isPresent();
     }
 }

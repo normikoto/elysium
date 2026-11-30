@@ -1,5 +1,6 @@
 package dev.biribiri.elysium.content.internal;
 
+import dev.biribiri.elysium.actor.ActorSql;
 import dev.biribiri.elysium.content.Poll;
 import dev.biribiri.elysium.content.PollEnded;
 import dev.biribiri.elysium.content.PollVote;
@@ -361,9 +362,9 @@ public class PollRepository {
     public List<UUID> votersOn(String domain, UUID after, int limit) {
         return jdbc.sql("""
                         SELECT DISTINCT a.id FROM poll_vote v JOIN actor a ON a.id = v.voter_id
-                        WHERE a.domain = :domain AND NOT a.is_local AND a.id > :after
+                        WHERE %s AND NOT a.is_local AND a.id > :after
                         ORDER BY a.id LIMIT :limit
-                        """)
+                        """.formatted(ActorSql.onDomain("a", "domain")))
                 .param("domain", domain)
                 .param("after", after)
                 .param("limit", limit)

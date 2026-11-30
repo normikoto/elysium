@@ -314,7 +314,8 @@ public class ActorService {
     }
 
     /**
-     * @return the domain of every remote actor, each as {@link Actor#domain} has it
+     * @return the domain of every remote actor, each as {@link Actor#domain} has it, and the domain of every verified
+     *         address, in lowercase. Domain blocks cover both.
      */
     public List<String> remoteDomains() {
         return actors.findRemoteDomains();

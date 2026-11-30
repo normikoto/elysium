@@ -19,6 +19,7 @@
         <div class="status" th:each="account : ${accounts}">
             <p class="status-meta">
                 <strong th:text="${account.handle()}"></strong>
+                <span th:if="${account.server() != null}" th:text="|On ${account.server()}|"></span>
                 <span th:if="${account.admin()}">Admin</span>
                 <span th:if="${account.suspended()}">Suspended</span>
                 <span th:if="${account.mediaRejected()}">Media rejected</span>

@@ -119,7 +119,7 @@ class OutboxBackfill {
                 .filter(found -> found.isActive() && !actors.isLocal(found))
                 .map(Actor::uri);
         // Unfollowed while this waited, or never followed here at all, such as for a job an admin retried.
-        if (uri.isEmpty() || blocks.isBlocked(uri.get().getHost()) || !follows.hasLocalFollowers(uri.get())) {
+        if (uri.isEmpty() || blocks.isActorBlocked(uri.get()) || !follows.hasLocalFollowers(uri.get())) {
             return Jobs.done();
         }
         Actor actor;

@@ -1,5 +1,6 @@
 package dev.biribiri.elysium.federation.web;
 
+import dev.biribiri.elysium.actor.RemoteProfile;
 import dev.biribiri.elysium.federation.signature.TestBudgets;
 import dev.biribiri.elysium.TestcontainersConfiguration;
 import dev.biribiri.elysium.federation.inbound.Inbox;
@@ -246,6 +247,23 @@ class InboxIntegrationTests {
             assertThat(outcome.outcome()).as(actor.toString()).isEqualTo(Inbox.Outcome.FORBIDDEN);
             assertThat(stored(id)).isZero();
         }
+    }
+
+    @Test
+    void refusesAnActivityFromAnActorWhoseAddressIsOnABlockedDomain() {
+        var host = "addressed-" + UUID.randomUUID() + ".example";
+        var handles = "handles-" + UUID.randomUUID() + ".example";
+        var actor = URI.create("https://" + host + "/users/bob");
+        actors.upsertRemote(new RemoteActorProfile(actor, "bob", host, URI.create(actor + "/inbox"), null, null, null, null,
+                null, null, RemoteProfile.EMPTY, "bob@" + handles));
+        blocks.create(handles, null);
+        var id = "https://" + host + "/activities/" + UUID.randomUUID();
+
+        var outcome = inbox.receive(new VerifiedSignature(actor + "#main-key", actor), bytes(activity(id, actor.toString())),
+                TestBudgets.UNLIMITED);
+
+        assertThat(outcome.outcome()).isEqualTo(Inbox.Outcome.FORBIDDEN);
+        assertThat(stored(id)).isZero();
     }
 
     @Test

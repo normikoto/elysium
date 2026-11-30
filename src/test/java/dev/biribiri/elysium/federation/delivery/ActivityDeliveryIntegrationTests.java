@@ -1,5 +1,6 @@
 package dev.biribiri.elysium.federation.delivery;
 
+import dev.biribiri.elysium.actor.RemoteProfile;
 import dev.biribiri.elysium.moderation.DomainBlocks;
 import com.github.kagkarlsson.scheduler.Scheduler;
 import com.github.kagkarlsson.scheduler.serializer.Jackson3Serializer;
@@ -254,6 +255,23 @@ class ActivityDeliveryIntegrationTests {
         await().atMost(WAIT).until(() -> jobs(queuedBefore) == 0);
         // The first can have started before the suspension. The second can't.
         assertThat(receivedBy(host).stream().filter(request -> request.body().contains(queuedAfter.id()))).isEmpty();
+    }
+
+    @Test
+    void nothingIsSentToAnActorWhoseAddressIsOnABlockedDomain() {
+        var host = newHost();
+        var inbox = inboxOn(host);
+        var other = newHost();
+        var handles = newHost();
+        actors.upsertRemote(new RemoteActorProfile(URI.create("https://" + host + "/users/bob"), "bob", host, inbox, null,
+                null, null, null, null, null, RemoteProfile.EMPTY, "bob@" + handles));
+        blocks.create(handles, null);
+        var activity = activity();
+
+        enqueue(activity, inbox, inboxOn(other));
+
+        await().atMost(WAIT).until(() -> receivedBy(other).size() == 1 && jobs(activity) == 0);
+        assertThat(receivedBy(host)).isEmpty();
     }
 
     @Test

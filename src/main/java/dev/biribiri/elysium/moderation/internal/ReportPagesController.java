@@ -128,12 +128,14 @@ class ReportPagesController {
 
     /**
      * @param reporter     who filed it, or for a report from another server, the server that sent it
+     * @param targetServer the target's own server, shown when its address names another domain, since that's the one a
+     *                     domain block has to name
      * @param targetSearch what finds the target on the accounts page
      * @param assignedTo   null if nobody is handling it
      * @param resolvedBy   null while it's open, or once that admin's account is gone
      */
     record Summary(UUID id, String createdAt, String reporter, boolean fromOtherServer, String target,
-                   String targetSearch, boolean targetLocal, boolean targetSuspended, String category, String comment,
+                   @Nullable String targetServer, String targetSearch, boolean targetLocal, boolean targetSuspended, String category, String comment,
                    boolean forwarded, int statusCount, @Nullable String assignedTo, boolean resolved,
                    @Nullable String resolvedBy) {
 
@@ -149,6 +151,7 @@ class ReportPagesController {
                     report.isRemote() ? reporter.domain() : handle.apply(reporter),
                     report.isRemote(),
                     handle.apply(target),
+                    isLocal.test(target) ? null : target.serverNotInAddress(),
                     target.username(),
                     isLocal.test(target),
                     target.isSuspended(),

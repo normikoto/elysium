@@ -1,5 +1,6 @@
 package dev.biribiri.elysium.actor.internal;
 
+import dev.biribiri.elysium.actor.ActorSql;
 import org.jspecify.annotations.Nullable;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;
@@ -89,7 +90,7 @@ public class AccountMoveRepository {
      * Deletes a batch of the moves made by a server's accounts. Moves to them are kept, as for
      * {@link #deleteForActor}.
      *
-     * @param domain as actors have it
+     * @param domain a domain from {@link dev.biribiri.elysium.actor.ActorService#remoteDomains}
      * @return how many were deleted, which is 0 once there are none left
      */
     public int deleteBatchForDomain(String domain, int limit) {
@@ -97,10 +98,10 @@ public class AccountMoveRepository {
                         DELETE FROM account_move WHERE id IN (
                             SELECT m.id FROM account_move m
                             JOIN actor a ON a.id = m.actor_id
-                            WHERE a.domain = :domain AND NOT a.is_local
+                            WHERE %s AND NOT a.is_local
                             LIMIT :limit
                         )
-                        """)
+                        """.formatted(ActorSql.onDomain("a", "domain")))
                 .param("domain", domain)
                 .param("limit", limit)
                 .update();

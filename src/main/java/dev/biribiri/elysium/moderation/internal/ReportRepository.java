@@ -1,5 +1,6 @@
 package dev.biribiri.elysium.moderation.internal;
 
+import dev.biribiri.elysium.actor.ActorSql;
 import dev.biribiri.elysium.actor.IdPage;
 import dev.biribiri.elysium.moderation.Report;
 import dev.biribiri.elysium.moderation.ReportCategory;
@@ -151,8 +152,8 @@ public class ReportRepository {
     public void deleteForDomain(String domain) {
         jdbc.sql("""
                         DELETE FROM report r USING actor a
-                        WHERE NOT a.is_local AND a.domain = :domain AND (r.reporter_id = a.id OR r.target_id = a.id)
-                        """)
+                        WHERE NOT a.is_local AND %s AND (r.reporter_id = a.id OR r.target_id = a.id)
+                        """.formatted(ActorSql.onDomain("a", "domain")))
                 .param("domain", domain)
                 .update();
     }

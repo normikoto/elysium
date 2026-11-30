@@ -85,7 +85,7 @@ class FlagHandler implements InboundActivityHandler {
         var reporter = remoteActors.fetchOrRefresh(URI.create(activity.actorUri()));
         transaction.executeWithoutResult(status -> {
             // Fetching the actor can take a while, and its server can have been blocked since the job started.
-            if (domainBlocks.isBlocked(reporter.uri().getHost()) || actors.isInactive(reporter.uri())) {
+            if (domainBlocks.isBlocked(reporter) || actors.isInactive(reporter.uri())) {
                 return;
             }
             targets.forEach((target, statuses) ->
