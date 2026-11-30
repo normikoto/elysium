@@ -39,6 +39,9 @@ spring.datasource.password=
 # how many there are.
 #elysium.peers.publish=true
 
+# Set to true to publish the names of suspended domains at /api/v1/instance/domain_blocks.
+#elysium.domain-blocks.publish=false
+
 # Whether apps can see trending tags, posts, and links.
 #elysium.trends.enabled=true
 

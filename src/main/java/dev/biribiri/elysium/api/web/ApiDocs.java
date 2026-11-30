@@ -40,7 +40,7 @@ import static org.springframework.http.MediaType.MULTIPART_FORM_DATA_VALUE;
  * follow {@code docs/api.md}.
  *
  * <ul>
- * <li>Every error has Mastodon's {@code Error} body. An endpoint that takes a token gets a 401 for one that's invalid, or
+ * <li>Errors generally have Mastodon's {@code Error} body. An endpoint that takes a token gets a 401 for one that's invalid, or
  * for none at all if it needs one, and a 403 for one without any of the scopes it lists, which {@code ScopeRequirements}
  * has already listed.
  * <li>A body documented as JSON can also be form-encoded or multipart, with the same fields. A multipart one gets a 411
@@ -187,7 +187,10 @@ class ApiDocs {
         var error = new Content().addMediaType(APPLICATION_JSON_VALUE,
                 new MediaType().schema(new Schema<>().$ref(Components.COMPONENTS_SCHEMAS_REF + ERROR_SCHEMA)));
         responses.forEach((status, response) -> {
-            if (status.startsWith("4")) {
+            // Mastodon answers this 404 with an empty body, unlike its other errors, and so does Elysium.
+            if (status.equals("404") && InstanceController.DOMAIN_BLOCKS_OPERATION.equals(operation.getOperationId())) {
+                response.setContent(null);
+            } else if (status.startsWith("4")) {
                 response.setContent(error);
             }
         });

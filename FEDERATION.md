@@ -1865,9 +1865,9 @@ A block doesn't stop a server's users from reading this server's public pages, o
 [signed fetches are required](#authorized-fetch), or recall a delivery that's already being sent. It only covers names, so it doesn't apply to a server that moves to an unrelated
 domain, or that's reached by its IP address, and IP addresses can't be blocked.
 
-The list of blocks isn't shown anywhere, but anyone can find out whether a domain is on it. The `403` comes before the
-signature is checked, so a request naming a key on that domain gets one whether or not it really came from there. Mastodon and
-GoToSocial answer the same way.
+Admins can [publish the list of suspended domains](docs/accounts.md#domain-blocks). Anyone can check whether a domain
+is suspended even when the list is hidden. The `403` comes before the signature is checked, so a request naming a key
+on that domain gets one regardless of where it came from. Mastodon and GoToSocial answer the same way.
 
 ### HTTP Signatures
 

@@ -146,6 +146,10 @@ Follows [Mastodon's statuses API](https://docs.joinmastodon.org/methods/statuses
   accounts, are excluded. Servers with blocks that only limit them can still appear. If the admin has turned the list
   off with `elysium.peers.publish`, it returns 404. `stats.domain_count` in `GET /api/v1/instance` counts those domains
   either way.
+- [`GET /api/v1/instance/domain_blocks`](https://docs.joinmastodon.org/methods/instance/#domain_blocks) returns an empty
+  404 by default. With `elysium.domain-blocks.publish=true`, anyone can list suspended domains in alphabetical order.
+  Each entry contains the full `domain`, its SHA-256 `digest`, `severity` set to `suspend`, and `comment` set to null.
+  Blocks that only reject media are excluded.
 - `GET /api/v1/instance/activity` returns 12 weeks of counts as strings, newest week first. Weeks start Monday at
   midnight UTC, and counts may be up to an hour old.
 

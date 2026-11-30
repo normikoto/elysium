@@ -12,8 +12,7 @@ import java.security.NoSuchAlgorithmException;
 import java.util.HexFormat;
 
 /**
- * Mastodon's Admin::DomainBlock entity. The list of blocks is never published, so there's no public comment, and nothing
- * to obfuscate.
+ * Mastodon's Admin::DomainBlock entity.
  */
 @Schema(name = "AdminDomainBlock", description = """
         Mastodon's Admin::DomainBlock entity. `severity` is `suspend` or `noop`. A suspension sets both `reject_media` \
@@ -48,7 +47,7 @@ record DomainBlockResponse(
                 false);
     }
 
-    private static String digest(String domain) {
+    static String digest(String domain) {
         try {
             var hash = MessageDigest.getInstance("SHA-256").digest(domain.getBytes(StandardCharsets.UTF_8));
             return HexFormat.of().formatHex(hash);
