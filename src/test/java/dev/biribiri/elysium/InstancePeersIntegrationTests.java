@@ -1,5 +1,6 @@
 package dev.biribiri.elysium;
 
+import dev.biribiri.elysium.actor.Actor;
 import dev.biribiri.elysium.actor.ActorService;
 import dev.biribiri.elysium.actor.RemoteActorProfile;
 import dev.biribiri.elysium.moderation.DomainBlock;
@@ -49,6 +50,9 @@ class InstancePeersIntegrationTests {
         addRemoteActor("second", "remote.example");
         addRemoteActor("third", "limited.example");
         addRemoteActor("fourth", "sub.suspended.example");
+        actors.suspend(addRemoteActor("fifth", "suspended-account.example").id());
+        actors.markRemoteDeleted(addRemoteActor("sixth", "deleted-account.example").id());
+        actors.suspend(addRemoteActor("seventh", "remote.example").id());
         blocks.create("limited.example", DomainBlock.Severity.NOOP, true, null);
         blocks.create("suspended.example", null);
 
@@ -63,8 +67,8 @@ class InstancePeersIntegrationTests {
                 .andExpect(jsonPath("$.stats.domain_count").value(2));
     }
 
-    private void addRemoteActor(String username, String domain) {
+    private Actor addRemoteActor(String username, String domain) {
         var uri = URI.create("https://" + domain + "/users/" + username);
-        actors.upsertRemote(new RemoteActorProfile(uri, username, domain, URI.create(uri + "/inbox"), null, null, null));
+        return actors.upsertRemote(new RemoteActorProfile(uri, username, domain, URI.create(uri + "/inbox"), null, null, null));
     }
 }

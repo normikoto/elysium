@@ -52,8 +52,11 @@ public class ActorRepository {
      */
     private static final String SELECT_ANY_LOCAL = "SELECT " + COLUMNS + "FROM actor WHERE is_local AND ";
 
-    private static final String SELECT_PEER_DOMAINS = "SELECT DISTINCT actor.domain FROM actor WHERE NOT actor.is_local AND "
-            + ActorSql.serverNotSuspended("actor");
+    // Public endpoints run this on every request, so blocks are checked once per domain rather than once per actor. A
+    // domain known only from suspended or deleted actors isn't listed, since those accounts are hidden everywhere else.
+    private static final String SELECT_PEER_DOMAINS = "SELECT peer.domain FROM (SELECT DISTINCT actor.domain FROM actor "
+            + "WHERE NOT actor.is_local AND " + ActorSql.active("actor") + ") AS peer WHERE "
+            + ActorSql.domainNotSuspended("peer.domain");
 
     private static final RowMapper<Actor> ACTOR = new SimplePropertyRowMapper<>(Actor.class);
 
@@ -226,7 +229,7 @@ public class ActorRepository {
     }
 
     public List<String> findPeerDomains() {
-        return jdbc.sql(SELECT_PEER_DOMAINS + " ORDER BY actor.domain")
+        return jdbc.sql(SELECT_PEER_DOMAINS + " ORDER BY peer.domain")
                 .query((rs, _) -> rs.getString(1))
                 .list();
     }

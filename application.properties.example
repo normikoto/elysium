@@ -35,6 +35,10 @@ spring.datasource.password=
 # logins, and sign-ups at /api/v1/instance/activity. With few users, these show when each of them is around.
 #elysium.usage.publish=true
 
+# Whether to list the servers this one knows accounts from at /api/v1/instance/peers. The instance API still says
+# how many there are.
+#elysium.peers.publish=true
+
 # Whether apps can see trending tags, posts, and links.
 #elysium.trends.enabled=true
 

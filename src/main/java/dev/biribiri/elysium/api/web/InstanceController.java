@@ -21,6 +21,7 @@ import io.swagger.v3.oas.annotations.ExternalDocumentation;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.tags.Tag;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
@@ -62,6 +63,7 @@ public class InstanceController {
     private final WeeklyCounts weeklyCounts;
     private final PushSubscriptions push;
     private final InstanceBackground background;
+    private final boolean publishPeers;
 
     InstanceController(
             InstanceProperties instance,
@@ -76,7 +78,9 @@ public class InstanceController {
             ActiveAccounts activeAccounts,
             WeeklyCounts weeklyCounts,
             PushSubscriptions push,
-            InstanceBackground background) {
+            InstanceBackground background,
+            @Value("${elysium.peers.publish:true}") boolean publishPeers) {
+        this.publishPeers = publishPeers;
         this.background = background;
         this.push = push;
         this.usage = usage;
@@ -104,7 +108,7 @@ public class InstanceController {
                     clients that check it to decide what to use. `configuration.accounts.max_profile_fields` says how many fields a \
                     profile can have, which Mastodon doesn't send. `background_image` is Pleroma's: the server's \
                     background, which admins set on the `/admin/background` page, or null. `stats.domain_count` counts \
-                    the domains returned by `GET /api/v1/instance/peers`.""",
+                    the domains `GET /api/v1/instance/peers` lists, even if `elysium.peers.publish` is off.""",
             externalDocs = @ExternalDocumentation(url = ApiDocs.MASTODON_DOCS + "instance/#v1"),
             responses = @ApiResponse(responseCode = "200", description = "Information about the server."))
     public InstanceResponse instance() {
@@ -143,11 +147,18 @@ public class InstanceController {
     @Operation(
             operationId = "getInstancePeers",
             summary = "List known peer domains",
-            description = "Lists domains of known remote accounts in alphabetical order. Suspended servers are excluded. "
-                    + "Servers with blocks that only limit them can still appear.",
+            description = """
+                    Lists the domains of known remote accounts in alphabetical order. Suspended servers, and domains \
+                    known only from suspended or deleted accounts, are excluded. Servers with blocks that only limit \
+                    them can still appear. If `elysium.peers.publish` is off, this endpoint returns 404.""",
             externalDocs = @ExternalDocumentation(url = ApiDocs.MASTODON_DOCS + "instance/#peers"),
-            responses = @ApiResponse(responseCode = "200", description = "Known peer domains."))
+            responses = {
+                    @ApiResponse(responseCode = "200", description = "Known peer domains."),
+                    @ApiResponse(responseCode = "404", description = "The server doesn't publish these.")})
     public List<String> peers() {
+        if (!publishPeers) {
+            throw new RecordNotFoundException();
+        }
         return actors.peerDomains();
     }
 

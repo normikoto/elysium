@@ -10,7 +10,8 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 ### Added
 
 - Apps can list the server's known federation peers through `GET /api/v1/instance/peers`. The count appears in
-  `stats.domain_count` in `GET /api/v1/instance`. See [Using the API](docs/api.md#instance).
+  `stats.domain_count` in `GET /api/v1/instance`. Admins can hide the list with `elysium.peers.publish=false`. See
+  [Using the API](docs/api.md#instance) and [Configuration](docs/configuration.md).
 - Apps and other servers can show blurred previews of sensitive media using BlurHash. New image uploads and supplied
   thumbnails include a BlurHash. Elysium’s web pages show these previews inside the content warning until it’s opened.
 - Admins can give the server a background on `/admin/background`, which pleroma-fe and akkoma-fe show behind

@@ -137,8 +137,10 @@ Follows [Mastodon's statuses API](https://docs.joinmastodon.org/methods/statuses
   login session, and can be up to an hour old. If the admin has turned that off with `elysium.usage.publish`, it counts
   every local account.
 - [`GET /api/v1/instance/peers`](https://docs.joinmastodon.org/methods/instance/#peers) is public and returns known
-  remote account domains in alphabetical order. Suspended servers are excluded. Servers with blocks that only limit them
-  can still appear. `stats.domain_count` in `GET /api/v1/instance` counts those domains.
+  remote account domains in alphabetical order. Suspended servers, and domains known only from suspended or deleted
+  accounts, are excluded. Servers with blocks that only limit them can still appear. If the admin has turned the list
+  off with `elysium.peers.publish`, it returns 404. `stats.domain_count` in `GET /api/v1/instance` counts those domains
+  either way.
 - `GET /api/v1/instance/activity` returns 12 weeks of counts as strings, newest week first. Weeks start Monday at
   midnight UTC, and counts may be up to an hour old.
 
