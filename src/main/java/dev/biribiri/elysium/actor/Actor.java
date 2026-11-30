@@ -83,7 +83,7 @@ public record Actor(
     public @Nullable String serverNotInAddress() {
         var address = addressDomain();
         var server = domain.replaceFirst(":[0-9]+$", "");
-        return address == null || address.equalsIgnoreCase(server) ? null : server;
+        return address == null || address.replaceFirst(":[0-9]+$", "").equalsIgnoreCase(server) ? null : server;
     }
 
     public boolean isSuspended() {

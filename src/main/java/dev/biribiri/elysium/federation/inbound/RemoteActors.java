@@ -93,6 +93,11 @@ public class RemoteActors {
         if (!stored.isActive()) {
             throw new PermanentJobFailure("The actor " + uri + " is suspended or deleted");
         }
+        // Callers check for blocks before fetching, when a new address isn't known yet. It's stored all the same, so that
+        // the block covers the actor from then on.
+        if (blocks.isBlocked(stored.addressDomain())) {
+            throw new PermanentJobFailure("The actor " + uri + " has an address on a blocked domain");
+        }
         return stored;
     }
 
@@ -165,7 +170,9 @@ public class RemoteActors {
         if (blocks.isActorBlocked(uri)) {
             return Optional.empty();
         }
-        return Optional.of(store(profile, RemoteActorDocument.emoji(document))).filter(Actor::isActive);
+        // An address on a blocked domain is stored, so that the block covers the actor from then on, but not answered with.
+        return Optional.of(store(profile, RemoteActorDocument.emoji(document)))
+                .filter(actor -> actor.isActive() && !blocks.isBlocked(actor.addressDomain()));
     }
 
     private RemoteActorProfile readProfile(URI uri, JsonNode document, @Nullable URI alias) {
