@@ -68,6 +68,12 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   for existing accounts too. They aren't pushed, and don't appear in notifications or conversations until the person
   accepts the request. Each person can turn this off in their app.
 - Project relicensed to GNU Affero General Public License 3.0 (or later).
+- Elysium now runs on Spring Boot 4.2, which renames the setting that trusts a reverse proxy's forwarded headers.
+  `server.forward-headers-strategy=native` is now `server.request.header.forwarded.strategy=web-server`. The old name
+  still works for now, but setting both stops the server from starting. To upgrade, replace the old setting with the
+  new one wherever you set it. With Docker Compose, download the release's `compose.yaml` over yours, which sets the
+  new one, and remove `SERVER_FORWARD_HEADERS_STRATEGY` from `.env` if it's there. See [Reverse
+  proxies](docs/configuration.md#reverse-proxies).
 - A large backlog of deliveries to one server drains faster when that server answers quickly, up to about 900 a minute
   for each copy of Elysium instead of about 180. See [Job queue](docs/accounts.md#job-queue).
 - The limit on fetches that other servers' activities cause from one server is now shared by every copy of Elysium,

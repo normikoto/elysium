@@ -265,7 +265,7 @@ class AuthRateLimitsTests {
         disabled.appRegistrationNotCounted(login(null, ADDRESS));
         disabled.beginLogin(login("alice", "127.0.0.1"));
 
-        assertThat(output).doesNotContain("forward-headers-strategy");
+        assertThat(output).doesNotContain("request.header.forwarded.strategy");
     }
 
     @Test
@@ -274,7 +274,7 @@ class AuthRateLimitsTests {
         limits.beginLogin(login("alice", "172.18.0.1"));
         limits.beginSignUp(login(null, "192.168.0.1"));
 
-        assertThat(output.getAll().split("forward-headers-strategy", -1)).hasSize(2);
+        assertThat(output.getAll().split("request.header.forwarded.strategy", -1)).hasSize(2);
         assertThat(output).contains("127.0.0.1");
     }
 
@@ -289,7 +289,7 @@ class AuthRateLimitsTests {
             limits(true, "https://example.com").beginLogin(login("alice", address));
         }
 
-        assertThat(output.getAll().split("forward-headers-strategy", -1)).hasSize(addresses.length + 1);
+        assertThat(output.getAll().split("request.header.forwarded.strategy", -1)).hasSize(addresses.length + 1);
     }
 
     @Test
@@ -298,7 +298,7 @@ class AuthRateLimitsTests {
             limits.beginLogin(login("alice", address));
         }
 
-        assertThat(output).doesNotContain("forward-headers-strategy");
+        assertThat(output).doesNotContain("request.header.forwarded.strategy");
     }
 
     @Test
@@ -307,7 +307,7 @@ class AuthRateLimitsTests {
             limits(true, baseUrl).beginLogin(login("alice", "127.0.0.1"));
         }
 
-        assertThat(output).doesNotContain("forward-headers-strategy");
+        assertThat(output).doesNotContain("request.header.forwarded.strategy");
     }
 
     private void assertLoginsAllowed(int count, String username, String address) {

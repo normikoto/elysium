@@ -131,4 +131,4 @@ spring.datasource.password=
 # apply to each client's address. Without this behind a proxy, all clients share one limit. The server trusts the
 # forwarded headers it receives, so the proxy must set them itself, or clients can get around the rate limits by making up
 # their addresses. nginx needs configuring to do this: see docs/configuration.md.
-#server.forward-headers-strategy=native
+#server.request.header.forwarded.strategy=web-server
