@@ -1001,36 +1001,28 @@ misskey_unfollow() {
     expect_followers misskey.test 0
 }
 
-# Twice, because up to 2026.10, each Undo between two actors has the same ID, with a new ID for each Follow. The Follow it
-# embeds has an ID that's never sent, so each one only works by matching the two actors. From 2026.11.1, the Undo embeds
-# the Follow it undoes, and takes its ID from it.
+# Twice, because each Undo embeds the Follow it undoes and takes its ID from it, so the second one has to be matched to the
+# second Follow and not the first. Misskey before 2026.11.1 reused one Undo ID for the two actors, which
+# FollowIntegrationTests covers.
 follow_from_misskey() {
     misskey_follow
     misskey_unfollow
     echo 'Following again'
     misskey_follow
-    echo 'Unfollowing again, with the same Undo ID'
+    echo 'Unfollowing again'
     misskey_unfollow
     echo 'Following a third time'
     misskey_follow
 
     # Without this, the checks above would still pass if Misskey changed its IDs again, and nobody would notice that the lab
-    # had stopped sending what it used to. FollowIntegrationTests covers reused IDs whichever version the lab runs.
-    local counts
+    # had stopped sending what it used to.
+    local counts expected='Follow 3 0
+Undo 2 2'
     counts=$(docker compose exec -T postgres psql -U elysium -d elysium -tA -F ' ' -c \
         "SELECT type, count(*), count(*) FILTER (WHERE activity_id LIKE '%/undo') FROM inbound_activity
          WHERE actor_uri LIKE 'https://misskey.test/%' AND type IN ('Follow', 'Undo') GROUP BY type ORDER BY type")
-    case $counts in
-        $'Follow 3 0\nUndo 1 1')
-            echo 'Misskey used a new ID for each Follow, and the same ID for each Undo'
-            ;;
-        $'Follow 3 0\nUndo 2 2')
-            echo 'Misskey used a new ID for each Follow, and for each Undo'
-            ;;
-        *)
-            fail "Expected 3 Follow IDs, and 1 reused Undo ID or 2 new ones, from Misskey, but found: $counts"
-            ;;
-    esac
+    [[ $counts == "$expected" ]] || fail "Expected 3 Follow IDs and 2 Undo IDs from Misskey, but found: $counts"
+    echo 'Misskey used a new ID for each Follow, and for each Undo'
 }
 
 misskey_expect_status() {
