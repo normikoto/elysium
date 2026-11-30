@@ -36,7 +36,8 @@ public class FrontendConfigurationsController {
                     `/admin/background` page. It's left out when there isn't one, so that the frontend keeps its own.
 
                     Differences from Pleroma: there are no other settings, and no other frontends' sections.""",
-            externalDocs = @ExternalDocumentation(url = "https://docs.akkoma.dev/stable/configuration/static_dir/#background"),
+            externalDocs = @ExternalDocumentation(
+                    url = "https://docs.akkoma.dev/stable/configuration/static_dir/#background"),
             responses = @ApiResponse(responseCode = "200", description = "The settings, by frontend."))
     public FrontendConfigurations frontendConfigurations() {
         return new FrontendConfigurations(
