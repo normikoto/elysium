@@ -321,6 +321,17 @@ public class ActorService {
     }
 
     /**
+     * @return known remote domains, excluding suspended servers, in domain order
+     */
+    public List<String> peerDomains() {
+        return actors.findPeerDomains();
+    }
+
+    public long countPeerDomains() {
+        return actors.countPeerDomains();
+    }
+
+    /**
      * Removes the keys of actors deleted before this time, once nothing can still need to sign as them.
      */
     public void removeKeysOfDeleted(Instant before) {

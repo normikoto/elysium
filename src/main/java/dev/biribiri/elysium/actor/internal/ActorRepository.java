@@ -52,6 +52,9 @@ public class ActorRepository {
      */
     private static final String SELECT_ANY_LOCAL = "SELECT " + COLUMNS + "FROM actor WHERE is_local AND ";
 
+    private static final String SELECT_PEER_DOMAINS = "SELECT DISTINCT actor.domain FROM actor WHERE NOT actor.is_local AND "
+            + ActorSql.serverNotSuspended("actor");
+
     private static final RowMapper<Actor> ACTOR = new SimplePropertyRowMapper<>(Actor.class);
 
     private final JdbcClient jdbc;
@@ -220,6 +223,18 @@ public class ActorRepository {
         return jdbc.sql("SELECT DISTINCT domain FROM actor WHERE NOT is_local")
                 .query((rs, _) -> rs.getString(1))
                 .list();
+    }
+
+    public List<String> findPeerDomains() {
+        return jdbc.sql(SELECT_PEER_DOMAINS + " ORDER BY actor.domain")
+                .query((rs, _) -> rs.getString(1))
+                .list();
+    }
+
+    public long countPeerDomains() {
+        return jdbc.sql("SELECT count(*) FROM (" + SELECT_PEER_DOMAINS + ") AS peers")
+                .query(Long.class)
+                .single();
     }
 
     /**

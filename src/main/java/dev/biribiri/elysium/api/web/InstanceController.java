@@ -103,7 +103,8 @@ public class InstanceController {
                      rather than 500. `version` is a Mastodon version followed by `(compatible; Elysium)`, for \
                     clients that check it to decide what to use. `configuration.accounts.max_profile_fields` says how many fields a \
                     profile can have, which Mastodon doesn't send. `background_image` is Pleroma's: the server's \
-                    background, which admins set on the `/admin/background` page, or null.""",
+                    background, which admins set on the `/admin/background` page, or null. `stats.domain_count` counts \
+                    the domains returned by `GET /api/v1/instance/peers`.""",
             externalDocs = @ExternalDocumentation(url = ApiDocs.MASTODON_DOCS + "instance/#v1"),
             responses = @ApiResponse(responseCode = "200", description = "Information about the server."))
     public InstanceResponse instance() {
@@ -117,7 +118,7 @@ public class InstanceController {
                 "",
                 VERSION,
                 new InstanceResponse.Urls(instance.baseUrl().toString().replaceFirst("^http", "ws")),
-                new InstanceResponse.Stats(actors.countLocal(), statuses.countLocal(), 0),
+                new InstanceResponse.Stats(actors.countLocal(), statuses.countLocal(), actors.countPeerDomains()),
                 null,
                 List.of(),
                 registration.acceptsUninvited(),
@@ -136,6 +137,18 @@ public class InstanceController {
                 null,
                 rules(),
                 background.url().map(Object::toString).orElse(null));
+    }
+
+    @GetMapping("/v1/instance/peers")
+    @Operation(
+            operationId = "getInstancePeers",
+            summary = "List known peer domains",
+            description = "Lists domains of known remote accounts in alphabetical order. Suspended servers are excluded. "
+                    + "Servers with blocks that only limit them can still appear.",
+            externalDocs = @ExternalDocumentation(url = ApiDocs.MASTODON_DOCS + "instance/#peers"),
+            responses = @ApiResponse(responseCode = "200", description = "Known peer domains."))
+    public List<String> peers() {
+        return actors.peerDomains();
     }
 
     @GetMapping("/v1/instance/rules")
