@@ -5,6 +5,7 @@
         <div class="status">
             <p class="status-meta">
                 <strong th:text="${report.target()}"></strong>
+                <span th:if="${report.targetServer() != null}" th:text="|On ${report.targetServer()}|"></span>
                 <span th:text="${report.targetLocal()} ? 'Local' : 'Remote'"></span>
                 <span th:if="${report.targetSuspended()}">Suspended</span>
                 <span th:text="${report.category()}"></span>

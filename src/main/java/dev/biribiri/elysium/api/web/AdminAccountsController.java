@@ -88,7 +88,8 @@ public class AdminAccountsController {
                             """ + ApiDocs.FLAG),
                     @Parameter(name = "suspended", description = "Only suspended accounts. " + ApiDocs.FLAG),
                     @Parameter(name = "username", description = "Only accounts whose username starts with this."),
-                    @Parameter(name = "by_domain", description = "Only accounts on this domain."),
+                    @Parameter(name = "by_domain", description = """
+                            Only accounts whose actor URL is on this domain, which can differ from the one in `acct`."""),
                     @Parameter(name = "limit", description = "Maximum number of results. Values outside 1 to "
                             + AccountFilter.MAX_LIMIT + " are clamped to them.",
                             schema = @Schema(type = "integer", defaultValue = "" + AccountFilter.DEFAULT_LIMIT)),

@@ -21,7 +21,9 @@ import tools.jackson.databind.annotation.JsonNaming;
 record AdminAccountResponse(
         String id,
         String username,
-        @Schema(description = "Null for a local account.")
+        @Schema(description = """
+                The host of the actor URL, which domain blocks match, or null for a local account. It can differ from the \
+                domain in `account.acct`, which uses a verified WebFinger address.""")
         @Nullable String domain,
         @Schema(description = "Null for an account that signed up with an invite, was made with a command, or is on another "
                 + "server, since only accounts that confirmed an address have one.")

@@ -4,12 +4,14 @@ import com.jayway.jsonpath.JsonPath;
 import dev.biribiri.elysium.actor.Actor;
 import dev.biribiri.elysium.actor.ActorService;
 import dev.biribiri.elysium.actor.RemoteActorProfile;
+import dev.biribiri.elysium.actor.RemoteProfile;
 import dev.biribiri.elysium.auth.AccountActionRefusedException;
 import dev.biribiri.elysium.auth.AccountActions;
 import dev.biribiri.elysium.content.NewStatus;
 import dev.biribiri.elysium.content.Status;
 import dev.biribiri.elysium.content.StatusService;
 import dev.biribiri.elysium.content.Visibility;
+import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -124,6 +126,23 @@ class AccountModerationIntegrationTests {
                 .andExpect(jsonPath("$[*].id", hasItem(user.id().toString())));
         list("by_domain=" + remote.domain()).andExpect(jsonPath("$[*].id", hasItem(remote.id().toString())))
                 .andExpect(jsonPath("$.length()").value(1));
+    }
+
+    @Test
+    void showsTheServerOfAnAccountWhoseAddressNamesAnotherDomain() throws Exception {
+        var username = "split" + UUID.randomUUID().toString().substring(0, 8);
+        var elsewhere = newRemote(username, username + "@accounts.example");
+        var same = newRemote("same" + username.substring(5), null);
+        var session = TestOAuth.logIn(mockMvc, ADMIN, PASSWORD);
+
+        mockMvc.perform(get("/admin/accounts").param("username", username).session(session))
+                .andExpect(content().string(containsString(username + "@accounts.example")))
+                .andExpect(content().string(containsString("On " + elsewhere.domain())));
+        mockMvc.perform(get("/admin/accounts").param("username", same.username()).session(session))
+                .andExpect(content().string(containsString(same.address())))
+                .andExpect(content().string(not(containsString("On " + same.domain()))));
+        getAccount(elsewhere).andExpect(jsonPath("$.domain").value(elsewhere.domain()))
+                .andExpect(jsonPath("$.account.acct").value(username + "@accounts.example"));
     }
 
     @Test
@@ -612,9 +631,14 @@ class AccountModerationIntegrationTests {
     }
 
     private Actor newRemote() {
+        return newRemote("bob", null);
+    }
+
+    private Actor newRemote(String username, @Nullable String webfinger) {
         var domain = "r" + UUID.randomUUID() + ".example";
-        var uri = URI.create("https://" + domain + "/users/bob");
-        return actors.upsertRemote(new RemoteActorProfile(uri, "bob", domain, URI.create(uri + "/inbox"), null, null, null));
+        var uri = URI.create("https://" + domain + "/users/" + username);
+        return actors.upsertRemote(new RemoteActorProfile(uri, username, domain, URI.create(uri + "/inbox"), null, null,
+                null, null, null, null, RemoteProfile.EMPTY, webfinger));
     }
 
     /**

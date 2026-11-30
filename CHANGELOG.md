@@ -14,7 +14,9 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   See [Instance description](docs/accounts.md#instance-description).
 - Elysium publishes its accounts' WebFinger addresses in their ActivityPub actor documents (FEP-2c59). It also uses
   verified addresses from other servers, so accounts can be found and shown with an address on a different domain
-  from their actor URL. See [Federation](FEDERATION.md#webfinger).
+  from their actor URL. Admin domain blocks still match the actor URL's server, which the admin account and report
+  pages show when it differs. See [Federation](FEDERATION.md#webfinger) and [Domain
+  blocks](docs/accounts.md#domain-blocks).
 - Apps can list the server's known federation peers through `GET /api/v1/instance/peers`. The count appears in
   `stats.domain_count` in `GET /api/v1/instance`. Admins can hide the list with `elysium.peers.publish=false`. See
   [Using the API](docs/api.md#instance) and [Configuration](docs/configuration.md).

@@ -5,6 +5,7 @@ import dev.biribiri.elysium.actor.Actor;
 import dev.biribiri.elysium.actor.ActorService;
 import dev.biribiri.elysium.actor.RemoteActorProfile;
 import dev.biribiri.elysium.actor.RemoteActorResolver;
+import dev.biribiri.elysium.actor.RemoteProfile;
 import dev.biribiri.elysium.content.NewStatus;
 import dev.biribiri.elysium.content.RemoteStatus;
 import dev.biribiri.elysium.content.RemoteStatuses;
@@ -13,6 +14,7 @@ import dev.biribiri.elysium.content.StatusService;
 import dev.biribiri.elysium.content.Visibility;
 import dev.biribiri.elysium.moderation.ReportCategory;
 import dev.biribiri.elysium.moderation.Reports;
+import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -348,6 +350,20 @@ class ReportsIntegrationTests {
     }
 
     @Test
+    void showsTheServerOfATargetWhoseAddressNamesAnotherDomain() throws Exception {
+        var address = "r-" + UUID.randomUUID() + "@accounts.example";
+        var elsewhere = remote(address);
+        var report = reports.file(user.id(), elsewhere, List.of(), "Blocked where?", ReportCategory.SPAM, false);
+        var session = logIn(ADMIN);
+
+        mockMvc.perform(get(PAGE).session(session))
+                .andExpect(content().string(containsString(address)))
+                .andExpect(content().string(containsString("On " + elsewhere.domain())));
+        mockMvc.perform(get(PAGE + "/" + report.id()).session(session))
+                .andExpect(content().string(containsString("On " + elsewhere.domain())));
+    }
+
+    @Test
     void onlyAdminsCanUseTheAdminPage() throws Exception {
         var id = fileReport();
         var session = logIn(USER);
@@ -392,10 +408,14 @@ class ReportsIntegrationTests {
     }
 
     private Actor remote() {
+        return remote(null);
+    }
+
+    private Actor remote(@Nullable String webfinger) {
         var host = "reports-" + UUID.randomUUID() + ".example";
         var uri = URI.create("https://" + host + "/users/r");
-        return actors.upsertRemote(
-                new RemoteActorProfile(uri, "r", host, URI.create(uri + "/inbox"), null, null, null, null));
+        return actors.upsertRemote(new RemoteActorProfile(uri, "r", host, URI.create(uri + "/inbox"), null, null, null,
+                null, null, null, RemoteProfile.EMPTY, webfinger));
     }
 
     private Status remoteStatus(Actor author) {

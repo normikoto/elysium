@@ -67,6 +67,18 @@ public record Actor(
         return webfinger != null ? webfinger : username + "@" + domain;
     }
 
+    /**
+     * The host of a remote actor's own server, when its verified address shows another domain, or null. Instance domain
+     * blocks match the actor's own server, so this is what an admin has to block to cover it.
+     */
+    public @Nullable String serverNotInAddress() {
+        if (webfinger == null) {
+            return null;
+        }
+        var server = domain.replaceFirst(":[0-9]+$", "");
+        return webfinger.substring(webfinger.indexOf('@') + 1).equalsIgnoreCase(server) ? null : server;
+    }
+
     public boolean isSuspended() {
         return suspendedAt != null;
     }
