@@ -106,6 +106,13 @@ class UnmappedPathsIntegrationTests {
                 .andExpect(jsonPath("$.error").value("This action is outside the authorized scopes"));
     }
 
+    @Test
+    void anApiMethodThatAnEndpointDoesNotSupportIsNotTreatedAsMissing() throws Exception {
+        mockMvc.perform(delete("/api/v1/instance")).andExpect(status().isUnauthorized());
+        mockMvc.perform(delete("/api/v1/instance").with(token(Set.of("read"))))
+                .andExpect(status().isMethodNotAllowed());
+    }
+
     // Helpers
 
     private MockHttpSession logIn(AccountRole role) throws Exception {
