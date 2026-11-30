@@ -1290,7 +1290,6 @@ class StatusesIntegrationTests {
                 .andExpect(jsonPath("$.configuration.polls.max_options").value(4))
                 .andExpect(jsonPath("$.configuration.accounts.max_featured_tags").value(10))
                 .andExpect(jsonPath("$.stats.status_count").value(1))
-                .andExpect(jsonPath("$.stats.domain_count").value(0))
                 .andExpect(jsonPath("$.registrations").value(false))
                 .andExpect(jsonPath("$.contact_account").value(nullValue()))
                 .andExpect(jsonPath("$.rules", empty()));

@@ -115,7 +115,8 @@ class SecurityConfig {
      * matched by an ID's characters, so that paths such as {@code verify_credentials} still need a token.
      */
     private static final String[] PUBLIC_API_PATHS = {
-            "/api/v1/instance", "/api/v1/instance/rules", "/api/v1/instance/activity", "/api/v2/instance",
+            "/api/v1/instance", "/api/v1/instance/peers", "/api/v1/instance/rules", "/api/v1/instance/activity",
+            "/api/v2/instance",
             "/api/pleroma/frontend_configurations",
             "/api/v1/statuses/*", "/api/v1/statuses/*/context",
             "/api/v1/statuses/*/history", "/api/v1/statuses/*/favourited_by", "/api/v1/statuses/*/reblogged_by",

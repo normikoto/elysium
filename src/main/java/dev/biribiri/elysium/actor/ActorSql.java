@@ -45,8 +45,17 @@ public final class ActorSql {
      * media, doesn't count.
      */
     public static String serverNotSuspended(String actor) {
-        return "(" + actor + ".is_local OR NOT EXISTS (SELECT 1 FROM domain_block sb WHERE sb.severity = 'suspend' AND "
-                + domainCovers("sb.domain", actor + ".domain") + "))";
+        return "(" + actor + ".is_local OR " + domainNotSuspended(actor + ".domain") + ")";
+    }
+
+    /**
+     * Whether no block that suspends covers a remote domain, for a query that has domains without their actors.
+     *
+     * @param domainColumn a column holding a domain as actors have it, which can have a port
+     */
+    public static String domainNotSuspended(String domainColumn) {
+        return "NOT EXISTS (SELECT 1 FROM domain_block sb WHERE sb.severity = 'suspend' AND "
+                + domainCovers("sb.domain", domainColumn) + ")";
     }
 
     /**
