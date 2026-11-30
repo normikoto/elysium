@@ -9,9 +9,7 @@ services:
     depends_on:
       postgres:
         condition: service_healthy
-    # Passes every setting in .env to the server, so a new setting doesn't need adding here.
     env_file: .env
-    # These depend on the rest of this file, and override .env.
     environment:
       SPRING_PROFILES_ACTIVE: prod
       SPRING_DATASOURCE_URL: 'jdbc:postgresql://postgres:5432/${POSTGRES_DB:-elysium}'
