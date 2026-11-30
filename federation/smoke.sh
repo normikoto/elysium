@@ -2100,7 +2100,7 @@ expect_peer_votes() {
 # Passing means that the other server read alice's Question and sent a vote that Elysium counted, which queues the Update
 # with the new counts, and that Elysium read the other server's Question and sent alice's vote, which it counted.
 check_polls() {
-    local write_token body uri id ref votes
+    local write_token body uri id ref votes queued
     write_token=$(driver sh /federation/elysium-token.sh alice "$password" write:statuses)
     body=$(driver curl -fsS https://elysium.test/api/v1/statuses -H "Authorization: Bearer $write_token" \
         --data-urlencode 'status=A poll from Elysium' --data-urlencode 'visibility=public' \
@@ -2117,9 +2117,14 @@ check_polls() {
         sleep 2
     done
     [[ $votes -eq 1 ]] || fail "Elysium didn't count $target's vote in alice's poll"
-    [[ $(docker compose exec -T postgres psql -U elysium -d elysium -tAc \
-        "SELECT count(*) FROM scheduled_tasks WHERE task_name = 'poll-results'") -ge 1 ]] \
-        || fail "Elysium didn't queue the poll's new counts"
+    # The task is queued by a listener that runs after the vote commits, so it can lag behind the vote.
+    for _ in $(seq 1 30); do
+        queued=$(docker compose exec -T postgres psql -U elysium -d elysium -tAc \
+            "SELECT count(*) FROM scheduled_tasks WHERE task_name = 'poll-results'")
+        [[ $queued -ge 1 ]] && break
+        sleep 2
+    done
+    [[ $queued -ge 1 ]] || fail "Elysium didn't queue the poll's new counts"
     echo "$target voted in alice's poll, and Elysium counted it"
 
     # Mentions alice, since she no longer follows lab by now, and the poll wouldn't be sent here otherwise.
