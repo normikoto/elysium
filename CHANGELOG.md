@@ -9,6 +9,8 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Added
 
+- Apps and other servers can show blurred previews of sensitive media using BlurHash. New image uploads and supplied
+  thumbnails include a BlurHash. Elysium’s web pages show these previews inside the content warning until it’s opened.
 - Admins can give the server a background on `/admin/background`, which pleroma-fe and akkoma-fe show behind
   everything in place of their own. It's an image of up to `elysium.profiles.max-image-size`, kept as profile
   backgrounds are. See [Accounts](docs/accounts.md#background) and [Using the API](docs/api.md#instance).

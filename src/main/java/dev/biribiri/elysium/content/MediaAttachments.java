@@ -91,7 +91,7 @@ public class MediaAttachments {
         var attachment = new MediaAttachment(
                 Ids.timeOrdered(now), accountId, null, type(stored.kind()), stored.name(), stored.previewName(),
                 stored.contentType(), stored.size(), stored.width(), stored.height(), stored.previewWidth(),
-                stored.previewHeight(), description, upload.focus(), null, null, false, false, now);
+                stored.previewHeight(), description, upload.focus(), stored.blurhash(), null, false, false, now);
         try {
             attachments.insert(attachment, now.plus(properties.unattachedRetention()));
         } catch (RuntimeException e) {

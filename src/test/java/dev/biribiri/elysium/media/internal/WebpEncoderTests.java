@@ -214,6 +214,13 @@ class WebpEncoderTests {
     }
 
     @Test
+    void encodesABlurHashForATinyAttachment() throws IOException {
+        var encoded = encoder.encode(TestImages.png(1, 1), ImageKind.ATTACHMENT, ImageKind.ATTACHMENT_PREVIEW);
+
+        assertThat(encoded.blurhash()).isEqualTo("L00000" + "fQ".repeat(11));
+    }
+
+    @Test
     void previewsAnAnimationWithItsFirstFrame() throws IOException {
         var encoded = encoder.encode(TestImages.animatedGif(3, 800, 800), ImageKind.ATTACHMENT,
                 ImageKind.ATTACHMENT_PREVIEW);
@@ -222,5 +229,6 @@ class WebpEncoderTests {
         var preview = ImageHeader.read(requireNonNull(encoded.preview()));
         assertThat(preview.isAnimated()).isFalse();
         assertThat(preview.width()).isEqualTo(480);
+        assertThat(encoded.blurhash()).hasSize(28);
     }
 }

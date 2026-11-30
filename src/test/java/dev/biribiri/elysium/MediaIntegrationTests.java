@@ -12,6 +12,7 @@ import dev.biribiri.elysium.actor.ActorService;
 import dev.biribiri.elysium.content.MediaAttachments;
 import dev.biribiri.elysium.content.RemoteStatuses;
 import dev.biribiri.elysium.media.MediaProperties;
+import org.jsoup.Jsoup;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -141,6 +142,7 @@ class MediaIntegrationTests {
                 .andExpect(jsonPath("$.type").value("video"))
                 .andExpect(jsonPath("$.url").value(endsWith(".mp4")))
                 .andExpect(jsonPath("$.preview_url").isEmpty())
+                .andExpect(jsonPath("$.blurhash").isEmpty())
                 .andReturn().getResponse().getContentAsString();
 
         mockMvc.perform(get(URI.create(JsonPath.<String>read(response, "$.url")).getPath()).header("Range", "bytes=0-99"))
@@ -155,7 +157,8 @@ class MediaIntegrationTests {
                         .file(new MockMultipartFile("thumbnail", "t.png", "image/png", TestImages.png(100, 100))))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.type").value("audio"))
-                .andExpect(jsonPath("$.preview_url").value(endsWith(".webp")));
+                .andExpect(jsonPath("$.preview_url").value(endsWith(".webp")))
+                .andExpect(jsonPath("$.blurhash").value("L00000" + "fQ".repeat(11)));
 
         mockMvc.perform(upload("mia", file("image.png", "image/png", TestImages.png(10, 10)))
                         .file(new MockMultipartFile("thumbnail", "t.png", "image/png", TestImages.png(10, 10))))
@@ -428,6 +431,12 @@ class MediaIntegrationTests {
         var status = postStatus("mia", "{\"status\":\"Look\",\"sensitive\":true,\"media_ids\":[\""
                 + JsonPath.read(upload, "$.id") + "\"]}");
 
+        var blurhash = JsonPath.<String>read(upload, "$.blurhash");
+        assertThat(blurhash).isEqualTo("L00000" + "fQ".repeat(11));
+        mockMvc.perform(get("/api/v1/statuses/" + status))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.media_attachments[0].blurhash").value(blurhash));
+
         var fetched = mockMvc.perform(get("/users/mia/statuses/" + status).accept("application/activity+json"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.sensitive").value(true))
@@ -438,7 +447,7 @@ class MediaIntegrationTests {
                 .andExpect(jsonPath("$.attachment[0].name").value("A test"))
                 .andExpect(jsonPath("$.attachment[0].width").value(32))
                 .andExpect(jsonPath("$.attachment[0].focalPoint[0]").value(0.5))
-                .andExpect(jsonPath("$.attachment[0].blurhash").doesNotExist())
+                .andExpect(jsonPath("$.attachment[0].blurhash").value(blurhash))
                 .andExpect(jsonPath("$['@context'][1].focalPoint['@container']").value("@list"))
                 .andExpect(jsonPath("$['@context'][1].toot").value("http://joinmastodon.org/ns#"))
                 .andReturn().getResponse().getContentAsString();
@@ -465,9 +474,10 @@ class MediaIntegrationTests {
                 null, null));
         var image = URI.create("https://files." + host + "/a.jpg");
         var video = URI.create("https://files." + host + "/b.mp4");
+        var blurhash = "LlMF%n00%#MwS|WCWEM{R*bbWBbH";
         var id = remoteStatuses.storeRemote(new RemoteStatus(URI.create(uri + "/notes/1"), null, author.id(), "<p>Far</p>",
-                null, null, Visibility.PUBLIC, false, null, Instant.now(), null, Map.of(), List.of("faraway"), List.of(
-                new RemoteAttachment(image, AttachmentType.IMAGE, "image/jpeg", "Far away", 1200, 800, null,
+                null, null, Visibility.PUBLIC, true, null, Instant.now(), null, Map.of(), List.of("faraway"), List.of(
+                new RemoteAttachment(image, AttachmentType.IMAGE, "image/jpeg", "Far away", 1200, 800, blurhash,
                         new Focus(0, 0)),
                 new RemoteAttachment(video, AttachmentType.VIDEO, "video/mp4", null, null, null, null, null))))
                 .orElseThrow();
@@ -487,6 +497,7 @@ class MediaIntegrationTests {
         mockMvc.perform(get("/tags/faraway").accept(MediaType.TEXT_HTML))
                 .andExpect(status().isOk())
                 .andExpect(content().string(containsString("href=\"" + proxy + "original\"")))
+                .andExpect(content().string(containsString("data-blurhash=\"" + blurhash + "\"")))
                 .andExpect(content().string(not(containsString("src=\"" + proxy))));
     }
 
@@ -498,7 +509,29 @@ class MediaIntegrationTests {
         mockMvc.perform(get("/users/mia/statuses/" + status).accept(MediaType.TEXT_HTML))
                 .andExpect(status().isOk())
                 .andExpect(content().string(containsString(URI.create(JsonPath.read(upload, "$.preview_url")).toString())))
-                .andExpect(content().string(containsString("alt=\"A test\"")));
+                .andExpect(content().string(containsString("alt=\"A test\"")))
+                .andExpect(content().string(not(containsString("data-blurhash"))));
+    }
+
+    @Test
+    void pagesShowBlurHashInTheDisclosureForSensitiveMedia() throws Exception {
+        var upload = uploadResponse("mia");
+        var status = postStatus("mia", """
+                {"status":"On a page","spoiler_text":"Spoilers","media_ids":["%s"]}
+                """.formatted(JsonPath.<String>read(upload, "$.id")));
+        var html = mockMvc.perform(get("/users/mia/statuses/" + status).accept(MediaType.TEXT_HTML))
+                .andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString();
+
+        var page = Jsoup.parse(html);
+        assertThat(page.select("details:not([open]) > summary").text()).isEqualTo("Spoilers");
+        assertThat(page.select("details > summary canvas[hidden]").eachAttr("data-blurhash"))
+                .containsExactly(JsonPath.<String>read(upload, "$.blurhash"));
+        assertThat(page.select("details > .post-attachments img").eachAttr("src"))
+                .containsExactly(JsonPath.<String>read(upload, "$.preview_url"));
+        var scripts = page.select("script[defer][src^=/js/blurhash-]").eachAttr("src");
+        assertThat(scripts).hasSize(1);
+        mockMvc.perform(get(scripts.getFirst())).andExpect(status().isOk());
     }
 
     private void assertGone(String url) throws Exception {

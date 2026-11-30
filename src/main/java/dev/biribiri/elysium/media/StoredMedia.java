@@ -15,7 +15,7 @@ import java.util.Objects;
  */
 public record StoredMedia(MediaKind kind, String name, @Nullable String previewName, String contentType, long size,
                           @Nullable Integer width, @Nullable Integer height, @Nullable Integer previewWidth,
-                          @Nullable Integer previewHeight) {
+                          @Nullable Integer previewHeight, @Nullable String blurhash) {
 
     public StoredMedia {
         Objects.requireNonNull(kind);

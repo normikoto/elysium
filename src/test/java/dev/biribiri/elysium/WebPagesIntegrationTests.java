@@ -12,6 +12,7 @@ import dev.biribiri.elysium.content.StatusService;
 import dev.biribiri.elysium.content.Visibility;
 import dev.biribiri.elysium.graph.BlockService;
 import dev.biribiri.elysium.graph.FollowService;
+import org.jsoup.Jsoup;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -824,12 +825,12 @@ class WebPagesIntegrationTests {
                 "marked sensitive", null, null, Visibility.PUBLIC, true, null));
         var plain = post(wanda, "nothing to hide", Visibility.PUBLIC);
 
-        mockMvc.perform(get(path(wanda, warned)))
-                .andExpect(content().string(allOf(
-                        containsString("<details>"), containsString("<summary>Spoilers</summary>"),
-                        containsString("behind a warning"))));
-        mockMvc.perform(get(path(wanda, sensitive)))
-                .andExpect(content().string(containsString("<summary>Sensitive content</summary>")));
+        var warnedPage = mockMvc.perform(get(path(wanda, warned)))
+                .andExpect(content().string(allOf(containsString("<details>"), containsString("behind a warning"))))
+                .andReturn().getResponse().getContentAsString();
+        assertThat(Jsoup.parse(warnedPage).select("details > summary").text()).isEqualTo("Spoilers");
+        var sensitivePage = mockMvc.perform(get(path(wanda, sensitive))).andReturn().getResponse().getContentAsString();
+        assertThat(Jsoup.parse(sensitivePage).select("details > summary").text()).isEqualTo("Sensitive content");
         mockMvc.perform(get(path(wanda, plain)))
                 .andExpect(content().string(not(containsString("<details>"))));
     }

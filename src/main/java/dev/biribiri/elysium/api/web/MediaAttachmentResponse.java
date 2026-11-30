@@ -21,7 +21,8 @@ import java.util.Optional;
         type `image`. Video and audio preserve the original files. They have no `meta.original` and have a \
         `preview_url` only if the upload included a thumbnail.
 
-        `blurhash` is null for local uploads. Cacheable remote attachments that have no local copy use `/media_proxy/` \
+        New image uploads and supplied thumbnails have a `blurhash` for blurred previews. \
+        Cacheable remote attachments that have no local copy use `/media_proxy/` \
         for `url` and image `preview_url`, which fetches the file and redirects to the local copy. If Elysium cannot \
         cache an attachment, its `url` is its `remote_url`. If an admin rejects media from the server or account, the \
         attachment has type `unknown`.""")

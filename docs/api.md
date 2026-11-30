@@ -531,7 +531,8 @@ Follow [Mastodon's media API](https://docs.joinmastodon.org/methods/media/), wit
   form data. A body over that budget gets 413 before Elysium reads it.
 - A user can have at most 20 uploads waiting to be posted by default, and one more gets a 422. An upload that isn't
   posted within a day, by default, is deleted.
-- `blurhash`, `preview_remote_url`, and `text_url` are always null.
+- New image uploads and supplied thumbnails have a `blurhash`. Use it to show a blurred preview before revealing
+  sensitive media. `preview_remote_url` and `text_url` are always null.
 - `GET` and `PUT /api/v1/media/:id` only find uploads that aren't attached to a status yet, as on Mastodon. In a `PUT`,
   a missing `description` or `focus` keeps what the upload has, and an empty `description` removes it.
 - `DELETE /api/v1/media/:id` gets a 422 for an upload that's attached to a status.
