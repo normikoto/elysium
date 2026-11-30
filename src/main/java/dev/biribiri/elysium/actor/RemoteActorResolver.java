@@ -6,7 +6,7 @@ import java.util.UUID;
 
 /**
  * Finds actors on other servers by asking those servers, for modules that can't depend on the federation code. The
- * {@code activitypub} module implements this.
+ * {@code federation} module implements this.
  *
  * <p>These block while making requests, so they mustn't be called inside a database transaction. Each call counts toward a
  * limit for the local account it's made for, because it makes this server send requests to a server of the caller's

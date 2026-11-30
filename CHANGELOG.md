@@ -54,6 +54,9 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   and survives restarts. Each sending server also gets only a quarter of it, so that one server sending many such
   activities can no longer make others' wait for an hour, or be dropped. See
   [Federation](FEDERATION.md#forwarded-activities).
+- Federation's logs now come from `dev.biribiri.elysium.federation` instead of `dev.biribiri.elysium.activitypub`. If
+  you set a log level for federation, such as with `LOGGING_LEVEL_DEV_BIRIBIRI_ELYSIUM_ACTIVITYPUB`, rename it to
+  `LOGGING_LEVEL_DEV_BIRIBIRI_ELYSIUM_FEDERATION`.
 
 ### Fixed
 

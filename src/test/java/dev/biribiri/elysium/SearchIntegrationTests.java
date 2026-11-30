@@ -1,8 +1,8 @@
 package dev.biribiri.elysium;
 
 import com.jayway.jsonpath.JsonPath;
-import dev.biribiri.elysium.activitypub.signature.ActivityDocuments;
-import dev.biribiri.elysium.activitypub.signature.DocumentFetchException;
+import dev.biribiri.elysium.federation.signature.ActivityDocuments;
+import dev.biribiri.elysium.federation.signature.DocumentFetchException;
 import dev.biribiri.elysium.actor.Actor;
 import dev.biribiri.elysium.actor.ActorService;
 import dev.biribiri.elysium.actor.RemoteActorProfile;

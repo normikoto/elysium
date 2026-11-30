@@ -2,7 +2,7 @@ package dev.biribiri.elysium.auth.internal;
 
 import dev.biribiri.elysium.TestOAuth;
 import dev.biribiri.elysium.TestcontainersConfiguration;
-import dev.biribiri.elysium.activitypub.outbound.Persons;
+import dev.biribiri.elysium.federation.outbound.Persons;
 import dev.biribiri.elysium.actor.Actor;
 import dev.biribiri.elysium.actor.ActorService;
 import dev.biribiri.elysium.actor.ProfileService;

@@ -1,0 +1,139 @@
+package dev.biribiri.elysium.federation.nodeinfo;
+
+import dev.biribiri.elysium.federation.vocab.ActivityStreams;
+import dev.biribiri.elysium.federation.webfinger.JsonResourceDescriptor;
+import dev.biribiri.elysium.actor.ActiveAccounts;
+import dev.biribiri.elysium.actor.ActorService;
+import dev.biribiri.elysium.actor.InstanceProperties;
+import dev.biribiri.elysium.actor.RegistrationProperties;
+import dev.biribiri.elysium.actor.UsageProperties;
+import dev.biribiri.elysium.content.StatusService;
+import io.swagger.v3.oas.annotations.ExternalDocumentation;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.responses.ApiResponse;
+import io.swagger.v3.oas.annotations.tags.Tag;
+import org.jspecify.annotations.Nullable;
+import org.springframework.boot.info.BuildProperties;
+import org.springframework.http.MediaType;
+import org.springframework.web.bind.annotation.CrossOrigin;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.RestController;
+
+import java.net.URI;
+import java.util.List;
+import java.util.Map;
+import java.util.Objects;
+
+@CrossOrigin
+@RestController
+@Tag(name = "NodeInfo", description = """
+        Information about the server's software and usage. Any origin can read these through CORS.""",
+        externalDocs = @ExternalDocumentation(url = "https://nodeinfo.diaspora.software/"))
+public class NodeInfoController {
+
+    private static final String PATH_2_0 = "/nodeinfo/2.0";
+    private static final String PATH_2_1 = "/nodeinfo/2.1";
+    private static final String PATH_ACTOR = "/actor";
+    private static final String SCHEMA_2_0 = "http://nodeinfo.diaspora.software/ns/schema/2.0";
+    private static final String SCHEMA_2_1 = "http://nodeinfo.diaspora.software/ns/schema/2.1";
+    private static final String AS_APPLICATION = ActivityStreams.CONTEXT + "#Application";
+    private static final String USAGE = """
+            Reports `activitypub` as the protocol. Usage includes the local user count and `localPosts`, which counts \
+            replies and excludes direct statuses. Elysium omits `localComments`.
+
+            `activeMonth` and `activeHalfyear` count the users active in the last\s""" + ActiveAccounts.MONTH_DAYS + " and "
+            + ActiveAccounts.HALF_YEAR_DAYS + """
+            \sdays. Counts may be up to an hour old. Elysium omits them when `elysium.usage.publish` is off.
+
+            `metadata.features` lists Pleroma's `pleroma_emoji_reactions` and `custom_emoji_reactions` for clients \
+            that check before offering reactions.""";
+
+    private static final URI REPOSITORY = URI.create("https://github.com/normikoto/elysium");
+
+    private final ActorService actors;
+    private final StatusService statuses;
+    private final InstanceProperties instance;
+    private final BuildProperties build;
+    private final RegistrationProperties registration;
+    private final UsageProperties usage;
+    private final ActiveAccounts activeAccounts;
+
+    NodeInfoController(
+            ActorService actors,
+            StatusService statuses,
+            InstanceProperties instance,
+            BuildProperties build,
+            RegistrationProperties registration,
+            UsageProperties usage,
+            ActiveAccounts activeAccounts) {
+        this.actors = actors;
+        this.statuses = statuses;
+        this.instance = instance;
+        this.build = build;
+        this.registration = registration;
+        this.usage = usage;
+        this.activeAccounts = activeAccounts;
+    }
+
+    @GetMapping(path = "/.well-known/nodeinfo", produces = {"application/jrd+json", MediaType.APPLICATION_JSON_VALUE})
+    @Operation(
+            operationId = "nodeInfoLinks",
+            summary = "Find the NodeInfo documents",
+            description = "Links to the 2.1 and 2.0 documents.",
+            responses = @ApiResponse(responseCode = "200", description = "The links."))
+    JsonResourceDescriptor links() {
+        return JsonResourceDescriptor.ofLinks(List.of(
+                new JsonResourceDescriptor.Link(SCHEMA_2_1, instance.resolve(PATH_2_1)),
+                new JsonResourceDescriptor.Link(SCHEMA_2_0, instance.resolve(PATH_2_0)),
+                new JsonResourceDescriptor.Link(AS_APPLICATION, instance.resolve(PATH_ACTOR))));
+    }
+
+    @GetMapping(path = PATH_2_1, produces = "application/json; profile=\"" + SCHEMA_2_1 + "#\"")
+    @Operation(
+            operationId = "nodeInfo21",
+            summary = "Get NodeInfo 2.1",
+            description = USAGE + " The same as 2.0, plus the software's repository.",
+            responses = @ApiResponse(responseCode = "200", description = "The document."))
+    NodeInfo nodeInfo2_1() {
+        return nodeInfo("2.1", REPOSITORY);
+    }
+
+    /**
+     * The 2.0 schema doesn't allow a repository.
+     */
+    @GetMapping(path = PATH_2_0, produces = "application/json; profile=\"" + SCHEMA_2_0 + "#\"")
+    @Operation(
+            operationId = "nodeInfo20",
+            summary = "Get NodeInfo 2.0",
+            description = USAGE,
+            responses = @ApiResponse(responseCode = "200", description = "The document."))
+    NodeInfo nodeInfo2_0() {
+        return nodeInfo("2.0", null);
+    }
+
+    private NodeInfo nodeInfo(String version, @Nullable URI repository) {
+        return new NodeInfo(
+                version,
+                new NodeInfo.Software("elysium",
+                        Objects.requireNonNull(build.getVersion(), "The build info has the project's version"),
+                        repository),
+                List.of("activitypub"),
+                new NodeInfo.Services(List.of(), List.of()),
+                registration.acceptsUninvited(),
+                new NodeInfo.Usage(users(), statuses.countLocal()),
+                Map.of("features", FEATURES));
+    }
+
+    private NodeInfo.Users users() {
+        if (!usage.publish()) {
+            return new NodeInfo.Users(actors.countLocal(), null, null);
+        }
+        var active = activeAccounts.recentCounts();
+        return new NodeInfo.Users(actors.countLocal(), active.month(), active.halfYear());
+    }
+
+    /**
+     * Pleroma's names for what it supports, which clients read to decide whether to offer emoji reactions.
+     */
+    private static final List<String> FEATURES = List.of("pleroma_emoji_reactions", "custom_emoji_reactions");
+}

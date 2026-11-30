@@ -1,13 +1,13 @@
 ---
 paths:
-  - "src/main/java/dev/biribiri/elysium/activitypub/**"
+  - "src/main/java/dev/biribiri/elysium/federation/**"
   - "FEDERATION.md"
   - "federation/**"
 ---
 
 # Federation
 
-`activitypub`'s classes document how they work. These are the rules that a change can break without a test noticing.
+`federation`'s classes document how they work. These are the rules that a change can break without a test noticing.
 The rules that reach into other modules, such as account state and cleanup, are in `AGENTS.md`.
 
 ## Inbound
@@ -23,21 +23,21 @@ The rules that reach into other modules, such as account state and cleanup, are 
 ## Signatures
 
 - `SignatureVerifier.verify` needs a `KeyFetchBudget`, so every caller decides who pays for key fetches.
-- Signer order is explained in `activitypub/signature/package-info.java`.
+- Signer order is explained in `federation/signature/package-info.java`.
 
 ## Outbound
 
-- A listener in `activitypub.outbound` builds the activity from an event a core module published.
+- A listener in `federation.outbound` builds the activity from an event a core module published.
 - Listeners have to be safe to repeat and mustn't fail for what's since been deleted, because `EventRetries` reruns
   failed ones.
 - Build `Note`s with `Notes`, so fetched and delivered ones match.
 
 ## Domain blocks
 
-- Blocks are decided in `moderation.DomainBlocks` and enforced in `activitypub`.
+- Blocks are decided in `moderation.DomainBlocks` and enforced in `federation`.
 
 ## Outbound HTTP
 
-- Use `activitypub.http.FederationHttpClient`, which refuses private addresses.
+- Use `federation.http.FederationHttpClient`, which refuses private addresses.
 - The lab uses `elysium.federation.allowed-private-networks`, and `federation/README.md` rules out an on/off switch or
   plain HTTP.

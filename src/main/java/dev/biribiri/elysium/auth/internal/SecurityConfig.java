@@ -265,7 +265,7 @@ class SecurityConfig {
     }
 
     /**
-     * Handles deliveries from other servers, which the {@code activitypub} module checks the signatures of. They're never
+     * Handles deliveries from other servers, which the {@code federation} module checks the signatures of. They're never
      * logged in, so there's no session to create, or for CSRF to protect.
      */
     @Bean
@@ -540,7 +540,7 @@ class SecurityConfig {
      *
      * <p>This must not be a bean: Spring Security would then use a bean named {@code corsConfigurationSource} for every
      * chain, in place of Spring MVC's CORS settings: {@code @CrossOrigin} on the discovery controller, and the mapping
-     * for actor and status URLs in the {@code activitypub} module.
+     * for actor and status URLs in the {@code federation} module.
      */
     private static CorsConfigurationSource clientCors() {
         var configuration = new CorsConfiguration();
