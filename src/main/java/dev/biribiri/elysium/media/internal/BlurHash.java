@@ -21,10 +21,8 @@ final class BlurHash {
         var colors = new Color[pixels.length];
         for (var i = 0; i < pixels.length; i++) {
             var pixel = pixels[i];
-            // BlurHash has no alpha. Composite over black so invisible RGB values do not affect the preview.
-            var alpha = (pixel >>> 24) / 255.0;
-            colors[i] = new Color(alpha * linear((pixel >>> 16) & 255), alpha * linear((pixel >>> 8) & 255),
-                    alpha * linear(pixel & 255));
+            // BlurHash has no alpha. Mastodon ignores it, so a transparent image gets the same hash there as here.
+            colors[i] = new Color(linear((pixel >>> 16) & 255), linear((pixel >>> 8) & 255), linear(pixel & 255));
         }
 
         var components = new Color[COMPONENTS_X * COMPONENTS_Y];
