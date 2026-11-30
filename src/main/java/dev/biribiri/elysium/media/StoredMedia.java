@@ -12,10 +12,11 @@ import java.util.Objects;
  * @param contentType what it's served as, worked out from its bytes
  * @param size        in bytes
  * @param width       null for video and audio, which aren't decoded
+ * @param blurhash    a blurred stand-in for the preview, or null when there's no preview
  */
 public record StoredMedia(MediaKind kind, String name, @Nullable String previewName, String contentType, long size,
                           @Nullable Integer width, @Nullable Integer height, @Nullable Integer previewWidth,
-                          @Nullable Integer previewHeight) {
+                          @Nullable Integer previewHeight, @Nullable String blurhash) {
 
     public StoredMedia {
         Objects.requireNonNull(kind);

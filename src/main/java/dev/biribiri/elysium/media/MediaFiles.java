@@ -125,7 +125,8 @@ public class MediaFiles {
             var name = images.moveIn(file.path(), sniffed.extension());
             return new StoredMedia(sniffed.kind(), name, stored.isEmpty() ? null : stored.getFirst(),
                     Objects.requireNonNull(FileNames.contentType(name)), file.size(), null, null,
-                    preview == null ? null : preview.width(), preview == null ? null : preview.height());
+                    preview == null ? null : preview.width(), preview == null ? null : preview.height(),
+                    preview == null ? null : preview.blurhash());
         } catch (IOException e) {
             stored.forEach(images::delete);
             throw new UncheckedIOException(e);
@@ -141,7 +142,7 @@ public class MediaFiles {
         try {
             var preview = images.write(Objects.requireNonNull(encoded.preview(), "A preview was asked for"), "webp");
             return new StoredMedia(MediaKind.IMAGE, name, preview, "image/webp", encoded.image().length,
-                    encoded.width(), encoded.height(), encoded.previewWidth(), encoded.previewHeight());
+                    encoded.width(), encoded.height(), encoded.previewWidth(), encoded.previewHeight(), encoded.blurhash());
         } catch (RuntimeException e) {
             images.delete(name);
             throw e;

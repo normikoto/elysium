@@ -58,11 +58,12 @@ public final class WebpEncoder {
 
     /**
      * An encoded image. {@code still} is the first frame of an animation, and null for a still image. {@code preview} is
-     * a still at the preview's size, and null if none was asked for.
+     * a still at the preview's size, and null if none was asked for. {@code blurhash} is the preview's, or the image's
+     * when it's encoded as an attachment preview itself, and null otherwise.
      */
     public record Encoded(byte[] image, byte @Nullable [] still, int width, int height, byte @Nullable [] preview,
                           int previewWidth,
-                          int previewHeight) {
+                          int previewHeight, @Nullable String blurhash) {
     }
 
     public Encoded encode(byte[] bytes, ImageKind kind) {
@@ -109,10 +110,12 @@ public final class WebpEncoder {
         });
         var fitted = fit(image, kind);
         if (previewKind == null) {
-            return new Encoded(write(fitted), null, fitted.width, fitted.height, null, 0, 0);
+            return new Encoded(write(fitted), null, fitted.width, fitted.height, null, 0, 0,
+                    kind == ImageKind.ATTACHMENT_PREVIEW ? BlurHash.encode(fitted) : null);
         }
         var preview = fit(fitted, previewKind);
-        return new Encoded(write(fitted), null, fitted.width, fitted.height, write(preview), preview.width, preview.height);
+        return new Encoded(write(fitted), null, fitted.width, fitted.height, write(preview), preview.width,
+                preview.height, BlurHash.encode(preview));
     }
 
     /**
@@ -178,6 +181,7 @@ public final class WebpEncoder {
             var height = 0;
             byte @Nullable [] preview = null;
             @Nullable ImmutableImage previewImage = null;
+            @Nullable String blurhash = null;
             for (var i = 0; i < animation.frames().size(); i++) {
                 var fitted = fit(animation.frames().get(i), kind);
                 if (i == 0) {
@@ -187,6 +191,9 @@ public final class WebpEncoder {
                     if (previewKind != null) {
                         previewImage = fit(fitted, previewKind);
                         preview = write(previewImage);
+                        blurhash = BlurHash.encode(previewImage);
+                    } else if (kind == ImageKind.ATTACHMENT_PREVIEW) {
+                        blurhash = BlurHash.encode(fitted);
                     }
                 }
                 var input = directory.resolve(i + ".png");
@@ -199,7 +206,8 @@ public final class WebpEncoder {
                     .toArray();
             new Img2WebpHandler().convert(inputs, milliseconds, output, Math.max(animation.loops(), 0), QUALITY, -1, false);
             return new Encoded(Files.readAllBytes(output), still, width, height, preview,
-                    previewImage == null ? 0 : previewImage.width, previewImage == null ? 0 : previewImage.height);
+                    previewImage == null ? 0 : previewImage.width, previewImage == null ? 0 : previewImage.height,
+                    blurhash);
         } catch (IOException e) {
             throw new UncheckedIOException(e);
         } finally {

@@ -53,7 +53,7 @@ public class MediaController {
             audio's under `video_size_limit` when it's larger.
             - A user can have only so many uploads that aren't attached to a status yet, 20 by default, and one \
             past that gets 422. Uploads are removed if they aren't attached within a day, by default.
-            - `blurhash` is always null.
+            - `blurhash` is included for images and supplied thumbnails.
 
             """ + ApiDocs.NEEDS_USER;
 

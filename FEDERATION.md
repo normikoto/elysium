@@ -229,7 +229,7 @@ A `Note` has `id`, `attributedTo`, `url`, `published`, `to`, `cc`, `content`, an
   their `mediaType` is one of `video/mp4`, `video/quicktime`, `video/webm`, `audio/mp4`, `audio/mpeg`, `audio/ogg`,
   `audio/flac`, or `audio/wav`.
 
-  There's no `blurhash`. A status can have attachments and empty `content`.
+  New image uploads and supplied thumbnails include `blurhash`. A status can have attachments and empty `content`.
 - `quote`, and once it's approved, `quoteUri`, `quoteUrl`, `_misskey_quote`, a `Link` tag, and `quoteAuthorization`: what
   it [quotes](#quoting-a-status).
 - `interactionPolicy`: who can [quote](#quote-policies) it, which every `Note` has.

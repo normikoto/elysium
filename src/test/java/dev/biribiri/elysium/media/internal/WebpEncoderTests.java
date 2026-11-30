@@ -214,6 +214,29 @@ class WebpEncoderTests {
     }
 
     @Test
+    void encodesABlurHashForATinyAttachment() throws IOException {
+        var encoded = encoder.encode(TestImages.png(1, 1), ImageKind.ATTACHMENT, ImageKind.ATTACHMENT_PREVIEW);
+
+        assertThat(encoded.blurhash()).isEqualTo("L00000" + "fQ".repeat(11));
+    }
+
+    @Test
+    void ignoresTransparencyInABlurHash() {
+        var transparent = new BufferedImage(8, 8, BufferedImage.TYPE_INT_ARGB);
+        var opaque = new BufferedImage(8, 8, BufferedImage.TYPE_INT_ARGB);
+        for (var y = 0; y < 8; y++) {
+            for (var x = 0; x < 8; x++) {
+                var rgb = x < 4 ? 0xff0000 : 0x00ff00;
+                transparent.setRGB(x, y, 0x40000000 | rgb);
+                opaque.setRGB(x, y, 0xff000000 | rgb);
+            }
+        }
+
+        assertThat(BlurHash.encode(ImmutableImage.fromAwt(transparent)))
+                .isEqualTo(BlurHash.encode(ImmutableImage.fromAwt(opaque)));
+    }
+
+    @Test
     void previewsAnAnimationWithItsFirstFrame() throws IOException {
         var encoded = encoder.encode(TestImages.animatedGif(3, 800, 800), ImageKind.ATTACHMENT,
                 ImageKind.ATTACHMENT_PREVIEW);
@@ -222,5 +245,6 @@ class WebpEncoderTests {
         var preview = ImageHeader.read(requireNonNull(encoded.preview()));
         assertThat(preview.isAnimated()).isFalse();
         assertThat(preview.width()).isEqualTo(480);
+        assertThat(encoded.blurhash()).hasSize(28);
     }
 }

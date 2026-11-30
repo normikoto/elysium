@@ -715,6 +715,28 @@ td {
     text-transform: uppercase;
 }
 
+.post details:not([open]) > summary:has(.post-blurhashes canvas:not([hidden])) {
+    width: min(100%, 420px);
+}
+
+.post-blurhashes {
+    display: none;
+}
+
+.post details:not([open]) > summary > .post-blurhashes:has(canvas:not([hidden])) {
+    display: grid;
+    flex-basis: 100%;
+    gap: 0.5rem;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 10rem), 1fr));
+}
+
+.post-blurhashes canvas:not([hidden]) {
+    aspect-ratio: 16 / 9;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    width: 100%;
+}
+
 .post-attachments {
     display: grid;
     gap: 0.5rem;

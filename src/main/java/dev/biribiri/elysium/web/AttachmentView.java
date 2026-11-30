@@ -14,15 +14,17 @@ import org.jspecify.annotations.Nullable;
  * @param href where it can be opened
  */
 record AttachmentView(
-        String kind, @Nullable String src, @Nullable String preview, String href, @Nullable String description) {
+        String kind, @Nullable String src, @Nullable String preview, String href, @Nullable String description,
+        @Nullable String blurhash) {
 
     static AttachmentView of(MediaAttachment attachment, InstanceProperties instance) {
         var href = attachment.url(instance).toString();
         var type = attachment.shownType();
+        var blurhash = type == AttachmentType.UNKNOWN ? null : attachment.blurhash();
         if (!attachment.isCached() || attachment.rejected() || type == AttachmentType.UNKNOWN) {
-            return new AttachmentView("link", null, null, href, attachment.description());
+            return new AttachmentView("link", null, null, href, attachment.description(), blurhash);
         }
         var preview = attachment.previewUrl(instance).map(Object::toString).orElse(null);
-        return new AttachmentView(type.value(), href, preview, href, attachment.description());
+        return new AttachmentView(type.value(), href, preview, href, attachment.description(), blurhash);
     }
 }
