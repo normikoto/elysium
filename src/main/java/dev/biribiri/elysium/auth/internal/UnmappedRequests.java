@@ -1,9 +1,12 @@
 package dev.biribiri.elysium.auth.internal;
 
+import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletRequestWrapper;
 import jakarta.servlet.http.HttpServletResponse;
 import org.jspecify.annotations.Nullable;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.security.web.AuthenticationEntryPoint;
 import org.springframework.security.web.access.AccessDeniedHandler;
@@ -24,6 +27,8 @@ import java.util.Set;
  * the lookup.
  */
 final class UnmappedRequests implements RequestMatcher {
+
+    private static final Logger log = LoggerFactory.getLogger(UnmappedRequests.class);
 
     private final ObjectProvider<HandlerMapping> handlerMappings;
     private final RequestMatcher handledByFilters;
@@ -52,6 +57,11 @@ final class UnmappedRequests implements RequestMatcher {
                 }
             } catch (Exception e) {
                 // A mapping that knows the path but refuses the request, such as for its method, means the path exists.
+                // Anything else is unexpected, but answering 403 is still safe, so it's only logged in case it starts
+                // hiding every 404.
+                if (!(e instanceof ServletException)) {
+                    log.debug("Couldn't tell whether {} exists", request.getRequestURI(), e);
+                }
                 return false;
             }
         }
