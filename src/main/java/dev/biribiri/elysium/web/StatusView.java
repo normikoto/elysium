@@ -69,7 +69,7 @@ record StatusView(Status status, String authorName, String authorUrl, String url
         }
         return new StatusView(
                 status,
-                "@" + author.username() + "@" + author.domain(),
+                "@" + author.address(),
                 author.uri().toString(),
                 (status.url() == null ? status.uri() : status.url()).toString(),
                 DISPLAY.format(status.publishedAt()),

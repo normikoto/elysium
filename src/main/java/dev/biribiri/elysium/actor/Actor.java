@@ -18,6 +18,7 @@ import java.util.regex.Pattern;
  * @param updatedAt    when this was last written, which for a remote actor says how old the copy is
  * @param suspendedAt  when it was suspended, or null if it isn't
  * @param deletedAt    when it was deleted, or null if it isn't. Only local actors can be.
+ * @param webfinger    a remote actor's verified WebFinger address, or null to use its username and domain
  */
 public record Actor(
         UUID id,
@@ -31,7 +32,8 @@ public record Actor(
         Instant createdAt,
         Instant updatedAt,
         @Nullable Instant suspendedAt,
-        @Nullable Instant deletedAt
+        @Nullable Instant deletedAt,
+        @Nullable String webfinger
 ) {
 
     private static final Pattern VALID_LOCAL_USERNAME = Pattern.compile("[A-Za-z0-9_]{1,30}");
@@ -51,6 +53,18 @@ public record Actor(
             Instant createdAt,
             Instant updatedAt) {
         this(id, uri, username, domain, inboxUri, outboxUri, sharedInboxUri, publicKeyPem, createdAt, updatedAt, null, null);
+    }
+
+    public Actor(
+            UUID id, URI uri, String username, String domain, URI inboxUri, @Nullable URI outboxUri,
+            @Nullable URI sharedInboxUri, @Nullable String publicKeyPem, Instant createdAt, Instant updatedAt,
+            @Nullable Instant suspendedAt, @Nullable Instant deletedAt) {
+        this(id, uri, username, domain, inboxUri, outboxUri, sharedInboxUri, publicKeyPem, createdAt, updatedAt,
+                suspendedAt, deletedAt, null);
+    }
+
+    public String address() {
+        return webfinger != null ? webfinger : username + "@" + domain;
     }
 
     public boolean isSuspended() {

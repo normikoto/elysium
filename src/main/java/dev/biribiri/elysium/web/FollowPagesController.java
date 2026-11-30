@@ -124,7 +124,7 @@ class FollowPagesController {
             HttpServletResponse response) {
         var target = actors.findLocalByUsername(username).orElseThrow(FollowPagesController::notFound);
         model.addAttribute("target", target);
-        model.addAttribute("targetAddress", "@" + target.username() + "@" + target.domain());
+        model.addAttribute("targetAddress", "@" + target.address());
         model.addAttribute("address", address);
         var parsed = Address.parse(address);
         if (parsed.isEmpty()) {
@@ -133,7 +133,7 @@ class FollowPagesController {
             return "remote-follow";
         }
         if (instance.isLocalDomain(parsed.get().domain())) {
-            return "redirect:" + authorizeInteraction("acct:" + target.username() + "@" + target.domain());
+            return "redirect:" + authorizeInteraction("acct:" + target.address());
         }
         var key = clients.keyFor(request);
         if (remoteFollows.tryAcquire(key).isEmpty()) {

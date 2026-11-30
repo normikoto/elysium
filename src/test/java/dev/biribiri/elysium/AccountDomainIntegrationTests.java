@@ -17,6 +17,7 @@ import org.springframework.test.web.servlet.MockMvc;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.hamcrest.Matchers.hasItem;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -82,6 +83,17 @@ class AccountDomainIntegrationTests {
                 .andExpect(jsonPath("$.links[0].href").value("https://elysium.example/actor"));
         mockMvc.perform(get("/.well-known/webfinger").param("resource", "acct:alice@other.example"))
                 .andExpect(status().isNotFound());
+    }
+
+    @Test
+    void actorDocumentsPublishTheAccountDomain() throws Exception {
+        mockMvc.perform(get("/users/alice").accept("application/activity+json"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.webfinger").value("alice@accounts.example"))
+                .andExpect(jsonPath("$['@context']", hasItem("https://purl.archive.org/socialweb/webfinger")));
+        mockMvc.perform(get("/actor").accept("application/activity+json"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.webfinger").value("instance.actor@accounts.example"));
     }
 
     @Test

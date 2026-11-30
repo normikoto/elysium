@@ -112,7 +112,7 @@ class ReportPagesController {
     }
 
     private String handle(Actor actor) {
-        return actors.isLocal(actor) ? actor.username() : actor.username() + "@" + actor.domain();
+        return actors.isLocal(actor) ? actor.username() : actor.address();
     }
 
     private static UUID parse(String id) {

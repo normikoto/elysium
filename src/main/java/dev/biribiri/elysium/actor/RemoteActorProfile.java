@@ -15,6 +15,7 @@ import java.net.URI;
  * @param featuredUri    the collection of the actor's pinned statuses, or null if it doesn't have one
  * @param featuredTagsUri the collection of the hashtags the actor features, or null if it doesn't have one
  * @param profile        what the actor shows about itself
+ * @param webfinger      the actor's verified WebFinger address, or null if none was verified
  */
 public record RemoteActorProfile(
         URI uri,
@@ -27,8 +28,17 @@ public record RemoteActorProfile(
         @Nullable URI followersUri,
         @Nullable URI featuredUri,
         @Nullable URI featuredTagsUri,
-        RemoteProfile profile
+        RemoteProfile profile,
+        @Nullable String webfinger
 ) {
+
+    public RemoteActorProfile(
+            URI uri, String username, String domain, URI inboxUri, @Nullable URI outboxUri, @Nullable URI sharedInboxUri,
+            @Nullable String publicKeyPem, @Nullable URI followersUri, @Nullable URI featuredUri,
+            @Nullable URI featuredTagsUri, RemoteProfile profile) {
+        this(uri, username, domain, inboxUri, outboxUri, sharedInboxUri, publicKeyPem, followersUri, featuredUri,
+                featuredTagsUri, profile, null);
+    }
 
     /**
      * An actor with no featured tags collection.

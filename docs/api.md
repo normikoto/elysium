@@ -864,6 +864,9 @@ token with `write:accounts`, including one from `client_credentials`. It follows
 
 - An account on another server shows its profile as of when this server last fetched it, so a change can take a while
   to show if its server doesn't announce it.
+- A remote account's `acct` uses its verified [WebFinger address](../FEDERATION.md#webfinger) when available. The
+  `username` still comes from the actor's `preferredUsername` when it provides one. A user's domain block covers both
+  the domain in `acct` and the actor's own. Account searches by username match either username.
 - One with no name has its username as `display_name`, where Mastodon sends an empty one.
 - `avatar`, `header`, their `_static` forms, and `pleroma.background_image` use `/media_proxy/accounts/:id/…` until
   they are cached. That URL

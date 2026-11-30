@@ -50,6 +50,6 @@ record FollowControls(State state, Actor account) {
      * The address as other servers' users write it.
      */
     public String address() {
-        return "@" + account.username() + "@" + account.domain();
+        return "@" + account.address();
     }
 }

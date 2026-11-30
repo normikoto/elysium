@@ -37,6 +37,8 @@ import java.util.List;
 record AccountResponse(
         String id,
         String username,
+        @Schema(description = "The username for a local account, or the remote account's verified WebFinger address "
+                + "when available. Otherwise, the remote account's username and actor host.")
         String acct,
         String displayName,
         @Schema(description = "Whether the account approves its followers by hand.")
@@ -125,7 +127,7 @@ record AccountResponse(
 
     /**
      * @param local   whether the account is on this server
-     * @param acct    the username for a local account, and the username and domain for a remote one
+     * @param acct    the username for a local account, and the address for a remote one
      * @param emojis  the custom emoji the profile names
      */
     static AccountResponse from(

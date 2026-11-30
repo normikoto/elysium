@@ -101,6 +101,7 @@ class AuthorizedFetchIntegrationTests {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.id").value(BASE + "/users/bob"))
                 .andExpect(jsonPath("$.preferredUsername").value("bob"))
+                .andExpect(jsonPath("$.webfinger").value("bob@" + URI.create(BASE).getAuthority()))
                 .andExpect(jsonPath("$.inbox").exists())
                 .andExpect(jsonPath("$.endpoints.sharedInbox").value(BASE + "/inbox"))
                 .andExpect(jsonPath("$.publicKey.id").value(BASE + "/users/bob#main-key"))

@@ -17,7 +17,6 @@ import tools.jackson.databind.JsonNode;
 import java.net.URI;
 import java.util.Locale;
 import java.util.Optional;
-import java.util.Set;
 import java.util.UUID;
 
 /**
@@ -30,10 +29,6 @@ import java.util.UUID;
 class RemoteActorLookup implements RemoteActorResolver {
 
     private static final Logger log = LoggerFactory.getLogger(RemoteActorLookup.class);
-
-    private static final Set<String> ACTOR_LINK_TYPES = Set.of(
-            "application/activity+json",
-            "application/ld+json; profile=\"https://www.w3.org/ns/activitystreams\"");
 
     private final ActorService actors;
     private final RemoteActors remoteActors;
@@ -81,11 +76,27 @@ class RemoteActorLookup implements RemoteActorResolver {
             return stored.filter(Actor::isActive);
         }
         count.run();
-        return webFinger(username, normalized)
-                .flatMap(answer -> fetch(remoteActors, blocks, answer.actor()))
-                .filter(found -> hasAddress(found, username, normalized))
-                .or(() -> stored)
+        var fetched = webFinger(username, normalized)
+                .flatMap(answer -> fetch(remoteActors, blocks, answer.actor()));
+        var confirmed = fetched.filter(found -> found.isActive() && hasAddress(found, username, normalized));
+        if (confirmed.isPresent()) {
+            forgetPreviousHolder(stored, confirmed.get(), username, normalized);
+            return confirmed;
+        }
+        // A copy that was just refreshed and no longer has the address mustn't be answered with its older self.
+        return stored.filter(copy -> fetched.map(Actor::id).filter(copy.id()::equals).isEmpty())
                 .filter(Actor::isActive);
+    }
+
+    /**
+     * An actor can get an address without advertising it, which leaves the previous holder's copy ranked above it.
+     */
+    private void forgetPreviousHolder(Optional<Actor> stored, Actor holder, String username, String domain) {
+        var address = username + "@" + domain;
+        if (stored.filter(copy -> !copy.id().equals(holder.id()) && address.equalsIgnoreCase(copy.webfinger()))
+                .isPresent()) {
+            actors.forgetWebfinger(address, holder.id());
+        }
     }
 
     @Override
@@ -101,11 +112,21 @@ class RemoteActorLookup implements RemoteActorResolver {
         var normalized = remoteDomain.get();
         limits.count(requester);
         var stored = actors.findRemoteByAcct(username, normalized);
-        // A stored actor is fetched from its URI, which skips WebFinger, as its address was checked when it was stored.
-        var uri = stored.map(Actor::uri).or(() -> webFinger(username, normalized).map(WebFingerAnswer::actor));
-        return uri.flatMap(found -> fetchFresh(found, alias))
-                .filter(found -> stored.isPresent() || hasAddress(found, username, normalized))
-                .filter(Actor::isActive);
+        // A stored actor can be fetched from its URI because its address was checked when it was stored.
+        var known = stored.map(Actor::uri)
+                .flatMap(uri -> fetchFresh(uri, alias))
+                .filter(found -> found.isActive() && hasAddress(found, username, normalized));
+        if (known.isPresent()) {
+            return known;
+        }
+        // The address can have moved to another actor since the copy was stored.
+        var current = webFinger(username, normalized)
+                .map(WebFingerAnswer::actor)
+                .filter(uri -> stored.map(Actor::uri).filter(uri::equals).isEmpty())
+                .flatMap(uri -> fetchFresh(uri, alias))
+                .filter(found -> found.isActive() && hasAddress(found, username, normalized));
+        current.ifPresent(found -> forgetPreviousHolder(stored, found, username, normalized));
+        return current;
     }
 
     /**
@@ -137,11 +158,9 @@ class RemoteActorLookup implements RemoteActorResolver {
 
     @Override
     public Optional<Actor> findStored(String username, String domain) {
-        var normalized = domain.toLowerCase(Locale.ROOT);
-        if (instance.isLocalDomain(normalized) || blocks.isBlocked(hostOf(normalized))) {
-            return Optional.empty();
-        }
-        return actors.findRemoteByAcct(username, normalized).filter(Actor::isActive);
+        return remoteDomain(username, domain)
+                .flatMap(normalized -> actors.findRemoteByAcct(username, normalized))
+                .filter(Actor::isActive);
     }
 
     /**
@@ -151,12 +170,13 @@ class RemoteActorLookup implements RemoteActorResolver {
      * {@code subject}.
      */
     private boolean hasAddress(Actor actor, String username, String domain) {
-        if (actor.domain().equals(domain) && actor.username().equalsIgnoreCase(username)) {
+        var address = username + "@" + domain;
+        if (address.equalsIgnoreCase(actor.webfinger())
+                || (actor.domain().equals(domain) && actor.username().equalsIgnoreCase(username))) {
             return true;
         }
-        var address = "acct:" + username + "@" + domain;
         return webFinger(actor.username(), actor.domain())
-                .filter(answer -> answer.actor().equals(actor.uri()) && address.equalsIgnoreCase(answer.subject()))
+                .filter(answer -> answer.actor().equals(actor.uri()) && ("acct:" + address).equalsIgnoreCase(answer.subject()))
                 .isPresent();
     }
 
@@ -169,12 +189,7 @@ class RemoteActorLookup implements RemoteActorResolver {
 
     private static Optional<WebFingerAnswer> answer(JsonNode descriptor) {
         var subject = descriptor.path("subject").stringValue(null);
-        return descriptor.path("links").valueStream()
-                .filter(link -> "self".equals(link.path("rel").stringValue(null)))
-                .filter(link -> ACTOR_LINK_TYPES.contains(link.path("type").stringValue("")))
-                .map(link -> link.path("href").stringValue(null))
-                .flatMap(href -> parse(href).stream())
-                .findFirst()
+        return WebFingerRequests.actorLink(descriptor)
                 .map(actor -> new WebFingerAnswer(subject, actor));
     }
 

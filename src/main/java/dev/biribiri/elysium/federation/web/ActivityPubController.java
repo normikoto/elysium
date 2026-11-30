@@ -151,7 +151,8 @@ public class ActivityPubController {
                     A `Person`, or a `Service` for a user who marks the account as a bot, with an RSA 2048 \
                     `publicKey` identified as `{actor-uri}#main-key`, an Ed25519 \
                     `Multikey` in `assertionMethod` identified as `{actor-uri}#ed25519-key` (FEP-521a), and the \
-                    shared inbox at `/inbox` as `endpoints.sharedInbox`. The profile is in `name`, `summary` \
+                    shared inbox at `/inbox` as `endpoints.sharedInbox`. Its canonical account address is in \
+                    `webfinger` (FEP-2c59). The profile is in `name`, `summary` \
                     (HTML), `icon` and `image` (WebP `Image`s), and `attachment` (`PropertyValue`s), each left out \
                     if it's empty. `alsoKnownAs` lists the accounts that can move to this one, and `movedTo` is the \
                     account this one moved to, which it keeps working after. Misskey's `isCat` is true when the user \
@@ -159,7 +160,7 @@ public class ActivityPubController {
                     key, and no profile.
 
                     With authorized fetch on, an unsigned request gets a minimal document so peers can still read \
-                    the keys. It includes `@context`, `id`, `type`, `preferredUsername`, `inbox`, `outbox`, `followers`, \
+                    the keys. It includes `@context`, `id`, `type`, `preferredUsername`, `webfinger`, `inbox`, `outbox`, `followers`, \
                     `following`, `endpoints`, `publicKey`, and `assertionMethod`, plus `suspended` for a suspended user. \
                     Requests whose signatures cannot be accepted also get the minimal document. Requests signed with \
                     a key on a blocked domain or by a suspended or deleted actor get 403.
@@ -696,7 +697,8 @@ public class ActivityPubController {
                     An `Application` with the `preferredUsername` `""" + InstanceActor.USERNAME + """
                     `, for signing requests that no user is behind, such as fetches of keys and actor documents. Its \
                     key is identified as `{actor-uri}#main-key`, its Ed25519 `Multikey` in `assertionMethod` as \
-                    `{actor-uri}#ed25519-key`, and its `url` is the front page. It can't be followed, \
+                    `{actor-uri}#ed25519-key`, and its `url` is the front page. Its canonical account address is in \
+                    `webfinger` (FEP-2c59). It can't be followed, \
                     so a `Follow` of it is ignored. It never needs a signature.
 
                     """ + FederationDocs.DOCUMENT,

@@ -223,7 +223,7 @@ public class RelationshipFileRepository {
      * @param alias   the alias of the relationship's table in {@code from}, which has {@code created_at} and {@code id}
      */
     private List<ExportedAccount> findExported(UUID accountId, String options, String from, String where, String alias) {
-        return jdbc.sql("SELECT a.username, a.domain, " + options + " FROM " + from + " WHERE " + where
+        return jdbc.sql("SELECT COALESCE(a.webfinger, a.username || '@' || a.domain), " + options + " FROM " + from + " WHERE " + where
                         + " ORDER BY " + alias + ".created_at, " + alias + ".id")
                 .param("account", accountId)
                 .query(ExportedAccount.MAPPER)
@@ -285,8 +285,7 @@ public class RelationshipFileRepository {
      * follow stores every language, is written empty.
      */
     public record ExportedAccount(
-            String username,
-            String domain,
+            String address,
             @Nullable Boolean showReblogs,
             @Nullable Boolean notifies,
             @Nullable List<String> languages,
@@ -294,10 +293,9 @@ public class RelationshipFileRepository {
 
         static final RowMapper<ExportedAccount> MAPPER = (rs, rowNum) -> new ExportedAccount(
                 rs.getString(1),
-                rs.getString(2),
+                nullableBoolean(rs, 2),
                 nullableBoolean(rs, 3),
-                nullableBoolean(rs, 4),
-                strings(rs.getArray(5)),
-                nullableBoolean(rs, 6));
+                strings(rs.getArray(4)),
+                nullableBoolean(rs, 5));
     }
 }

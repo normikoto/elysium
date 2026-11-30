@@ -131,14 +131,14 @@ public class WebFingerController {
         var authorize = instance.resolve(AUTHORIZE_INTERACTION_PATH) + "?uri=";
         links.add(JsonResourceDescriptor.Link.template(JsonResourceDescriptor.OSTATUS_SUBSCRIBE, authorize + "{uri}"));
         links.add(JsonResourceDescriptor.Link.template(JsonResourceDescriptor.FOLLOW_INTENT, authorize + "{object}"));
-        return descriptor(actor.username(), actor.domain(), actor.uri(), links);
+        return descriptor(actor.address(), actor.uri(), links);
     }
 
     /**
      * The instance actor can't be followed, so it has no templates.
      */
     private static JsonResourceDescriptor descriptor(InstanceActor actor) {
-        return descriptor(actor.username(), actor.domain(), actor.uri(), links(actor.uri(), actor.url()));
+        return descriptor(actor.address(), actor.uri(), links(actor.uri(), actor.url()));
     }
 
     private static List<JsonResourceDescriptor.Link> links(URI uri, URI profilePage) {
@@ -149,7 +149,7 @@ public class WebFingerController {
     }
 
     private static JsonResourceDescriptor descriptor(
-            String username, String domain, URI uri, List<JsonResourceDescriptor.Link> links) {
-        return new JsonResourceDescriptor("acct:" + username + "@" + domain, List.of(uri), links);
+            String address, URI uri, List<JsonResourceDescriptor.Link> links) {
+        return new JsonResourceDescriptor("acct:" + address, List.of(uri), links);
     }
 }

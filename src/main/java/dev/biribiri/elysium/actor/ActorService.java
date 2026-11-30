@@ -359,14 +359,21 @@ public class ActorService {
     }
 
     /**
-     * Finds a stored copy of a remote actor by its username and domain, without asking its server. If several stored actors
-     * have had that username, this is the one refreshed most recently. This can return one that's suspended, so check its
-     * state.
+     * Finds a stored copy of a remote actor by its address, without asking its server. A verified WebFinger address
+     * takes precedence over the actor's username and host. This can return a suspended actor, so check its state.
      *
      * @param domain in lowercase
      */
     public Optional<Actor> findRemoteByAcct(String username, String domain) {
         return actors.findRemoteByAcct(username, domain);
+    }
+
+    /**
+     * Clears a verified WebFinger address from the remote actors other than the one that has it now.
+     */
+    @Transactional
+    public void forgetWebfinger(String address, UUID holder) {
+        actors.forgetWebfinger(address, holder);
     }
 
     /**

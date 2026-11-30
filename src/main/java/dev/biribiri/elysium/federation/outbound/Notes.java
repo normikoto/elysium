@@ -100,7 +100,7 @@ public class Notes {
                 parent.map(Status::uri).orElse(null),
                 statuses.findOpenThreadRoot(status).map(Note::threadOf).orElse(null),
                 parent.flatMap(shown -> actors.findById(shown.actorId())).filter(Actor::isActive).map(Actor::uri).orElse(null),
-                mentioned.stream().map(actor -> Mention.of(actor.uri(), "@" + actor.username() + "@" + actor.domain())).toList(),
+                mentioned.stream().map(actor -> Mention.of(actor.uri(), "@" + actor.address())).toList(),
                 Hashtag.of(tags, instance),
                 Emoji.of(emojis.findForStatus(status.id()), instance),
                 media.stream().map(attachment -> Document.of(attachment, instance)).toList(),

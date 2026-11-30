@@ -784,7 +784,7 @@ public class StatusService {
         }
         Function<Mentions.Match, PlainText.@Nullable MentionLink> links =
                 match -> Optional.ofNullable(mentioned.get(acct(match)))
-                        .map(actor -> new PlainText.MentionLink(actor.uri(), actor.username() + "@" + actor.domain()))
+                        .map(actor -> new PlainText.MentionLink(actor.uri(), actor.address()))
                         .orElse(null);
         return switch (contentType) {
             case PLAIN -> PlainText.render(text, links, instance.baseUrl());

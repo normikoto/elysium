@@ -391,6 +391,10 @@ public class FederationHttpClient implements AutoCloseable {
     public record Response(
             int status, @Nullable String contentType, @Nullable String retryAfter, byte[] body, @Nullable String location) {
 
+        public @Nullable String redirectLocation() {
+            return isRedirect(status) ? location : null;
+        }
+
         /**
          * @return how long the {@code Retry-After} header asks this server to wait, in either of its forms. This is zero if
          * it doesn't say, and can be negative if it gives a time in the past.

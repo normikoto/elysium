@@ -117,7 +117,7 @@ class AccountResponses {
             responses.put(actor.id(), AccountResponse.from(
                     actor,
                     local,
-                    local ? actor.username() : actor.username() + "@" + actor.domain(),
+                    local ? actor.username() : actor.address(),
                     profilesById.getOrDefault(actor.id(), Profile.EMPTY),
                     Objects.requireNonNull(stats.get(actor.id())),
                     Objects.requireNonNull(counts.get(actor.id())),

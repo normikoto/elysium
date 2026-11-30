@@ -24,12 +24,15 @@ public final class ActorSql {
     }
 
     /**
-     * Whether the actor's username starts with a prefix, ignoring case, so that every search by username agrees.
+     * Whether the actor's username, or the one in its verified address, starts with a prefix, ignoring case, so that every
+     * search by username agrees.
      *
      * @param parameter the name of a parameter holding {@link #usernamePrefixPattern}, without its colon
      */
     public static String usernameStartsWith(String actor, String parameter) {
-        return "lower(" + actor + ".username) LIKE :" + parameter + " ESCAPE '\\'";
+        var like = " LIKE :" + parameter + " ESCAPE '\\'";
+        return "(lower(" + actor + ".username)" + like + " OR lower(split_part(" + actor + ".webfinger, '@', 1))" + like
+                + ")";
     }
 
     /**

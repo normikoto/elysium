@@ -52,7 +52,7 @@ public class ModeratedStatuses {
         var local = actors.isLocal(author);
         return new ModeratedStatus(
                 status.id(),
-                local ? author.username() : author.username() + "@" + author.domain(),
+                local ? author.username() : author.address(),
                 local,
                 author.isSuspended(),
                 status.visibility().value(),
