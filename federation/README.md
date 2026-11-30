@@ -28,10 +28,10 @@ The script checks:
 - **Following.** The peer’s `lab` user follows Alice, receives the signed `Accept`, and counts the follow. Elysium’s
   `follow` row appears, disappears on unfollow, and returns on a new follow.
 
-  Misskey runs two follow and unfollow cycles, then follows again. It uses a new ID for each `Follow`. Up to 2026.10,
-  it reuses the same `Undo` ID for the pair of actors, and from 2026.11.1 it uses a new one for each `Undo`. The script
-  expects three `Follow` rows in `inbound_activity`, and either one `Undo` row or two, so that it notices if Misskey
-  changes its IDs again. `FollowIntegrationTests` covers reused `Undo` IDs whichever version the lab runs.
+  Misskey runs two follow and unfollow cycles, then follows again. It uses a new ID for each `Follow` and each `Undo`.
+  The script expects three `Follow` rows and two `Undo` rows in `inbound_activity`, so that it notices if Misskey
+  changes its IDs again. Misskey before 2026.11.1 reused one `Undo` ID for the pair of actors, which
+  `FollowIntegrationTests` covers.
 - **Locked accounts.** Alice turns on manual follow approval while `lab` follows her, and the peer shows her as locked
   after receiving the actor `Update`. When `lab` unfollows and requests to follow again, Elysium lists the request and
   sends no `Accept`, and the peer shows the request as pending.

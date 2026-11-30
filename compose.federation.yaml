@@ -157,7 +157,7 @@ services:
       - lab
 
   misskey:
-    image: '${MISSKEY_IMAGE:-docker.io/misskey/misskey:2026.10.1}'
+    image: '${MISSKEY_IMAGE:-docker.io/misskey/misskey:2026.11.1}'
     profiles: ['misskey']
     depends_on:
       certs:
