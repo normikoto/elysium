@@ -114,17 +114,19 @@ public class InstanceController {
                     background, which admins set on the `/admin/background` page, or null. `stats.domain_count` counts \
                     the domains `GET /api/v1/instance/peers` lists, even if `elysium.peers.publish` is off.
 
-                    `short_description` contains the extended description as plain text. It is empty when no description is set.""",
+                    `description` contains the full description as HTML. `short_description` is the same plain-text \
+                    excerpt as `description` in v2. Both fields are empty when no description is set.""",
             externalDocs = @ExternalDocumentation(url = ApiDocs.MASTODON_DOCS + "instance/#v1"),
             responses = @ApiResponse(responseCode = "200", description = "Information about the server."))
     public InstanceResponse instance() {
         var maxCharacters = statusProperties.maxCharacters();
         var domain = instance.accountDomain();
+        var descriptionHtml = description.get().html();
         return new InstanceResponse(
                 domain,
                 domain,
-                description.get().plainText(),
-                "",
+                InstanceDescription.shortText(descriptionHtml),
+                descriptionHtml,
                 "",
                 VERSION,
                 new InstanceResponse.Urls(instance.baseUrl().toString().replaceFirst("^http", "ws")),
@@ -187,14 +189,13 @@ public class InstanceController {
             summary = "View the server's extended description",
             description = """
                     Admins set the description on the `/admin/description` page. `content` is Markdown rendered as HTML, \
-                    with raw HTML escaped. It is empty when no description is set. `updated_at` is null until the first save.""",
+                    with raw HTML escaped. It is empty when no description is set. `updated_at` records the latest change, \
+                    or the time the description was initialized if it has never changed.""",
             externalDocs = @ExternalDocumentation(url = ApiDocs.MASTODON_DOCS + "instance/#extended-description"),
             responses = @ApiResponse(responseCode = "200", description = "The server's extended description."))
     public ExtendedDescriptionResponse extendedDescription() {
         var saved = description.get();
-        var updatedAt = saved.updatedAt();
-        return new ExtendedDescriptionResponse(
-                updatedAt == null ? null : updatedAt.toString(), saved.html());
+        return new ExtendedDescriptionResponse(ApiTimestamps.format(saved.updatedAt()), saved.html());
     }
 
     @GetMapping("/v1/instance/activity")
@@ -236,7 +237,8 @@ public class InstanceController {
                     , which is when Mastodon added quotes, though some of what Mastodon added in the versions before it \
                     isn't here, as `docs/api.md` lists. Elysium omits the thumbnail, icon, and contact account.
 
-                    `description` contains the extended description as plain text. It is empty when no description is set.
+                    `description` contains a plain-text excerpt of up to\s""" + InstanceDescription.MAX_SHORT_LENGTH + """
+                    \scharacters. It is empty when no description is set.
 
                     `usage.users.active_month` counts the local accounts active in the last\s"""
                     + ActiveAccounts.MONTH_DAYS + """
@@ -252,7 +254,7 @@ public class InstanceController {
                 domain,
                 VERSION,
                 "https://github.com/normikoto/elysium",
-                description.get().plainText(),
+                InstanceDescription.shortText(description.get().html()),
                 new InstanceV2Response.Usage(new InstanceV2Response.Users(activeMonth())),
                 null,
                 List.of(),

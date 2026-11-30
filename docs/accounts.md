@@ -303,8 +303,9 @@ other servers.
 - Removing an announcement can't be undone, and removes its reactions.
 
 ## Instance description
-Admins can edit the server's description at `/admin/description`. Use Markdown to format it, or save a blank
-description to clear it. It appears on the server's front page, and apps can show it on the server's about page.
+Admins can edit the server's description at `/admin/description`. Use Markdown to format it. The editor accepts up to
+5,000 characters. Save a blank description to clear it. It appears on the server's front page, and apps can show it
+on the server's about page.
 See [Using the API](api.md#instance).
 
 ## Background

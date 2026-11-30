@@ -10,8 +10,7 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 ### Added
 
 - Admins can write an instance description in Markdown at `/admin/description`. It appears on the server's front page.
-  Apps can read it as HTML through `GET /api/v1/instance/extended_description` and as plain text in both versions of the
-  instance information endpoint.
+  Apps can read the full HTML or show a short plain-text excerpt.
   See [Instance description](docs/accounts.md#instance-description).
 - Elysium publishes its accounts' WebFinger addresses in their ActivityPub actor documents (FEP-2c59). It also uses
   verified addresses from other servers, so accounts can be found and shown with an address on a different domain

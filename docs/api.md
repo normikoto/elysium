@@ -136,8 +136,9 @@ Follows [Mastodon's statuses API](https://docs.joinmastodon.org/methods/statuses
   `usage.users.active_month` counts the local accounts that used the server in the last 30 days, through an app or a
   login session, and can be up to an hour old. If the admin has turned that off with `elysium.usage.publish`, it counts
   every local account.
-- The extended description appears as plain text in `short_description` on `GET /api/v1/instance` and in
-  `description` on `GET /api/v2/instance`. Both fields are empty when the description is unset or cleared.
+- `description` on `GET /api/v1/instance` contains the full description as HTML. Its `short_description` and
+  `description` on `GET /api/v2/instance` contain the same plain-text excerpt, up to 200 characters including an ellipsis
+  when shortened. These fields are empty when the description is unset or cleared.
 - [`GET /api/v1/instance/peers`](https://docs.joinmastodon.org/methods/instance/#peers) is public and returns known
   remote account domains in alphabetical order. Suspended servers, and domains known only from suspended or deleted
   accounts, are excluded. Servers with blocks that only limit them can still appear. If the admin has turned the list
@@ -153,8 +154,8 @@ Follows [Mastodon's statuses API](https://docs.joinmastodon.org/methods/statuses
   `rules` in `GET /api/v1/instance` and `GET /api/v2/instance`. Their IDs are UUIDs rather than numbers, and they have
   no `translations`. The sign-up page lists them too.
 - `GET /api/v1/instance/extended_description` is public. It returns the server's Markdown description rendered as HTML
-  in `content`, with raw HTML escaped, and the time of its last change in `updated_at`. An unset or cleared description
-  has empty `content`. Before the first save, `updated_at` is null.
+  in `content`, with raw HTML escaped. An unset or cleared description has empty `content`. `updated_at` gives the time
+  of its last change, or the time the description was initialized. It uses UTC with three fractional digits.
 - Admins set the server's background on the `/admin/background` page. `GET /api/pleroma/frontend_configurations`, which
   pleroma-fe and akkoma-fe read when they start, gives its URL as `pleroma_fe.background`, and `GET /api/v1/instance`
   gives it as Pleroma's `background_image`. Without one, `pleroma_fe` is empty, so frontends keep their own, and

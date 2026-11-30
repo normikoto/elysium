@@ -15,14 +15,13 @@ import java.time.Instant;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.not;
-import static org.hamcrest.Matchers.nullValue;
+import static org.hamcrest.Matchers.matchesPattern;
 import static org.hamcrest.Matchers.startsWith;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
-import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.model;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.redirectedUrl;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -40,6 +39,7 @@ class InstanceDescriptionIntegrationTests {
     private static final String INSTANCE_V2 = "/api/v2/instance";
     private static final String HOME_DESCRIPTION = "id=\"instance-description\"";
     private static final String PASSWORD = "correct horse battery staple";
+    private static final String TIMESTAMP = "\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}\\.\\d{3}Z";
 
     @Autowired
     private MockMvc mockMvc;
@@ -50,11 +50,12 @@ class InstanceDescriptionIntegrationTests {
 
     @Test
     void adminsCanPublishEditAndClearThePublicDescription() throws Exception {
-        mockMvc.perform(get(API))
+        var initialTimestamp = JsonPath.<String>read(mockMvc.perform(get(API))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.content").value(""))
-                .andExpect(jsonPath("$.updated_at").value(nullValue()));
-        expectPlainTextDescription("");
+                .andExpect(jsonPath("$.updated_at").value(matchesPattern(TIMESTAMP)))
+                .andReturn().getResponse().getContentAsString(), "$.updated_at");
+        expectInstanceDescriptions("", "");
         mockMvc.perform(get("/"))
                 .andExpect(status().isOk())
                 .andExpect(content().string(not(containsString(HOME_DESCRIPTION))));
@@ -65,19 +66,26 @@ class InstanceDescriptionIntegrationTests {
         mockMvc.perform(get("/admin").session(admin))
                 .andExpect(status().isOk())
                 .andExpect(content().string(containsString("href=\"" + PAGE + "\"")));
+        mockMvc.perform(get(API))
+                .andExpect(jsonPath("$.updated_at").value(initialTimestamp));
 
-        var source = "Welcome to **our server**.\n\n<script>alert(1)</script>";
+        var source = "\nWelcome to **our server**.\n\n<script>alert(1)</script>";
         mockMvc.perform(post(PAGE).session(admin).with(csrf()).param("text", source))
                 .andExpect(redirectedUrl(PAGE));
         mockMvc.perform(get(PAGE).session(admin))
                 .andExpect(status().isOk())
-                .andExpect(model().attribute("text", source))
+                .andExpect(content().string(containsString("maxlength=\"5000\"")))
+                .andExpect(content().string(containsString(">\n\nWelcome to **our server**.")))
                 .andExpect(content().string(not(containsString("<script>alert(1)</script>"))));
-        var publishedAt = Instant.parse(JsonPath.read(mockMvc.perform(get(API))
+        var publishedAt = JsonPath.<String>read(mockMvc.perform(get(API))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.content").value(containsString("<strong>our server</strong>")))
                 .andExpect(jsonPath("$.content").value(not(containsString("<script"))))
-                .andReturn().getResponse().getContentAsString(), "$.updated_at"));
+                .andExpect(jsonPath("$.updated_at").value(matchesPattern(TIMESTAMP)))
+                .andReturn().getResponse().getContentAsString(), "$.updated_at");
+        mockMvc.perform(post(PAGE).session(admin).with(csrf()).param("text", source.replace("\n", "\r\n")))
+                .andExpect(redirectedUrl(PAGE));
+        mockMvc.perform(get(API)).andExpect(jsonPath("$.updated_at").value(publishedAt));
         mockMvc.perform(get("/"))
                 .andExpect(status().isOk())
                 .andExpect(content().string(containsString(HOME_DESCRIPTION)))
@@ -90,24 +98,37 @@ class InstanceDescriptionIntegrationTests {
         var edited = "New **description**\n\n- News & updates\n- [Guides](https://guide.example)";
         mockMvc.perform(post(PAGE).session(admin).with(csrf()).param("text", edited))
                 .andExpect(redirectedUrl(PAGE));
-        var editedAt = Instant.parse(JsonPath.read(mockMvc.perform(get(API))
+        var editedResponse = mockMvc.perform(get(API))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.content").value(containsString("<p>New <strong>description</strong></p>")))
-                .andReturn().getResponse().getContentAsString(), "$.updated_at"));
-        assertThat(editedAt).isAfter(publishedAt);
+                .andExpect(jsonPath("$.updated_at").value(matchesPattern(TIMESTAMP)))
+                .andReturn().getResponse().getContentAsString();
+        var editedAt = Instant.parse(JsonPath.read(editedResponse, "$.updated_at"));
+        assertThat(editedAt).isAfter(Instant.parse(publishedAt));
         mockMvc.perform(get("/"))
                 .andExpect(status().isOk())
                 .andExpect(content().string(containsString("<p>New <strong>description</strong></p>")))
                 .andExpect(content().string(not(containsString("<strong>our server</strong>"))));
-        expectPlainTextDescription("New description News & updates Guides");
+        expectInstanceDescriptions("New description News & updates Guides", JsonPath.read(editedResponse, "$.content"));
+
+        var excerpt = "x".repeat(198) + "😺";
+        var paragraph = excerpt + "x".repeat(4999 - excerpt.length());
+        mockMvc.perform(post(PAGE).session(admin).with(csrf()).param("text", "\r\n" + paragraph))
+                .andExpect(redirectedUrl(PAGE));
+        expectInstanceDescriptions(excerpt + "…", "<p>" + paragraph + "</p>");
+
+        mockMvc.perform(post(PAGE).session(admin).with(csrf()).param("text", "x".repeat(5001)))
+                .andExpect(status().isUnprocessableContent())
+                .andExpect(content().string(containsString("longer than 5000 characters.")));
+        mockMvc.perform(get(API)).andExpect(jsonPath("$.content").value("<p>" + paragraph + "</p>"));
 
         mockMvc.perform(post(PAGE).session(admin).with(csrf()).param("text", ""))
                 .andExpect(redirectedUrl(PAGE));
         mockMvc.perform(get(API))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.content").value(""))
-                .andExpect(jsonPath("$.updated_at").isString());
-        expectPlainTextDescription("");
+                .andExpect(jsonPath("$.updated_at").value(matchesPattern(TIMESTAMP)));
+        expectInstanceDescriptions("", "");
         mockMvc.perform(get("/"))
                 .andExpect(status().isOk())
                 .andExpect(content().string(not(containsString(HOME_DESCRIPTION))));
@@ -126,14 +147,14 @@ class InstanceDescriptionIntegrationTests {
                 .andExpect(status().isForbidden());
     }
 
-    private void expectPlainTextDescription(String expected) throws Exception {
+    private void expectInstanceDescriptions(String plainText, String html) throws Exception {
         mockMvc.perform(get(INSTANCE_V1))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.short_description").value(expected))
-                .andExpect(jsonPath("$.description").value(""));
+                .andExpect(jsonPath("$.short_description").value(plainText))
+                .andExpect(jsonPath("$.description").value(html));
         mockMvc.perform(get(INSTANCE_V2))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.description").value(expected));
+                .andExpect(jsonPath("$.description").value(plainText));
     }
 
     private void signUp(String username) throws Exception {
