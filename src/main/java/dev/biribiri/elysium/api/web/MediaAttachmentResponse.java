@@ -1,12 +1,13 @@
 package dev.biribiri.elysium.api.web;
 
 import com.fasterxml.jackson.annotation.JsonInclude;
-import com.fasterxml.jackson.annotation.JsonProperty;
 import dev.biribiri.elysium.actor.InstanceProperties;
 import dev.biribiri.elysium.content.AttachmentType;
 import dev.biribiri.elysium.content.MediaAttachment;
 import io.swagger.v3.oas.annotations.media.Schema;
 import org.jspecify.annotations.Nullable;
+import tools.jackson.databind.PropertyNamingStrategies;
+import tools.jackson.databind.annotation.JsonNaming;
 
 import java.net.URI;
 import java.util.Locale;
@@ -24,14 +25,15 @@ import java.util.Optional;
         for `url` and image `preview_url`, which fetches the file and redirects to the local copy. If Elysium cannot \
         cache an attachment, its `url` is its `remote_url`. If an admin rejects media from the server or account, the \
         attachment has type `unknown`.""")
+@JsonNaming(PropertyNamingStrategies.SnakeCaseStrategy.class)
 record MediaAttachmentResponse(
         String id,
         @Schema(allowableValues = {"image", "video", "audio", "unknown"}) String type,
         @Nullable String url,
-        @JsonProperty("preview_url") @Nullable String previewUrl,
-        @JsonProperty("remote_url") @Nullable String remoteUrl,
-        @JsonProperty("preview_remote_url") @Nullable String previewRemoteUrl,
-        @JsonProperty("text_url") @Nullable String textUrl,
+        @Nullable String previewUrl,
+        @Nullable String remoteUrl,
+        @Nullable String previewRemoteUrl,
+        @Nullable String textUrl,
         Meta meta,
         @Nullable String description,
         @Nullable String blurhash

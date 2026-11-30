@@ -62,6 +62,15 @@ class ApiDocsIntegrationTests {
     }
 
     @Test
+    void namesPropertiesAsTheResponsesDo() throws Exception {
+        var account = "$.components.schemas.Account.properties";
+        mockMvc.perform(get("/api-docs"))
+                .andExpect(jsonPath(account + ".display_name").exists())
+                .andExpect(jsonPath(account + ".is_cat").exists())
+                .andExpect(jsonPath(account + ".displayName").doesNotExist());
+    }
+
+    @Test
     void documentsEveryFormatForCreatingAStatus() throws Exception {
         var content = "$.paths['/api/v1/statuses'].post.requestBody.content";
         mockMvc.perform(get("/api-docs"))

@@ -1,6 +1,5 @@
 package dev.biribiri.elysium.api.web;
 
-import com.fasterxml.jackson.annotation.JsonProperty;
 import dev.biribiri.elysium.auth.TokenPrincipal;
 import dev.biribiri.elysium.timeline.Marker;
 import dev.biribiri.elysium.timeline.Markers;
@@ -22,6 +21,8 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
+import tools.jackson.databind.PropertyNamingStrategies;
+import tools.jackson.databind.annotation.JsonNaming;
 
 import java.io.IOException;
 import java.util.HashMap;
@@ -106,6 +107,7 @@ public class MarkersController {
     private record MarkerBody(Position home, Position notifications) {
     }
 
-    private record Position(@JsonProperty("last_read_id") String lastReadId) {
+    @JsonNaming(PropertyNamingStrategies.SnakeCaseStrategy.class)
+    private record Position(String lastReadId) {
     }
 }

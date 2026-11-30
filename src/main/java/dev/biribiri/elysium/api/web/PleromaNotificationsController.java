@@ -1,6 +1,5 @@
 package dev.biribiri.elysium.api.web;
 
-import com.fasterxml.jackson.annotation.JsonProperty;
 import dev.biribiri.elysium.auth.TokenPrincipal;
 import dev.biribiri.elysium.notification.NotificationService;
 import io.swagger.v3.oas.annotations.ExternalDocumentation;
@@ -16,6 +15,8 @@ import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RestController;
+import tools.jackson.databind.PropertyNamingStrategies;
+import tools.jackson.databind.annotation.JsonNaming;
 
 import java.io.IOException;
 import java.util.List;
@@ -75,6 +76,7 @@ public class PleromaNotificationsController {
         return responses.notifications(viewer, notifications.seeUpTo(viewer, position, PageLimits.MAX_NOTIFICATIONS));
     }
 
-    private record ReadBody(@JsonProperty("max_id") String maxId) {
+    @JsonNaming(PropertyNamingStrategies.SnakeCaseStrategy.class)
+    private record ReadBody(String maxId) {
     }
 }

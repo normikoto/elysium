@@ -1,11 +1,12 @@
 package dev.biribiri.elysium.api.web;
 
-import com.fasterxml.jackson.annotation.JsonProperty;
 import dev.biribiri.elysium.actor.InstanceProperties;
 import dev.biribiri.elysium.content.CustomEmoji;
 import dev.biribiri.elysium.text.Shortcodes;
 import io.swagger.v3.oas.annotations.media.Schema;
 import org.jspecify.annotations.Nullable;
+import tools.jackson.databind.PropertyNamingStrategies;
+import tools.jackson.databind.annotation.JsonNaming;
 
 import java.util.Collection;
 import java.util.List;
@@ -16,11 +17,12 @@ import java.util.List;
 @Schema(name = "CustomEmoji", description = """
         Mastodon's CustomEmoji entity. The images are WebP, and `static_url` is the first frame of an animated one. An \
         emoji from another server whose image isn't kept here links to that server's copy, as its attachments do.""")
+@JsonNaming(PropertyNamingStrategies.SnakeCaseStrategy.class)
 record CustomEmojiResponse(
         String shortcode,
         String url,
-        @JsonProperty("static_url") String staticUrl,
-        @JsonProperty("visible_in_picker") boolean visibleInPicker,
+        String staticUrl,
+        boolean visibleInPicker,
         @Schema(nullable = true) @Nullable String category
 ) {
 

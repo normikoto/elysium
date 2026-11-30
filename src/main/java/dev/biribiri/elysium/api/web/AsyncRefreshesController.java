@@ -1,6 +1,5 @@
 package dev.biribiri.elysium.api.web;
 
-import com.fasterxml.jackson.annotation.JsonProperty;
 import dev.biribiri.elysium.auth.TokenPrincipal;
 import dev.biribiri.elysium.content.RemoteThreadFetcher;
 import dev.biribiri.elysium.content.StatusService;
@@ -17,6 +16,8 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
+import tools.jackson.databind.PropertyNamingStrategies;
+import tools.jackson.databind.annotation.JsonNaming;
 
 import java.util.Optional;
 
@@ -90,13 +91,15 @@ public class AsyncRefreshesController {
                 .orElseThrow(RecordNotFoundException::new);
     }
 
-    record AsyncRefreshBody(@JsonProperty("async_refresh") AsyncRefreshResponse asyncRefresh) {
+    @JsonNaming(PropertyNamingStrategies.SnakeCaseStrategy.class)
+    record AsyncRefreshBody(AsyncRefreshResponse asyncRefresh) {
     }
 
     @Schema(name = "AsyncRefresh", description = "Mastodon's AsyncRefresh entity.")
+    @JsonNaming(PropertyNamingStrategies.SnakeCaseStrategy.class)
     record AsyncRefreshResponse(
             String id,
             @Schema(allowableValues = {"running", "finished"}) String status,
-            @Schema(description = "How many statuses it's stored so far.") @JsonProperty("result_count") int resultCount) {
+            @Schema(description = "How many statuses it's stored so far.") int resultCount) {
     }
 }

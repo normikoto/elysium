@@ -1,11 +1,12 @@
 package dev.biribiri.elysium.api.web;
 
 import com.fasterxml.jackson.annotation.JsonInclude;
-import com.fasterxml.jackson.annotation.JsonProperty;
 import dev.biribiri.elysium.auth.ClientApplication;
 import dev.biribiri.elysium.auth.ClientRegistrations.NewClient;
 import io.swagger.v3.oas.annotations.media.Schema;
 import org.jspecify.annotations.Nullable;
+import tools.jackson.databind.PropertyNamingStrategies;
+import tools.jackson.databind.annotation.JsonNaming;
 
 import java.util.List;
 
@@ -19,19 +20,20 @@ import java.util.List;
 @Schema(name = "Application", description = """
         Mastodon's Application entity, which is a CredentialApplication, with `client_id` and `client_secret`, only \
         when it's first registered.""")
+@JsonNaming(PropertyNamingStrategies.SnakeCaseStrategy.class)
 record ApplicationResponse(
         String id,
         String name,
         @JsonInclude(JsonInclude.Include.ALWAYS) @Nullable String website,
         List<String> scopes,
-        @JsonProperty("redirect_uri") String redirectUri,
-        @JsonProperty("redirect_uris") List<String> redirectUris,
-        @JsonProperty("client_id") @Nullable String clientId,
-        @JsonProperty("client_secret") @Nullable String clientSecret,
-        @JsonProperty("client_secret_expires_at") @Nullable Integer clientSecretExpiresAt,
+        String redirectUri,
+        List<String> redirectUris,
+        @Nullable String clientId,
+        @Nullable String clientSecret,
+        @Nullable Integer clientSecretExpiresAt,
         @Schema(description = "The server's key for push subscriptions, which Mastodon has deprecated in favour of "
                 + "`configuration.vapid.public_key` in the v2 instance.")
-        @JsonProperty("vapid_key") String vapidKey
+        String vapidKey
 ) {
 
     static ApplicationResponse from(ClientApplication application, String vapidKey) {

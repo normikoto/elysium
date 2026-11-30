@@ -1,9 +1,10 @@
 package dev.biribiri.elysium.api.web;
 
-import com.fasterxml.jackson.annotation.JsonProperty;
 import dev.biribiri.elysium.content.StatusVersion;
 import io.swagger.v3.oas.annotations.media.Schema;
 import org.jspecify.annotations.Nullable;
+import tools.jackson.databind.PropertyNamingStrategies;
+import tools.jackson.databind.annotation.JsonNaming;
 
 import java.util.List;
 
@@ -16,14 +17,15 @@ import java.util.List;
         and is null for one without a poll, or from before the upgrade that added polls. `emojis` only has the \
         custom emoji that are still on this server, and is empty for a version from before the upgrade that added \
         them.""")
+@JsonNaming(PropertyNamingStrategies.SnakeCaseStrategy.class)
 record StatusEditResponse(
         String content,
-        @JsonProperty("spoiler_text") String spoilerText,
+        String spoilerText,
         boolean sensitive,
-        @JsonProperty("created_at") String createdAt,
+        String createdAt,
         AccountResponse account,
         PollResponse.@Nullable Version poll,
-        @JsonProperty("media_attachments") List<MediaAttachmentResponse> mediaAttachments,
+        List<MediaAttachmentResponse> mediaAttachments,
         List<CustomEmojiResponse> emojis
 ) {
 

@@ -1,8 +1,9 @@
 package dev.biribiri.elysium.api.web;
 
-import com.fasterxml.jackson.annotation.JsonProperty;
 import io.swagger.v3.oas.annotations.media.Schema;
 import org.jspecify.annotations.Nullable;
+import tools.jackson.databind.PropertyNamingStrategies;
+import tools.jackson.databind.annotation.JsonNaming;
 
 import java.util.List;
 import java.util.Map;
@@ -14,11 +15,12 @@ import java.util.Map;
 @Schema(name = "InstanceV2", description = """
         Mastodon's Instance entity. There's no thumbnail or contact account, and `usage.users.active_month` \
         counts every local account when the admin doesn't publish how many are active.""")
+@JsonNaming(PropertyNamingStrategies.SnakeCaseStrategy.class)
 record InstanceV2Response(
         String domain,
         String title,
         String version,
-        @JsonProperty("source_url") String sourceUrl,
+        String sourceUrl,
         String description,
         Usage usage,
         @Nullable Object thumbnail,
@@ -26,7 +28,7 @@ record InstanceV2Response(
         List<String> languages,
         Configuration configuration,
         Registrations registrations,
-        @JsonProperty("api_versions") Map<String, Integer> apiVersions,
+        Map<String, Integer> apiVersions,
         Contact contact,
         List<RuleResponse> rules
 ) {
@@ -34,14 +36,16 @@ record InstanceV2Response(
     record Usage(Users users) {
     }
 
-    record Users(@JsonProperty("active_month") long activeMonth) {
+    @JsonNaming(PropertyNamingStrategies.SnakeCaseStrategy.class)
+    record Users(long activeMonth) {
     }
 
+    @JsonNaming(PropertyNamingStrategies.SnakeCaseStrategy.class)
     record Configuration(
             Map<String, String> urls,
             InstanceResponse.Accounts accounts,
             InstanceResponse.Statuses statuses,
-            @JsonProperty("media_attachments") InstanceResponse.MediaAttachments mediaAttachments,
+            InstanceResponse.MediaAttachments mediaAttachments,
             InstanceResponse.Polls polls,
             Map<String, Boolean> translation,
             Vapid vapid) {
@@ -50,10 +54,12 @@ record InstanceV2Response(
     /**
      * @param publicKey the server's key, which clients give the push service when they subscribe
      */
-    record Vapid(@JsonProperty("public_key") String publicKey) {
+    @JsonNaming(PropertyNamingStrategies.SnakeCaseStrategy.class)
+    record Vapid(String publicKey) {
     }
 
-    record Registrations(boolean enabled, @JsonProperty("approval_required") boolean approvalRequired,
+    @JsonNaming(PropertyNamingStrategies.SnakeCaseStrategy.class)
+    record Registrations(boolean enabled, boolean approvalRequired,
                          @Nullable String message) {
     }
 

@@ -1,8 +1,9 @@
 package dev.biribiri.elysium.api.web;
 
-import com.fasterxml.jackson.annotation.JsonProperty;
 import io.swagger.v3.oas.annotations.media.Schema;
 import org.jspecify.annotations.Nullable;
+import tools.jackson.databind.PropertyNamingStrategies;
+import tools.jackson.databind.annotation.JsonNaming;
 
 /**
  * The parts of Mastodon's Admin::Account entity that exist here. There are no stored IP addresses to report, and a suspension
@@ -16,6 +17,7 @@ import org.jspecify.annotations.Nullable;
 @Schema(name = "AdminAccount", description = """
         The parts of Mastodon's Admin::Account entity that exist here. There are no IP addresses to report. Sign-ups \
         waiting for approval aren't listed.""")
+@JsonNaming(PropertyNamingStrategies.SnakeCaseStrategy.class)
 record AdminAccountResponse(
         String id,
         String username,
@@ -24,7 +26,7 @@ record AdminAccountResponse(
         @Schema(description = "Null for an account that signed up with an invite, was made with a command, or is on another "
                 + "server, since only accounts that confirmed an address have one.")
         @Nullable String email,
-        @JsonProperty("created_at") String createdAt,
+        String createdAt,
         @Schema(description = "Null for an account on another server.")
         @Nullable Role role,
         boolean suspended,

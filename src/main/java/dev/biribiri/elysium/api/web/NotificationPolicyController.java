@@ -1,6 +1,5 @@
 package dev.biribiri.elysium.api.web;
 
-import com.fasterxml.jackson.annotation.JsonProperty;
 import dev.biribiri.elysium.auth.TokenPrincipal;
 import dev.biribiri.elysium.notification.NotificationPolicy;
 import dev.biribiri.elysium.notification.NotificationPolicy.Treatment;
@@ -23,6 +22,8 @@ import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
+import tools.jackson.databind.PropertyNamingStrategies;
+import tools.jackson.databind.annotation.JsonNaming;
 
 import java.io.IOException;
 import java.util.Map;
@@ -96,12 +97,13 @@ public class NotificationPolicyController {
                 new InvalidRequestException("Validation failed: " + name + " must be accept, filter, or drop"));
     }
 
+    @JsonNaming(PropertyNamingStrategies.SnakeCaseStrategy.class)
     private record PolicyBody(
-            @JsonProperty("for_not_following") @Schema(allowableValues = {"accept", "filter", "drop"}) String forNotFollowing,
-            @JsonProperty("for_not_followers") @Schema(allowableValues = {"accept", "filter", "drop"}) String forNotFollowers,
-            @JsonProperty("for_new_accounts") @Schema(allowableValues = {"accept", "filter", "drop"}) String forNewAccounts,
-            @JsonProperty("for_private_mentions") @Schema(allowableValues = {"accept", "filter", "drop"}) String forPrivateMentions,
-            @JsonProperty("for_limited_accounts") @Schema(allowableValues = {"accept", "filter", "drop"}) String forLimitedAccounts,
-            @JsonProperty("for_bots") @Schema(allowableValues = {"accept", "filter", "drop"}) String forBots) {
+            @Schema(allowableValues = {"accept", "filter", "drop"}) String forNotFollowing,
+            @Schema(allowableValues = {"accept", "filter", "drop"}) String forNotFollowers,
+            @Schema(allowableValues = {"accept", "filter", "drop"}) String forNewAccounts,
+            @Schema(allowableValues = {"accept", "filter", "drop"}) String forPrivateMentions,
+            @Schema(allowableValues = {"accept", "filter", "drop"}) String forLimitedAccounts,
+            @Schema(allowableValues = {"accept", "filter", "drop"}) String forBots) {
     }
 }

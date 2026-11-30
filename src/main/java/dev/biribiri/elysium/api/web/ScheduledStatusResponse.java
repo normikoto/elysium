@@ -1,11 +1,12 @@
 package dev.biribiri.elysium.api.web;
 
-import com.fasterxml.jackson.annotation.JsonProperty;
 import dev.biribiri.elysium.actor.InstanceProperties;
 import dev.biribiri.elysium.content.NewPoll;
 import dev.biribiri.elysium.content.ScheduledStatus;
 import io.swagger.v3.oas.annotations.media.Schema;
 import org.jspecify.annotations.Nullable;
+import tools.jackson.databind.PropertyNamingStrategies;
+import tools.jackson.databind.annotation.JsonNaming;
 
 import java.util.List;
 import java.util.UUID;
@@ -16,41 +17,44 @@ import java.util.UUID;
 @Schema(name = "ScheduledStatus", description = """
         Mastodon's ScheduledStatus entity. `params` has what the status is to be posted with, as the request gave it. \
         `idempotency`, `scheduled_at`, and `application_id` in it are always null.""")
+@JsonNaming(PropertyNamingStrategies.SnakeCaseStrategy.class)
 record ScheduledStatusResponse(
         String id,
-        @JsonProperty("scheduled_at") String scheduledAt,
+        String scheduledAt,
         Params params,
-        @JsonProperty("media_attachments") List<MediaAttachmentResponse> mediaAttachments
+        List<MediaAttachmentResponse> mediaAttachments
 ) {
 
     @Schema(name = "ScheduledStatusParams")
+    @JsonNaming(PropertyNamingStrategies.SnakeCaseStrategy.class)
     record Params(
             @Nullable String text,
             @Nullable PollParams poll,
-            @JsonProperty("media_ids") @Nullable List<String> mediaIds,
+            @Nullable List<String> mediaIds,
             Boolean sensitive,
-            @JsonProperty("spoiler_text") @Nullable String spoilerText,
+            @Nullable String spoilerText,
             String visibility,
-            @JsonProperty("in_reply_to_id") @Nullable String inReplyToId,
+            @Nullable String inReplyToId,
             @Nullable String language,
-            @JsonProperty("application_id") @Nullable String applicationId,
-            @JsonProperty("scheduled_at") @Nullable String scheduledAt,
+            @Nullable String applicationId,
+            @Nullable String scheduledAt,
             @Nullable String idempotency,
-            @JsonProperty("with_rate_limit") boolean withRateLimit,
-            @JsonProperty("quoted_status_id") @Nullable String quotedStatusId,
-            @JsonProperty("quote_approval_policy") @Nullable String quoteApprovalPolicy,
-            @JsonProperty("local_only") boolean localOnly,
-            @JsonProperty("content_type") String contentType,
-            @JsonProperty("quote_others") @Nullable String quoteOthers
+            boolean withRateLimit,
+            @Nullable String quotedStatusId,
+            @Nullable String quoteApprovalPolicy,
+            boolean localOnly,
+            String contentType,
+            @Nullable String quoteOthers
     ) {
     }
 
     @Schema(name = "ScheduledStatusPoll")
+    @JsonNaming(PropertyNamingStrategies.SnakeCaseStrategy.class)
     record PollParams(
             List<String> options,
-            @JsonProperty("expires_in") String expiresIn,
+            String expiresIn,
             boolean multiple,
-            @JsonProperty("hide_totals") boolean hideTotals
+            boolean hideTotals
     ) {
 
         static @Nullable PollParams from(@Nullable NewPoll poll) {

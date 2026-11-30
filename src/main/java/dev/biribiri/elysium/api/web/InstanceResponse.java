@@ -1,8 +1,9 @@
 package dev.biribiri.elysium.api.web;
 
-import com.fasterxml.jackson.annotation.JsonProperty;
 import io.swagger.v3.oas.annotations.media.Schema;
 import org.jspecify.annotations.Nullable;
+import tools.jackson.databind.PropertyNamingStrategies;
+import tools.jackson.databind.annotation.JsonNaming;
 
 import java.util.List;
 
@@ -14,10 +15,11 @@ import java.util.List;
 @Schema(name = "Instance", description = """
         Mastodon's V1 Instance entity, plus Pleroma's `max_toot_chars`. Settings that don't exist yet, such as the \
         description and contact account, are empty or null.""")
+@JsonNaming(PropertyNamingStrategies.SnakeCaseStrategy.class)
 record InstanceResponse(
         String uri,
         String title,
-        @JsonProperty("short_description") String shortDescription,
+        String shortDescription,
         String description,
         String email,
         String version,
@@ -26,65 +28,72 @@ record InstanceResponse(
         @Nullable String thumbnail,
         List<String> languages,
         boolean registrations,
-        @JsonProperty("approval_required") boolean approvalRequired,
-        @JsonProperty("invites_enabled") boolean invitesEnabled,
+        boolean approvalRequired,
+        boolean invitesEnabled,
         @Schema(description = "The length limit for statuses, the same as `configuration.statuses.max_characters`.")
-        @JsonProperty("max_toot_chars") int maxTootChars,
+        int maxTootChars,
         Configuration configuration,
-        @JsonProperty("contact_account") @Nullable Object contactAccount,
+        @Nullable Object contactAccount,
         List<RuleResponse> rules
 ) {
 
-    record Urls(@JsonProperty("streaming_api") String streamingApi) {
+    @JsonNaming(PropertyNamingStrategies.SnakeCaseStrategy.class)
+    record Urls(String streamingApi) {
     }
 
+    @JsonNaming(PropertyNamingStrategies.SnakeCaseStrategy.class)
     record Stats(
-            @JsonProperty("user_count") long userCount,
-            @JsonProperty("status_count") long statusCount,
-            @JsonProperty("domain_count") long domainCount
+            long userCount,
+            long statusCount,
+            long domainCount
     ) {
     }
 
+    @JsonNaming(PropertyNamingStrategies.SnakeCaseStrategy.class)
     record Configuration(Accounts accounts, Statuses statuses,
-                         @JsonProperty("media_attachments") MediaAttachments mediaAttachments, Polls polls) {
+                         MediaAttachments mediaAttachments, Polls polls) {
     }
 
     /**
      * @param maxProfileFields not in Mastodon's entity, which has no setting for it
      */
+    @JsonNaming(PropertyNamingStrategies.SnakeCaseStrategy.class)
     record Accounts(
-            @JsonProperty("max_featured_tags") int maxFeaturedTags,
-            @JsonProperty("max_pinned_statuses") int maxPinnedStatuses,
+            int maxFeaturedTags,
+            int maxPinnedStatuses,
             @Schema(description = "How many fields a profile can have. Mastodon doesn't send this, and allows 4.")
-            @JsonProperty("max_profile_fields") int maxProfileFields) {
+            int maxProfileFields) {
     }
 
+    @JsonNaming(PropertyNamingStrategies.SnakeCaseStrategy.class)
     record Statuses(
-            @JsonProperty("max_characters") int maxCharacters,
-            @JsonProperty("max_media_attachments") int maxMediaAttachments,
-            @JsonProperty("characters_reserved_per_url") int charactersReservedPerUrl,
+            int maxCharacters,
+            int maxMediaAttachments,
+            int charactersReservedPerUrl,
             @Schema(description = """
                     What a status's text can be written in, for `content_type`, as glitch-soc gives it. Mastodon \
                     doesn't send this.""")
-            @JsonProperty("supported_mime_types") List<String> supportedMimeTypes
+            List<String> supportedMimeTypes
     ) {
     }
 
+    @JsonNaming(PropertyNamingStrategies.SnakeCaseStrategy.class)
     record MediaAttachments(
-            @JsonProperty("supported_mime_types") List<String> supportedMimeTypes,
-            @JsonProperty("image_size_limit") long imageSizeLimit,
-            @JsonProperty("image_matrix_limit") long imageMatrixLimit,
-            @JsonProperty("video_size_limit") long videoSizeLimit,
-            @JsonProperty("video_frame_rate_limit") int videoFrameRateLimit,
-            @JsonProperty("video_matrix_limit") long videoMatrixLimit
+            List<String> supportedMimeTypes,
+            long imageSizeLimit,
+            long imageMatrixLimit,
+            long videoSizeLimit,
+            int videoFrameRateLimit,
+            long videoMatrixLimit
     ) {
     }
 
+    @JsonNaming(PropertyNamingStrategies.SnakeCaseStrategy.class)
     record Polls(
-            @JsonProperty("max_options") int maxOptions,
-            @JsonProperty("max_characters_per_option") int maxCharactersPerOption,
-            @JsonProperty("min_expiration") int minExpiration,
-            @JsonProperty("max_expiration") int maxExpiration
+            int maxOptions,
+            int maxCharactersPerOption,
+            int minExpiration,
+            int maxExpiration
     ) {
     }
 }

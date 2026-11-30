@@ -1,11 +1,12 @@
 package dev.biribiri.elysium.api.web;
 
-import com.fasterxml.jackson.annotation.JsonProperty;
 import com.fasterxml.jackson.annotation.JsonUnwrapped;
 import dev.biribiri.elysium.actor.Profile;
 import dev.biribiri.elysium.content.OtherQuotes;
 import dev.biribiri.elysium.content.QuotePolicy;
 import io.swagger.v3.oas.annotations.media.Schema;
+import tools.jackson.databind.PropertyNamingStrategies;
+import tools.jackson.databind.annotation.JsonNaming;
 
 import java.util.List;
 
@@ -35,24 +36,25 @@ record CredentialAccountResponse(@JsonUnwrapped AccountResponse account, Source 
      * @param note   as it was written, rather than as HTML
      * @param fields with their values as they were written
      */
+    @JsonNaming(PropertyNamingStrategies.SnakeCaseStrategy.class)
     record Source(
             String privacy,
             boolean sensitive,
             String language,
             String note,
             List<AccountResponse.Field> fields,
-            @JsonProperty("follow_requests_count") long followRequestsCount,
+            long followRequestsCount,
             @Schema(description = "Whether the account is listed in the directory.")
             boolean discoverable,
             @Schema(allowableValues = {"public", "followers", "nobody"},
                     description = """
                             Whose quotes of the account's new statuses are approved automatically when the client \
                             doesn't say.""")
-            @JsonProperty("quote_policy") String quotePolicy,
+            String quotePolicy,
             @Schema(allowableValues = {"reject", "review"}, description = """
                     Not in Mastodon. Whether the quotes of the account's new statuses that aren't approved \
                     automatically are rejected, or wait for it to review them, when the client doesn't say.""")
-            @JsonProperty("quote_others") String quoteOthers
+            String quoteOthers
     ) {
     }
 }
