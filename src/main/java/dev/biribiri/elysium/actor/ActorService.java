@@ -359,9 +359,8 @@ public class ActorService {
     }
 
     /**
-     * Finds a stored copy of a remote actor by its username and domain, without asking its server. If several stored actors
-     * have had that username, this is the one refreshed most recently. This can return one that's suspended, so check its
-     * state.
+     * Finds a stored copy of a remote actor by its address, without asking its server. A verified WebFinger address
+     * takes precedence over the actor's username and host. This can return a suspended actor, so check its state.
      *
      * @param domain in lowercase
      */

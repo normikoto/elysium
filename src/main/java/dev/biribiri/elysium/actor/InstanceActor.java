@@ -30,6 +30,10 @@ public record InstanceActor(
      */
     public static final String USERNAME = "instance.actor";
 
+    public String address() {
+        return username + "@" + domain;
+    }
+
     /**
      * The ID of this actor's public key, which other servers use to find the key that checks its signatures.
      */

@@ -43,6 +43,8 @@ public final class ActivityStreams {
      */
     public static final String W3ID_SECURITY_V1 = "https://w3id.org/security/v1";
 
+    private static final String WEBFINGER_CONTEXT = "https://purl.archive.org/socialweb/webfinger";
+
     private static final String SECURITY = "https://w3id.org/security#";
 
     /**
@@ -66,7 +68,7 @@ public final class ActivityStreams {
      * The {@code @context} of an actor document, which includes the terms for its {@code publicKey} and
      * {@code assertionMethod}.
      */
-    static final List<Object> ACTOR_CONTEXT = List.of(CONTEXT, W3ID_SECURITY_V1, MULTIKEY_TERMS);
+    static final List<Object> ACTOR_CONTEXT = List.of(CONTEXT, W3ID_SECURITY_V1, MULTIKEY_TERMS, WEBFINGER_CONTEXT);
 
     /**
      * The {@code @context} of a local account's actor document, which adds the terms Mastodon uses for profile fields.
@@ -94,7 +96,8 @@ public final class ActivityStreams {
                     // Sharkey's term, without the "@type": "@id" Akkoma gives it, since its value is an Image.
                     Map.entry("sharkey", "https://joinsharkey.org/ns#"),
                     Map.entry("backgroundUrl", "sharkey:backgroundUrl")),
-            MULTIKEY_TERMS);
+            MULTIKEY_TERMS,
+            WEBFINGER_CONTEXT);
 
     /**
      * The {@code @context} of an actor document or activity saying that the actor is suspended, which adds Mastodon's term for
@@ -104,7 +107,8 @@ public final class ActivityStreams {
             CONTEXT,
             W3ID_SECURITY_V1,
             Map.of("toot", "http://joinmastodon.org/ns#", "suspended", "toot:suspended"),
-            MULTIKEY_TERMS);
+            MULTIKEY_TERMS,
+            WEBFINGER_CONTEXT);
 
     private ActivityStreams() {
     }

@@ -6,8 +6,7 @@ import io.swagger.v3.oas.annotations.media.Schema;
 /**
  * Mastodon's Status::Mention entity.
  *
- * @param acct the username for a local account, and the username and domain for a remote one, as {@link AccountResponse}
- *             has it
+ * @param acct the username for a local account, and the address for a remote one, as {@link AccountResponse} has it
  */
 @Schema(name = "Mention", description = "Mastodon's Status::Mention entity.")
 record MentionResponse(String id, String username, String url, String acct) {
@@ -17,6 +16,6 @@ record MentionResponse(String id, String username, String url, String acct) {
                 actor.id().toString(),
                 actor.username(),
                 actor.uri().toString(),
-                local ? actor.username() : actor.username() + "@" + actor.domain());
+                local ? actor.username() : actor.address());
     }
 }

@@ -122,7 +122,7 @@ final class RelationshipCsv {
             }
         }
         for (var account : accounts) {
-            var address = account.username() + "@" + account.domain();
+            var address = account.address();
             switch (kind) {
                 case FOLLOWS -> printer.printRecord(address, account.showReblogs(), account.notifies(),
                         account.languages() == null ? "" : String.join(", ", account.languages()));

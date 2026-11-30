@@ -144,7 +144,7 @@ class AdminAccountPagesController {
             return new Row(
                     account.id(),
                     account.username(),
-                    local ? account.username() : account.username() + "@" + account.domain(),
+                    local ? account.username() : account.address(),
                     admin,
                     local,
                     account.isSuspended(),

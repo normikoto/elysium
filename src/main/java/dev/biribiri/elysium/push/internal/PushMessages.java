@@ -130,6 +130,6 @@ public class PushMessages {
     }
 
     private String acct(Actor actor) {
-        return actors.isLocal(actor) ? actor.username() : actor.username() + "@" + actor.domain();
+        return actors.isLocal(actor) ? actor.username() : actor.address();
     }
 }

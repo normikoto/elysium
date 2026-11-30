@@ -15,6 +15,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
+import java.util.function.Function;
 
 /**
  * Decides what to believe from another server's actor document. Activities get sent to where it says, so a document is
@@ -70,26 +71,34 @@ final class RemoteActorDocument {
         return read(uri, document, null);
     }
 
+    static RemoteActorProfile read(URI uri, JsonNode document, @Nullable URI alias) {
+        return read(uri, document, alias, _ -> Optional.empty());
+    }
+
     /**
      * @param alias an account to keep in {@code alsoKnownAs} if the document lists it, even past {@link #MAX_ALIASES}, for
      *              a fetch made to check whether a move from that account is allowed. Null for none.
+     * @param verifyAddress confirms that the advertised WebFinger address links back to this actor
      */
-    static RemoteActorProfile read(URI uri, JsonNode document, @Nullable URI alias) {
+    static RemoteActorProfile read(
+            URI uri, JsonNode document, @Nullable URI alias, Function<String, Optional<String>> verifyAddress) {
         if (!uri.toString().equals(document.path("id").stringValue(null))) {
             throw refused(uri, "has a different id");
         }
         if (!ActivityDocuments.isActor(document)) {
             throw refused(uri, "isn't an actor");
         }
-        var username = document.path("preferredUsername").stringValue(null);
-        if (username == null || username.isEmpty() || username.length() > MAX_USERNAME_LENGTH
-                || username.chars().anyMatch(Character::isISOControl)) {
-            throw refused(uri, "doesn't have a usable preferredUsername");
-        }
         var domain = domainOf(uri);
         var inbox = onActorsServer(uri, document.path("inbox").stringValue(null));
         if (inbox == null) {
             throw refused(uri, "doesn't have an inbox that's an HTTPS URL on the actor's host");
+        }
+        var webfinger = Optional.ofNullable(document.path("webfinger").stringValue(null)).flatMap(verifyAddress);
+        var username = document.path("preferredUsername").stringValue(null);
+        if (username == null || username.isEmpty() || username.length() > MAX_USERNAME_LENGTH
+                || username.chars().anyMatch(Character::isISOControl)) {
+            var address = webfinger.orElseThrow(() -> refused(uri, "doesn't have a usable preferredUsername"));
+            username = address.substring(0, address.indexOf('@'));
         }
         // Nothing sends to this yet, so a bad one is a reason to leave it out rather than to lose the actor.
         var sharedInbox = onActorsServer(uri, document.path("endpoints").path("sharedInbox").stringValue(null));
@@ -113,7 +122,8 @@ final class RemoteActorDocument {
                 followers,
                 featured,
                 featuredTags,
-                profile(uri, document, alias));
+                profile(uri, document, alias),
+                webfinger.orElse(null));
     }
 
     /**

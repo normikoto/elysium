@@ -54,6 +54,7 @@ public record Person(
         URI id,
         String type,
         String preferredUsername,
+        String webfinger,
         @Nullable String name,
         @Nullable String summary,
         @Nullable URI url,
@@ -144,6 +145,7 @@ public record Person(
                 actor.uri(),
                 type(profile.bot()),
                 actor.username(),
+                actor.address(),
                 profile.displayName().isEmpty() ? null : profile.displayName(),
                 profile.note().isEmpty() ? null : profile.noteHtml(instance.baseUrl()),
                 // Browsers get the profile page from the same URL as the actor document.
@@ -203,6 +205,7 @@ public record Person(
                 actor.uri(),
                 type(bot && !actor.isSuspended()),
                 actor.username(),
+                actor.address(),
                 null,
                 null,
                 null,
@@ -250,7 +253,7 @@ public record Person(
             @Nullable List<?> context, @Nullable URI featured, @Nullable URI featuredTags, @Nullable Boolean indexable,
             @Nullable Boolean discoverable, @Nullable Boolean isCat, @Nullable Boolean suspended) {
         return new Person(
-                context, id, type, preferredUsername, name, summary, url, inbox, outbox, followers, following, featured,
+                context, id, type, preferredUsername, webfinger, name, summary, url, inbox, outbox, followers, following, featured,
                 featuredTags, endpoints,
                 publicKey, assertionMethod, icon, image, backgroundUrl, attachment, tag, manuallyApprovesFollowers, indexable,
                 discoverable, isCat, published, updated, alsoKnownAs, movedTo, suspended);

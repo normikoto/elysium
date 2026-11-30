@@ -31,7 +31,7 @@ public class ActorRepository {
 
     private static final String COLUMNS = """
             actor.id, actor.uri, actor.username, actor.domain, actor.inbox_uri, actor.outbox_uri, actor.shared_inbox_uri,
-            actor.public_key_pem, actor.created_at, actor.updated_at, actor.suspended_at, actor.deleted_at
+            actor.public_key_pem, actor.created_at, actor.updated_at, actor.suspended_at, actor.deleted_at, actor.webfinger
             """;
 
     private static final String ACTIVE = "actor.suspended_at IS NULL AND actor.deleted_at IS NULL";
@@ -337,9 +337,9 @@ public class ActorRepository {
     public Actor upsertRemote(RemoteActorProfile profile) {
         return jdbc.sql("""
                         INSERT INTO actor (id, uri, username, domain, inbox_uri, outbox_uri, shared_inbox_uri, public_key_pem,
-                                           followers_uri, featured_uri, featured_tags_uri)
+                                           followers_uri, featured_uri, featured_tags_uri, webfinger)
                         VALUES (:id, :uri, :username, :domain, :inboxUri, :outboxUri, :sharedInboxUri, :publicKeyPem,
-                                :followersUri, :featuredUri, :featuredTagsUri)
+                                :followersUri, :featuredUri, :featuredTagsUri, :webfinger)
                         ON CONFLICT (uri) DO UPDATE SET
                             username = EXCLUDED.username,
                             inbox_uri = EXCLUDED.inbox_uri,
@@ -349,6 +349,7 @@ public class ActorRepository {
                             followers_uri = EXCLUDED.followers_uri,
                             featured_uri = EXCLUDED.featured_uri,
                             featured_tags_uri = EXCLUDED.featured_tags_uri,
+                            webfinger = EXCLUDED.webfinger,
                             updated_at = now()
                         WHERE actor.suspended_at IS NULL AND actor.deleted_at IS NULL
                         RETURNING\s""" + COLUMNS)
@@ -363,6 +364,7 @@ public class ActorRepository {
                 .param("followersUri", text(profile.followersUri()), Types.VARCHAR)
                 .param("featuredUri", text(profile.featuredUri()), Types.VARCHAR)
                 .param("featuredTagsUri", text(profile.featuredTagsUri()), Types.VARCHAR)
+                .param("webfinger", profile.webfinger(), Types.VARCHAR)
                 .query(ACTOR)
                 .optional()
                 .or(() -> findByUri(profile.uri()))
@@ -432,18 +434,21 @@ public class ActorRepository {
     }
 
     /**
-     * Finds the remote actor with this username on this domain, refreshed most recently. Usernames aren't unique for remote
-     * actors, because a server can give one to a new actor while an old copy of the last one to have it is stored here.
+     * Finds the remote actor with this address, preferring a verified WebFinger address. A server can reassign an
+     * address while a copy of its previous holder is still stored, so the most recent copy wins among equally verified ones.
      *
      * @param domain in lowercase, as remote actors' domains are stored, so that the domain's index is used
      */
     public Optional<Actor> findRemoteByAcct(String username, String domain) {
         return jdbc.sql("SELECT " + COLUMNS + """
                         FROM actor
-                        WHERE NOT is_local AND domain = :domain AND lower(username) = lower(:username)
-                        ORDER BY updated_at DESC
+                        WHERE NOT is_local AND %s AND %s
+                          AND (lower(webfinger) = lower(:address)
+                               OR (domain = :domain AND lower(username) = lower(:username)))
+                        ORDER BY (lower(webfinger) IS NOT DISTINCT FROM lower(:address)) DESC, updated_at DESC
                         LIMIT 1
-                        """)
+                        """.formatted(ActorSql.domainNotSuspended("actor.domain"), ActorSql.domainNotSuspended(":domain")))
+                .param("address", username + "@" + domain)
                 .param("username", username)
                 .param("domain", domain)
                 .query(ACTOR)

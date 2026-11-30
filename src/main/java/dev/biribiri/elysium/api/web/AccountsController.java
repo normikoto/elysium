@@ -306,7 +306,7 @@ public class AccountsController {
             externalDocs = @ExternalDocumentation(url = ApiDocs.MASTODON_DOCS + "accounts/#lookup"),
             parameters = @Parameter(name = "acct", required = true, description = """
                     The username of an account on this server, or `username@domain` for one on another server. A \
-                    missing or empty value gets 404."""),
+                    remote account can be found by its verified WebFinger address. A missing or empty value gets 404."""),
             responses = {
                     @ApiResponse(responseCode = "200", description = "The account."),
                     @ApiResponse(responseCode = "404", description = "No account was found."),

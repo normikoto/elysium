@@ -4,6 +4,7 @@ import dev.biribiri.elysium.jobs.PermanentJobFailure;
 import dev.biribiri.elysium.federation.signature.ActivityDocuments;
 import dev.biribiri.elysium.federation.signature.DocumentFetchException;
 import dev.biribiri.elysium.federation.signature.SignatureVerifier;
+import dev.biribiri.elysium.federation.webfinger.WebFingerRequests;
 import dev.biribiri.elysium.actor.Actor;
 import dev.biribiri.elysium.actor.ActorService;
 import dev.biribiri.elysium.actor.InstanceProperties;
@@ -40,6 +41,7 @@ public class RemoteActors {
     private final InstanceProperties instance;
     private final SignatureVerifier signatures;
     private final DomainBlocks blocks;
+    private final WebFingerRequests webFinger;
     private final CustomEmojis emojis;
     private final TransactionTemplate transaction;
 
@@ -49,6 +51,7 @@ public class RemoteActors {
             InstanceProperties instance,
             SignatureVerifier signatures,
             DomainBlocks blocks,
+            WebFingerRequests webFinger,
             CustomEmojis emojis,
             PlatformTransactionManager transactionManager) {
         this.emojis = emojis;
@@ -58,6 +61,7 @@ public class RemoteActors {
         this.instance = instance;
         this.signatures = signatures;
         this.blocks = blocks;
+        this.webFinger = webFinger;
     }
 
     /**
@@ -78,7 +82,7 @@ public class RemoteActors {
         }
         var document = fetch(uri, existing.isPresent());
         var stored = document
-                .map(fetched -> store(RemoteActorDocument.read(uri, fetched), RemoteActorDocument.emoji(fetched)))
+                .map(fetched -> store(readProfile(uri, fetched, null), RemoteActorDocument.emoji(fetched)))
                 .or(() -> existing)
                 .orElseThrow();
         // It can have been suspended or deleted while it was being fetched, which the upsert leaves alone.
@@ -150,13 +154,17 @@ public class RemoteActors {
             // document came from the actor's own URI, so it speaks for the actor's keys whatever else is wrong with it.
             signatures.forgetChangedKeys(uri, document);
         }
-        var profile = RemoteActorDocument.read(uri, document, alias);
+        var profile = readProfile(uri, document, alias);
         // Fetching can take a while, and a block can have landed since the job started. A suspension or deletion is left
         // alone by the upsert.
         if (blocks.isBlocked(uri.getHost())) {
             return Optional.empty();
         }
         return Optional.of(store(profile, RemoteActorDocument.emoji(document))).filter(Actor::isActive);
+    }
+
+    private RemoteActorProfile readProfile(URI uri, JsonNode document, @Nullable URI alias) {
+        return RemoteActorDocument.read(uri, document, alias, value -> webFinger.verifiedAddress(uri, value, instance));
     }
 
     /**

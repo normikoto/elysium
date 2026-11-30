@@ -19,6 +19,8 @@ This reference describes what peers can send, receive, and fetch.
 - [FEP-044f: Consent-respecting quote posts](https://codeberg.org/fediverse/fep/src/branch/main/fep/044f/fep-044f.md), as
   [Quotes](#quotes) describes
 - [FEP-2677: Identifying the Application Actor](https://codeberg.org/fediverse/fep/src/branch/main/fep/2677/fep-2677.md)
+- [FEP-2c59: Discovery of a WebFinger address from an ActivityPub actor](https://codeberg.org/fediverse/fep/src/branch/main/fep/2c59/fep-2c59.md),
+  as [WebFinger](#webfinger) describes
 - [FEP-521a: Representing actor's public keys](https://codeberg.org/fediverse/fep/src/branch/main/fep/521a/fep-521a.md),
   for the Ed25519 key that checks integrity proofs, as [Actors](#actors) describes
 - [FEP-67ff: FEDERATION.md](https://codeberg.org/fediverse/fep/src/branch/main/fep/67ff/fep-67ff.md)
@@ -470,8 +472,9 @@ is stored. If an older copy is stored, it's used when the fetch fails, unless th
 `Follow` is refused, and not tried again, unless the document:
 
 - Has an `id` matching the signer, and an actor `type`: `Application`, `Group`, `Organization`, `Person`, or `Service`.
-- Has a `preferredUsername` of up to 255 characters, with no control characters. Other actors on that server can have the
-  same one, because an actor's URI is what identifies it.
+- Has a `preferredUsername` of up to 255 characters, with no control characters, or a verified
+  [`webfinger`](#webfinger) address whose username can be used. Other actors on that server can have the same
+  username, because an actor's URI is what identifies it.
 - Has an `inbox` that's an HTTPS URL on the same host and port as the actor, with no user info. This stops a document from
   aiming this server's requests at another server. An `endpoints.sharedInbox` or `followers` that isn't one is left out,
   without refusing the actor.
@@ -607,10 +610,10 @@ A suspended or deleted actor's profile isn't changed, and a domain block removes
 A local user can follow an actor on another server, which they find by its `username@domain` or URL. This server looks
 up the address with an unsigned WebFinger request to `https://{domain}/.well-known/webfinger`, and takes the `self`
 link of type `application/activity+json`, or `application/ld+json` with the ActivityStreams profile. It then fetches
-the actor document as described in [Follows](#follows), with the same checks. The actor only counts if its
-`preferredUsername` and domain match the address, ignoring case in the username, or if a WebFinger request for it to
-its own domain gives the address looked up as the `subject`, as for a server whose accounts have a different domain
-from the server's own.
+the actor document as described in [Follows](#follows), with the same checks. An actor can confirm the address with
+its verified [`webfinger`](#webfinger) property. Elysium also accepts a match on the actor's `preferredUsername` and
+domain, ignoring case in the username, or a WebFinger answer from the actor's own domain that gives the address
+looked up as the `subject` and links to the actor.
 
 A URL is fetched as an ActivityPub document, and if that's an actor whose `id` is a different URL, such as a profile
 page's, the actor is fetched again from its `id`.
@@ -1961,7 +1964,7 @@ off by default. When it's on, a `GET` or `HEAD` of these needs a signature, in e
 - `Note`s and their `Tombstone`s, a `Note`'s `likes`, `shares`, and [thread](#threads), and `QuoteAuthorization`s.
 
 An unsigned request for a user’s actor document gets a shorter document so peers can fetch its signing keys. It
-includes only `@context`, `id`, `type`, `preferredUsername`, `inbox`, `outbox`, `followers`, `following`, `endpoints`,
+includes only `@context`, `id`, `type`, `preferredUsername`, `webfinger`, `inbox`, `outbox`, `followers`, `following`, `endpoints`,
 `publicKey`, and `assertionMethod`, plus `suspended` for a suspended user.
 
 Requests with an invalid or unverifiable signature get the same document. Requests signed by a suspended or deleted
@@ -2004,6 +2007,15 @@ redirect `/.well-known/webfinger` to Elysium. See [Account domain](docs/configur
 Elysium answers for `acct:` addresses on both domains and always puts the account domain in `subject`. Looking up
 `acct:alice@elysium.social.example` returns `acct:alice@social.example`, which a peer can confirm through WebFinger on
 `social.example`. Mention `name` values and displayed account addresses also use the account domain.
+
+Local users and the instance actor publish their canonical address as `webfinger`, a `username@domain` string, with
+the `https://purl.archive.org/socialweb/webfinger` context. The address uses the account domain and its WebFinger
+`self` link gives the exact actor `id`.
+
+Elysium accepts `webfinger` from a remote actor document fetched from its `id`, as either `username@domain` or
+`acct:username@domain`. It uses the address when WebFinger returns an ActivityPub `self` link whose URL matches
+the actor `id` verbatim. WebFinger requests are unsigned and follow up to three HTTPS redirects. Without a verified
+address, Elysium uses the actor's `preferredUsername` and host for its displayed address.
 
 For users, WebFinger includes two remote-follow templates, as in Mastodon. The
 `http://ostatus.org/schema/1.0/subscribe` template is `{base-url}/authorize_interaction?uri={uri}`. The

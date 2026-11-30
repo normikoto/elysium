@@ -74,7 +74,10 @@ class ProfileDeliveryIntegrationTests {
         var update = json.readTree(activities(local, "%#profile/%").getFirst());
         assertThat(update.get("type").asString()).isEqualTo("Update");
         assertThat(update.get("@context").get(2).get("PropertyValue").asString()).isEqualTo("schema:PropertyValue");
+        assertThat(update.get("@context").valueStream().filter(entry -> entry.isString()).map(entry -> entry.asString()))
+                .contains("https://purl.archive.org/socialweb/webfinger");
         var person = update.get("object");
+        assertThat(person.get("webfinger").asString()).isEqualTo(local.address());
         assertThat(person.get("name").asString()).isEqualTo("Changed");
         assertThat(person.get("attachment").get(0).get("name").asString()).isEqualTo("Site");
         assertThat(person.has("updated")).isTrue();

@@ -311,7 +311,7 @@ class PagesController {
     }
 
     private String address(Actor actor) {
-        return actors.isLocal(actor) ? "@" + actor.username() : "@" + actor.username() + "@" + actor.domain();
+        return actors.isLocal(actor) ? "@" + actor.username() : "@" + actor.address();
     }
 
     private String profileUrl(Actor actor) {
