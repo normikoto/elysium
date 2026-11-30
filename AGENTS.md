@@ -1,8 +1,8 @@
 # AGENTS.md
 
 Elysium is an experimental ActivityPub server (Java 25, Spring Boot 4, Spring Modulith, PostgreSQL) aiming for
-compatibility with Mastodon and other common implementations. Federation is only partly built: `FEDERATION.md` describes
-what's live today, so check it before assuming a federation feature exists.
+compatibility with Mastodon and other common implementations. `FEDERATION.md` describes the federation capabilities 
+that's live today, so check it before assuming a federation feature exists.
 
 ## Commands
 
@@ -23,8 +23,10 @@ There's no formatter. Compiling runs javac's lint warnings and Error Prone, and 
 don't fit this codebase are turned off in `build.gradle.kts`, which says why. Turn a check off at a single site with
 `@SuppressWarnings("CheckName")` and a comment explaining why. NullAway checks nullability only in packages whose
 `package-info.java` is marked `@NullMarked`. Mark a package once its nulls are annotated with JSpecify's `@Nullable`.
-Its test classes are checked too, since they share the package. CI runs `./gradlew test`, and the federation smoke
-tests. See `federation/README.md` for the lab and for debugging its failures.
+Its test classes are checked too, since they share the package.
+
+CI runs `./gradlew test`, and the federation smoke  tests. See `federation/README.md` for the lab and for debugging its
+failures.
 
 Publishing a GitHub release runs `.github/workflows/release.yml`, which attaches the JAR and config files to the release
 and pushes the images to `ghcr.io`. It fails unless `version` in `build.gradle.kts` matches the tag, so the release pull
@@ -67,9 +69,11 @@ boundaries. Allowed dependencies are declared in each module's `package-info.jav
   activities call into the core modules, and outbound activities are built from events those modules publish.
 - A new module also has to be added to the list in `ModularityTests.detectsEveryModule`.
 - Outside `federation`, don't name a module, class, or table with a word that ActivityPub uses for something else, such
-  as inbox, outbox, activity, or collection. `federation` uses both vocabularies, so a clash there reads as ActivityPub's.
-  `actor` is the exception, since it means the same thing in both. So is `announcement`, Mastodon's name for admins'
-  announcements, which never federate and so can't be mistaken for an `Announce`.
+  as inbox, outbox, activity, or collection. `federation` uses both vocabularies, so a clash there reads as 
+  ActivityPub's. The exceptions are:
+  - `actor`, since it means the same thing in both.
+  - `announcement`, Mastodon's name for admins' announcements, which never federate and thus can't be mistaken for an
+    `Announce`.
 - Name a class for what it does with its records or events, as `FollowDeliveries` and `Notifier` are, not for a pattern
   such as a projection or a manager.
 
