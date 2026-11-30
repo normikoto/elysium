@@ -84,8 +84,9 @@ public class ClientAddresses {
         if (publicBaseUrl && isLocalNetwork(address) && warnedAboutProxy.compareAndSet(false, true)) {
             log.warn("""
                     Got a rate-limited request from the local address {}. If this server is behind a reverse proxy, \
-                    every client probably shares one rate limit. Set server.forward-headers-strategy=native and make \
-                    sure the proxy sends X-Forwarded-For. See docs/configuration.md.""", address.getHostAddress());
+                    every client probably shares one rate limit. Set \
+                    server.request.header.forwarded.strategy=web-server and make sure the proxy sends X-Forwarded-For. \
+                    See docs/configuration.md.""", address.getHostAddress());
         }
     }
 

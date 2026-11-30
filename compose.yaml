@@ -22,7 +22,7 @@ services:
       # Keep it that way, with a reverse proxy on this host handling HTTPS, unless you also remove this setting. The proxy
       # must add the client's address to X-Forwarded-For, or clients can get around the rate limits by making up their
       # addresses. nginx needs configuring to do this: see docs/configuration.md.
-      SERVER_FORWARD_HEADERS_STRATEGY: native
+      SERVER_REQUEST_HEADER_FORWARDED_STRATEGY: web-server
     ports:
       - '127.0.0.1:8080:8080'
     volumes:

@@ -57,7 +57,7 @@ PostgreSQL is reachable only within the Docker network. Back up the `postgres-da
 to preserve the database and uploads.
 
 Elysium listens on `127.0.0.1:8080`, so run the HTTPS proxy on the same host. Compose already sets
-`server.forward-headers-strategy=native`. The proxy must still [set the forwarded
+`server.request.header.forwarded.strategy=web-server`. The proxy must still [set the forwarded
 headers](configuration.md#reverse-proxies) to stop clients from bypassing IP-based rate limits.
 
 Compose passes every setting in `.env` to the server, except the ones `compose.yaml` sets itself: the database

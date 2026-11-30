@@ -6,7 +6,8 @@ import com.github.kagkarlsson.scheduler.task.schedule.FixedDelay;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.jdbc.core.simple.JdbcClient;
-import org.springframework.modulith.events.IncompleteEventPublications;
+import org.springframework.modulith.events.FailedEventPublications;
+import org.springframework.modulith.events.ResubmissionOptions;
 
 import java.time.Duration;
 import java.time.Instant;
@@ -31,10 +32,10 @@ public class EventRetries {
      */
     private static final Duration ABANDONED_AFTER = Duration.ofMinutes(15);
 
-    private final IncompleteEventPublications publications;
+    private final FailedEventPublications publications;
     private final JdbcClient jdbc;
 
-    EventRetries(IncompleteEventPublications publications, JdbcClient jdbc) {
+    EventRetries(FailedEventPublications publications, JdbcClient jdbc) {
         this.publications = publications;
         this.jdbc = jdbc;
     }
@@ -48,10 +49,20 @@ public class EventRetries {
      * Tries again now, as the recurring job does.
      */
     public void retry() {
-        // Retrying skips what's marked as being retried, so these would otherwise stay stuck.
-        jdbc.sql("UPDATE event_publication SET status = 'FAILED' WHERE status = 'RESUBMITTED' AND last_resubmission_date < :before")
-                .param("before", Instant.now().minus(ABANDONED_AFTER).atOffset(ZoneOffset.UTC))
+        var now = Instant.now();
+        // Only failed publications are retried. One whose node stopped before its listener finished is still marked as
+        // published, being handled, or being retried, so it's marked as failed once it's old enough to have been
+        // abandoned. One being retried counts from its retry, since its listener started again then.
+        jdbc.sql("""
+                        UPDATE event_publication SET status = 'FAILED'
+                        WHERE completion_date IS NULL
+                          AND (status IN ('PUBLISHED', 'PROCESSING') AND publication_date < :publishedBefore
+                               OR status = 'RESUBMITTED' AND last_resubmission_date < :resubmittedBefore)
+                        """)
+                .param("publishedBefore", now.minus(RETRY_AFTER).atOffset(ZoneOffset.UTC))
+                .param("resubmittedBefore", now.minus(ABANDONED_AFTER).atOffset(ZoneOffset.UTC))
                 .update();
-        publications.resubmitIncompletePublicationsOlderThan(RETRY_AFTER);
+        // The default batch of 100 would take hours to work through a backlog, such as after the database was down.
+        publications.resubmit(ResubmissionOptions.defaults().withMinAge(RETRY_AFTER).withBatchSize(Integer.MAX_VALUE));
     }
 }

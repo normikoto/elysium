@@ -44,8 +44,10 @@ import org.springframework.security.web.util.matcher.OrRequestMatcher;
 import org.springframework.security.web.util.matcher.RequestMatcher;
 import org.springframework.web.cors.CorsConfiguration;
 import org.springframework.web.cors.CorsConfigurationSource;
+import org.springframework.web.cors.PreFlightRequestHandler;
 import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
 import org.springframework.web.servlet.HandlerMapping;
+import org.springframework.web.servlet.NoHandlerFoundException;
 import tools.jackson.databind.json.JsonMapper;
 
 import java.util.LinkedHashMap;
@@ -320,7 +322,8 @@ class SecurityConfig {
             LocalAccounts accounts,
             ActiveAccounts activeAccounts,
             TwoFactorAccounts twoFactor,
-            ObjectProvider<HandlerMapping> handlerMappings) {
+            ObjectProvider<HandlerMapping> handlerMappings,
+            PreFlightRequestHandler mvcPreFlights) {
         var unmapped = new UnmappedRequests(handlerMappings, new OrRequestMatcher(
                 pathPattern(HttpMethod.POST, LOGIN_PATH),
                 pathPattern(HttpMethod.POST, "/logout"),
@@ -366,8 +369,16 @@ class SecurityConfig {
                 // After the rate limit, as filters at the same position run in the order they're added.
                 .addFilterBefore(new LoginGenerationFilter(accounts), UsernamePasswordAuthenticationFilter.class)
                 // Applies Spring MVC's CORS settings, including to preflight requests: @CrossOrigin on controllers, and
-                // the mappings in WebMvcConfigurer classes.
-                .cors(withDefaults())
+                // the mappings in WebMvcConfigurer classes. Spring MVC throws for a preflight request to a path it has no
+                // handler for, such as the authorization endpoint, which a filter serves, and that would be an error.
+                // Answering it without CORS headers refuses it instead, as for a handler with no CORS settings.
+                .cors(cors -> cors.preFlightRequestHandler((request, response) -> {
+                    try {
+                        mvcPreFlights.handlePreFlight(request, response);
+                    } catch (NoHandlerFoundException _) {
+                        response.setStatus(HttpServletResponse.SC_OK);
+                    }
+                }))
                 .csrf(csrf -> csrf
                         .csrfTokenRepository(csrfTokens(instance))
                         .ignoringRequestMatchers(sameOriginJobApiRequests(instance)))

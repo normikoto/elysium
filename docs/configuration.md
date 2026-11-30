@@ -279,8 +279,8 @@ largest upload limit, such as `client_max_body_size 125m;` for the defaults, whi
 thumbnail, and keep `1m` in the inbox location. Caddy needs a third-party module, such as `caddy-ratelimit`, to limit
 requests.
 
-Set `server.forward-headers-strategy=native` behind a reverse proxy. This lets Elysium use the public URL for
-redirects, including Swagger UI’s OAuth redirect, and the client address for [rate limits](accounts.md#rate-limits).
+Set `server.request.header.forwarded.strategy=web-server` behind a reverse proxy. This lets Elysium use the public URL
+for redirects, including Swagger UI’s OAuth redirect, and the client address for [rate limits](accounts.md#rate-limits).
 Otherwise clients can share the proxy’s limit and block each other’s logins or deliveries.
 
 **Warning:** If Elysium trusts forwarded addresses supplied by clients, they can bypass IP-based rate limits. Apply

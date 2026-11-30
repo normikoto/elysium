@@ -3,7 +3,7 @@ import net.ltgt.gradle.errorprone.errorprone
 
 plugins {
     java
-    id("org.springframework.boot") version "4.1.3"
+    id("org.springframework.boot") version "4.2.0"
     id("io.spring.dependency-management") version "1.1.7"
     id("net.ltgt.errorprone") version "5.2.0"
 }
@@ -22,7 +22,7 @@ repositories {
     mavenCentral()
 }
 
-extra["springModulithVersion"] = "2.1.1"
+extra["springModulithVersion"] = "2.2.0"
 
 dependencies {
     implementation("org.springframework.boot:spring-boot-starter-actuator")
@@ -165,6 +165,9 @@ tasks.bootBuildImage {
     tags.add("elysium:latest")
     // Paketo writes this as the org.opencontainers.image.source label, which links the published image to the repository.
     environment.put("BP_OCI_SOURCE", "https://github.com/normikoto/elysium")
+    // The Spring Boot buildpack adds Spring Cloud Bindings, which fails at startup with Spring Boot 4.2. Nothing here
+    // reads bindings.
+    environment.put("BP_SPRING_CLOUD_BINDINGS_DISABLED", "true")
     // The builder otherwise always mounts /var/run/docker.sock, which fails with rootless Docker. Binding the client's
     // socket path instead can fail with Docker Desktop or Colima, where that path isn't in the daemon's VM, so it can be
     // turned off with -PbindDockerHostToBuilder=false.
