@@ -19,7 +19,8 @@ behavior also changes its annotations. `ApiDocsIntegrationTests` checks that eve
   `docs/api.md` that apply to it, and its error responses.
 - `api.web.ApiDocs` fills in what they have in common: the `Error` body for every error, the 401 and 403 that an
   endpoint's scopes imply, form and multipart bodies like the JSON one, and the paging cursors and `Link` header for a
-  list that takes `max_id`.
+  list that takes `max_id`. The exception is the 404 from `GET /api/v1/instance/domain_blocks`, which has no body, as
+  Mastodon's doesn't.
 - Request bodies that are read by hand are documented with a private record in the controller, as JSON only. Where a
   form and a JSON mapping share a path, springdoc combines them and uses the JSON one's annotations.
 

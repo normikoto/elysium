@@ -187,6 +187,7 @@ class ApiDocs {
         var error = new Content().addMediaType(APPLICATION_JSON_VALUE,
                 new MediaType().schema(new Schema<>().$ref(Components.COMPONENTS_SCHEMAS_REF + ERROR_SCHEMA)));
         responses.forEach((status, response) -> {
+            // Mastodon answers this 404 with an empty body, unlike its other errors, and so does Elysium.
             if (status.equals("404") && InstanceController.DOMAIN_BLOCKS_OPERATION.equals(operation.getOperationId())) {
                 response.setContent(null);
             } else if (status.startsWith("4")) {
