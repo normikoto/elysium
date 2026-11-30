@@ -1,6 +1,6 @@
 /**
  * Access to local actors' private keys. This is its own interface so that a module has to ask for it by name in its
- * allowed dependencies. Only the {@code activitypub} module does.
+ * allowed dependencies. Only the {@code federation} module does.
  */
 @NamedInterface("signing")
 @NullMarked

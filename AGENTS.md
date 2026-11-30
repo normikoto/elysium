@@ -58,16 +58,16 @@ boundaries. Allowed dependencies are declared in each module's `package-info.jav
 | `push`        | Web Push subscriptions, and sending notifications to push services | `actor`, `auth`, `content`, `graph`, `http`, `jobs`, `notification`, `text` |
 | `api`         | Mastodon-compatible REST API               | `actor`, `announcement`, `auth`, `content`, `graph`, `moderation`, `notification`, `push`, `text`, `timeline` |
 | `web`         | Public HTML pages (Thymeleaf)              | `actor`, `auth`, `content`, `graph`, `moderation`, `ratelimit`, `text`, `timeline` |
-| `activitypub` | Federation protocol adapter                | `actor`, `actor::signing`, `content`, `graph`, `http`, `jobs`, `moderation`, `ratelimit`, `text` |
+| `federation`  | ActivityPub, WebFinger, and NodeInfo       | `actor`, `actor::signing`, `content`, `graph`, `http`, `jobs`, `moderation`, `ratelimit`, `text` |
 
 - Only a module's base package is visible to other modules. Subpackages such as `content.internal` and `api.web` aren't.
-- `actor.signing` exposes private keys as a named interface, so a module has to ask for it explicitly. Only `activitypub`
+- `actor.signing` exposes private keys as a named interface, so a module has to ask for it explicitly. Only `federation`
   does.
-- Core modules never depend on `activitypub`, and ActivityStreams types stay inside it. The intended design is that inbound
+- Core modules never depend on `federation`, and ActivityStreams types stay inside it. The intended design is that inbound
   activities call into the core modules, and outbound activities are built from events those modules publish.
 - A new module also has to be added to the list in `ModularityTests.detectsEveryModule`.
-- Outside `activitypub`, don't name a module, class, or table with a word that ActivityPub uses for something else, such
-  as inbox, outbox, activity, or collection. `activitypub` uses both vocabularies, so a clash there reads as federation.
+- Outside `federation`, don't name a module, class, or table with a word that ActivityPub uses for something else, such
+  as inbox, outbox, activity, or collection. `federation` uses both vocabularies, so a clash there reads as ActivityPub's.
   `actor` is the exception, since it means the same thing in both. So is `announcement`, Mastodon's name for admins'
   announcements, which never federate and so can't be mistaken for an `Announce`.
 - Name a class for what it does with its records or events, as `FollowDeliveries` and `Notifier` are, not for a pattern
@@ -75,12 +75,12 @@ boundaries. Allowed dependencies are declared in each module's `package-info.jav
 
 ### Cross-module rules
 
-These reach beyond `activitypub`, and a change can break them without a test noticing.
+These reach beyond `federation`, and a change can break them without a test noticing.
 
 - **Outbound events:** a module publishes an event inside its transaction, holding IDs, and never a status's text, since
   events are stored. An event about a record that's been deleted also holds what its listener needs to undo it, as
-  `StatusUnpinned` and `TagUnfeatured` do. `activitypub.outbound` builds the activity from it.
-- **Remote actors:** other modules find them through `actor.RemoteActorResolver`, never by depending on `activitypub`.
+  `StatusUnpinned` and `TagUnfeatured` do. `federation.outbound` builds the activity from it.
+- **Remote actors:** other modules find them through `actor.RemoteActorResolver`, never by depending on `federation`.
 - **Account state:** `ActorService.findLocal*`, and status queries built on `content.StatusSql.FROM_ACTIVE`, only find
   active actors. Use `findAnyLocal*` only for what has to keep working for suspended or deleted ones, such as actor
   documents and signing, and check the state of anything from `findByUri` or `findById`. `auth.AccountActions` decides

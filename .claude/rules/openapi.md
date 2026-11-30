@@ -1,8 +1,10 @@
 ---
 paths:
   - "src/main/java/dev/biribiri/elysium/api/**"
-  - "src/main/java/dev/biribiri/elysium/activitypub/web/**"
-  - "src/main/java/dev/biribiri/elysium/activitypub/media/MediaProxyController.java"
+  - "src/main/java/dev/biribiri/elysium/federation/web/**"
+  - "src/main/java/dev/biribiri/elysium/federation/webfinger/WebFingerController.java"
+  - "src/main/java/dev/biribiri/elysium/federation/nodeinfo/NodeInfoController.java"
+  - "src/main/java/dev/biribiri/elysium/federation/media/MediaProxyController.java"
   - "src/test/java/dev/biribiri/elysium/ApiDocsIntegrationTests.java"
 ---
 
@@ -24,6 +26,7 @@ behavior also changes its annotations. `ApiDocsIntegrationTests` checks that eve
 ## Federation
 
 - Endpoints follow `FEDERATION.md`.
-- `activitypub.web.FederationApiDocs` only keeps a body on a response whose annotation declares one, documents each
+- `federation.web.FederationApiDocs` only keeps a body on a response whose annotation declares one, on the endpoints
+  in `federation.web`, `federation.webfinger`, and `federation.nodeinfo`, documents each
   `application/activity+json` body as `application/ld+json` too, and describes the request every inbox takes.
 - `InboxController`'s class-level `@ApiResponse`s are what every inbox answers.

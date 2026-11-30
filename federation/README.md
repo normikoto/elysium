@@ -146,7 +146,7 @@ For details about refused deliveries, enable debug logging in the `elysium` serv
 `compose.federation.yaml`.
 
 ```yaml
-LOGGING_LEVEL_DEV_BIRIBIRI_ELYSIUM_ACTIVITYPUB: debug
+LOGGING_LEVEL_DEV_BIRIBIRI_ELYSIUM_FEDERATION: debug
 ```
 
 ## How the lab differs from production

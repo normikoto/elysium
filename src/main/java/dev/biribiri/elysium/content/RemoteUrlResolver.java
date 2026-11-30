@@ -9,7 +9,7 @@ import java.util.UUID;
 
 /**
  * Finds what's at a URL someone has a link to, an account or a status, for modules that can't depend on the federation
- * code. The {@code activitypub} module implements this.
+ * code. The {@code federation} module implements this.
  *
  * <p>One URL can be either, and only its server's answer says which, so both are looked up together, with one request
  * and one count toward the requester's limit. Like {@link RemoteActorResolver}, this blocks while making requests, so it

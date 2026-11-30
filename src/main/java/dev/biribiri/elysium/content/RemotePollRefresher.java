@@ -3,7 +3,7 @@ package dev.biribiri.elysium.content;
 import java.util.UUID;
 
 /**
- * Asks a poll's server for its counts, for modules that can't depend on the federation code. The {@code activitypub}
+ * Asks a poll's server for its counts, for modules that can't depend on the federation code. The {@code federation}
  * module implements this.
  */
 public interface RemotePollRefresher {

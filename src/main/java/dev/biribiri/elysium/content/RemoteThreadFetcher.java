@@ -5,7 +5,7 @@ import java.util.UUID;
 
 /**
  * Fills in a status's thread from other servers, for modules that can't depend on the federation code. The
- * {@code activitypub} module implements this.
+ * {@code federation} module implements this.
  */
 public interface RemoteThreadFetcher {
 
