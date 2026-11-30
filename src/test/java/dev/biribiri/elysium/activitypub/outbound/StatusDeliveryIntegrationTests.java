@@ -753,7 +753,7 @@ class StatusDeliveryIntegrationTests {
         statuses.delete(status.id(), author.id());
 
         awaitDelete(host, status);
-        assertThat(jobsFor(status.uri() + "#create")).isOne();
+        assertThat(parkedJobsFor(status.uri() + "#create")).isOne();
     }
 
     // Helpers
