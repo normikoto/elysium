@@ -302,6 +302,15 @@ other servers.
 - People can react with Unicode emoji and this server's custom emoji, up to 8 different ones on each announcement.
 - Removing an announcement can't be undone, and removes its reactions.
 
+## Background
+Admins set the server's background at `/admin/background`. Apps such as pleroma-fe and akkoma-fe show it behind
+everything, in place of their own, unless the person using them chose a background of their own. Without one, apps show
+their own.
+
+- It can be a PNG, GIF, WebP, or JPEG of up to [`elysium.profiles.max-image-size`](configuration.md), which defaults to
+  8 MB. It's stored as WebP and keeps its animation.
+- Replacing or removing it deletes the old image.
+
 ## Custom emoji
 Admins manage custom emoji at `/admin/custom-emojis`. People can type a shortcode such as `:blobcat:` in posts,
 display names, bios, and profile fields. Images are stored as WebP and keep their animation. The 256 KB default limit

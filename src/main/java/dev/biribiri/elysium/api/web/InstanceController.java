@@ -2,6 +2,7 @@ package dev.biribiri.elysium.api.web;
 
 import dev.biribiri.elysium.actor.ActiveAccounts;
 import dev.biribiri.elysium.actor.ActorService;
+import dev.biribiri.elysium.actor.InstanceBackground;
 import dev.biribiri.elysium.actor.InstanceProperties;
 import dev.biribiri.elysium.actor.ProfileService;
 import dev.biribiri.elysium.actor.RegistrationProperties;
@@ -60,6 +61,7 @@ public class InstanceController {
     private final ActiveAccounts activeAccounts;
     private final WeeklyCounts weeklyCounts;
     private final PushSubscriptions push;
+    private final InstanceBackground background;
 
     InstanceController(
             InstanceProperties instance,
@@ -73,7 +75,9 @@ public class InstanceController {
             UsageProperties usage,
             ActiveAccounts activeAccounts,
             WeeklyCounts weeklyCounts,
-            PushSubscriptions push) {
+            PushSubscriptions push,
+            InstanceBackground background) {
+        this.background = background;
         this.push = push;
         this.usage = usage;
         this.activeAccounts = activeAccounts;
@@ -98,7 +102,8 @@ public class InstanceController {
                     + """
                      rather than 500. `version` is a Mastodon version followed by `(compatible; Elysium)`, for \
                     clients that check it to decide what to use. `configuration.accounts.max_profile_fields` says how many fields a \
-                    profile can have, which Mastodon doesn't send.""",
+                    profile can have, which Mastodon doesn't send. `background_image` is Pleroma's: the server's \
+                    background, which admins set on the `/admin/background` page, or null.""",
             externalDocs = @ExternalDocumentation(url = ApiDocs.MASTODON_DOCS + "instance/#v1"),
             responses = @ApiResponse(responseCode = "200", description = "Information about the server."))
     public InstanceResponse instance() {
@@ -129,7 +134,8 @@ public class InstanceController {
                         new InstanceResponse.Polls(Poll.MAX_OPTIONS, Poll.MAX_OPTION_CHARACTERS, Poll.MIN_EXPIRATION,
                                 Poll.MAX_EXPIRATION)),
                 null,
-                rules());
+                rules(),
+                background.url().map(Object::toString).orElse(null));
     }
 
     @GetMapping("/v1/instance/rules")

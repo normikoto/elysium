@@ -508,6 +508,14 @@ td {
     padding: 0.125rem 0;
 }
 
+.admin-background {
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    display: block;
+    max-height: 20rem;
+    max-width: 100%;
+}
+
 .custom-emoji {
     height: 1.25em;
     margin: -0.2em 0.05em 0;

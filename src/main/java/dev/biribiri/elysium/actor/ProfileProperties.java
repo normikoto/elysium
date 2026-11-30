@@ -7,8 +7,8 @@ import org.springframework.util.unit.DataSize;
 /**
  * @param maxFields    how many fields a profile can have. Lowering this doesn't remove any, but a profile with more can't
  *                     save its fields again until it has few enough.
- * @param maxImageSize the largest avatar or header file that can be uploaded. Spring's limits on uploads follow the
- *                     largest of this and the limits on attachments.
+ * @param maxImageSize the largest avatar, header, or background file that can be uploaded, the server's background
+ *                     included. Spring's limits on uploads follow the largest of this and the limits on attachments.
  * @param directory    whether the directory lists the accounts that choose to be in it. Turning it off keeps each
  *                     account's choice, since it's part of the profile other servers see.
  */
