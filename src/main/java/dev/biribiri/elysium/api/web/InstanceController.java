@@ -16,6 +16,7 @@ import dev.biribiri.elysium.content.Poll;
 import dev.biribiri.elysium.content.StatusPinService;
 import dev.biribiri.elysium.content.StatusProperties;
 import dev.biribiri.elysium.content.StatusService;
+import dev.biribiri.elysium.moderation.DomainBlocks;
 import dev.biribiri.elysium.moderation.Rules;
 import dev.biribiri.elysium.push.PushSubscriptions;
 import io.swagger.v3.oas.annotations.ExternalDocumentation;
@@ -23,6 +24,7 @@ import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
@@ -36,6 +38,8 @@ import java.util.Map;
 @Tag(name = "Instance", description = "Information about the server.",
         externalDocs = @ExternalDocumentation(url = ApiDocs.MASTODON_DOCS + "instance/"))
 public class InstanceController {
+
+    static final String DOMAIN_BLOCKS_OPERATION = "getInstanceDomainBlocks";
 
     private static final List<String> CONTENT_TYPES = Arrays.stream(ContentType.values()).map(ContentType::value).toList();
 
@@ -66,6 +70,8 @@ public class InstanceController {
     private final InstanceBackground background;
     private final InstanceDescription description;
     private final boolean publishPeers;
+    private final DomainBlocks domainBlocks;
+    private final boolean publishDomainBlocks;
 
     InstanceController(
             InstanceProperties instance,
@@ -82,7 +88,11 @@ public class InstanceController {
             PushSubscriptions push,
             InstanceBackground background,
             InstanceDescription description,
-            @Value("${elysium.peers.publish:true}") boolean publishPeers) {
+            DomainBlocks domainBlocks,
+            @Value("${elysium.peers.publish:true}") boolean publishPeers,
+            @Value("${elysium.domain-blocks.publish:false}") boolean publishDomainBlocks) {
+        this.domainBlocks = domainBlocks;
+        this.publishDomainBlocks = publishDomainBlocks;
         this.publishPeers = publishPeers;
         this.background = background;
         this.description = description;
@@ -168,6 +178,25 @@ public class InstanceController {
             throw new RecordNotFoundException();
         }
         return actors.peerDomains();
+    }
+
+    @GetMapping("/v1/instance/domain_blocks")
+    @Operation(
+            operationId = DOMAIN_BLOCKS_OPERATION,
+            summary = "List suspended domains",
+            description = """
+                    Lists suspended domains in alphabetical order when `elysium.domain-blocks.publish` is enabled. \
+                    The list is public and contains full domain names and their SHA-256 digests. `severity` is \
+                    always `suspend` and `comment` is always null.""",
+            externalDocs = @ExternalDocumentation(url = ApiDocs.MASTODON_DOCS + "instance/#domain_blocks"),
+            responses = {
+                    @ApiResponse(responseCode = "200", description = "Suspended domains."),
+                    @ApiResponse(responseCode = "404", description = "Publishing is disabled. The response body is empty.")})
+    public ResponseEntity<List<InstanceDomainBlockResponse>> domainBlocks() {
+        if (!publishDomainBlocks) {
+            return ResponseEntity.notFound().build();
+        }
+        return ResponseEntity.ok(domainBlocks.suspendedDomains().stream().map(InstanceDomainBlockResponse::from).toList());
     }
 
     @GetMapping("/v1/instance/rules")

@@ -407,8 +407,9 @@ the account, as on Mastodon, and so do users' own server blocks. For such an acc
   posts' attachments as links to its server instead of downloading them, and removes the copies already kept, as rejecting
   an account's media does.
 
-Comments on a block are only shown to admins. The list of blocks isn't published, but it isn't secret either, because anyone
-can test whether a domain is on it.
+Comments on a block are only shown to admins. By default the list of suspended domains is hidden, though anyone can
+test whether a particular domain is suspended. Admins can publish the list with `elysium.domain-blocks.publish=true`.
+See [Configuration](configuration.md).
 
 ## Job queue
 Admins can inspect the job queue at `/admin/db-scheduler`. It shows when work such as federation deliveries or account

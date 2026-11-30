@@ -9,6 +9,8 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Added
 
+- Admins can publish suspended domains at `GET /api/v1/instance/domain_blocks` by setting
+  `elysium.domain-blocks.publish=true`. The endpoint returns 404 by default. See [Configuration](docs/configuration.md).
 - Admins can write an instance description in Markdown at `/admin/description`. It appears on the server's front page.
   Apps can read the full HTML or show a short plain-text excerpt.
   See [Instance description](docs/accounts.md#instance-description).

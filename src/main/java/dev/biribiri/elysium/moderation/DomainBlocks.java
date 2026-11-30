@@ -151,6 +151,10 @@ public class DomainBlocks {
         return blocks.findPage(page);
     }
 
+    public List<String> suspendedDomains() {
+        return blocks.findSuspendedDomains();
+    }
+
     /**
      * @param host a host from another server, with or without a port. A host that can't be read isn't blocked, so callers
      *             still have to deal with it the way they would anyway.

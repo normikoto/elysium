@@ -93,6 +93,15 @@ class DomainBlocksIntegrationTests {
         TestAccounts.makeAdmin(jdbc, actors.findLocalByUsername(ADMIN).orElseThrow().id());
     }
 
+    @Test
+    void theInstanceListIsHiddenByDefault() throws Exception {
+        blocks.create(newDomain(), "Private reason");
+
+        mockMvc.perform(get("/api/v1/instance/domain_blocks"))
+                .andExpect(status().isNotFound())
+                .andExpect(content().string(""));
+    }
+
     // Creating
 
     @Test

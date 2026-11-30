@@ -176,7 +176,8 @@ class ApiDocsIntegrationTests {
     @Test
     void everyApiEndpointThatNeedsATokenSaysSo() throws Exception {
         var noToken = Set.of("post /api/v1/apps", "get /api/v1/instance", "get /api/v1/instance/peers", "get /api/v1/instance/rules",
-                "get /api/v1/instance/activity", "get /api/v1/instance/extended_description", "get /api/v2/instance",
+                "get /api/v1/instance/activity", "get /api/v1/instance/extended_description",
+                "get /api/v1/instance/domain_blocks", "get /api/v2/instance",
                 "get /api/v1/streaming/health", "get /api/v1/custom_emojis",
                 "get /api/pleroma/frontend_configurations");
         var undocumented = new ArrayList<String>();
@@ -237,12 +238,12 @@ class ApiDocsIntegrationTests {
         var schemas = document().get("components").get("schemas");
         assertThat(schemas.propertyNames()).contains(
                 "Account", "CredentialAccount", "Status", "Relationship", "Application", "Instance", "Search", "Tag",
-                "AdminAccount", "AdminDomainBlock", "Error", "Poll", "Filter", "FilterKeyword", "FilterStatus",
+                "AdminAccount", "AdminDomainBlock", "DomainBlock", "Error", "Poll", "Filter", "FilterKeyword", "FilterStatus",
                 "FilterResult", "V1_Filter");
     }
 
     @Test
-    void givesEveryApiErrorTheErrorBody() throws Exception {
+    void documentsApiErrorBodies() throws Exception {
         var wrong = new ArrayList<String>();
         for (var path : document().get("paths").properties()) {
             if (!path.getKey().startsWith("/api/")) {
@@ -250,6 +251,11 @@ class ApiDocsIntegrationTests {
             }
             for (var operation : path.getValue().properties()) {
                 for (var response : operation.getValue().path("responses").properties()) {
+                    if (path.getKey().equals("/api/v1/instance/domain_blocks") && operation.getKey().equals("get")
+                            && response.getKey().equals("404")) {
+                        assertThat(response.getValue().has("content")).isFalse();
+                        continue;
+                    }
                     var schema = response.getValue().at("/content/application~1json/schema/$ref").asString("");
                     if (response.getKey().startsWith("4") && !schema.equals("#/components/schemas/Error")) {
                         wrong.add(operation.getKey() + " " + path.getKey() + " " + response.getKey());
@@ -262,6 +268,7 @@ class ApiDocsIntegrationTests {
                 .andExpect(jsonPath("$.paths['/api/v1/statuses'].post.responses['401']").exists())
                 .andExpect(jsonPath("$.paths['/api/v1/statuses'].post.responses['403']").exists())
                 .andExpect(jsonPath("$.paths['/api/v1/apps/verify_credentials'].get.responses['403']").doesNotExist())
+                .andExpect(jsonPath("$.paths['/api/v1/instance/domain_blocks'].get.responses['404']").exists())
                 .andExpect(jsonPath("$.paths['/api/v1/instance'].get.responses['401']").doesNotExist());
     }
 
