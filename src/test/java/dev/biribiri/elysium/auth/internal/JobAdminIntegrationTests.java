@@ -137,8 +137,8 @@ class JobAdminIntegrationTests {
     void theUnprefixedPathsAreClosedEvenToAdmins() throws Exception {
         var session = logIn(account(AccountRole.ADMIN));
 
-        mockMvc.perform(get("/db-scheduler").session(session)).andExpect(status().isForbidden());
-        mockMvc.perform(get("/db-scheduler-api/config").session(session)).andExpect(status().isForbidden());
+        mockMvc.perform(get("/db-scheduler").session(session)).andExpect(status().isNotFound());
+        mockMvc.perform(get("/db-scheduler-api/config").session(session)).andExpect(status().isNotFound());
     }
 
     @ParameterizedTest
@@ -255,7 +255,9 @@ class JobAdminIntegrationTests {
 
     @Test
     void theOriginOnlyStandsInForATokenOnTheJobApi() throws Exception {
-        mockMvc.perform(post("/admin/jobs").session(logIn(account(AccountRole.ADMIN))).header("Origin", ORIGIN))
+        mockMvc.perform(post("/admin/accounts/" + UUID.randomUUID() + "/suspend")
+                        .session(logIn(account(AccountRole.ADMIN)))
+                        .header("Origin", ORIGIN))
                 .andExpect(status().isForbidden());
     }
 

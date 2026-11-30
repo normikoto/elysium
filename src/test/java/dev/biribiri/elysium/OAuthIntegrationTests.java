@@ -808,24 +808,26 @@ class OAuthIntegrationTests {
         var app = registerApp("read", REDIRECT_URI);
         var token = appToken(app);
 
-        mockMvc.perform(get("/oauth2/jwks")).andExpect(status().isForbidden());
+        mockMvc.perform(get("/oauth2/jwks")).andExpect(status().isNotFound());
         mockMvc.perform(post("/oauth2/introspect")
                         .with(httpBasic(app.clientId(), app.clientSecret()))
                         .param("token", token))
-                .andExpect(status().isForbidden());
+                .andExpect(status().isNotFound());
         mockMvc.perform(post("/oauth2/token")
                         .param("grant_type", "client_credentials")
                         .param("client_id", app.clientId())
                         .param("client_secret", app.clientSecret()))
-                .andExpect(status().isForbidden());
+                .andExpect(status().isNotFound());
     }
 
     @Test
     void neitherALoginNorABearerTokenReachesInternalEndpoints() throws Exception {
         var session = loggedInSession();
-        for (var path : List.of("/v3/api-docs", "/actuator", "/actuator/env",
-                "/actuator/prometheus", "/not-a-real-path")) {
-            mockMvc.perform(get(path).session(session)).andExpect(status().isForbidden());
+        // Actuator serves its endpoints on the main port when there's no management port, so this one exists. Tests turn
+        // metrics off, so the Prometheus endpoint doesn't, and isn't checked here.
+        mockMvc.perform(get("/actuator").session(session)).andExpect(status().isForbidden());
+        for (var path : List.of("/v3/api-docs", "/actuator/env", "/not-a-real-path")) {
+            mockMvc.perform(get(path).session(session)).andExpect(status().isNotFound());
         }
         var token = appToken(registerApp("read", REDIRECT_URI));
         mockMvc.perform(withToken(get("/actuator"), token)).andExpect(status().isForbidden());

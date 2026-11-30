@@ -4,7 +4,9 @@ import dev.biribiri.elysium.actor.ActiveAccounts;
 import dev.biribiri.elysium.actor.ActorService;
 import dev.biribiri.elysium.actor.InstanceProperties;
 import jakarta.servlet.DispatcherType;
+import jakarta.servlet.http.HttpServletResponse;
 import org.jspecify.annotations.Nullable;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.core.annotation.Order;
@@ -27,6 +29,8 @@ import org.springframework.security.oauth2.server.authorization.authentication.O
 import org.springframework.security.oauth2.server.resource.introspection.OpaqueTokenIntrospector;
 import org.springframework.security.web.DefaultRedirectStrategy;
 import org.springframework.security.web.SecurityFilterChain;
+import org.springframework.security.web.access.AccessDeniedHandlerImpl;
+import org.springframework.security.web.access.RequestMatcherDelegatingAccessDeniedHandler;
 import org.springframework.security.web.authentication.Http403ForbiddenEntryPoint;
 import org.springframework.security.web.authentication.AuthenticationSuccessHandler;
 import org.springframework.security.web.authentication.LoginUrlAuthenticationEntryPoint;
@@ -41,9 +45,12 @@ import org.springframework.security.web.util.matcher.RequestMatcher;
 import org.springframework.web.cors.CorsConfiguration;
 import org.springframework.web.cors.CorsConfigurationSource;
 import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
+import org.springframework.web.servlet.HandlerMapping;
 import tools.jackson.databind.json.JsonMapper;
 
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
 import java.util.UUID;
@@ -226,7 +233,13 @@ class SecurityConfig {
      */
     @Bean
     @Order(2)
-    SecurityFilterChain apiChain(HttpSecurity http, OpaqueTokenIntrospector introspector, OAuthResponses responses) {
+    SecurityFilterChain apiChain(
+            HttpSecurity http,
+            OpaqueTokenIntrospector introspector,
+            OAuthResponses responses,
+            ObjectProvider<HandlerMapping> handlerMappings) {
+        // No security filter serves anything under /api, so every path that exists has a controller.
+        var unmapped = new UnmappedRequests(handlerMappings, _ -> false);
         return http
                 .securityMatcher("/api/**")
                 .cors(cors -> cors.configurationSource(clientCors()))
@@ -242,15 +255,23 @@ class SecurityConfig {
                 .oauth2ResourceServer(server -> server
                         .opaqueToken(token -> token.introspector(introspector))
                         .bearerTokenResolver(new StreamingTokenResolver())
-                        .authenticationEntryPoint((_, response, failure) -> {
+                        .authenticationEntryPoint((request, response, failure) -> {
                             var pending = pendingSignUp(failure);
-                            if (pending != null) {
+                            if (unmapped.matches(request)) {
+                                response.sendError(HttpServletResponse.SC_NOT_FOUND);
+                            } else if (pending != null) {
                                 responses.pendingSignUp(response, Objects.requireNonNull(pending.getMessage()));
                             } else {
                                 responses.invalidToken(response);
                             }
                         })
-                        .accessDeniedHandler((_, response, _) -> responses.insufficientScope(response)))
+                        .accessDeniedHandler((request, response, _) -> {
+                            if (unmapped.matches(request)) {
+                                response.sendError(HttpServletResponse.SC_NOT_FOUND);
+                            } else {
+                                responses.insufficientScope(response);
+                            }
+                        }))
                 .build();
     }
 
@@ -298,7 +319,12 @@ class SecurityConfig {
             ActorService actors,
             LocalAccounts accounts,
             ActiveAccounts activeAccounts,
-            TwoFactorAccounts twoFactor) {
+            TwoFactorAccounts twoFactor,
+            ObjectProvider<HandlerMapping> handlerMappings) {
+        var unmapped = new UnmappedRequests(handlerMappings, new OrRequestMatcher(
+                pathPattern(HttpMethod.POST, LOGIN_PATH),
+                pathPattern(HttpMethod.POST, "/logout"),
+                pathPattern(HttpMethod.POST, TWO_FACTOR_LOGIN_PATH)));
         var pagesNeedingLogin = new OrRequestMatcher(
                 adminPageRequests(),
                 pathPattern(HttpMethod.GET, DELETE_ACCOUNT_PATH),
@@ -412,7 +438,12 @@ class SecurityConfig {
                 // a bare 403. The job UI's API calls are among them, because they couldn't use a login page as a response.
                 .exceptionHandling(exceptions -> exceptions
                         .defaultAuthenticationEntryPointFor(new LoginUrlAuthenticationEntryPoint(LOGIN_PATH), pagesNeedingLogin)
-                        .defaultAuthenticationEntryPointFor(new Http403ForbiddenEntryPoint(), _ -> true))
+                        .defaultAuthenticationEntryPointFor(UnmappedRequests.notFoundEntryPoint(), unmapped)
+                        .defaultAuthenticationEntryPointFor(new Http403ForbiddenEntryPoint(), _ -> true)
+                        // Not defaultAccessDeniedHandlerFor, which applies its only handler to every request.
+                        .accessDeniedHandler(new RequestMatcherDelegatingAccessDeniedHandler(
+                                new LinkedHashMap<>(Map.of(unmapped, UnmappedRequests.notFoundHandler())),
+                                new AccessDeniedHandlerImpl())))
                 .build();
     }
 
