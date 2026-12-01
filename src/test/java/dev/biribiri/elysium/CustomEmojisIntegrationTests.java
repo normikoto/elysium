@@ -29,6 +29,7 @@ import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.hamcrest.Matchers.contains;
 import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.hasItem;
 import static org.hamcrest.Matchers.hasSize;
@@ -238,6 +239,24 @@ class CustomEmojisIntegrationTests {
                         hasItem(true)))
                 .andExpect(jsonPath("$[?(@.shortcode == '%s')].category".formatted(emoji.shortcode()),
                         hasItem("Blobs")));
+    }
+
+    @Test
+    void listsThePickersEmojiAsPleromaDoesWithoutAToken() throws Exception {
+        var packed = emojis.addLocal(shortcode(), TestImages.png(64, 64), "Blobs");
+        var loose = emojis.addLocal(shortcode(), TestImages.png(64, 64), null);
+        var hidden = emojis.addLocal(shortcode(), TestImages.png(64, 64), null);
+        emojis.updateLocal(hidden.id(), null, false);
+
+        for (var path : List.of("/api/v1/pleroma/emoji", "/api/pleroma/emoji", "/api/pleroma/emoji.json")) {
+            mockMvc.perform(get(path))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$['%s'].image_url".formatted(packed.shortcode()),
+                            startsWith("/media/")))
+                    .andExpect(jsonPath("$['%s'].tags".formatted(packed.shortcode()), contains("pack:Blobs")))
+                    .andExpect(jsonPath("$['%s'].tags".formatted(loose.shortcode()), contains("pack:Uncategorized")))
+                    .andExpect(jsonPath("$['%s']".formatted(hidden.shortcode())).doesNotExist());
+        }
     }
 
     @Test

@@ -179,6 +179,8 @@ class ApiDocsIntegrationTests {
                 "get /api/v1/instance/activity", "get /api/v1/instance/extended_description",
                 "get /api/v1/instance/domain_blocks", "get /api/v2/instance",
                 "get /api/v1/streaming/health", "get /api/v1/custom_emojis",
+                "get /api/v1/pleroma/emoji", "get /api/pleroma/emoji",
+                "get /api/pleroma/emoji.json",
                 "get /api/pleroma/frontend_configurations");
         var undocumented = new ArrayList<String>();
         for (var path : document().get("paths").properties()) {

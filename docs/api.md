@@ -142,6 +142,11 @@ A status can have text in several languages, as ActivityPub's `contentMap` allow
   ones its server listed that those name.
 - `GET /api/v1/custom_emojis` lists every emoji an admin has added, including those hidden from the picker, and no
   disabled ones, since an admin removes an emoji instead.
+- Pleroma's `GET /api/v1/pleroma/emoji`, and its older paths `GET /api/pleroma/emoji` and
+  `GET /api/pleroma/emoji.json`, list the emoji that pickers show, without a token. Emoji hidden from the picker are
+  left out. `image_url` is a path on this server, as on Pleroma, and `tags` has `pack:` followed by the emoji's
+  category, or `pack:Uncategorized` for one with none. Pleroma's emoji pack endpoints aren't supported, since admins
+  manage emoji on the admin pages.
 - A hashtag needs a letter, and can be up to 100 characters. A status keeps at most 100 tags.
 - Tags are matched without regard to case or Unicode composition, and `tags[].name` is the normalized form: lowercase,
   in Unicode's NFKC form.
