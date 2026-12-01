@@ -1,4 +1,4 @@
 /gradlew text eol=lf
 *.bat text eol=crlf
 *.jar binary
-application.properties.example linguist-language=jproperties
+application.properties.example linguist-language=Java-Properties
