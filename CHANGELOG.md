@@ -51,6 +51,8 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Changed
 
+- On desktop, the pages under settings, such as changing your password, are now as wide as the main settings page.
+  The admin pages that were narrower than the rest, such as the admin front page, are now as wide as the others.
 - A path that doesn't exist now gets 404 instead of 403, or 401 under `/api`, as on Mastodon. A path that exists still
   gets 403 or 401 when the request isn't allowed.
 - `compose.yaml` passes every setting in `.env` to the server, so any setting from [Configuration](docs/configuration.md)
