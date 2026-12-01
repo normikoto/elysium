@@ -212,7 +212,10 @@ A `Note` has `id`, `attributedTo`, `url`, `published`, `to`, `cc`, `content`, an
 - `summary`: the content warning, as plain text rather than HTML, which matches Mastodon.
 - `inReplyTo`: the parent status.
 - `context`: the [collection of its thread's posts](#threads), if it's listed in one.
-- `contentMap`: the `content` under its language, if one is set.
+- `contentMap`: the `content` under its language, then under each other language its author wrote it in, up to 8, if
+  its language is set.
+- `summaryMap`: the content warning in the same languages, if it has one. A language its author didn't write one in
+  has the post's own `summary`.
 - `source`: for a status written in Markdown, the text as written, with `mediaType` `text/markdown`, as Misskey and
   Pleroma send it. `content` is still the HTML to show, and only uses the tags that
   [statuses from other servers](#receiving-statuses) keep, so headings are bold paragraphs and images are links. A plain
@@ -866,8 +869,14 @@ applies to each of them. Other object types are ignored.
 
   Elysium displays `summary` as a plain-text content warning and marks the status sensitive.
 - **Other properties.** Elysium keeps an HTTP or HTTPS `url` or a `Link` to one with `text/html` or no `mediaType`. If
-  `published` is absent, it uses the arrival time. The status language is the first language other than `und` in
-  `contentMap`.
+  `published` is absent, it uses the arrival time.
+- **Languages.** The status language is the `contentMap` language whose value equals `content`. If none does, it's the
+  first language other than `und`. Without `content`, the text and language come from the same `contentMap` entry: `und`
+  first, with no language, and then the first one given.
+
+  Elysium keeps up to 8 other valid languages in `contentMap` as the status's translations, which apps can show. Each
+  one's content warning is its `summaryMap` value, or the status's `summary` if it has none there. A status without a
+  language keeps no others, and nor does an [object that's converted](#other-object-types).
 
   `inReplyTo` links the status to its parent once both are stored, even if the parent arrives later. Elysium reads
   only `Mention`, `Hashtag`, and [`Emoji`](#receiving-custom-emoji) tags.
@@ -936,8 +945,8 @@ An `Update`'s `object` can be an ID, an embedded object, or an array of one of t
   The `Note` must be attributed to the `actor` alone and have an `id` on the same host and port. Elysium fetches an
   object sent by ID. It applies the edit to a stored status by the same author.
 
-  It replaces `content`, `summary`, `sensitive`, language, `Hashtag` and `Emoji` tags, and attachments as for a
-  `Create`. Attachments with the same `url` are updated in place. The edit leaves visibility, `inReplyTo`, `url`, and
+  It replaces `content`, `summary`, `sensitive`, languages, `Hashtag` and `Emoji` tags, and attachments as for a
+  `Create`. An `Update` that only changes the other languages replaces them without counting as an edit. Attachments with the same `url` are updated in place. The edit leaves visibility, `inReplyTo`, `url`, and
   `published` intact.
 
   A `Question` is read the same way, and its [poll](#receiving-polls) is replaced too. Other object types are ignored.

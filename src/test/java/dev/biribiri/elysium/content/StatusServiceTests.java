@@ -11,6 +11,7 @@ import dev.biribiri.elysium.content.internal.PollRepository;
 import dev.biribiri.elysium.content.internal.QuoteRepository;
 import dev.biribiri.elysium.content.internal.StatusRepository;
 import dev.biribiri.elysium.content.internal.StatusThreads;
+import dev.biribiri.elysium.content.internal.StatusTranslationRepository;
 import dev.biribiri.elysium.graph.BlockService;
 import dev.biribiri.elysium.graph.FollowService;
 import org.jspecify.annotations.Nullable;
@@ -80,7 +81,8 @@ class StatusServiceTests {
                 postingDefaults,
                 mock(PollRepository.class),
                 mock(CustomEmojis.class),
-                mock(RemoteStatuses.class));
+                mock(RemoteStatuses.class),
+                mock(StatusTranslationRepository.class));
     }
 
     private static Actor actor(String username, String domain) {

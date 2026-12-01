@@ -5,7 +5,7 @@ import java.util.UUID;
 
 /**
  * Something about a local status that its {@code Note} shows has changed without an edit, such as its quote being
- * approved, or who can quote it.
+ * approved, who can quote it, or its translations.
  *
  * @param updatedAt when, which orders it among the status's edits
  */

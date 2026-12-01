@@ -7,6 +7,7 @@ import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
 import java.util.List;
+import java.util.Map;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -78,6 +79,15 @@ class ActivityJsonTests {
         assertThat(ActivityJson.naturalText(node("{}"), "content")).isNull();
         assertThat(ActivityJson.naturalText(node("{\"contentMap\":\"x\"}"), "content")).isNull();
         assertThat(ActivityJson.naturalText(node("{\"contentMap\":{\"en\":null}}"), "content")).isNull();
+    }
+
+    @Test
+    void readsEachLanguageInOrder() {
+        var texts = ActivityJson.naturalTexts(
+                node("{\"contentMap\":{\"fr\":\"Bonjour\",\"de\":1,\"en\":\"Hello\"}}"), "content");
+
+        assertThat(texts).containsExactly(Map.entry("fr", "Bonjour"), Map.entry("en", "Hello"));
+        assertThat(ActivityJson.naturalTexts(node("{\"contentMap\":\"x\"}"), "content")).isEmpty();
     }
 
     @Test

@@ -156,6 +156,11 @@ public class StatusesController {
     private static Map<String, Object> withLists(MultiValueMap<String, String> form) {
         var parameters = new HashMap<String, Object>(form.toSingleValueMap());
         parameters.keySet().removeIf(StatusesController::isPoll);
+        parameters.keySet().removeIf(TranslationParameters::isTranslation);
+        var translations = TranslationParameters.fromForm(form);
+        if (translations != null) {
+            parameters.put("translations", translations);
+        }
         var poll = new HashMap<String, Object>();
         var options = new ArrayList<String>();
         form.forEach((name, values) -> {
@@ -255,7 +260,7 @@ public class StatusesController {
             mediaType = MediaType.APPLICATION_JSON_VALUE, schema = @Schema(implementation = NewStatusBody.class)))
     public Object createFromJson(@AuthenticationPrincipal TokenPrincipal token, HttpServletRequest request)
             throws IOException {
-        var body = json.read(request, statuses.maxStoredCharacters() * MAX_BYTES_PER_CHARACTER + OTHER_FIELDS_BYTES);
+        var body = json.read(request, maxBodyBytes());
         rejectRepeatedVisibility(body);
         return create(token, body);
     }
@@ -343,7 +348,7 @@ public class StatusesController {
     public StatusResponse editFromJson(
             @AuthenticationPrincipal TokenPrincipal token, @Parameter(description = ApiDocs.ID) @PathVariable String id,
             HttpServletRequest request) throws IOException {
-        var body = json.read(request, statuses.maxStoredCharacters() * MAX_BYTES_PER_CHARACTER + OTHER_FIELDS_BYTES);
+        var body = json.read(request, maxBodyBytes());
         return edit(token, id, body);
     }
 
@@ -355,7 +360,8 @@ public class StatusesController {
             description = """
                     Gives the text and content warning of one of the user's own statuses, for editing it. Unlike \
                     Mastodon's, it also has `content_type`, as on glitch-soc and Pleroma, which is `text/plain` or \
-                    `text/markdown`.\n\n""" + ApiDocs.NEEDS_USER,
+                    `text/markdown`, and `language` and `translations`, the text in its other languages.\n\n"""
+                    + ApiDocs.NEEDS_USER,
             externalDocs = @ExternalDocumentation(url = ApiDocs.MASTODON_DOCS + "statuses/#source"),
             responses = {
                     @ApiResponse(responseCode = "200", description = "The status's source."),
@@ -368,7 +374,7 @@ public class StatusesController {
         return RequestParameters.uuid(id)
                 .flatMap(statusId -> statuses.findVisible(statusId, Optional.of(viewer)))
                 .filter(found -> found.actorId().equals(viewer) && !found.isReblog())
-                .map(StatusSourceResponse::from)
+                .map(found -> StatusSourceResponse.from(found, statuses.findTranslations(found.id())))
                 .orElseThrow(RecordNotFoundException::new);
     }
 
@@ -1003,7 +1009,8 @@ public class StatusesController {
                 poll(parameters.get("poll")),
                 RequestParameters.flag(parameters, "local_only"),
                 Objects.requireNonNullElse(contentType(parameters), ContentType.PLAIN),
-                quoteOthers(parameters));
+                quoteOthers(parameters),
+                Objects.requireNonNullElse(TranslationParameters.read(parameters.get("translations")), List.of()));
         // A time that's passed posts the status now, as on Mastodon, so a client whose clock is a little ahead still posts.
         if (scheduledAt != null && scheduledAt.isAfter(Instant.now())) {
             return ScheduledStatusResponse.from(scheduled.schedule(author, draft, scheduledAt), instance);
@@ -1048,7 +1055,8 @@ public class StatusesController {
                 quotePolicy(parameters),
                 parameters.containsKey("poll") ? new PollChange(poll(parameters.get("poll"))) : null,
                 contentType(parameters),
-                quoteOthers(parameters));
+                quoteOthers(parameters),
+                TranslationParameters.read(parameters.get("translations")));
         return statuses.edit(statusId, author, draft)
                 .map(found -> responses.one(found, Optional.of(author)))
                 .orElseThrow(RecordNotFoundException::new);
@@ -1105,6 +1113,14 @@ public class StatusesController {
         };
         return new NewPoll(options, expiresIn, RequestParameters.flag(poll, "multiple"),
                 RequestParameters.flag(poll, "hide_totals"));
+    }
+
+    /**
+     * A status's text, and the same again in each of its other languages, at the most each can take up.
+     */
+    private long maxBodyBytes() {
+        return statuses.maxStoredCharacters() * MAX_BYTES_PER_CHARACTER * (1 + StatusService.MAX_TRANSLATIONS)
+                + OTHER_FIELDS_BYTES;
     }
 
     private static UUID requireUser(TokenPrincipal token) {
@@ -1207,7 +1223,11 @@ public class StatusesController {
             String quote_others,
             @Schema(allowableValues = {"text/plain", "text/markdown"}, description = """
                     What the text is written in. Missing keeps what the status was written in.""")
-            String content_type) {
+            String content_type,
+            @Schema(description = """
+                    Not in Mastodon. The status's text in other languages, keyed by language code, which replace the \
+                    ones it has. Missing keeps them, written as the new text is, and empty removes them.""")
+            Map<String, TranslationParameters.Body> translations) {
     }
 
     /**
@@ -1294,6 +1314,10 @@ public class StatusesController {
             @Schema(allowableValues = {"text/plain", "text/markdown"}, defaultValue = "text/plain", description = """
                     What the text is written in. Markdown keeps only what Mastodon shows, and HTML in it is shown as \
                     text.""")
-            String content_type) {
+            String content_type,
+            @Schema(description = """
+                    Not in Mastodon. The status's text in up to 8 other languages, keyed by language code, in the \
+                    order they're to be sent in. Needs `language`, and each can't be longer than the status can.""")
+            Map<String, TranslationParameters.Body> translations) {
     }
 }

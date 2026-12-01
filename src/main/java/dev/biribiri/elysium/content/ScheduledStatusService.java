@@ -296,7 +296,7 @@ public class ScheduledStatusService {
         var withIds = new NewStatus(draft.text(), draft.spoilerText(), draft.language(), draft.visibility(),
                 draft.sensitive(), draft.inReplyToId(), held.stream().map(MediaAttachment::id).toList(),
                 draft.quotedStatusId(), draft.quotePolicy(), draft.poll(), draft.localOnly(), draft.contentType(),
-                draft.quoteOthers());
+                draft.quoteOthers(), draft.translations());
         return new ScheduledStatus(status.id(), status.authorId(), status.scheduledAt(), withIds, List.copyOf(held));
     }
 }

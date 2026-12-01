@@ -105,6 +105,32 @@ Follows [Mastodon's statuses API](https://docs.joinmastodon.org/methods/statuses
   - URLs, mentions, and hashtags are linked as in plain text, except in code and in a link's text, where they also don't
     notify anyone or tag the status. The length limit counts the text as written, including its Markdown.
 
+### Languages
+
+A status can have text in several languages, as ActivityPub's `contentMap` allows. `content`, `spoiler_text`, and
+`language` are always in the status's own language.
+
+- `translations`, which isn't in Mastodon, gives the text in up to 8 other languages when posting, as
+  `{"fr": {"status": "Bonjour", "spoiler_text": "Attention"}}` in JSON, or `translations[fr][status]` in a form.
+  - The status needs a `language`, and each language must be a valid code, given once, and not the status's own.
+  - Each text has the same length limit as the status. It's written as `content_type` says, and links the same mentions
+    as the status. Hashtags come only from the status's own text.
+  - Breaking a rule gets a 422.
+- In `PUT /api/v1/statuses/:id`, `translations` replaces them. Omit it to keep them, written again as the new text is.
+  Send it empty to remove them. A change only to them doesn't change `edited_at` or add to the history, but is still
+  sent to other servers.
+- `GET /api/v1/statuses/:id/source` also has `language`, and `translations` as `{"fr": {"text": …, "spoiler_text": …}}`.
+- Statuses have `translatable`, which is true when they have other languages. They also have `translation_languages`,
+  which lists them and isn't in Mastodon.
+- `POST /api/v1/statuses/:id/translate` gives the text in one of those languages. Nothing is translated by a service.
+  - A status in one language gets a 403.
+  - `lang` picks the language, and `pt` also finds `pt-BR`. A language the status doesn't have gets a 422.
+  - Without `lang`, it gives the first language that `Accept-Language` names, or else the status's first.
+  - The response has `language`, which isn't in Mastodon, and `provider` is the status's server.
+  - A translation the author gave no content warning has the status's own.
+  - Poll options and attachment descriptions are the status's own.
+- A follow limited to some `languages` also lets in a status with one of them among its other languages.
+
 ### Emoji and hashtags
 
 - A status's `emojis` are this server's custom emoji that its text, content warning, or poll options name when it's
@@ -134,7 +160,8 @@ Follows [Mastodon's statuses API](https://docs.joinmastodon.org/methods/statuses
 - `GET /api/v2/instance` has the same limits in `configuration`, and `api_versions.mastodon` is 7, which is what clients
   look for before they offer quotes. Not everything Mastodon added up to that version is here, as this page lists, and
   what's missing gets a 404.
-- `GET /api/v2/instance` has no thumbnail, icon, or contact account, and `configuration.translation.enabled` is false.
+- `GET /api/v2/instance` has no thumbnail, icon, or contact account. `configuration.translation.enabled` is true, but
+  only statuses written in other languages can be [translated](#languages).
   `usage.users.active_month` counts the local accounts that used the server in the last 30 days, through an app or a
   login session, and can be up to an hour old. If the admin has turned that off with `elysium.usage.publish`, it counts
   every local account.

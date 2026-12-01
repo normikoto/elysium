@@ -328,6 +328,22 @@ class ScheduledStatusesIntegrationTests {
     }
 
     @Test
+    void postsItInEachOfItsLanguages() throws Exception {
+        var body = mockMvc.perform(schedule("alice", "Hello", later())
+                        .param("language", "en")
+                        .param("translations[fr][status]", "Bonjour"))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+        String id = JsonPath.read(body, "$.id");
+
+        makeDue(id);
+        scheduled.publishDue();
+
+        var statusId = jdbc.sql("SELECT id FROM status").query(UUID.class).single();
+        mockMvc.perform(withToken(get("/api/v1/statuses/" + statusId), "alice"))
+                .andExpect(jsonPath("$.translation_languages[0]").value("fr"));
+    }
+
+    @Test
     void dropsOneThatCanNoLongerBePosted() throws Exception {
         var parent = JsonPath.<String>read(mockMvc.perform(withToken(post("/api/v1/statuses"), "bob")
                         .contentType(MediaType.APPLICATION_FORM_URLENCODED)

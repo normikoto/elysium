@@ -42,6 +42,14 @@ record StatusResponse(
                 boost of one is local-only too.""")
         boolean localOnly,
         @Nullable String language,
+        @Schema(description = """
+                Whether the status has text in other languages, which `POST /api/v1/statuses/:id/translate` gives. \
+                Elysium doesn't translate anything itself.""")
+        boolean translatable,
+        @Schema(description = """
+                Not in Mastodon. The languages the status has text in besides `language`, in the order its author gave \
+                them. Empty for a boost.""")
+        List<String> translationLanguages,
         String uri,
         @Nullable String url,
         long repliesCount,
@@ -118,6 +126,7 @@ record StatusResponse(
      * @param bookmarked whether the viewer bookmarked it
      * @param muted whether the viewer muted its thread
      * @param filtered the viewer's filters that it matches, or null if there's no viewer
+     * @param translationLanguages the languages it has text in besides its own
      */
     static StatusResponse from(
             Status status, boolean showsParent, AccountResponse account, List<MentionResponse> mentions,
@@ -125,7 +134,7 @@ record StatusResponse(
             boolean includeText, LikeStats likes, BoostStats boosts, @Nullable StatusResponse reblog, @Nullable Object quote,
             QuoteApprovalResponse quoteApproval, long quotesCount, @Nullable PollResponse poll, boolean pinned,
             boolean bookmarked, boolean muted, @Nullable List<FilterResponse.ResultResponse> filtered,
-            List<ReactionResponse> reactions) {
+            List<ReactionResponse> reactions, List<String> translationLanguages) {
         return new StatusResponse(
                 status.id().toString(),
                 ApiTimestamps.format(status.publishedAt()),
@@ -137,6 +146,8 @@ record StatusResponse(
                 status.visibility().value(),
                 status.localOnly(),
                 status.language(),
+                !translationLanguages.isEmpty(),
+                List.copyOf(translationLanguages),
                 status.uri().toString(),
                 pageUrl(status),
                 status.repliesCount(),

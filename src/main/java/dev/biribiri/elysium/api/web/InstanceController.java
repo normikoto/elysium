@@ -297,7 +297,9 @@ public class InstanceController {
                         mediaAttachments(),
                         new InstanceResponse.Polls(Poll.MAX_OPTIONS, Poll.MAX_OPTION_CHARACTERS, Poll.MIN_EXPIRATION,
                                 Poll.MAX_EXPIRATION),
-                        Map.of("enabled", false),
+                        // Clients only offer to translate when this is on, and then only statuses that are translatable,
+                        // which here means ones their authors wrote in other languages too.
+                        Map.of("enabled", true),
                         new InstanceV2Response.Vapid(push.serverKey())),
                 new InstanceV2Response.Registrations(
                         registration.acceptsUninvited(), registration.approvalRequired(), null),

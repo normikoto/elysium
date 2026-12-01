@@ -224,6 +224,7 @@ class UpdateHandler implements InboundActivityHandler {
                 note.hashtags(),
                 storage.attachments(note, author),
                 note.poll(),
-                note.emojis()));
+                note.emojis(),
+                note.translations()));
     }
 }

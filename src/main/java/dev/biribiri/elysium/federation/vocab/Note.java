@@ -6,6 +6,7 @@ import dev.biribiri.elysium.actor.Actor;
 import dev.biribiri.elysium.content.ContentType;
 import dev.biribiri.elysium.content.Poll;
 import dev.biribiri.elysium.content.Status;
+import dev.biribiri.elysium.content.StatusTranslation;
 import dev.biribiri.elysium.content.Visibility;
 import org.jspecify.annotations.Nullable;
 
@@ -27,7 +28,10 @@ import java.util.Map;
  * @param inReplyTo  the parent status, or null if this isn't a reply or the parent can't be shown
  * @param thread     the FEP-f228 collection of the posts in its thread, or null if this server doesn't serve one for it.
  *                   The Java name differs because {@code context} is the {@code @context}.
- * @param contentMap the content under its language, or null if no language is set
+ * @param contentMap the content under its language, then under each of its other languages, or null if no language is
+ *                   set
+ * @param summaryMap the content warning in the same languages, or null if there's no language or no content warning in
+ *                   any of them
  * @param source     the text as the author wrote it in Markdown, as Misskey and Pleroma send it, for servers that render
  *                   it themselves, or null for plain text, which says nothing {@code content} doesn't
  * @param tag        the accounts it mentions, then its hashtags, or null if it has neither
@@ -61,6 +65,7 @@ public record Note(
         @Nullable URI inReplyTo,
         @JsonProperty("context") @Nullable URI thread,
         @Nullable Map<String, String> contentMap,
+        @Nullable Map<String, String> summaryMap,
         @Nullable Source source,
         @Nullable List<Tag> tag,
         @Nullable List<Document> attachment,
@@ -182,12 +187,14 @@ public record Note(
      * @param quote        what it quotes, or null if it doesn't
      * @param policy       who can quote it
      * @param poll         its poll, or null if it has none
+     * @param translations the status's text in its other languages, in order
      * @param now          what time it is, which decides whether the poll has closed
      */
     public static Note from(
             Status status, Actor author, @Nullable URI inReplyTo, @Nullable URI thread, @Nullable URI parentAuthor,
             List<Mention> mentions, List<Hashtag> hashtags, List<Emoji> emojis, List<Document> attachments,
-            @Nullable Quote quote, InteractionPolicy policy, @Nullable Poll poll, Instant now) {
+            @Nullable Quote quote, InteractionPolicy policy, @Nullable Poll poll, List<StatusTranslation> translations,
+            Instant now) {
         var others = new ArrayList<String>();
         mentions.forEach(mention -> others.add(mention.href().toString()));
         if (parentAuthor != null && !parentAuthor.equals(author.uri()) && status.visibility() != Visibility.DIRECT) {
@@ -201,6 +208,24 @@ public record Note(
 
         var options = poll == null ? null : poll.options().stream().map(PollOption::of).toList();
         var endsAt = poll == null ? null : poll.endsAt();
+        var language = status.language();
+        Map<String, String> contentMap = null;
+        Map<String, String> summaryMap = null;
+        if (language != null) {
+            contentMap = new LinkedHashMap<>();
+            contentMap.put(language, status.content());
+            var summaries = new LinkedHashMap<String, String>();
+            summaries.put(language, status.spoilerText());
+            for (var translation : translations) {
+                contentMap.put(translation.language(), translation.content());
+                // A content warning mustn't be lost in any language, and the author may only have written it once.
+                summaries.put(translation.language(),
+                        translation.spoilerText().isEmpty() ? status.spoilerText() : translation.spoilerText());
+            }
+            if (summaries.values().stream().anyMatch(summary -> !summary.isEmpty())) {
+                summaryMap = summaries;
+            }
+        }
         return new Note(
                 CONTEXT,
                 status.uri(),
@@ -217,7 +242,8 @@ public record Note(
                 status.spoilerText().isEmpty() ? null : status.spoilerText(),
                 inReplyTo,
                 thread,
-                status.language() == null ? null : Map.of(status.language(), status.content()),
+                contentMap,
+                summaryMap,
                 status.contentType() == ContentType.MARKDOWN ? new Source(status.text(), status.contentType().value())
                         : null,
                 tags(mentions, hashtags, emojis, shownQuote),
@@ -261,7 +287,7 @@ public record Note(
     public Note withoutContext() {
         return new Note(
                 null, id, type, attributedTo, url, published, updated, to, cc, content, sensitive, summary, inReplyTo,
-                thread, contentMap, source, tag, attachment, likes, shares, quote, quoteUri, quoteUrl, misskeyQuote, quoteAuthorization,
+                thread, contentMap, summaryMap, source, tag, attachment, likes, shares, quote, quoteUri, quoteUrl, misskeyQuote, quoteAuthorization,
                 interactionPolicy, oneOf, anyOf, endTime, closed, votersCount);
     }
 
@@ -271,7 +297,7 @@ public record Note(
     public Note withUpdated(Instant updated) {
         return new Note(
                 context, id, type, attributedTo, url, published, ActivityStreams.time(updated), to, cc, content, sensitive,
-                summary, inReplyTo, thread, contentMap, source, tag, attachment, likes, shares, quote, quoteUri, quoteUrl, misskeyQuote,
+                summary, inReplyTo, thread, contentMap, summaryMap, source, tag, attachment, likes, shares, quote, quoteUri, quoteUrl, misskeyQuote,
                 quoteAuthorization, interactionPolicy, oneOf, anyOf, endTime, closed, votersCount);
     }
 }

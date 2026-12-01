@@ -7,6 +7,13 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Added
+
+- Posts can be written in several languages, as ActivityPub's `contentMap` allows. Apps can post them with
+  `translations`, and their Translate buttons show the other languages. Posts from other servers keep all their
+  languages, and posts from here send all of theirs. See [Using the API](docs/api.md#languages) and
+  [Federation](FEDERATION.md#receiving-statuses).
+
 ## [0.5.0] - 2026-11-30
 
 ### Added

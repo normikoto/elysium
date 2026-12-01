@@ -5,6 +5,7 @@ import org.jspecify.annotations.Nullable;
 import tools.jackson.databind.JsonNode;
 
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
@@ -113,6 +114,28 @@ final class ActivityJson {
                 .filter(value -> value != null)
                 .findFirst()
                 .orElse(null);
+    }
+
+    /**
+     * Reads the map form of a natural language property, such as {@code contentMap}.
+     *
+     * @param object the object to read it from
+     * @param name   the property without {@code Map}, such as {@code content}
+     * @return each language's text, in the order the document gives them, leaving out those that aren't text
+     */
+    static Map<String, String> naturalTexts(JsonNode object, String name) {
+        var map = object.path(name + "Map");
+        var texts = new LinkedHashMap<String, String>();
+        if (!map.isObject()) {
+            return texts;
+        }
+        map.properties().forEach(entry -> {
+            var value = text(entry.getValue());
+            if (value != null) {
+                texts.put(entry.getKey(), value);
+            }
+        });
+        return texts;
     }
 
     /**

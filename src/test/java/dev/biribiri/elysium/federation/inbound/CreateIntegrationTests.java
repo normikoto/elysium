@@ -17,6 +17,7 @@ import dev.biribiri.elysium.actor.ActorService;
 import dev.biribiri.elysium.actor.RemoteActorProfile;
 import dev.biribiri.elysium.content.NewStatus;
 import dev.biribiri.elysium.content.StatusService;
+import dev.biribiri.elysium.content.StatusTranslation;
 import dev.biribiri.elysium.content.Visibility;
 import dev.biribiri.elysium.moderation.DomainBlocks;
 import org.jspecify.annotations.Nullable;
@@ -657,6 +658,25 @@ class CreateIntegrationTests {
         handler.handle(create(replyNote));
 
         assertThat(status(reply).orElseThrow().get("in_reply_to_account_id")).isEqualTo(other.id());
+    }
+
+    @Test
+    void storesTheOtherLanguages() {
+        var noteId = noteId();
+        var note = new HashMap<>(note(noteId, List.of(PUBLIC), List.of(followers)));
+        var contentMap = new LinkedHashMap<String, String>();
+        contentMap.put("en", "<p>Hello</p>");
+        contentMap.put("fr", "<p>Bonjour <script>alert(1)</script></p>");
+        note.put("content", "<p>Hello</p>");
+        note.put("contentMap", contentMap);
+        note.put("summaryMap", Map.of("fr", "<p>Attention</p>"));
+
+        handler.handle(create(note));
+
+        var row = status(noteId).orElseThrow();
+        assertThat(row.get("language")).isEqualTo("en");
+        assertThat(statuses.findTranslations((UUID) requireNonNull(row.get("id"))))
+                .containsExactly(new StatusTranslation("fr", "Bonjour", "<p>Bonjour </p>", "Attention"));
     }
 
     @Test

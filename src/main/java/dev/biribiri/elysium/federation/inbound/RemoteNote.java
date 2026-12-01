@@ -6,6 +6,7 @@ import dev.biribiri.elysium.content.RemoteAttachment;
 import dev.biribiri.elysium.content.RemoteEmoji;
 import dev.biribiri.elysium.content.RemotePoll;
 import dev.biribiri.elysium.content.RemoteQuote;
+import dev.biribiri.elysium.content.RemoteTranslation;
 import dev.biribiri.elysium.content.StatusService;
 import dev.biribiri.elysium.text.PlainText;
 import dev.biribiri.elysium.text.RemoteHtml;
@@ -18,9 +19,9 @@ import java.time.Instant;
 import java.time.OffsetDateTime;
 import java.time.format.DateTimeParseException;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
-import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.regex.Pattern;
@@ -34,7 +35,7 @@ import java.util.regex.Pattern;
  * @param url          the page that shows it, or null if it doesn't give an HTTP or HTTPS one
  * @param content      its {@code content}, or the one in {@code contentMap}, or null if it has none
  * @param summary      its {@code summary}, or the one in {@code summaryMap}, or null if it has none
- * @param language     a key of {@code contentMap}, or null if it has none
+ * @param language     the key of {@code contentMap} that {@code content} is in, or null if it has none
  * @param inReplyTo    the ID of its {@code inReplyTo}, or null if it isn't a reply
  * @param published    its {@code published}, or null if that's missing or isn't a date
  * @param updated      its {@code updated}, when it was last edited, or null if that's missing or isn't a date
@@ -46,6 +47,7 @@ import java.util.regex.Pattern;
  * @param poll         its poll, if it's a {@code Question} with options, or null
  * @param name         its {@code name}, or the one in {@code nameMap}, which a vote in a poll has, or null if it has none
  * @param emojis       the {@code Emoji} in its {@code tag}, as {@link RemoteEmojis} reads them
+ * @param translations its other languages in {@code contentMap}, up to {@value StatusService#MAX_TRANSLATIONS}
  */
 // attachments mentions {@code attachment}, the property it comes from, which the check takes for a misspelled parameter.
 @SuppressWarnings("InvalidParam")
@@ -68,7 +70,8 @@ record RemoteNote(
         @Nullable QuotePolicy quotePolicy,
         @Nullable RemotePoll poll,
         @Nullable String name,
-        List<RemoteEmoji> emojis) {
+        List<RemoteEmoji> emojis,
+        List<RemoteTranslation> translations) {
 
     private static final Set<String> STATUS_TYPES = Set.of("Note", "Question");
 
@@ -129,6 +132,7 @@ record RemoteNote(
         hashtags = List.copyOf(hashtags);
         attachments = List.copyOf(attachments);
         emojis = List.copyOf(emojis);
+        translations = List.copyOf(translations);
     }
 
     /**
@@ -171,15 +175,14 @@ record RemoteNote(
         var url = url(node.path("url"));
         var converted = types.stream().noneMatch(STATUS_TYPES::contains);
         var name = ActivityJson.naturalText(node, "name");
-        var summary = ActivityJson.naturalText(node, "summary");
+        var text = Text.read(node);
         return Optional.of(new RemoteNote(
                 id.get(),
                 authors(node.path("attributedTo")),
                 url,
-                converted ? convertedContent(name, summary, url == null ? id.get() : url)
-                        : ActivityJson.naturalText(node, "content"),
-                converted ? null : summary,
-                language(node.path("contentMap")),
+                converted ? convertedContent(name, text.summary(), url == null ? id.get() : url) : text.content(),
+                converted ? null : text.summary(),
+                text.language(),
                 ActivityJson.flag(node.path("sensitive")),
                 ActivityObject.uriOf(node.path("inReplyTo")).orElse(null),
                 timestamp(node.path("published")),
@@ -193,7 +196,9 @@ record RemoteNote(
                 types.contains("Question") ? poll(node, Instant.now()) : null,
                 // A converted object's name is its title, which mustn't make it look like a vote.
                 converted ? null : name,
-                RemoteEmojis.read(node.path("tag"))));
+                RemoteEmojis.read(node.path("tag")),
+                // A converted object's content is made from its title, which its other languages don't have.
+                converted ? List.of() : text.translations()));
     }
 
     /**
@@ -462,18 +467,62 @@ record RemoteNote(
     }
 
     /**
-     * Mastodon sends the same text in {@code content} and under its language in {@code contentMap}. A note in several
-     * languages can't be told apart by which one {@code content} is, so the first valid one is taken.
+     * A note's text in each of its languages.
+     *
+     * @param language     the language {@code content} is in, or null if it isn't known
+     * @param translations its other languages, which it only has when its own is known
      */
-    private static @Nullable String language(JsonNode contentMap) {
-        if (!contentMap.isObject()) {
-            return null;
+    private record Text(@Nullable String content, @Nullable String summary, @Nullable String language,
+                        List<RemoteTranslation> translations) {
+
+        /**
+         * Mastodon sends the same text in {@code content} and under its language in {@code contentMap}, so a note's
+         * language is the one whose text {@code content} is, or else the first one, as before notes could have several.
+         * Without {@code content}, the text and its language come from the same entry, and one with no language
+         * ({@code und}) is preferred, since clients have nothing to choose between then. A language's content warning is
+         * the one in {@code summaryMap}, or else the note's own, so that it isn't lost in any language.
+         */
+        static Text read(JsonNode node) {
+            var contents = ActivityJson.naturalTexts(node, "content");
+            var summaries = ActivityJson.naturalTexts(node, "summary");
+            var plain = ActivityJson.text(node.path("content"));
+            var languages = contents.keySet().stream().filter(RemoteNote::isLanguage).toList();
+            String content;
+            String language;
+            if (plain != null) {
+                content = plain;
+                language = languages.stream()
+                        .filter(key -> plain.equals(contents.get(key)))
+                        .findFirst()
+                        .orElse(languages.isEmpty() ? null : languages.getFirst());
+            } else if (contents.containsKey("und") || languages.isEmpty()) {
+                content = ActivityJson.naturalText(node, "content");
+                language = null;
+            } else {
+                language = languages.getFirst();
+                content = contents.get(language);
+            }
+            var plainSummary = ActivityJson.text(node.path("summary"));
+            var summary = plainSummary != null ? plainSummary
+                    : language != null && summaries.containsKey(language) ? summaries.get(language)
+                    : ActivityJson.naturalText(node, "summary");
+            if (language == null) {
+                return new Text(content, summary, null, List.of());
+            }
+            var seen = new HashSet<String>();
+            seen.add(language.toLowerCase(Locale.ROOT));
+            var translations = contents.entrySet().stream()
+                    .filter(entry -> isLanguage(entry.getKey()) && seen.add(entry.getKey().toLowerCase(Locale.ROOT)))
+                    .limit(StatusService.MAX_TRANSLATIONS)
+                    .map(entry -> new RemoteTranslation(
+                            entry.getKey(), entry.getValue(), summaries.getOrDefault(entry.getKey(), summary)))
+                    .toList();
+            return new Text(content, summary, language, translations);
         }
-        return contentMap.properties().stream()
-                .map(Map.Entry::getKey)
-                .filter(key -> !key.equals("und") && StatusService.isLanguageCode(key))
-                .findFirst()
-                .orElse(null);
+    }
+
+    private static boolean isLanguage(String key) {
+        return !key.equals("und") && StatusService.isLanguageCode(key);
     }
 
     /**

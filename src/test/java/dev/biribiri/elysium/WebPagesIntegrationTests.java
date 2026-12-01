@@ -5,7 +5,9 @@ import dev.biribiri.elysium.actor.ActorService;
 import dev.biribiri.elysium.actor.ProfileChange;
 import dev.biribiri.elysium.actor.ProfileService;
 import dev.biribiri.elysium.content.BoostService;
+import dev.biribiri.elysium.content.ContentType;
 import dev.biribiri.elysium.content.NewStatus;
+import dev.biribiri.elysium.content.NewTranslation;
 import dev.biribiri.elysium.content.Status;
 import dev.biribiri.elysium.content.StatusPinService;
 import dev.biribiri.elysium.content.StatusService;
@@ -749,6 +751,31 @@ class WebPagesIntegrationTests {
 
         mockMvc.perform(get(path(wanda, status)).accept(ACTIVITY_JSON))
                 .andExpect(jsonPath("$.contentMap.fr").value(status.content()));
+    }
+
+    @Test
+    void noteIncludesEachOfItsLanguages() throws Exception {
+        var status = statuses.create(wanda.id(), new NewStatus(
+                "hello", "careful", "en", Visibility.PUBLIC, false, null, List.of(), null, null, null, false,
+                ContentType.PLAIN, null, List.of(new NewTranslation("fr", "bonjour", null))));
+
+        mockMvc.perform(get(path(wanda, status)).accept(ACTIVITY_JSON))
+                .andExpect(jsonPath("$.content").value("<p>hello</p>"))
+                .andExpect(jsonPath("$.contentMap.en").value("<p>hello</p>"))
+                .andExpect(jsonPath("$.contentMap.fr").value("<p>bonjour</p>"))
+                .andExpect(jsonPath("$.summary").value("careful"))
+                .andExpect(jsonPath("$.summaryMap.en").value("careful"))
+                // The author didn't write it in French, but it mustn't be lost there.
+                .andExpect(jsonPath("$.summaryMap.fr").value("careful"));
+    }
+
+    @Test
+    void noteHasNoSummaryMapWithoutAContentWarning() throws Exception {
+        var status = statuses.create(wanda.id(), new NewStatus(
+                "bonjour", null, "fr", Visibility.PUBLIC, false, null));
+
+        mockMvc.perform(get(path(wanda, status)).accept(ACTIVITY_JSON))
+                .andExpect(jsonPath("$.summaryMap").doesNotHaveJsonPath());
     }
 
     @Test
