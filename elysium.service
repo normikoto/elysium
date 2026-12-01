@@ -24,7 +24,8 @@ EnvironmentFile=-/etc/elysium/elysium.env
 # Back it up along with the database.
 StateDirectory=elysium
 Environment=ELYSIUM_MEDIA_DIRECTORY=/var/lib/elysium/media
-ExecStart=/usr/bin/java -jar elysium.jar
+# Compact object headers make objects smaller, which lowers memory use.
+ExecStart=/usr/bin/java -XX:+UseCompactObjectHeaders -jar elysium.jar
 Restart=on-failure
 RestartSec=5
 # The JVM exits with this status when systemctl stop sends it SIGTERM, which isn't a failure.

@@ -168,6 +168,10 @@ tasks.bootBuildImage {
     // The Spring Boot buildpack adds Spring Cloud Bindings, which fails at startup with Spring Boot 4.2. Nothing here
     // reads bindings.
     environment.put("BP_SPRING_CLOUD_BINDINGS_DISABLED", "true")
+    // Compact object headers lower memory use. This is prepended so that an operator's own JAVA_TOOL_OPTIONS comes later,
+    // and can turn it off.
+    environment.put("BPE_DELIM_JAVA_TOOL_OPTIONS", " ")
+    environment.put("BPE_PREPEND_JAVA_TOOL_OPTIONS", "-XX:+UseCompactObjectHeaders")
     // The builder otherwise always mounts /var/run/docker.sock, which fails with rootless Docker. Binding the client's
     // socket path instead can fail with Docker Desktop or Colima, where that path isn't in the daemon's VM, so it can be
     // turned off with -PbindDockerHostToBuilder=false.
