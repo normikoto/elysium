@@ -168,6 +168,19 @@ class RemoteNoteTests {
     }
 
     @Test
+    void keepsNoContentWarningWhenItsLanguageHasAnEmptyOne() {
+        var note = read("""
+                {"id": "https://m.test/notes/1", "type": "Note", "attributedTo": "https://m.test/@a",
+                 "content": "<p>Hello</p>",
+                 "contentMap": {"en": "<p>Hello</p>", "fr": "<p>Bonjour</p>"},
+                 "summaryMap": {"en": "", "fr": "Attention"}}
+                """);
+
+        assertThat(note.summary()).isNull();
+        assertThat(note.translations()).containsExactly(new RemoteTranslation("fr", "<p>Bonjour</p>", "Attention"));
+    }
+
+    @Test
     void hasNoOtherLanguagesWithoutOneOfItsOwn() {
         var note = read("""
                 {"id": "https://m.test/notes/1", "type": "Note", "attributedTo": "https://m.test/@a",

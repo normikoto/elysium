@@ -4,6 +4,8 @@ import dev.biribiri.elysium.content.StatusTranslation;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;
 
+import java.time.Instant;
+import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.HashMap;
@@ -53,6 +55,26 @@ public class StatusTranslationRepository {
                 .param("statusId", statusId)
                 .update();
         insert(statusId, translations);
+    }
+
+    /**
+     * Makes these a remote status's only translations, unless the ones it has came from a version its server updated at
+     * this time or later. Its row stays locked until the transaction ends, so concurrent updates apply in turn.
+     *
+     * @param updatedAt when its server says this version was updated, or published if it never was
+     */
+    public void replaceRemote(UUID statusId, List<StatusTranslation> translations, Instant updatedAt) {
+        var newer = jdbc.sql("""
+                        UPDATE status SET translations_updated_at = :updatedAt
+                        WHERE id = :statusId
+                          AND (translations_updated_at IS NULL OR translations_updated_at < :updatedAt)
+                        """)
+                .param("statusId", statusId)
+                .param("updatedAt", updatedAt.atOffset(ZoneOffset.UTC))
+                .update() == 1;
+        if (newer) {
+            replace(statusId, translations);
+        }
     }
 
     /**

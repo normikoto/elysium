@@ -856,6 +856,24 @@ class QuotesIntegrationTests {
         await().atMost(WAIT).until(() -> bodiesOfType(alice, "QuoteRequest", quote), List::isEmpty);
     }
 
+    @Test
+    void aQuoteLinksWhatItQuotesInEachLanguage() throws Exception {
+        account("qalice");
+        account("qbob");
+        var quoted = createStatus("qbob", Map.of("status", "original"));
+        var quote = createStatus("qalice", Map.of("status", "look at this", "language", "en",
+                "translations[fr][status]", "regarde ça", "quoted_status_id", quoted));
+        var fallback = "<p class=\"quote-inline\">RE: <a href=\"https://elysium.example/users/qbob/statuses/" + quoted;
+
+        mockMvc.perform(withToken(post("/api/v1/statuses/" + quote + "/translate").param("lang", "fr"), token("qalice")))
+                .andExpect(jsonPath("$.content", startsWith(fallback)))
+                .andExpect(jsonPath("$.content", containsString("<p>regarde ça</p>")));
+        // An edit that keeps the translations renders them again, and keeps the quote.
+        edit("qalice", quote, Map.of("status", "edited", "language", "en")).andExpect(status().isOk());
+        mockMvc.perform(withToken(post("/api/v1/statuses/" + quote + "/translate").param("lang", "fr"), token("qalice")))
+                .andExpect(jsonPath("$.content", startsWith(fallback)));
+    }
+
     private org.springframework.test.web.servlet.ResultActions edit(
             String username, String status, Map<String, String> parameters) throws Exception {
         var request = withToken(put("/api/v1/statuses/" + status), token(username))

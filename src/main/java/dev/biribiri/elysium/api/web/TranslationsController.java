@@ -91,7 +91,9 @@ public class TranslationsController {
             @AuthenticationPrincipal TokenPrincipal token, @Parameter(description = ApiDocs.ID) @PathVariable String id,
             HttpServletRequest request) throws IOException {
         var viewer = token.actorId().orElseThrow(InvalidRequestException::requiresUser);
-        var lang = RequestParameters.string(json.readAny(request, BODY_BYTES), "lang");
+        // A JSON body hides the query string from readAny, and clients send lang in either.
+        var fromBody = RequestParameters.string(json.readAny(request, BODY_BYTES), "lang");
+        var lang = fromBody != null ? fromBody : request.getParameter("lang");
         var status = RequestParameters.uuid(id)
                 .flatMap(statusId -> statuses.findVisible(statusId, Optional.of(viewer)))
                 .map(found -> found.isReblog()

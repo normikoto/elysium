@@ -946,7 +946,8 @@ An `Update`'s `object` can be an ID, an embedded object, or an array of one of t
   object sent by ID. It applies the edit to a stored status by the same author.
 
   It replaces `content`, `summary`, `sensitive`, languages, `Hashtag` and `Emoji` tags, and attachments as for a
-  `Create`. An `Update` that only changes the other languages replaces them without counting as an edit. Attachments with the same `url` are updated in place. The edit leaves visibility, `inReplyTo`, `url`, and
+  `Create`. An `Update` that only changes the other languages replaces them without counting as an edit. The other
+  languages are only replaced by an `Update` whose `updated` is later than the one they came from. Attachments with the same `url` are updated in place. The edit leaves visibility, `inReplyTo`, `url`, and
   `published` intact.
 
   A `Question` is read the same way, and its [poll](#receiving-polls) is replaced too. Other object types are ignored.
@@ -1338,7 +1339,7 @@ A local quote's `Note` has the quoted status's ID in `quote`, and, once the quot
 Servers that only read those can't tell an approved quote from one that isn't, so they're left out until it's approved.
 An approved quote of someone else's status also has the approval in `quoteAuthorization`. The `content` starts with
 Mastodon's fallback, `<p class="quote-inline">RE: <a href="…">…</a></p>`, unless the text already links to the quoted
-status. The quoted status's author is addressed in `cc`, or in `to` for a direct status, without a `Mention` tag, so that
+status. So does each language in `contentMap`, unless its own text links to it. The quoted status's author is addressed in `cc`, or in `to` for a direct status, without a `Mention` tag, so that
 their server can see a followers-only quote.
 
 A quote of another server's status is pending until its author's server answers a `QuoteRequest`, signed as the quoting

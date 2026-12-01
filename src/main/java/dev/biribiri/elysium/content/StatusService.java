@@ -47,6 +47,7 @@ import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
+import java.util.function.BinaryOperator;
 import java.util.function.Function;
 import java.util.function.Predicate;
 import java.util.function.Supplier;
@@ -207,10 +208,10 @@ public class StatusService {
         var contentType = draft.contentType();
         var linkable = linkable(text, contentType);
         var mentioned = resolveMentions(author, linkable);
-        var content = quoting == null ? render(text, contentType, mentioned)
-                : withQuoteFallback(render(text, contentType, mentioned), text, quoting.status().link(),
-                quoting.status().uri());
-        var renderedTranslations = renderTranslations(translated, contentType, mentioned);
+        BinaryOperator<String> fallback = quoting == null ? StatusService::withoutQuote
+                : quoteFallback(quoting.status().link(), quoting.status().uri());
+        var content = fallback.apply(render(text, contentType, mentioned), text);
+        var renderedTranslations = renderTranslations(translated, contentType, mentioned, fallback);
         var localEmojis = localEmojiIds(
                 text, spoilerText, otherTexts(poll == null ? List.of() : poll.options(), translated));
 
@@ -379,10 +380,11 @@ public class StatusService {
                 .map(translation -> new NewTranslation(
                         translation.language(), translation.text(), translation.spoilerText()))
                 .toList();
-        var renderedTranslations = renderTranslations(translated, contentType, mentioned);
-        var content = quoteChange == null ? withQuoteFallback(rendered, text, quote)
-                : requoting == null ? rendered
-                : withQuoteFallback(rendered, text, requoting.status().link(), requoting.status().uri());
+        BinaryOperator<String> fallback = quoteChange == null ? quoteFallback(quote)
+                : requoting == null ? StatusService::withoutQuote
+                : quoteFallback(requoting.status().link(), requoting.status().uri());
+        var content = fallback.apply(rendered, text);
+        var renderedTranslations = renderTranslations(translated, contentType, mentioned, fallback);
 
         var edited = transaction.execute(tx -> {
             var found = statuses.findByIdForEdit(id).filter(candidate -> isEditableBy(candidate, authorId));
@@ -706,25 +708,30 @@ public class StatusService {
 
     /**
      * Adds a link to the quoted status for servers and clients that don't show quotes, as Mastodon does, unless the text
-     * links to it already. Its class lets clients that do show quotes hide it.
+     * links to it already. Its class lets clients that do show quotes hide it. Each translation gets its own, since servers
+     * that show another language show its content instead.
+     *
+     * @return what takes rendered HTML and the text it came from, and returns the HTML to store
      */
-    private static String withQuoteFallback(String content, String text, URI link, URI uri) {
-        if (text.contains(link.toString()) || text.contains(uri.toString())) {
-            return content;
-        }
-        return PlainText.quoteInline(link) + content;
+    private static BinaryOperator<String> quoteFallback(URI link, URI uri) {
+        return (content, text) -> text.contains(link.toString()) || text.contains(uri.toString()) ? content
+                : PlainText.quoteInline(link) + content;
+    }
+
+    private static String withoutQuote(String content, String text) {
+        return content;
     }
 
     /**
      * The fallback for what a status quotes, which is kept through edits that keep the quote.
      */
-    private String withQuoteFallback(String content, String text, @Nullable StatusQuote quote) {
+    private BinaryOperator<String> quoteFallback(@Nullable StatusQuote quote) {
         if (quote == null) {
-            return content;
+            return StatusService::withoutQuote;
         }
         var link = Optional.ofNullable(quote.quotedStatusId()).flatMap(statuses::findById).map(Status::link)
                 .orElse(quote.quotedUri());
-        return withQuoteFallback(content, text, link, quote.quotedUri());
+        return quoteFallback(link, quote.quotedUri());
     }
 
     /**
@@ -1508,11 +1515,13 @@ public class StatusService {
      * @param translated as {@link #checkTranslations} keeps them
      */
     private List<StatusTranslation> renderTranslations(
-            List<NewTranslation> translated, ContentType contentType, Map<String, Actor> mentioned) {
+            List<NewTranslation> translated, ContentType contentType, Map<String, Actor> mentioned,
+            BinaryOperator<String> fallback) {
         return translated.stream()
                 .map(translation -> {
                     var text = Objects.requireNonNull(translation.text());
-                    return new StatusTranslation(translation.language(), text, render(text, contentType, mentioned),
+                    return new StatusTranslation(translation.language(), text,
+                            fallback.apply(render(text, contentType, mentioned), text),
                             Objects.requireNonNullElse(translation.spoilerText(), ""));
                 })
                 .toList();

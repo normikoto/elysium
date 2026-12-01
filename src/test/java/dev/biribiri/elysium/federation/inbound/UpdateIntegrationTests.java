@@ -159,6 +159,45 @@ class UpdateIntegrationTests {
     }
 
     @Test
+    void keepsNewerOtherLanguagesWhenAnOlderUpdateArrivesLate() {
+        var noteId = noteId();
+        var note = note(noteId, null);
+        note.put("contentMap", Map.of("en", "<p>Hi</p>", "fr", "<p>Salut</p>"));
+        creates.handle(create(note));
+        var statusId = (UUID) requireNonNull(status(noteId).orElseThrow().get("id"));
+        var older = note(noteId, "2026-02-01T00:00:00Z");
+        older.put("contentMap", Map.of("en", "<p>Hi</p>", "es", "<p>Hola</p>"));
+        var newer = note(noteId, "2026-02-02T00:00:00Z");
+        newer.put("contentMap", Map.of("en", "<p>Hi</p>", "de", "<p>Hallo</p>"));
+
+        handler.handle(update(newer));
+        handler.handle(update(older));
+
+        assertThat(statuses.findTranslations(statusId)).extracting(StatusTranslation::language).containsExactly("de");
+    }
+
+    @Test
+    void keepsOtherLanguagesFromALaterUpdateWhenAnEditBeforeItArrivesLate() {
+        var noteId = noteId();
+        var note = note(noteId, null);
+        note.put("contentMap", Map.of("en", "<p>Hi</p>"));
+        creates.handle(create(note));
+        var statusId = (UUID) requireNonNull(status(noteId).orElseThrow().get("id"));
+        var edit = note(noteId, "2026-02-01T00:00:00Z");
+        edit.put("contentMap", Map.of("en", "<p>Hello</p>", "es", "<p>Hola</p>"));
+        edit.put("content", "<p>Hello</p>");
+        var later = note(noteId, "2026-02-02T00:00:00Z");
+        later.put("contentMap", Map.of("en", "<p>Hi</p>", "de", "<p>Hallo</p>"));
+
+        handler.handle(update(later));
+        handler.handle(update(edit));
+
+        // The edit is newer than the version stored, so it's kept, but its translations are older than the ones stored.
+        assertThat(status(noteId).orElseThrow().get("content")).isEqualTo("<p>Hello</p>");
+        assertThat(statuses.findTranslations(statusId)).extracting(StatusTranslation::language).containsExactly("de");
+    }
+
+    @Test
     void replacesTheHashtags() {
         var noteId = noteId();
         var tagged = note(noteId, null);

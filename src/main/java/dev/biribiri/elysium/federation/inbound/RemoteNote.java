@@ -503,8 +503,11 @@ record RemoteNote(
                 content = contents.get(language);
             }
             var plainSummary = ActivityJson.text(node.path("summary"));
+            // An empty string under the note's language says it has no content warning there, as Elysium sends when only
+            // another language has one, so that language's mustn't be taken instead.
+            var ownSummary = language == null ? null : node.path("summaryMap").path(language);
             var summary = plainSummary != null ? plainSummary
-                    : language != null && summaries.containsKey(language) ? summaries.get(language)
+                    : ownSummary != null && ownSummary.isString() ? ActivityJson.text(ownSummary)
                     : ActivityJson.naturalText(node, "summary");
             if (language == null) {
                 return new Text(content, summary, null, List.of());

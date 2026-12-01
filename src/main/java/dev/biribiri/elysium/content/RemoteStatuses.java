@@ -171,7 +171,7 @@ public class RemoteStatuses {
             statuses.insertMentions(id, mentions);
             statuses.insertTags(id, remoteTags(remote.tags()));
             emojis.insertForStatus(id, emojis.storeRemote(author.domain(), remote.emojis()).values());
-            translations.insert(id, translated);
+            translations.replaceRemote(id, translated, status.editedAt() == null ? status.publishedAt() : status.editedAt());
             attachments.addRemote(id, author.id(), remote.attachments());
             if (remote.poll() != null) {
                 insertRemotePoll(id, PollService.clean(remote.poll()), now);
@@ -221,12 +221,13 @@ public class RemoteStatuses {
         if (stored.isPresent() && isSameVersion(stored.get(), html, edit, tags, poll)) {
             // Emoji aren't part of a version, since the same text shows the same shortcodes, and statuses from before the
             // upgrade that added them have none stored. An image can change with nothing else, too. Translations aren't
-            // part of a version either, so one can change without the status showing as edited.
+            // part of a version either, so one can change without the status showing as edited. That's why they're ordered
+            // by a time of their own, so that a late Update can't put back older ones.
             transaction.executeWithoutResult(tx -> {
                 if (domain != null) {
                     emojis.replaceForStatus(stored.get().id(), emojis.storeRemote(domain, edit.emojis()).values());
                 }
-                translations.replace(stored.get().id(), translated);
+                translations.replaceRemote(stored.get().id(), translated, edit.editedAt().truncatedTo(ChronoUnit.MICROS));
             });
             return RemoteEdit.Outcome.UNCHANGED;
         }
@@ -247,7 +248,7 @@ public class RemoteStatuses {
             id.ifPresent(editedId -> {
                 replaceRemotePoll(editedId, poll);
                 statuses.replaceTags(editedId, tags);
-                translations.replace(editedId, translated);
+                translations.replaceRemote(editedId, translated, edit.editedAt().truncatedTo(ChronoUnit.MICROS));
                 if (domain != null) {
                     emojis.replaceForStatus(editedId, emojis.storeRemote(domain, edit.emojis()).values());
                 }

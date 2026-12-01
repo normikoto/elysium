@@ -11,3 +11,7 @@ CREATE TABLE status_translation
     position     INT  NOT NULL,
     PRIMARY KEY (status_id, language)
 );
+
+-- When a remote status's translations were last replaced, going by its server's updated. Updates can arrive out of order,
+-- and one that changes only translations doesn't move edited_at, since it doesn't show as an edit.
+ALTER TABLE status ADD COLUMN translations_updated_at TIMESTAMPTZ;
