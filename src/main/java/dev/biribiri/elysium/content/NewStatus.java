@@ -19,6 +19,8 @@ import java.util.UUID;
  *                    this says
  * @param contentType what its text is written in
  * @param quoteOthers what happens to everyone else's quotes of it, or null for the author's default
+ * @param translations its text in other languages, in the order they're to be sent in, which needs it to have a
+ *                     language
  */
 public record NewStatus(
         @Nullable String text,
@@ -33,12 +35,25 @@ public record NewStatus(
         @Nullable NewPoll poll,
         boolean localOnly,
         ContentType contentType,
-        @Nullable OtherQuotes quoteOthers
+        @Nullable OtherQuotes quoteOthers,
+        List<NewTranslation> translations
 ) {
 
     public NewStatus {
         mediaIds = mediaIds == null ? List.of() : List.copyOf(mediaIds);
         contentType = contentType == null ? ContentType.PLAIN : contentType;
+        translations = translations == null ? List.of() : List.copyOf(translations);
+    }
+
+    /**
+     * A status in only one language.
+     */
+    public NewStatus(@Nullable String text, @Nullable String spoilerText, @Nullable String language, Visibility visibility,
+                     boolean sensitive, @Nullable UUID inReplyToId, List<UUID> mediaIds, @Nullable UUID quotedStatusId,
+                     @Nullable QuotePolicy quotePolicy, @Nullable NewPoll poll, boolean localOnly, ContentType contentType,
+                     @Nullable OtherQuotes quoteOthers) {
+        this(text, spoilerText, language, visibility, sensitive, inReplyToId, mediaIds, quotedStatusId, quotePolicy, poll,
+                localOnly, contentType, quoteOthers, List.of());
     }
 
     /**

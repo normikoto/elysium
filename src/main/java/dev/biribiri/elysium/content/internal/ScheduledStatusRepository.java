@@ -5,6 +5,7 @@ import dev.biribiri.elysium.actor.IdPage;
 import dev.biribiri.elysium.content.ContentType;
 import dev.biribiri.elysium.content.NewPoll;
 import dev.biribiri.elysium.content.NewStatus;
+import dev.biribiri.elysium.content.NewTranslation;
 import dev.biribiri.elysium.content.OtherQuotes;
 import dev.biribiri.elysium.content.QuotePolicy;
 import dev.biribiri.elysium.content.ScheduledStatus;
@@ -46,9 +47,13 @@ public class ScheduledStatusRepository {
     private record Params(
             @Nullable String text, @Nullable String spoilerText, @Nullable String language, String visibility,
             boolean sensitive, @Nullable UUID inReplyToId, @Nullable UUID quotedStatusId, @Nullable String quotePolicy,
-            @Nullable Poll poll, boolean localOnly, String contentType, @Nullable String quoteOthers) {
+            @Nullable Poll poll, boolean localOnly, String contentType, @Nullable String quoteOthers,
+            @Nullable List<Translation> translations) {
 
         record Poll(List<String> options, long expiresIn, boolean multiple, boolean hideTotals) {
+        }
+
+        record Translation(String language, @Nullable String text, @Nullable String spoilerText) {
         }
     }
 
@@ -63,7 +68,11 @@ public class ScheduledStatusRepository {
                 draft.sensitive(), draft.inReplyToId(), draft.quotedStatusId(),
                 draft.quotePolicy() == null ? null : draft.quotePolicy().value(), poll, draft.localOnly(),
                 draft.contentType().value(),
-                draft.quoteOthers() == null ? null : draft.quoteOthers().value());
+                draft.quoteOthers() == null ? null : draft.quoteOthers().value(),
+                draft.translations().stream()
+                        .map(translation -> new Params.Translation(
+                                translation.language(), translation.text(), translation.spoilerText()))
+                        .toList());
         jdbc.sql("""
                         INSERT INTO scheduled_status (id, actor_id, scheduled_at, params)
                         VALUES (:id, :actorId, :scheduledAt, CAST(:params AS jsonb))
@@ -230,7 +239,12 @@ public class ScheduledStatusRepository {
                 params.quotedStatusId(), params.quotePolicy() == null ? null
                 : QuotePolicy.fromValue(params.quotePolicy()).orElseThrow(), poll, params.localOnly(),
                 ContentType.fromValue(params.contentType()).orElseThrow(), params.quoteOthers() == null ? null
-                : OtherQuotes.fromValue(params.quoteOthers()).orElseThrow());
+                : OtherQuotes.fromValue(params.quoteOthers()).orElseThrow(),
+                // Drafts scheduled before translations existed have none stored.
+                params.translations() == null ? List.of() : params.translations().stream()
+                        .map(translation -> new NewTranslation(
+                                translation.language(), translation.text(), translation.spoilerText()))
+                        .toList());
         return new ScheduledStatus(rs.getObject("id", UUID.class), rs.getObject("actor_id", UUID.class),
                 rs.getTimestamp("scheduled_at").toInstant(), draft, List.of());
     }

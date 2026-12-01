@@ -287,7 +287,8 @@ class NoteStorage {
                 note.quote(),
                 quotePolicy(note.quotePolicy(), author),
                 note.poll(),
-                note.emojis());
+                note.emojis(),
+                note.translations());
         return store.apply(remote).isPresent() ? Result.STORED : Result.TAKEN;
     }
 

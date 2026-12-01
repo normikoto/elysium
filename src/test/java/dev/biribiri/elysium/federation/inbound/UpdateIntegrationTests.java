@@ -12,6 +12,8 @@ import dev.biribiri.elysium.content.CustomEmoji;
 import dev.biribiri.elysium.content.CustomEmojis;
 import dev.biribiri.elysium.content.MediaAttachments;
 import dev.biribiri.elysium.content.RemoteStatuses;
+import dev.biribiri.elysium.content.StatusService;
+import dev.biribiri.elysium.content.StatusTranslation;
 import dev.biribiri.elysium.jobs.PermanentJobFailure;
 import dev.biribiri.elysium.moderation.DomainBlocks;
 import org.jspecify.annotations.Nullable;
@@ -66,6 +68,8 @@ class UpdateIntegrationTests {
     private ActorService actors;
     @Autowired
     private JdbcClient jdbc;
+    @Autowired
+    private StatusService statuses;
     @Autowired
     private JsonMapper json;
     @Autowired
@@ -133,6 +137,64 @@ class UpdateIntegrationTests {
         assertThat(row.get("in_reply_to_uri")).isNull();
         assertThat(requireNonNull((Timestamp) row.get("published_at")).toInstant()).hasToString("2026-01-01T00:00:00Z");
         assertThat(row.get("url")).isNull();
+    }
+
+    @Test
+    void replacesTheOtherLanguages() {
+        var noteId = noteId();
+        var note = note(noteId, null);
+        note.put("contentMap", Map.of("en", "<p>Hi</p>", "fr", "<p>Salut</p>"));
+        creates.handle(create(note));
+        var statusId = (UUID) requireNonNull(status(noteId).orElseThrow().get("id"));
+        var edited = note(noteId, "2026-02-01T00:00:00Z");
+        edited.put("contentMap", Map.of("en", "<p>Hi</p>", "de", "<p>Hallo</p>"));
+
+        handler.handle(update(edited));
+
+        assertThat(statuses.findTranslations(statusId)).extracting(StatusTranslation::language).containsExactly("de");
+        // Only the translations changed, which isn't a version of its own.
+        assertThat(status(noteId).orElseThrow().get("edited_at")).isNull();
+        assertThat(jdbc.sql("SELECT count(*) FROM status_edit WHERE status_id = :id").param("id", statusId)
+                .query(Long.class).single()).isZero();
+    }
+
+    @Test
+    void keepsNewerOtherLanguagesWhenAnOlderUpdateArrivesLate() {
+        var noteId = noteId();
+        var note = note(noteId, null);
+        note.put("contentMap", Map.of("en", "<p>Hi</p>", "fr", "<p>Salut</p>"));
+        creates.handle(create(note));
+        var statusId = (UUID) requireNonNull(status(noteId).orElseThrow().get("id"));
+        var older = note(noteId, "2026-02-01T00:00:00Z");
+        older.put("contentMap", Map.of("en", "<p>Hi</p>", "es", "<p>Hola</p>"));
+        var newer = note(noteId, "2026-02-02T00:00:00Z");
+        newer.put("contentMap", Map.of("en", "<p>Hi</p>", "de", "<p>Hallo</p>"));
+
+        handler.handle(update(newer));
+        handler.handle(update(older));
+
+        assertThat(statuses.findTranslations(statusId)).extracting(StatusTranslation::language).containsExactly("de");
+    }
+
+    @Test
+    void keepsOtherLanguagesFromALaterUpdateWhenAnEditBeforeItArrivesLate() {
+        var noteId = noteId();
+        var note = note(noteId, null);
+        note.put("contentMap", Map.of("en", "<p>Hi</p>"));
+        creates.handle(create(note));
+        var statusId = (UUID) requireNonNull(status(noteId).orElseThrow().get("id"));
+        var edit = note(noteId, "2026-02-01T00:00:00Z");
+        edit.put("contentMap", Map.of("en", "<p>Hello</p>", "es", "<p>Hola</p>"));
+        edit.put("content", "<p>Hello</p>");
+        var later = note(noteId, "2026-02-02T00:00:00Z");
+        later.put("contentMap", Map.of("en", "<p>Hi</p>", "de", "<p>Hallo</p>"));
+
+        handler.handle(update(later));
+        handler.handle(update(edit));
+
+        // The edit is newer than the version stored, so it's kept, but its translations are older than the ones stored.
+        assertThat(status(noteId).orElseThrow().get("content")).isEqualTo("<p>Hello</p>");
+        assertThat(statuses.findTranslations(statusId)).extracting(StatusTranslation::language).containsExactly("de");
     }
 
     @Test

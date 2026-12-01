@@ -1,11 +1,14 @@
 package dev.biribiri.elysium.federation.inbound;
 
+import dev.biribiri.elysium.content.RemoteTranslation;
+import dev.biribiri.elysium.content.StatusService;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 import tools.jackson.databind.json.JsonMapper;
 
 import java.net.URI;
+import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -131,6 +134,87 @@ class RemoteNoteTests {
                 """);
 
         assertThat(note.content()).isEqualTo("<p>Hi</p>");
+    }
+
+    @Test
+    void takesTheLanguageWhoseTextIsTheContent() {
+        var note = read("""
+                {"id": "https://m.test/notes/1", "type": "Note", "attributedTo": "https://m.test/@a",
+                 "content": "<p>Hallo</p>", "summary": "Achtung",
+                 "contentMap": {"en": "<p>Hello</p>", "de": "<p>Hallo</p>", "fr": "<p>Bonjour</p>"},
+                 "summaryMap": {"en": "Warning", "de": "Achtung"}}
+                """);
+
+        assertThat(note.content()).isEqualTo("<p>Hallo</p>");
+        assertThat(note.language()).isEqualTo("de");
+        assertThat(note.translations()).containsExactly(
+                new RemoteTranslation("en", "<p>Hello</p>", "Warning"),
+                // Without one of its own, the note's content warning, so that it isn't lost in French.
+                new RemoteTranslation("fr", "<p>Bonjour</p>", "Achtung"));
+    }
+
+    @Test
+    void takesTheTextAndLanguageFromTheSameEntryWithoutContent() {
+        var note = read("""
+                {"id": "https://m.test/notes/1", "type": "Note", "attributedTo": "https://m.test/@a",
+                 "contentMap": {"not a language": "?", "fr": "<p>Bonjour</p>", "en": "<p>Hello</p>"},
+                 "summaryMap": {"en": "Warning"}}
+                """);
+
+        assertThat(note.content()).isEqualTo("<p>Bonjour</p>");
+        assertThat(note.language()).isEqualTo("fr");
+        assertThat(note.summary()).isEqualTo("Warning");
+        assertThat(note.translations()).containsExactly(new RemoteTranslation("en", "<p>Hello</p>", "Warning"));
+    }
+
+    @Test
+    void keepsNoContentWarningWhenItsLanguageHasAnEmptyOne() {
+        var note = read("""
+                {"id": "https://m.test/notes/1", "type": "Note", "attributedTo": "https://m.test/@a",
+                 "content": "<p>Hello</p>",
+                 "contentMap": {"en": "<p>Hello</p>", "fr": "<p>Bonjour</p>"},
+                 "summaryMap": {"en": "", "fr": "Attention"}}
+                """);
+
+        assertThat(note.summary()).isNull();
+        assertThat(note.translations()).containsExactly(new RemoteTranslation("fr", "<p>Bonjour</p>", "Attention"));
+    }
+
+    @Test
+    void hasNoOtherLanguagesWithoutOneOfItsOwn() {
+        var note = read("""
+                {"id": "https://m.test/notes/1", "type": "Note", "attributedTo": "https://m.test/@a",
+                 "contentMap": {"en": "<p>Hello</p>", "und": "<p>Hi</p>"}}
+                """);
+
+        assertThat(note.content()).isEqualTo("<p>Hi</p>");
+        assertThat(note.language()).isNull();
+        assertThat(note.translations()).isEmpty();
+    }
+
+    @Test
+    void keepsOnlySoManyOtherLanguages() {
+        var languages = new StringBuilder("\"en\": \"<p>Hello</p>\"");
+        for (var code : List.of("de", "fr", "es", "it", "pt", "nl", "sv", "da", "fi", "pl")) {
+            languages.append(", \"").append(code).append("\": \"<p>").append(code).append("</p>\"");
+        }
+        var note = read("""
+                {"id": "https://m.test/notes/1", "type": "Note", "attributedTo": "https://m.test/@a",
+                 "content": "<p>Hello</p>", "contentMap": {%s}}
+                """.formatted(languages));
+
+        assertThat(note.translations()).hasSize(StatusService.MAX_TRANSLATIONS)
+                .extracting(RemoteTranslation::language).startsWith("de", "fr").doesNotContain("en");
+    }
+
+    @Test
+    void hasNoOtherLanguagesWhenConverted() {
+        var note = read("""
+                {"id": "https://w.test/a/1", "type": "Article", "attributedTo": "https://w.test/@a",
+                 "name": "Title", "contentMap": {"en": "<p>Text</p>", "fr": "<p>Texte</p>"}}
+                """);
+
+        assertThat(note.translations()).isEmpty();
     }
 
     private RemoteNote read(String document) {

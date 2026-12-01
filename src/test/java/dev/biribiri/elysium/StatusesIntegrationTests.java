@@ -11,6 +11,7 @@ import dev.biribiri.elysium.content.RemoteStatus;
 import dev.biribiri.elysium.content.RemoteStatuses;
 import dev.biribiri.elysium.content.StatusDeleted;
 import dev.biribiri.elysium.content.StatusEdited;
+import dev.biribiri.elysium.content.StatusNoteChanged;
 import dev.biribiri.elysium.content.StatusService;
 import dev.biribiri.elysium.content.StatusThreadsMerged;
 import dev.biribiri.elysium.content.Visibility;
@@ -50,6 +51,7 @@ import java.util.Optional;
 import java.util.UUID;
 import java.util.concurrent.Callable;
 import java.util.concurrent.Executors;
+import java.util.stream.Collectors;
 import java.util.stream.IntStream;
 import java.util.stream.Stream;
 
@@ -289,7 +291,8 @@ class StatusesIntegrationTests {
         var longestEscaped = "\\ud83d\\ude00".repeat(5000);
         expectCreated(jsonCreateRequest(alice(), "{\"status\": \"" + longestEscaped + "\"}"));
 
-        var tooLarge = "{\"status\": \"" + "a".repeat(1024 * 1024) + "\"}";
+        // Room is left for the status in each of its other languages.
+        var tooLarge = "{\"status\": \"" + "a".repeat(2 * 1024 * 1024) + "\"}";
         mockMvc.perform(jsonCreateRequest(alice(), tooLarge))
                 .andExpect(status().isContentTooLarge())
                 .andExpect(jsonPath("$.error").value("Request body is too large"));
@@ -525,6 +528,149 @@ class StatusesIntegrationTests {
                         .param("sensitive", "false"))
                 .andExpect(jsonPath("$.language").value("de"))
                 .andExpect(jsonPath("$.sensitive").value(false));
+    }
+
+    // Other languages
+
+    @Test
+    void createsAStatusInSeveralLanguagesFromJson() throws Exception {
+        var id = expectCreated(jsonCreateRequest(alice(), """
+                {"status": "Hello", "spoiler_text": "Careful", "language": "en",
+                 "translations": {"fr": {"status": "Bonjour", "spoiler_text": "Attention"}, "de": {"status": "Hallo"}}}
+                """));
+
+        mockMvc.perform(get("/api/v1/statuses/" + id))
+                .andExpect(jsonPath("$.content").value("<p>Hello</p>"))
+                .andExpect(jsonPath("$.language").value("en"))
+                .andExpect(jsonPath("$.translatable").value(true))
+                .andExpect(jsonPath("$.translation_languages", contains("fr", "de")));
+        mockMvc.perform(withToken(get("/api/v1/statuses/" + id + "/source"), alice()))
+                .andExpect(jsonPath("$.language").value("en"))
+                .andExpect(jsonPath("$.translations.fr.text").value("Bonjour"))
+                .andExpect(jsonPath("$.translations.fr.spoiler_text").value("Attention"))
+                .andExpect(jsonPath("$.translations.de.spoiler_text").value(""));
+    }
+
+    @Test
+    void createsAStatusInSeveralLanguagesFromAForm() throws Exception {
+        mockMvc.perform(createRequest(alice(), "Hello")
+                        .param("language", "en")
+                        .param("translations[fr][status]", "Bonjour"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.translation_languages", contains("fr")));
+    }
+
+    @Test
+    void aStatusInOneLanguageIsntTranslatable() throws Exception {
+        mockMvc.perform(createRequest(alice(), "Hello").param("language", "en"))
+                .andExpect(jsonPath("$.translatable").value(false))
+                .andExpect(jsonPath("$.translation_languages", empty()));
+    }
+
+    @ParameterizedTest
+    @MethodSource("translationsItCantHave")
+    void refusesTranslationsItCantHave(String body) throws Exception {
+        mockMvc.perform(jsonCreateRequest(alice(), body))
+                .andExpect(status().isUnprocessableContent())
+                .andExpect(jsonPath("$.error").value(startsWith("Validation failed")));
+    }
+
+    static Stream<String> translationsItCantHave() {
+        var tooMany = IntStream.range(0, StatusService.MAX_TRANSLATIONS + 1)
+                .mapToObj(i -> "\"x" + (char) ('a' + i) + "\": {\"status\": \"Hi\"}")
+                .collect(Collectors.joining(", ", "{", "}"));
+        return Stream.of(
+                "{\"status\": \"Hello\", \"translations\": {\"fr\": {\"status\": \"Bonjour\"}}}",
+                "{\"status\": \"Hello\", \"language\": \"en\", \"translations\": {\"EN\": {\"status\": \"Hi\"}}}",
+                "{\"status\": \"Hello\", \"language\": \"en\", \"translations\": {\"fr\": {\"status\": \"A\"},"
+                        + " \"FR\": {\"status\": \"B\"}}}",
+                "{\"status\": \"Hello\", \"language\": \"en\", \"translations\": {\"fr\": {\"status\": \" \"}}}",
+                "{\"status\": \"Hello\", \"language\": \"en\", \"translations\": {\"no language\": {\"status\": \"Hi\"}}}",
+                "{\"status\": \"Hello\", \"language\": \"en\", \"translations\": {\"fr\": \"Bonjour\"}}",
+                "{\"status\": \"Hello\", \"language\": \"en\", \"translations\": [\"Bonjour\"]}",
+                "{\"status\": \"Hello\", \"language\": \"en\", \"translations\": " + tooMany + "}");
+    }
+
+    @Test
+    void changingOnlyTheOtherLanguagesIsntAnEditButIsSent() throws Exception {
+        var id = expectCreated(createRequest(alice(), "Hello")
+                .param("language", "en")
+                .param("translations[fr][status]", "Bonjour"));
+
+        mockMvc.perform(withToken(put("/api/v1/statuses/" + id), alice())
+                        .contentType(MediaType.APPLICATION_FORM_URLENCODED)
+                        .param("status", "Hello")
+                        .param("translations[de][status]", "Hallo"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.edited_at").value(nullValue()))
+                .andExpect(jsonPath("$.translation_languages", contains("de")));
+
+        assertThat(events.stream(StatusEdited.class).filter(event -> event.statusId().toString().equals(id))).isEmpty();
+        assertThat(events.stream(StatusNoteChanged.class).filter(event -> event.statusId().toString().equals(id)))
+                .hasSize(1);
+        mockMvc.perform(get("/api/v1/statuses/" + id + "/history")).andExpect(jsonPath("$", hasSize(1)));
+    }
+
+    @Test
+    void anEditKeepsTheOtherLanguagesUnlessGivenThem() throws Exception {
+        var id = expectCreated(createRequest(alice(), "Hello")
+                .param("language", "en")
+                .param("translations[fr][status]", "Bonjour"));
+
+        mockMvc.perform(withToken(put("/api/v1/statuses/" + id), alice())
+                        .contentType(MediaType.APPLICATION_FORM_URLENCODED)
+                        .param("status", "Hello again"))
+                .andExpect(jsonPath("$.translation_languages", contains("fr")));
+        // Its own language can't become one it already has as another.
+        mockMvc.perform(withToken(put("/api/v1/statuses/" + id), alice())
+                        .contentType(MediaType.APPLICATION_FORM_URLENCODED)
+                        .param("status", "Bonjour")
+                        .param("language", "fr"))
+                .andExpect(status().isUnprocessableContent());
+        mockMvc.perform(withToken(put("/api/v1/statuses/" + id), alice())
+                        .contentType(MediaType.APPLICATION_FORM_URLENCODED)
+                        .param("status", "Hello again")
+                        .param("translations", ""))
+                .andExpect(jsonPath("$.translatable").value(false));
+    }
+
+    @Test
+    void translatesIntoALanguageTheAuthorWroteItIn() throws Exception {
+        var id = expectCreated(jsonCreateRequest(alice(), """
+                {"status": "Hello", "language": "en", "spoiler_text": "Careful", "poll": {"options": ["Yes", "No"],
+                 "expires_in": 3600}, "translations": {"fr": {"status": "Bonjour", "spoiler_text": "Attention"},
+                 "pt-BR": {"status": "Oi"}}}
+                """));
+        var path = "/api/v1/statuses/" + id + "/translate";
+
+        mockMvc.perform(withToken(post(path), bob()).contentType(MediaType.APPLICATION_JSON).content("{\"lang\": \"fr\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.content").value("<p>Bonjour</p>"))
+                .andExpect(jsonPath("$.spoiler_text").value("Attention"))
+                .andExpect(jsonPath("$.detected_source_language").value("en"))
+                .andExpect(jsonPath("$.language").value("fr"))
+                .andExpect(jsonPath("$.provider").value("elysium.example"))
+                .andExpect(jsonPath("$.poll.options[*].title", contains("Yes", "No")))
+                .andExpect(jsonPath("$.media_attachments", empty()));
+        mockMvc.perform(withToken(post(path), bob()).param("lang", "pt"))
+                .andExpect(jsonPath("$.content").value("<p>Oi</p>"))
+                .andExpect(jsonPath("$.spoiler_text").value("Careful"));
+        mockMvc.perform(withToken(post(path), bob()).header("Accept-Language", "ja, pt-BR;q=0.8"))
+                .andExpect(jsonPath("$.language").value("pt-BR"));
+        mockMvc.perform(withToken(post(path), bob()))
+                .andExpect(jsonPath("$.language").value("fr"));
+        mockMvc.perform(withToken(post(path), bob()).param("lang", "ja"))
+                .andExpect(status().isUnprocessableContent());
+    }
+
+    @Test
+    void cantTranslateAStatusInOneLanguage() throws Exception {
+        var id = create(alice(), "Hello");
+
+        mockMvc.perform(withToken(post("/api/v1/statuses/" + id + "/translate"), bob()))
+                .andExpect(status().isForbidden());
+        mockMvc.perform(withToken(post("/api/v1/statuses/" + UUID.randomUUID() + "/translate"), bob()))
+                .andExpect(status().isNotFound());
     }
 
     @Test

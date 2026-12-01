@@ -107,6 +107,7 @@ public class Notes {
                 quote.map(found -> quote(status, found, quotedAuthor)).orElse(null),
                 policy(status, author),
                 poll.orElse(null),
+                statuses.findTranslations(status.id()),
                 Instant.now());
     }
 

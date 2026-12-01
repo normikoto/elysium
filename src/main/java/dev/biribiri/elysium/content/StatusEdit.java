@@ -20,15 +20,30 @@ import java.util.UUID;
  * @param poll           what to do to its poll, or null to keep the one it has, or that it has none
  * @param contentType    what the new text is written in, or null to keep what the status was written in
  * @param quoteOthers    what happens to everyone else's quotes of it, or null to keep that
+ * @param translations   its text in other languages, which replace the ones it has, or null to keep those. Kept ones are
+ *                       rendered again, as the new text is
  */
 public record StatusEdit(@Nullable String text, @Nullable String spoilerText, @Nullable String language,
                          @Nullable Boolean sensitive, @Nullable List<UUID> mediaIds, List<MediaChange> mediaChanges,
                          @Nullable QuoteChange quote, @Nullable QuotePolicy quotePolicy, @Nullable PollChange poll,
-                         @Nullable ContentType contentType, @Nullable OtherQuotes quoteOthers) {
+                         @Nullable ContentType contentType, @Nullable OtherQuotes quoteOthers,
+                         @Nullable List<NewTranslation> translations) {
 
     public StatusEdit {
         mediaIds = mediaIds == null ? null : List.copyOf(mediaIds);
         mediaChanges = mediaChanges == null ? List.of() : List.copyOf(mediaChanges);
+        translations = translations == null ? null : List.copyOf(translations);
+    }
+
+    /**
+     * An edit that keeps the status's translations.
+     */
+    public StatusEdit(@Nullable String text, @Nullable String spoilerText, @Nullable String language,
+                      @Nullable Boolean sensitive, @Nullable List<UUID> mediaIds, List<MediaChange> mediaChanges,
+                      @Nullable QuoteChange quote, @Nullable QuotePolicy quotePolicy, @Nullable PollChange poll,
+                      @Nullable ContentType contentType, @Nullable OtherQuotes quoteOthers) {
+        this(text, spoilerText, language, sensitive, mediaIds, mediaChanges, quote, quotePolicy, poll, contentType,
+                quoteOthers, null);
     }
 
     /**

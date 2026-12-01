@@ -62,6 +62,7 @@ import java.util.Map;
         ProfileController.class,
         SearchController.class,
         StatusesController.class,
+        TranslationsController.class,
         TagsController.class,
         TimelinesController.class,
         TrendsController.class})

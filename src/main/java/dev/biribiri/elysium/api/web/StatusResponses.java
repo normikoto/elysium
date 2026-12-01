@@ -237,6 +237,7 @@ class StatusResponses {
         var ids = all.stream().map(Status::id).distinct().toList();
         var mentions = statuses.findMentions(ids);
         var tags = statuses.findTags(ids);
+        var translationLanguages = statuses.findTranslatedLanguages(ids);
         var emojisById = new HashMap<UUID, List<CustomEmojiResponse>>();
         emojis.findForStatuses(ids).forEach((id, used) -> emojisById.put(id, CustomEmojiResponse.of(used, instance)));
         var media = new HashMap<>(attachments.findByStatuses(ids));
@@ -301,7 +302,8 @@ class StatusResponses {
                         : matchesOf.apply(status).stream().map(FilterResponse.ResultResponse::from).toList(),
                 status.isReblog() ? List.of() : reactionsById.getOrDefault(status.id(), List.of()).stream()
                         .map(summary -> ReactionResponse.of(summary, instance, null))
-                        .toList());
+                        .toList(),
+                translationLanguages.getOrDefault(status.id(), List.of()));
         // A status that's quoted only shows what it quotes in turn by ID, as on Mastodon, so that quotes don't nest.
         Function<Status, StatusResponse> nested = status -> basic.apply(status, null,
                 Optional.ofNullable(quoteRows.get(status.id())).map(StatusResponses::shallow).orElse(null));

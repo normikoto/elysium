@@ -8,6 +8,7 @@ import dev.biribiri.elysium.content.internal.PollRepository;
 import dev.biribiri.elysium.content.internal.QuoteRepository;
 import dev.biribiri.elysium.content.internal.StatusRepository;
 import dev.biribiri.elysium.content.internal.StatusThreads;
+import dev.biribiri.elysium.content.internal.StatusTranslationRepository;
 import org.junit.jupiter.api.Test;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.transaction.PlatformTransactionManager;
@@ -39,7 +40,8 @@ class RemoteStatusesTests {
             mock(MediaAttachments.class),
             mock(QuoteRepository.class),
             mock(PollRepository.class),
-            mock(CustomEmojis.class));
+            mock(CustomEmojis.class),
+            mock(StatusTranslationRepository.class));
 
     @Test
     void assignsABackfilledIdWhileHoldingTheLock() {

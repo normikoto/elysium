@@ -20,6 +20,7 @@ import java.util.UUID;
  * @param attachments every attachment it has now, in order, which replace the ones it had
  * @param poll        its poll now, or null if it has none
  * @param emojis      the custom emoji its server says it uses now
+ * @param translations its text in its other languages now, which replace the ones it had
  */
 public record RemoteEdit(
         URI uri,
@@ -32,13 +33,26 @@ public record RemoteEdit(
         Collection<String> tags,
         List<RemoteAttachment> attachments,
         @Nullable RemotePoll poll,
-        List<RemoteEmoji> emojis
+        List<RemoteEmoji> emojis,
+        List<RemoteTranslation> translations
 ) {
 
     public RemoteEdit {
         tags = List.copyOf(tags);
         attachments = List.copyOf(attachments);
         emojis = emojis == null ? List.of() : List.copyOf(emojis);
+        translations = translations == null ? List.of() : List.copyOf(translations);
+    }
+
+    /**
+     * An edit that leaves the status in only one language.
+     */
+    public RemoteEdit(
+            URI uri, UUID authorId, String content, @Nullable String spoilerText, @Nullable String language,
+            boolean sensitive, Instant editedAt, Collection<String> tags, List<RemoteAttachment> attachments,
+            @Nullable RemotePoll poll, List<RemoteEmoji> emojis) {
+        this(uri, authorId, content, spoilerText, language, sensitive, editedAt, tags, attachments, poll, emojis,
+                List.of());
     }
 
     /**

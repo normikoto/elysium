@@ -14,6 +14,7 @@ import dev.biribiri.elysium.content.internal.QuoteRepository;
 import dev.biribiri.elysium.content.internal.StatusIds;
 import dev.biribiri.elysium.content.internal.StatusRepository;
 import dev.biribiri.elysium.content.internal.StatusThreads;
+import dev.biribiri.elysium.content.internal.StatusTranslationRepository;
 import dev.biribiri.elysium.graph.BlockService;
 import dev.biribiri.elysium.graph.FollowService;
 import dev.biribiri.elysium.text.Hashtags;
@@ -37,6 +38,7 @@ import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
@@ -45,6 +47,7 @@ import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
+import java.util.function.BinaryOperator;
 import java.util.function.Function;
 import java.util.function.Predicate;
 import java.util.function.Supplier;
@@ -69,6 +72,11 @@ public class StatusService {
      * How many levels of replies {@link #findContext} follows.
      */
     public static final int MAX_DESCENDANT_DEPTH = 20;
+
+    /**
+     * The most languages a status can have besides its own.
+     */
+    public static final int MAX_TRANSLATIONS = 8;
 
     private static final Pattern LANGUAGE = Pattern.compile("[A-Za-z]{2,3}(-[A-Za-z0-9]{2,8}){0,3}");
 
@@ -98,6 +106,7 @@ public class StatusService {
     private final PollRepository polls;
     private final CustomEmojis emojis;
     private final RemoteStatuses remoteStatuses;
+    private final StatusTranslationRepository translations;
 
     StatusService(
             StatusRepository statuses,
@@ -120,8 +129,10 @@ public class StatusService {
             PostingDefaults postingDefaults,
             PollRepository polls,
             CustomEmojis emojis,
-            RemoteStatuses remoteStatuses) {
+            RemoteStatuses remoteStatuses,
+            StatusTranslationRepository translations) {
         this.remoteStatuses = remoteStatuses;
+        this.translations = translations;
         this.polls = polls;
         this.emojis = emojis;
         this.followersOnly = followersOnly;
@@ -186,6 +197,7 @@ public class StatusService {
         var author = prepared.author();
         var quoting = prepared.quoting();
         var localOnly = prepared.localOnly();
+        var translated = prepared.translations();
         // Quoting a followers-only status, which only its author can, keeps the quote among the same followers.
         var visibility = quoting != null && quoting.status().visibility() == Visibility.PRIVATE && draft.visibility().isOpen()
                 ? Visibility.PRIVATE : draft.visibility();
@@ -196,10 +208,12 @@ public class StatusService {
         var contentType = draft.contentType();
         var linkable = linkable(text, contentType);
         var mentioned = resolveMentions(author, linkable);
-        var content = quoting == null ? render(text, contentType, mentioned)
-                : withQuoteFallback(render(text, contentType, mentioned), text, quoting.status().link(),
-                quoting.status().uri());
-        var localEmojis = localEmojiIds(text, spoilerText, poll == null ? List.of() : poll.options());
+        BinaryOperator<String> fallback = quoting == null ? StatusService::withoutQuote
+                : quoteFallback(quoting.status().link(), quoting.status().uri());
+        var content = fallback.apply(render(text, contentType, mentioned), text);
+        var renderedTranslations = renderTranslations(translated, contentType, mentioned, fallback);
+        var localEmojis = localEmojiIds(
+                text, spoilerText, otherTexts(poll == null ? List.of() : poll.options(), translated));
 
         return transaction.execute(tx -> {
             // Before the status, so that one that can't have them isn't given an ID.
@@ -259,6 +273,7 @@ public class StatusService {
             statuses.insertMentions(id, mentions);
             statuses.insertTags(id, Hashtags.names(linkable));
             emojis.insertForStatus(id, localEmojis);
+            translations.insert(id, renderedTranslations);
             threads.assign(status, parent.map(Status::uri).orElse(null));
             if (quoted != null) {
                 insertLocalQuote(status, quoted, Objects.requireNonNull(quoting).local(),
@@ -274,7 +289,8 @@ public class StatusService {
      * What a draft has once it's been checked, before mentions are looked up.
      */
     private record Prepared(String text, String spoilerText, @Nullable String language, List<UUID> mediaIds,
-                            @Nullable NewPoll poll, Actor author, @Nullable Quoting quoting, boolean localOnly) {
+                            @Nullable NewPoll poll, Actor author, @Nullable Quoting quoting, boolean localOnly,
+                            List<NewTranslation> translations) {
     }
 
     private Prepared prepare(UUID authorId, NewStatus draft) {
@@ -287,6 +303,8 @@ public class StatusService {
         if (mediaIds.isEmpty()) {
             requireText(text);
         }
+        var translated = checkTranslations(draft.translations());
+        checkTranslationLanguages(translated, language);
         var poll = draft.poll() == null ? null : PollService.check(draft.poll());
         if (poll != null && !mediaIds.isEmpty()) {
             throw new InvalidStatusException(MEDIA_AND_POLL);
@@ -308,7 +326,7 @@ public class StatusService {
         if (localOnly && quoting != null && !quoting.local()) {
             throw new InvalidStatusException(LOCAL_ONLY_REMOTE_QUOTE);
         }
-        return new Prepared(text, spoilerText, language, mediaIds, poll, author, quoting, localOnly);
+        return new Prepared(text, spoilerText, language, mediaIds, poll, author, quoting, localOnly, translated);
     }
 
     /**
@@ -331,6 +349,7 @@ public class StatusService {
         if (newMediaIds != null && newMediaIds.isEmpty()) {
             requireText(text);
         }
+        var givenTranslations = draft.translations() == null ? null : checkTranslations(draft.translations());
         var changes = new LinkedHashMap<UUID, MediaChange>();
         for (var change : draft.mediaChanges()) {
             changes.put(change.id(), new MediaChange(change.id(),
@@ -356,9 +375,16 @@ public class StatusService {
         var linkable = linkable(text, contentType);
         var mentioned = resolveMentions(author, linkable);
         var rendered = render(text, contentType, mentioned);
-        var content = quoteChange == null ? withQuoteFallback(rendered, text, quote)
-                : requoting == null ? rendered
-                : withQuoteFallback(rendered, text, requoting.status().link(), requoting.status().uri());
+        // Kept ones are rendered again too, since they link the same mentions, and the text can now be in another format.
+        var translated = givenTranslations != null ? givenTranslations : translations.find(id).stream()
+                .map(translation -> new NewTranslation(
+                        translation.language(), translation.text(), translation.spoilerText()))
+                .toList();
+        BinaryOperator<String> fallback = quoteChange == null ? quoteFallback(quote)
+                : requoting == null ? StatusService::withoutQuote
+                : quoteFallback(requoting.status().link(), requoting.status().uri());
+        var content = fallback.apply(rendered, text);
+        var renderedTranslations = renderTranslations(translated, contentType, mentioned, fallback);
 
         var edited = transaction.execute(tx -> {
             var found = statuses.findByIdForEdit(id).filter(candidate -> isEditableBy(candidate, authorId));
@@ -383,6 +409,8 @@ public class StatusService {
                 quotes.setPolicy(id, newPolicy);
             }
             var newLanguage = language == null ? old.language() : language;
+            checkTranslationLanguages(translated, newLanguage);
+            var translationsChanged = !renderedTranslations.equals(translations.find(id));
             var sensitive = (draft.sensitive() == null ? old.sensitive() : draft.sensitive()) || !spoilerText.isEmpty();
             var current = media.findByStatusAndLock(id);
             var currentIds = current.stream().map(MediaAttachment::id).toList();
@@ -414,8 +442,14 @@ public class StatusService {
                     && sensitive == old.sensitive() && mediaIds.equals(currentIds) && describe.isEmpty()
                     && pollEdit == PollEdit.KEEP && !quoteChanged;
             if (unchanged) {
-                if (!policyChanged) {
+                if (!policyChanged && !translationsChanged) {
                     return new Edited(found, false);
+                }
+                // Translations aren't part of a version, so changing only them doesn't show the status as edited.
+                if (translationsChanged) {
+                    translations.replace(id, renderedTranslations);
+                    emojis.replaceForStatus(id, localEmojiIds(text, spoilerText,
+                            otherTexts(oldPoll.map(PollRepository.Row::titles).orElse(List.of()), translated)));
                 }
                 touchNote(id, authorId);
                 return new Edited(statuses.findById(id), false);
@@ -461,7 +495,8 @@ public class StatusService {
                 case REPLACE, HIDE_TOTALS -> Objects.requireNonNull(newPoll).options();
                 case KEEP -> oldPoll.map(PollRepository.Row::titles).orElse(List.of());
             };
-            emojis.replaceForStatus(id, localEmojiIds(text, spoilerText, pollOptions));
+            emojis.replaceForStatus(id, localEmojiIds(text, spoilerText, otherTexts(pollOptions, translated)));
+            translations.replace(id, renderedTranslations);
             if (quoteChanged) {
                 requote(old, oldQuote, requoted, requoting, now);
             }
@@ -673,25 +708,30 @@ public class StatusService {
 
     /**
      * Adds a link to the quoted status for servers and clients that don't show quotes, as Mastodon does, unless the text
-     * links to it already. Its class lets clients that do show quotes hide it.
+     * links to it already. Its class lets clients that do show quotes hide it. Each translation gets its own, since servers
+     * that show another language show its content instead.
+     *
+     * @return what takes rendered HTML and the text it came from, and returns the HTML to store
      */
-    private static String withQuoteFallback(String content, String text, URI link, URI uri) {
-        if (text.contains(link.toString()) || text.contains(uri.toString())) {
-            return content;
-        }
-        return PlainText.quoteInline(link) + content;
+    private static BinaryOperator<String> quoteFallback(URI link, URI uri) {
+        return (content, text) -> text.contains(link.toString()) || text.contains(uri.toString()) ? content
+                : PlainText.quoteInline(link) + content;
+    }
+
+    private static String withoutQuote(String content, String text) {
+        return content;
     }
 
     /**
      * The fallback for what a status quotes, which is kept through edits that keep the quote.
      */
-    private String withQuoteFallback(String content, String text, @Nullable StatusQuote quote) {
+    private BinaryOperator<String> quoteFallback(@Nullable StatusQuote quote) {
         if (quote == null) {
-            return content;
+            return StatusService::withoutQuote;
         }
         var link = Optional.ofNullable(quote.quotedStatusId()).flatMap(statuses::findById).map(Status::link)
                 .orElse(quote.quotedUri());
-        return withQuoteFallback(content, text, link, quote.quotedUri());
+        return quoteFallback(link, quote.quotedUri());
     }
 
     /**
@@ -761,6 +801,27 @@ public class StatusService {
         versions.add(StatusVersion.current(
                 status, polls.find(status.id()).map(PollRepository.Row::titles).orElse(null), current));
         return List.copyOf(versions);
+    }
+
+    /**
+     * @return the status's text in its other languages, in the order they're sent in
+     */
+    public List<StatusTranslation> findTranslations(UUID statusId) {
+        return translations.find(statusId);
+    }
+
+    /**
+     * @return each status's translations, in the order they're sent in, for each status that has any
+     */
+    public Map<UUID, List<StatusTranslation>> findTranslations(Collection<UUID> statusIds) {
+        return translations.findAll(statusIds);
+    }
+
+    /**
+     * @return the languages each status is translated into, in the order they're sent in, for each status that has any
+     */
+    public Map<UUID, List<String>> findTranslatedLanguages(Collection<UUID> statusIds) {
+        return translations.findLanguages(statusIds);
     }
 
     /**
@@ -1313,13 +1374,15 @@ public class StatusService {
     }
 
     /**
-     * This server's emoji that a local status names, in its text, its content warning, or its poll's options.
+     * This server's emoji that a local status names, in its text, its content warning, or the other texts it shows.
+     *
+     * @param others its poll's options, and its translations' text and content warnings
      */
-    private List<UUID> localEmojiIds(String text, String spoilerText, List<String> pollOptions) {
+    private List<UUID> localEmojiIds(String text, String spoilerText, List<String> others) {
         var texts = new ArrayList<String>();
         texts.add(text);
         texts.add(spoilerText);
-        texts.addAll(pollOptions);
+        texts.addAll(others);
         return emojis.findLocalIn(texts).values().stream().map(CustomEmoji::id).toList();
     }
 
@@ -1403,6 +1466,77 @@ public class StatusService {
 
     private static String normalize(@Nullable String value) {
         return value == null ? "" : value.replace("\r\n", "\n").replace('\r', '\n').strip();
+    }
+
+    /**
+     * Normalizes an author's translations, each of which has the limits the status's own text has, since it's sent as
+     * well.
+     */
+    private List<NewTranslation> checkTranslations(List<NewTranslation> given) {
+        if (given.size() > MAX_TRANSLATIONS) {
+            throw new InvalidStatusException(
+                    "A status can't have more than %d other languages".formatted(MAX_TRANSLATIONS));
+        }
+        var seen = new HashSet<String>();
+        var checked = new ArrayList<NewTranslation>();
+        for (var translation : given) {
+            var language = translation.language().strip();
+            var text = normalize(translation.text());
+            var spoilerText = looksBlank(normalize(translation.spoilerText())) ? "" : normalize(translation.spoilerText());
+            if (!isLanguageCode(language)) {
+                throw new InvalidStatusException("Language is not a valid language code");
+            }
+            if (!seen.add(language.toLowerCase(Locale.ROOT))) {
+                throw new InvalidStatusException("A status can't have the same language twice");
+            }
+            validate(text, spoilerText, language);
+            requireText(text);
+            checked.add(new NewTranslation(language, text, spoilerText));
+        }
+        return List.copyOf(checked);
+    }
+
+    /**
+     * A client couldn't tell which language a status is in if it has others and none of its own.
+     */
+    private static void checkTranslationLanguages(List<NewTranslation> translated, @Nullable String language) {
+        if (translated.isEmpty()) {
+            return;
+        }
+        if (language == null) {
+            throw new InvalidStatusException("A status in other languages needs a language of its own");
+        }
+        if (translated.stream().anyMatch(translation -> translation.language().equalsIgnoreCase(language))) {
+            throw new InvalidStatusException("A status can't have the same language twice");
+        }
+    }
+
+    /**
+     * @param translated as {@link #checkTranslations} keeps them
+     */
+    private List<StatusTranslation> renderTranslations(
+            List<NewTranslation> translated, ContentType contentType, Map<String, Actor> mentioned,
+            BinaryOperator<String> fallback) {
+        return translated.stream()
+                .map(translation -> {
+                    var text = Objects.requireNonNull(translation.text());
+                    return new StatusTranslation(translation.language(), text,
+                            fallback.apply(render(text, contentType, mentioned), text),
+                            Objects.requireNonNullElse(translation.spoilerText(), ""));
+                })
+                .toList();
+    }
+
+    /**
+     * The texts besides a status's own where its custom emoji can be.
+     */
+    private static List<String> otherTexts(List<String> pollOptions, List<NewTranslation> translated) {
+        var texts = new ArrayList<>(pollOptions);
+        translated.forEach(translation -> {
+            texts.add(Objects.requireNonNullElse(translation.text(), ""));
+            texts.add(Objects.requireNonNullElse(translation.spoilerText(), ""));
+        });
+        return texts;
     }
 
     private void validate(String text, String spoilerText, @Nullable String language) {

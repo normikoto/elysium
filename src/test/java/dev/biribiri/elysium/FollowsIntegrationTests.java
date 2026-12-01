@@ -278,6 +278,28 @@ class FollowsIntegrationTests {
     }
 
     @Test
+    void aStatusAlsoWrittenInAChosenLanguageIsLetIn() throws Exception {
+        var heidi = account("heidi");
+        mockMvc.perform(withToken(post("/api/v1/accounts/" + heidi.id() + "/follow"), token("alice"))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"languages": ["fr"]}"""))
+                .andExpect(status().isOk());
+        var english = createStatus(token("heidi"), "hello", "public", "en");
+        var body = mockMvc.perform(withToken(post("/api/v1/statuses"), token("heidi"))
+                        .contentType(MediaType.APPLICATION_FORM_URLENCODED)
+                        .param("status", "hello")
+                        .param("language", "en")
+                        .param("translations[fr-CA][status]", "bonjour"))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+        String alsoFrench = JsonPath.read(body, "$.id");
+
+        assertThat(statusIds(withToken(get("/api/v1/timelines/home"), token("alice"))))
+                .contains(alsoFrench)
+                .doesNotContain(english);
+    }
+
+    @Test
     void unfollowingALocalAccount() throws Exception {
         var bob = account("bob");
         follow("alice", bob);

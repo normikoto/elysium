@@ -9,6 +9,7 @@ import dev.biribiri.elysium.content.internal.QuoteRepository;
 import dev.biribiri.elysium.content.internal.StatusIds;
 import dev.biribiri.elysium.content.internal.StatusRepository;
 import dev.biribiri.elysium.content.internal.StatusThreads;
+import dev.biribiri.elysium.content.internal.StatusTranslationRepository;
 import dev.biribiri.elysium.text.Hashtags;
 import dev.biribiri.elysium.text.RemoteHtml;
 import org.jspecify.annotations.Nullable;
@@ -21,6 +22,8 @@ import java.time.Instant;
 import java.time.temporal.ChronoUnit;
 import java.util.Collection;
 import java.util.HashMap;
+import java.util.HashSet;
+import java.util.Locale;
 import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
@@ -46,6 +49,7 @@ public class RemoteStatuses {
     private final QuoteRepository quotes;
     private final PollRepository polls;
     private final CustomEmojis emojis;
+    private final StatusTranslationRepository translations;
 
     RemoteStatuses(
             StatusRepository statuses,
@@ -58,7 +62,8 @@ public class RemoteStatuses {
             MediaAttachments attachments,
             QuoteRepository quotes,
             PollRepository polls,
-            CustomEmojis emojis) {
+            CustomEmojis emojis,
+            StatusTranslationRepository translations) {
         this.statuses = statuses;
         this.threads = threads;
         this.actors = actors;
@@ -70,6 +75,7 @@ public class RemoteStatuses {
         this.quotes = quotes;
         this.polls = polls;
         this.emojis = emojis;
+        this.translations = translations;
     }
 
     /**
@@ -118,6 +124,7 @@ public class RemoteStatuses {
                 .filter(found -> found.isActive() && !actors.isLocal(found))
                 .orElseThrow(() -> new IllegalArgumentException("The author isn't an active remote actor"));
         var html = RemoteText.of(remote.content(), remote.spoilerText(), remote.language());
+        var translated = remoteTranslations(remote.translations(), html.language());
         // Repeats are common, and this keeps them from waiting for the lock that every new status takes.
         if (statuses.existsByUri(remote.uri())) {
             return Optional.empty();
@@ -164,6 +171,7 @@ public class RemoteStatuses {
             statuses.insertMentions(id, mentions);
             statuses.insertTags(id, remoteTags(remote.tags()));
             emojis.insertForStatus(id, emojis.storeRemote(author.domain(), remote.emojis()).values());
+            translations.replaceRemote(id, translated, status.editedAt() == null ? status.publishedAt() : status.editedAt());
             attachments.addRemote(id, author.id(), remote.attachments());
             if (remote.poll() != null) {
                 insertRemotePoll(id, PollService.clean(remote.poll()), now);
@@ -205,17 +213,22 @@ public class RemoteStatuses {
         var html = RemoteText.of(edit.content(), edit.spoilerText(), edit.language());
         var tags = remoteTags(edit.tags());
         var poll = edit.poll() == null ? null : PollService.clean(edit.poll());
+        var translated = remoteTranslations(edit.translations(), html.language());
         // Servers also send an Update when nothing an edit can change has, such as when a quote is approved, and that
         // isn't kept as a version, so that the status doesn't show as edited.
         var stored = statuses.findByUriForAuthor(edit.uri(), edit.authorId());
         var domain = actors.findById(edit.authorId()).map(Actor::domain).orElse(null);
         if (stored.isPresent() && isSameVersion(stored.get(), html, edit, tags, poll)) {
             // Emoji aren't part of a version, since the same text shows the same shortcodes, and statuses from before the
-            // upgrade that added them have none stored. An image can change with nothing else, too.
-            if (domain != null) {
-                transaction.executeWithoutResult(tx -> emojis.replaceForStatus(
-                        stored.get().id(), emojis.storeRemote(domain, edit.emojis()).values()));
-            }
+            // upgrade that added them have none stored. An image can change with nothing else, too. Translations aren't
+            // part of a version either, so one can change without the status showing as edited. That's why they're ordered
+            // by a time of their own, so that a late Update can't put back older ones.
+            transaction.executeWithoutResult(tx -> {
+                if (domain != null) {
+                    emojis.replaceForStatus(stored.get().id(), emojis.storeRemote(domain, edit.emojis()).values());
+                }
+                translations.replaceRemote(stored.get().id(), translated, edit.editedAt().truncatedTo(ChronoUnit.MICROS));
+            });
             return RemoteEdit.Outcome.UNCHANGED;
         }
         // One statement, so it needs no lock: a Delete or Create that runs alongside it ends the same in either order. A
@@ -235,6 +248,7 @@ public class RemoteStatuses {
             id.ifPresent(editedId -> {
                 replaceRemotePoll(editedId, poll);
                 statuses.replaceTags(editedId, tags);
+                translations.replaceRemote(editedId, translated, edit.editedAt().truncatedTo(ChronoUnit.MICROS));
                 if (domain != null) {
                     emojis.replaceForStatus(editedId, emojis.storeRemote(domain, edit.emojis()).values());
                 }
@@ -306,6 +320,29 @@ public class RemoteStatuses {
             }
         }
         return true;
+    }
+
+    /**
+     * A status's other languages, made safe to store. A status with no language of its own has none, since a client
+     * couldn't tell which one it's in. A translation in its own language, one in a language already given, one with no
+     * text, and any past {@link StatusService#MAX_TRANSLATIONS} are left out.
+     */
+    private static List<StatusTranslation> remoteTranslations(List<RemoteTranslation> given, @Nullable String language) {
+        if (language == null) {
+            return List.of();
+        }
+        var seen = new HashSet<String>();
+        seen.add(language.toLowerCase(Locale.ROOT));
+        return given.stream()
+                .filter(translation -> StatusService.isLanguageCode(translation.language()))
+                .map(translation -> {
+                    var html = RemoteText.of(translation.content(), translation.spoilerText(), translation.language());
+                    return new StatusTranslation(translation.language(), html.text(), html.content(), html.spoilerText());
+                })
+                .filter(translation -> !translation.text().isBlank())
+                .filter(translation -> seen.add(translation.language().toLowerCase(Locale.ROOT)))
+                .limit(StatusService.MAX_TRANSLATIONS)
+                .toList();
     }
 
     /**

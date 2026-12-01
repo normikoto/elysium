@@ -28,6 +28,7 @@ import java.util.UUID;
  * @param quotePolicy  who its server says can quote it, or null if it doesn't say
  * @param poll         its poll, or null if it has none
  * @param emojis       the custom emoji its server says it uses
+ * @param translations its text in its other languages
  */
 public record RemoteStatus(
         URI uri,
@@ -47,7 +48,8 @@ public record RemoteStatus(
         @Nullable RemoteQuote quote,
         @Nullable QuoteApproval quotePolicy,
         @Nullable RemotePoll poll,
-        List<RemoteEmoji> emojis
+        List<RemoteEmoji> emojis,
+        List<RemoteTranslation> translations
 ) {
 
     public RemoteStatus {
@@ -55,6 +57,20 @@ public record RemoteStatus(
         tags = List.copyOf(tags);
         attachments = List.copyOf(attachments);
         emojis = emojis == null ? List.of() : List.copyOf(emojis);
+        translations = translations == null ? List.of() : List.copyOf(translations);
+    }
+
+    /**
+     * A status in only one language.
+     */
+    public RemoteStatus(
+            URI uri, @Nullable URI url, UUID authorId, String content, @Nullable String spoilerText,
+            @Nullable String language, Visibility visibility, boolean sensitive, @Nullable URI inReplyToUri,
+            Instant publishedAt, @Nullable Instant editedAt, Map<UUID, Boolean> mentions, Collection<String> tags,
+            List<RemoteAttachment> attachments, @Nullable RemoteQuote quote, @Nullable QuoteApproval quotePolicy,
+            @Nullable RemotePoll poll, List<RemoteEmoji> emojis) {
+        this(uri, url, authorId, content, spoilerText, language, visibility, sensitive, inReplyToUri, publishedAt, editedAt,
+                mentions, tags, attachments, quote, quotePolicy, poll, emojis, List.of());
     }
 
     /**
