@@ -9,7 +9,7 @@ plugins {
 }
 
 group = "dev.biribiri"
-version = "0.5.0"
+version = "0.5.1-SNAPSHOT"
 description = "elysium"
 
 java {
