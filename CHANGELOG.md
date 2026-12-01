@@ -14,6 +14,11 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   languages, and posts from here send all of theirs. See [Using the API](docs/api.md#languages) and
   [Federation](FEDERATION.md#receiving-statuses).
 
+### Changed
+
+- The container image and `elysium.service` turn on Java's compact object headers, which lowers memory use. If you run
+  Elysium as a service, install the new `elysium.service` and run `systemctl daemon-reload`, then restart it.
+
 ## [0.5.0] - 2026-11-30
 
 ### Added
