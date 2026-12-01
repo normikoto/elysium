@@ -13,6 +13,8 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   `translations`, and their Translate buttons show the other languages. Posts from other servers keep all their
   languages, and posts from here send all of theirs. See [Using the API](docs/api.md#languages) and
   [Federation](FEDERATION.md#receiving-statuses).
+- Pleroma and Akkoma frontends show the server's custom emoji in their pickers, through Pleroma's
+  `GET /api/v1/pleroma/emoji`. Emoji are grouped by category. See [Using the API](docs/api.md#emoji-and-hashtags).
 
 ### Changed
 
