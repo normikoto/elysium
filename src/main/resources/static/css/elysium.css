@@ -127,7 +127,7 @@ h2 {
     flex-wrap: wrap;
     gap: 0.75rem;
     margin: 0 auto;
-    max-width: 920px;
+    max-width: 57.5rem;
     min-height: 56px;
     padding: 0 1rem;
 }
@@ -165,7 +165,7 @@ h2 {
 }
 
 .page:has(.wide) {
-    max-width: 920px;
+    max-width: 57.5rem;
 }
 
 .page:has(.settings) {
