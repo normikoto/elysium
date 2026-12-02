@@ -6,6 +6,7 @@ import org.springframework.stereotype.Service;
 
 import java.time.LocalDate;
 import java.time.ZoneOffset;
+import java.util.ArrayList;
 import java.util.Collection;
 import java.util.HashMap;
 import java.util.List;
@@ -39,12 +40,23 @@ public class StatusSearch {
     }
 
     /**
-     * Finds hashtags that public statuses here use, by the start of their name, most used first.
+     * Finds hashtags by the start of their name. The prefix itself comes first, even when nothing uses it, as on Mastodon,
+     * so that a client can open its timeline or offer it while someone's writing. Then come the others that public
+     * statuses here use, most used first. The offset counts the prefix too, so pages never repeat it.
      *
      * @param prefix a normalized name
      */
     public List<String> searchTags(String prefix, int limit, int offset) {
-        return statuses.searchTags(prefix, limit, offset);
+        if (limit <= 0) {
+            return List.of();
+        }
+        if (offset > 0) {
+            return statuses.searchTags(prefix, limit, offset - 1);
+        }
+        var found = new ArrayList<String>(limit);
+        found.add(prefix);
+        found.addAll(statuses.searchTags(prefix, limit - 1, 0));
+        return found;
     }
 
     /**

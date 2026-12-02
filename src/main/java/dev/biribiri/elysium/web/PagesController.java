@@ -250,7 +250,7 @@ class PagesController {
             case "hashtags" -> {
                 var skipped = Math.min(skippedMatches, MAX_TAG_SEARCH_RESULTS);
                 var limit = Math.min(PAGE_SIZE + 1, MAX_TAG_SEARCH_RESULTS - skipped);
-                var found = Hashtags.parse(query).filter(_ -> limit > 0)
+                var found = Hashtags.parse(query)
                         .map(tag -> statusSearch.searchTags(tag, limit, skipped)).orElse(List.of());
                 model.addAttribute("tags", found.stream().limit(PAGE_SIZE).toList());
                 if (found.size() > PAGE_SIZE) {

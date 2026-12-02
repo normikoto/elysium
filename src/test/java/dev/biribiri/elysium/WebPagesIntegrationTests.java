@@ -145,13 +145,14 @@ class WebPagesIntegrationTests {
                 .andReturn().getResponse().getContentAsString();
         var page = Jsoup.parse(first);
         assertThat(page.select(".search-tag")).hasSize(20);
+        assertThat(page.select(".search-tag").eachText().getFirst()).isEqualTo("#bird");
         var more = page.select(".posts-more a").attr("href");
 
         var next = mockMvc.perform(get(URI.create(more)))
                 .andExpect(status().isOk())
                 .andReturn().getResponse().getContentAsString();
         var remaining = Jsoup.parse(next);
-        assertThat(remaining.select(".search-tag").eachText()).containsExactly("#bird30");
+        assertThat(remaining.select(".search-tag").eachText()).containsExactly("#bird29", "#bird30");
         assertThat(remaining.select("#search-query").eachAttr("value")).containsExactly("#bird");
         assertThat(remaining.select(".posts-more")).isEmpty();
     }

@@ -24,7 +24,6 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
-import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -98,8 +97,8 @@ public class SearchController {
                       Use `offset` to page through the first\s""" + MAX_STATUS_OFFSET + """
                     \sstatuses. `max_id` and `min_id` apply only to statuses.
                     - Hashtags are found by the start of their name, from those that public statuses stored here use, \
-                    most used first. A query that's a valid tag name, with or without its `#`, is also found when \
-                    nothing uses it, as the first result. Only the first\s""" + MAX_TAG_OFFSET + """
+                    most used first. A query that's a valid tag name, with or without its `#`, is always the first \
+                    result, whether or not anything uses it, and `offset` counts it. Only the first\s""" + MAX_TAG_OFFSET + """
                      can be paged through with `offset`.
                     - A query that's a `username@domain` finds that one account. Any other query that isn't a URL \
                     matches the start of the usernames this server knows. With `following`, only accounts the user \
@@ -231,22 +230,12 @@ public class SearchController {
         return statusResponses.list(found, Optional.of(viewer), Optional.empty());
     }
 
-    /**
-     * As on Mastodon, a query that names a tag finds it even when nothing uses it, so that a client can open its timeline
-     * or offer it while someone's writing.
-     */
     private List<TagResponse> tags(String query, int pageSize, int skipped, Optional<UUID> viewer) {
         var exact = Hashtags.parse(query);
         if (exact.isEmpty() || skipped >= MAX_TAG_OFFSET) {
             return List.of();
         }
-        var names = new ArrayList<>(statusSearch.searchTags(exact.get(), Math.min(pageSize, MAX_TAG_OFFSET - skipped), skipped));
-        if (skipped == 0 && !names.contains(exact.get())) {
-            names.addFirst(exact.get());
-            if (names.size() > pageSize) {
-                names.removeLast();
-            }
-        }
+        var names = statusSearch.searchTags(exact.get(), Math.min(pageSize, MAX_TAG_OFFSET - skipped), skipped);
         return tags.build(names, viewer);
     }
 
