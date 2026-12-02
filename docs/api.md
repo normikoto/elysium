@@ -1039,7 +1039,8 @@ token with `write:accounts`, including one from `client_credentials`. It follows
   results to accounts the user follows and disables remote lookups. Without a user, `following` is ignored.
   `exclude_unreviewed` is ignored.
 - `search` matches hashtag prefixes from public statuses stored here and sorts matches by usage. A valid tag name with
-  or without `#` appears first, even if nothing uses it, as on Mastodon. `offset` pages through the first 200 results.
+  or without `#` appears first, whether or not anything uses it, as on Mastodon. `offset` counts it, and pages through
+  the first 200 results.
 - `search` only finds statuses for a signed-in user. As on Mastodon, those are the statuses they wrote, favourited,
   bookmarked, or are mentioned in, and public statuses by accounts whose `indexable` is true, newest first. It only
   finds what the user can see, and leaves out accounts they block or mute. Unlike Mastodon:

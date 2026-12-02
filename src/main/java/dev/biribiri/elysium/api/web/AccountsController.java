@@ -8,6 +8,8 @@ import dev.biribiri.elysium.actor.InstanceProperties;
 import dev.biribiri.elysium.actor.ProfileService;
 import dev.biribiri.elysium.actor.RemoteActorResolver;
 import dev.biribiri.elysium.auth.TokenPrincipal;
+import dev.biribiri.elysium.content.AccountLookup;
+import dev.biribiri.elysium.content.AccountSearch;
 import dev.biribiri.elysium.content.PostFilter;
 import dev.biribiri.elysium.content.PostingDefaults;
 import dev.biribiri.elysium.content.Status;

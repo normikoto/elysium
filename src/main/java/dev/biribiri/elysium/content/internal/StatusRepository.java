@@ -1006,8 +1006,8 @@ public class StatusRepository {
     }
 
     /**
-     * Tags whose names start with a prefix, used by the most public statuses first. Only statuses that could be listed
-     * count, so a tag that only a suspended account used isn't found.
+     * Tags whose names start with a prefix, other than the prefix itself, used by the most public statuses first. Only
+     * statuses that could be listed count, so a tag that only a suspended account used isn't found.
      *
      * @param prefix a normalized name
      */
@@ -1016,12 +1016,13 @@ public class StatusRepository {
         var pattern = prefix.replace("_", "\\_") + "%";
         return jdbc.sql("SELECT t.name " + FROM_ACTIVE + """
                         JOIN status_tag t ON t.status_id = s.id
-                        WHERE s.visibility = 'public' AND t.name LIKE :pattern
+                        WHERE s.visibility = 'public' AND t.name LIKE :pattern AND t.name <> :prefix
                         GROUP BY t.name
                         ORDER BY count(*) DESC, t.name
                         LIMIT :limit OFFSET :offset
                         """)
                 .param("pattern", pattern)
+                .param("prefix", prefix)
                 .param("limit", limit)
                 .param("offset", offset)
                 .query((rs, _) -> rs.getString(1))

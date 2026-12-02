@@ -226,6 +226,10 @@ class HashtagsIntegrationTests {
                         .param("limit", "1"))
                 .andExpect(jsonPath("$.hashtags[*].name").value(org.hamcrest.Matchers.contains("catsoftheworld")));
         mockMvc.perform(get("/api/v2/search").param("q", "catsof").param("type", "hashtags").param("offset", "1"))
+                .andExpect(jsonPath("$.hashtags[*].name").value(org.hamcrest.Matchers.contains(
+                        "catsoftheworld", "catsoftheworld2")));
+        mockMvc.perform(get("/api/v2/search").param("q", "catsoftheworld").param("type", "hashtags")
+                        .param("offset", "1"))
                 .andExpect(jsonPath("$.hashtags[*].name").value(org.hamcrest.Matchers.contains("catsoftheworld2")));
         mockMvc.perform(get("/api/v2/search").param("q", "catsof").param("type", "accounts"))
                 .andExpect(jsonPath("$.hashtags", empty()));

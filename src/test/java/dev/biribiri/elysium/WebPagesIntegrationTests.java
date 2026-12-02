@@ -27,10 +27,12 @@ import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 import org.springframework.test.web.servlet.request.RequestPostProcessor;
 
+import java.net.URI;
 import java.time.temporal.ChronoUnit;
 import java.util.List;
 import java.util.regex.Pattern;
 import java.util.UUID;
+import java.util.stream.IntStream;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.allOf;
@@ -95,6 +97,64 @@ class WebPagesIntegrationTests {
         jdbc.sql("DELETE FROM status").update();
         wanda = account("wanda");
         walt = account("walt");
+    }
+
+    @Test
+    void searchTabsKeepTheQueryAndShowOnlyTheSelectedCategory() throws Exception {
+        post(wanda, "See #Wandering", Visibility.PUBLIC);
+        var results = mockMvc.perform(get("/search").param("q", "wan"))
+                .andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString();
+        var page = Jsoup.parse(results);
+        assertThat(page.select(".topbar a[href=/search]").text()).isEqualTo("Search");
+        assertThat(page.select(".tabs a").eachText()).containsExactly("Posts", "Users", "Hashtags");
+        assertThat(page.select(".tabs [aria-current=page]").text()).isEqualTo("Users");
+        assertThat(page.select(".search-account a").eachAttr("href")).containsExactly("/users/wanda");
+        assertThat(page.select("#search-query").eachAttr("value")).containsExactly("wan");
+
+        var hashtags = page.select(".tabs a").get(2).attr("href");
+        mockMvc.perform(get(URI.create(hashtags)))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString("href=\"/tags/wandering\"")))
+                .andExpect(content().string(not(containsString("href=\"/users/wanda\""))));
+    }
+
+    @Test
+    void postSearchUsesTheSignedInViewersVisibility() throws Exception {
+        var direct = post(wanda, "@walt guillemot sighting", Visibility.DIRECT);
+        mockMvc.perform(get("/search").param("q", "guillemot").param("type", "statuses"))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString("to search posts.")))
+                .andExpect(content().string(not(containsString("guillemot sighting"))));
+        mockMvc.perform(get("/search").param("q", "guillemot").with(loggedIn(walt)))
+                .andExpect(status().isOk())
+                .andExpect(header().string("Cache-Control", containsString("no-store")))
+                .andExpect(content().string(containsString(path(wanda, direct))))
+                .andExpect(content().string(containsString("guillemot sighting")));
+        mockMvc.perform(get("/search").param("q", "guillemot").with(loggedIn(account("searchvisitor"))))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString("No posts found.")));
+    }
+
+    @Test
+    void hashtagPaginationKeepsTheHashPrefixAndShowsTheRemainingResults() throws Exception {
+        post(wanda, String.join(" ", IntStream.range(10, 31)
+                .mapToObj(number -> "#bird" + number).toList()), Visibility.PUBLIC);
+        var first = mockMvc.perform(get("/search").param("q", "#bird").param("type", "hashtags"))
+                .andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString();
+        var page = Jsoup.parse(first);
+        assertThat(page.select(".search-tag")).hasSize(20);
+        assertThat(page.select(".search-tag").eachText().getFirst()).isEqualTo("#bird");
+        var more = page.select(".posts-more a").attr("href");
+
+        var next = mockMvc.perform(get(URI.create(more)))
+                .andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString();
+        var remaining = Jsoup.parse(next);
+        assertThat(remaining.select(".search-tag").eachText()).containsExactly("#bird29", "#bird30");
+        assertThat(remaining.select("#search-query").eachAttr("value")).containsExactly("#bird");
+        assertThat(remaining.select(".posts-more")).isEmpty();
     }
 
     // Choosing between the page and the actor document

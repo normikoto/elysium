@@ -9,6 +9,7 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Added
 
+- The web interface has a Search page for posts, users, and hashtags. Searching posts requires logging in.
 - Posts can be written in several languages, as ActivityPub's `contentMap` allows. Apps can post them with
   `translations`, and their Translate buttons show the other languages. Posts from other servers keep all their
   languages, and posts from here send all of theirs. See [Using the API](docs/api.md#languages) and
@@ -21,6 +22,8 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Changed
 
+- A hashtag search through the API always lists the tag searched for first, even when public posts use it. Before,
+  `offset` skipped one hashtag on the second page when the tag wasn't used, and a used tag could show up twice.
 - The container image and `elysium.service` turn on Java's compact object headers, which lowers memory use. If you run
   Elysium as a service, install the new `elysium.service` and run `systemctl daemon-reload`, then restart it.
 
