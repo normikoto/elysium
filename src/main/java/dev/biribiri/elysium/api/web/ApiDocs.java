@@ -78,6 +78,12 @@ class ApiDocs {
 
     private static final String ERROR_SCHEMA = "Error";
 
+    private static final String ANONYMOUS_LIMIT =
+            "The request has no token, and its address has made too many of those. `Retry-After` says when to retry.";
+
+    private static final String ANONYMOUS_LIMIT_ALSO =
+            "Or the request has no token, and its address has made too many of those.";
+
     /**
      * The order the documentation lists its sections in, from what a client needs first. Sections not named here come
      * after these. This runs after the customizer that adds the OAuth tag, which is ordered first.
@@ -155,8 +161,13 @@ class ApiDocs {
         }
 
         // The limit is checked before whether the endpoint needs a token, so every endpoint can answer this.
-        responses.putIfAbsent("429", new ApiResponse().description(
-                "The request has no token, and its address has made too many of those. `Retry-After` says when to retry."));
+        // An endpoint's own 429 would otherwise hide this one.
+        var tooMany = responses.get("429");
+        if (tooMany == null) {
+            responses.addApiResponse("429", new ApiResponse().description(ANONYMOUS_LIMIT));
+        } else if (tooMany.getDescription() != null && !tooMany.getDescription().contains(ANONYMOUS_LIMIT_ALSO)) {
+            tooMany.setDescription(tooMany.getDescription() + " " + ANONYMOUS_LIMIT_ALSO);
+        }
 
         var body = operation.getRequestBody();
         var content = body == null ? null : body.getContent();

@@ -44,11 +44,15 @@ class AnonymousApiLimit {
      * @return how long to wait, if the request isn't allowed
      */
     Optional<Duration> tryRequest(HttpServletRequest request) {
-        // Behind a proxy that hides its clients' addresses, one busy client would lock every visitor out of the API.
-        if (!enabled || clients.seemsToBeAProxy(request)) {
+        if (!enabled) {
             return Optional.empty();
         }
+        // Taken before the proxy check, because it's what warns the operator about a misconfigured proxy.
         var address = clients.keyFor(request);
+        // Behind a proxy that hides its clients' addresses, one busy client would lock every visitor out of the API.
+        if (clients.seemsToBeAProxy(request)) {
+            return Optional.empty();
+        }
         if (requestsByAddress.tryAcquire(address).isPresent()) {
             return Optional.empty();
         }

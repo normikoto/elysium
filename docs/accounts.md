@@ -459,7 +459,8 @@ Anyone can register an app, without logging in. An app that nobody has authorize
 removed, and has to register again. Once someone authorizes an app, it's kept, even if they revoke it later.
 
 ## Rate limits
-Logins, sign-ups, and app registrations are limited, and requests over a limit get a `429` response:
+Logins, sign-ups, app registrations, and API requests without a token are limited, and requests over a limit get a
+`429` response:
 
 | Attempts                                         | Limit             |
 |--------------------------------------------------|-------------------|
