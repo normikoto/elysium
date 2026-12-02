@@ -273,6 +273,30 @@ class RateLimitIntegrationTests {
     }
 
     @Test
+    void turnsAwayApiRequestsWithoutATokenOverTheLimitAsJson() throws Exception {
+        createAccount("anonymousapi");
+        var token = TestOAuth.userToken(mockMvc, "anonymousapi", PASSWORD, "read");
+        var address = newAddress();
+        for (var i = 0; i < 300; i++) {
+            mockMvc.perform(from(address, get("/api/v1/custom_emojis"))).andExpect(status().isOk());
+        }
+
+        mockMvc.perform(from(address, get("/api/v1/accounts/lookup").param("acct", "anonymousapi")))
+                .andExpect(status().isTooManyRequests())
+                .andExpect(header().exists("Retry-After"))
+                .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_JSON))
+                .andExpect(jsonPath("$.error").value("Too many requests"));
+        mockMvc.perform(from(address, get("/api/v1/accounts/lookup").param("acct", "anonymousapi"))
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + token))
+                .andExpect(status().isOk());
+        mockMvc.perform(from(address, get("/api/v1/accounts/verify_credentials"))
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer not-a-token"))
+                .andExpect(status().isUnauthorized());
+        mockMvc.perform(from(newAddress(), get("/api/v1/accounts/lookup").param("acct", "anonymousapi")))
+                .andExpect(status().isOk());
+    }
+
+    @Test
     void invalidAppRegistrationsDontCount() throws Exception {
         var address = newAddress();
         for (var i = 0; i < 40; i++) {

@@ -176,6 +176,14 @@ class OAuthResponses {
         writeJson(response, HttpStatus.FORBIDDEN, Map.of("error", message));
     }
 
+    /**
+     * Mastodon's body for a throttled request.
+     */
+    void tooManyRequests(HttpServletResponse response, String retryAfterSeconds) throws IOException {
+        response.setHeader(HttpHeaders.RETRY_AFTER, retryAfterSeconds);
+        writeJson(response, HttpStatus.TOO_MANY_REQUESTS, Map.of("error", "Too many requests"));
+    }
+
     void insufficientScope(HttpServletResponse response) throws IOException {
         writeJson(response, HttpStatus.FORBIDDEN, Map.of("error", "This action is outside the authorized scopes"));
     }

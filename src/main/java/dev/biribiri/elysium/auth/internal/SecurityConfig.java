@@ -31,6 +31,7 @@ import org.springframework.security.web.DefaultRedirectStrategy;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.access.AccessDeniedHandlerImpl;
 import org.springframework.security.web.access.RequestMatcherDelegatingAccessDeniedHandler;
+import org.springframework.security.web.access.intercept.AuthorizationFilter;
 import org.springframework.security.web.authentication.Http403ForbiddenEntryPoint;
 import org.springframework.security.web.authentication.AuthenticationSuccessHandler;
 import org.springframework.security.web.authentication.LoginUrlAuthenticationEntryPoint;
@@ -240,11 +241,13 @@ class SecurityConfig {
             HttpSecurity http,
             OpaqueTokenIntrospector introspector,
             OAuthResponses responses,
+            AnonymousApiLimit anonymousLimit,
             ObjectProvider<HandlerMapping> handlerMappings) {
         // No security filter serves anything under /api, so every path that exists has a controller.
         var unmapped = new UnmappedRequests(handlerMappings, _ -> false);
         return http
                 .securityMatcher("/api/**")
+                .addFilterBefore(new AnonymousApiLimitFilter(anonymousLimit, responses), AuthorizationFilter.class)
                 .cors(cors -> cors.configurationSource(clientCors()))
                 // There's no session to protect, and app registration is called with no credentials at all.
                 .csrf(AbstractHttpConfigurer::disable)

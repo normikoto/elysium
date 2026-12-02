@@ -11,6 +11,9 @@ documentation.
   image, using their configured limits. Both budgets include another 4 MB for form data.
 - A method that an endpoint doesn't support gets 405, or 401 without a valid token, where Mastodon answers 404. An
   endpoint that doesn't exist gets 404, as on Mastodon.
+- Requests without a token are limited to 300 every 5 minutes from one address, as on Mastodon. Requests over the limit
+  get 429 with a `Retry-After` header, and without Mastodon's `X-RateLimit-*` headers. Requests with a token aren't
+  counted. See [Rate limits](accounts.md#rate-limits).
 
 ## OAuth
 

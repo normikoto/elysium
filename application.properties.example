@@ -28,7 +28,7 @@ spring.datasource.password=
 # Required with a host: the address that email comes from.
 #elysium.mail.from=
 
-# Limits logins and sign-ups. Only turn this off if you enforce your own limits elsewhere.
+# Limits logins, sign-ups, and API requests without a token. Only turn this off if you enforce your own limits elsewhere.
 #elysium.rate-limit.enabled=true
 
 # Whether to publish how many accounts are active, in NodeInfo and the instance API, and the weekly counts of statuses,

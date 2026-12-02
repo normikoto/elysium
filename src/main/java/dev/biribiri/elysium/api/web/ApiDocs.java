@@ -42,7 +42,7 @@ import static org.springframework.http.MediaType.MULTIPART_FORM_DATA_VALUE;
  * <ul>
  * <li>Errors generally have Mastodon's {@code Error} body. An endpoint that takes a token gets a 401 for one that's invalid, or
  * for none at all if it needs one, and a 403 for one without any of the scopes it lists, which {@code ScopeRequirements}
- * has already listed.
+ * has already listed. A request without a token gets a 429 once its address is over the limit for those.
  * <li>A body documented as JSON can also be form-encoded or multipart, with the same fields. A multipart one gets a 411
  * without a length, and a 413 over its endpoint's limit, from {@link UploadLengthFilter}.
  * <li>A list that takes {@code max_id} is paged by the cursors that {@link PageLinks} links to.
@@ -77,6 +77,12 @@ class ApiDocs {
             "min_id", "Return results newer than this ID, oldest first.");
 
     private static final String ERROR_SCHEMA = "Error";
+
+    private static final String ANONYMOUS_LIMIT =
+            "The request has no token, and its address has made too many of those. `Retry-After` says when to retry.";
+
+    private static final String ANONYMOUS_LIMIT_ALSO =
+            "Or the request has no token, and its address has made too many of those.";
 
     /**
      * The order the documentation lists its sections in, from what a client needs first. Sections not named here come
@@ -152,6 +158,15 @@ class ApiDocs {
             if (security.stream().flatMap(requirement -> requirement.values().stream()).anyMatch(s -> !s.isEmpty())) {
                 responses.putIfAbsent("403", new ApiResponse().description("The token has none of the accepted scopes."));
             }
+        }
+
+        // The limit is checked before whether the endpoint needs a token, so every endpoint can answer this.
+        // An endpoint's own 429 would otherwise hide this one.
+        var tooMany = responses.get("429");
+        if (tooMany == null) {
+            responses.addApiResponse("429", new ApiResponse().description(ANONYMOUS_LIMIT));
+        } else if (tooMany.getDescription() != null && !tooMany.getDescription().contains(ANONYMOUS_LIMIT_ALSO)) {
+            tooMany.setDescription(tooMany.getDescription() + " " + ANONYMOUS_LIMIT_ALSO);
         }
 
         var body = operation.getRequestBody();
