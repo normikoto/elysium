@@ -3,10 +3,11 @@
 <th:block th:fragment="content">
     <div class="wide">
         <p>
-            Suspending an account stops it from being used or seen, and keeps its data so that you can undo this. Deleting a
-            local account removes its data for good. Accounts on other servers can only be suspended, which also removes their
-            follows, or have their media rejected, which links to their attachments rather than keeping copies here, and
-            removes the copies already kept.
+            Suspending an account stops it from being used or seen, and keeps its data so that you can undo this. Limiting an
+            account hides it from people who don't follow it, and its follows wait for approval. Deleting a local account
+            removes its data for good. Accounts on other servers can't be deleted. Suspending one also removes its follows,
+            and rejecting its media links to its attachments rather than keeping copies here, and removes the copies already
+            kept.
         </p>
         <p class="notice" role="alert" th:if="${error != null}" th:text="${error}"></p>
         <form method="get" th:action="@{/admin/accounts}">
@@ -22,6 +23,7 @@
                 <span th:if="${account.server() != null}" th:text="|On ${account.server()}|"></span>
                 <span th:if="${account.admin()}">Admin</span>
                 <span th:if="${account.suspended()}">Suspended</span>
+                <span th:if="${account.limited()}">Limited</span>
                 <span th:if="${account.mediaRejected()}">Media rejected</span>
             </p>
             <form class="actions" method="post" th:unless="${account.suspended()}"
@@ -31,6 +33,14 @@
             <form class="actions" method="post" th:if="${account.suspended()}"
                   th:action="@{/admin/accounts/{id}/unsuspend(id=${account.id()})}">
                 <button type="submit">Unsuspend</button>
+            </form>
+            <form class="actions" method="post" th:unless="${account.limited()}"
+                  th:action="@{/admin/accounts/{id}/limit(id=${account.id()})}">
+                <button type="submit">Limit</button>
+            </form>
+            <form class="actions" method="post" th:if="${account.limited()}"
+                  th:action="@{/admin/accounts/{id}/unlimit(id=${account.id()})}">
+                <button type="submit">Unlimit</button>
             </form>
             <form class="actions" method="post" th:if="${!account.local() && !account.mediaRejected()}"
                   th:action="@{/admin/accounts/{id}/reject-media(id=${account.id()})}">

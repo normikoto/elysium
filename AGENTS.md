@@ -93,8 +93,11 @@ These reach beyond `federation`, and a change can break them without a test noti
   table's data has to be removed there: remote data when its server is blocked, and remote or account data when its
   actor is deleted, including files in the media directory. The account and domain block cleanup jobs call every
   implementation.
-- **Domain blocks:** a block is a suspension or only limits a server, so `DomainBlocks.isBlocked` means suspended. SQL
-  outside `moderation` reads `domain_block` only through `actor.ActorSql`, which says which blocks count.
+- **Domain blocks:** a block suspends a server, limits it (`silence`), or only rejects what it says (`noop`), so
+  `DomainBlocks.isBlocked` means suspended. SQL outside `moderation` reads `domain_block` only through `actor.ActorSql`,
+  which says which blocks count.
+- **Limits:** an actor is limited by an admin or by a limit on its server, and `actor.ActorSql.limited` is the one
+  condition for it. Each place that hides limited actors decides whether a viewer's follow brings them back.
 
 ### Persistence
 

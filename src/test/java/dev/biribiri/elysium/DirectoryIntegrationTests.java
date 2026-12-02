@@ -71,7 +71,7 @@ class DirectoryIntegrationTests {
         jdbc.sql("DELETE FROM account_block").update();
         jdbc.sql("DELETE FROM account_mute").update();
         jdbc.sql("DELETE FROM domain_block").update();
-        jdbc.sql("UPDATE actor SET suspended_at = NULL").update();
+        jdbc.sql("UPDATE actor SET suspended_at = NULL, limited_at = NULL").update();
         jdbc.sql("UPDATE profile SET discoverable = false, moved_to_uri = NULL").update();
         alice = local("diralice");
         bob = local("dirbob");
@@ -127,6 +127,19 @@ class DirectoryIntegrationTests {
                 .andExpect(jsonPath("$[?(@.id == '" + remote.id() + "')].acct")
                         .value(contains(containsString("@remote.directory.example"))));
         mvc.perform(get(DIRECTORY).param("local", "true"))
+                .andExpect(jsonPath("$[*].id", contains(alice.id().toString())));
+    }
+
+    @Test
+    void leavesOutLimitedAccounts() throws Exception {
+        discoverable(alice);
+        discoverable(bob);
+        remote("social.limited.directory.example", true);
+        jdbc.sql("INSERT INTO domain_block (id, domain, severity) VALUES (:id, 'limited.directory.example', 'silence')")
+                .param("id", UUID.randomUUID()).update();
+        actors.setLimited(bob.id(), true);
+
+        mvc.perform(get(DIRECTORY))
                 .andExpect(jsonPath("$[*].id", contains(alice.id().toString())));
     }
 

@@ -16,6 +16,7 @@ import picocli.CommandLine;
 import java.io.PrintWriter;
 import java.io.StringWriter;
 import java.net.URI;
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -109,6 +110,22 @@ class AccountCommandsTests {
         assertThat(localAccounts.passwordMatches(id, "a long enough password")).isTrue();
         assertThat(localAccounts.isAdmin(id)).isTrue();
         jdbc.sql("UPDATE account_credential SET role = 'USER' WHERE actor_id = :id").param("id", id).update();
+    }
+
+    @Test
+    void limitsAndUnlimitsAnAccount() {
+        var name = account();
+        var id = actors.findLocalByUsername(name).orElseThrow().id();
+        var limit = new LimitAccountCommand();
+        limit.wire(actors, accounts);
+        var unlimit = new UnlimitAccountCommand();
+        unlimit.wire(actors, accounts);
+
+        assertThat(new CommandLine(limit).setOut(new PrintWriter(out)).execute(name)).isZero();
+        assertThat(accounts.limitedAmong(List.of(id))).containsExactly(id);
+        assertThat(new CommandLine(unlimit).setOut(new PrintWriter(out)).execute(name)).isZero();
+        assertThat(accounts.limitedAmong(List.of(id))).isEmpty();
+        assertThat(new CommandLine(limit).setErr(new PrintWriter(err)).execute("nobody" + name)).isOne();
     }
 
     @Test

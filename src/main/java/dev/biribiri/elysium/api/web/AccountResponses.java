@@ -94,6 +94,7 @@ class AccountResponses {
         var stats = statuses.statsFor(ids);
         var counts = follows.countsFor(ids);
         var hiding = actors.hidingCollections(ids);
+        var limited = actors.limitedAmong(ids);
         var named = new HashMap<UUID, Set<String>>();
         profilesById.forEach((id, profile) -> named.put(id, Shortcodes.names(profile.texts())));
         var localIds = found.stream().filter(actors::isLocal).map(Actor::id).collect(Collectors.toSet());
@@ -123,6 +124,7 @@ class AccountResponses {
                     Objects.requireNonNull(counts.get(actor.id())),
                     local ? hiding.contains(actor.id()) : null,
                     accountEmojis,
+                    limited.contains(actor.id()),
                     instance));
         }
         if (withMoved) {

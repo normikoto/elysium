@@ -91,6 +91,7 @@ class FollowsIntegrationTests {
         TestAccounts.makeSureAnAccountExists(actors);
         jdbc.sql("DELETE FROM follow").update();
         jdbc.sql("UPDATE profile SET manually_approves_followers = false, approves_followed = false").update();
+        jdbc.sql("UPDATE actor SET limited_at = NULL").update();
         for (var username : List.of("alice", "bob", "carol")) {
             actors.findLocalByUsername(username).ifPresent(actor -> actors.setHidesCollections(actor.id(), false));
         }
@@ -518,6 +519,27 @@ class FollowsIntegrationTests {
         unfollow("alice", bob);
 
         mockMvc.perform(withToken(get("/api/v1/follow_requests"), token("bob"))).andExpect(jsonPath("$", empty()));
+    }
+
+    @Test
+    void aLimitedAccountsFollowWaitsUnlessItsAlreadyFollowedBack() throws Exception {
+        var alice = account("alice");
+        var bob = account("bob");
+        actors.setLimited(alice.id(), true);
+        mockMvc.perform(get("/api/v1/accounts/" + alice.id())).andExpect(jsonPath("$.limited").value(true));
+        mockMvc.perform(get("/api/v1/accounts/" + bob.id())).andExpect(jsonPath("$.limited").doesNotExist());
+
+        mockMvc.perform(withToken(post("/api/v1/accounts/" + bob.id() + "/follow"), token("alice")))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.following").value(false))
+                .andExpect(jsonPath("$.requested").value(true));
+        mockMvc.perform(withToken(get("/api/v1/follow_requests"), token("bob")))
+                .andExpect(jsonPath("$[*].id", contains(alice.id().toString())));
+
+        follow("bob", account("carol"));
+        actors.setLimited(account("carol").id(), true);
+        mockMvc.perform(withToken(post("/api/v1/accounts/" + bob.id() + "/follow"), token("carol")))
+                .andExpect(jsonPath("$.following").value(true));
     }
 
     @Test

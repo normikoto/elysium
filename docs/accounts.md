@@ -149,7 +149,8 @@ People can permanently delete their account at `/settings/delete-account` by ent
 they can hide their follower and following lists from other people and servers while leaving the counts visible.
 
 People can turn on manual follow approval at `/settings` or in an app and handle requests in an app. Pending requests
-give no access to followers-only posts. Turning approval off accepts all pending requests, and turning it on keeps
+give no access to followers-only posts. Turning approval off accepts all pending requests, apart from those of
+[limited accounts](#limiting-accounts), and turning it on keeps
 existing followers. At `/settings`, they can also turn on automatic approval for people they follow, including their
 pending requests.
 
@@ -158,6 +159,31 @@ on this server can always find posts they wrote, favourited, bookmarked, or are 
 
 Elysium shares the choice with other servers, which decide how to apply it. General search includes remote public
 posts only if their authors opted in.
+
+## Limiting accounts
+Admins can limit a local or remote account at `/admin/accounts`, through the [API](api.md), or from the command line, as
+Mastodon does. It's for an account that people can still choose to follow, but that shouldn't reach everyone else. A
+limit takes effect immediately, and removes nothing, so it can be undone. While an account is limited:
+
+- Its posts are left out of the local, federated, and hashtag timelines, even for its followers, and out of trends. Its
+  likes and boosts don't count toward trends.
+- It isn't listed in the profile directory.
+- Its posts reach followed hashtags in home timelines only for people who follow it.
+- Its mentions and other notifications are filtered for people who don't follow it. People can change this in their apps,
+  with the notification policy for limited accounts.
+- Its new follows wait for approval, unless the account it follows already follows it back.
+- Mastodon's apps show its profile behind a warning.
+
+Its profile, its posts and their links, and search still work as before, as do its existing follows. Other servers
+aren't told about the limit.
+
+```shell
+java -jar elysium.jar limit-account alice
+java -jar elysium.jar unlimit-account https://other.example/users/bob
+```
+
+To limit every account on a server, [limit the server](#domain-blocks). Unlimiting an account doesn't affect a limit on
+its server.
 
 ## Moving accounts
 
@@ -400,15 +426,19 @@ the account, as on Mastodon, and so do users' own server blocks. For such an acc
 `/admin/reports` show the server that hosts it next to its address, as in "On social.example".
 
 - **Suspending** a server permanently removes its follows and posts and stops deliveries in both directions. If you
-  lift the suspension or change it to a limit, users on that server have to follow again. The server can still fetch
+  lift the suspension or ease it, users on that server have to follow again. The server can still fetch
   public ActivityPub documents unless you enable [authorized fetch](configuration.md#authorized-fetch). See the other
   effects in the [federation reference](../FEDERATION.md#domain-blocks).
-- **Limiting** a server lets it federate as usual, apart from what you choose to reject. Rejecting its media shows its
-  posts' attachments as links to its server instead of downloading them, and removes the copies already kept, as rejecting
-  an account's media does.
+- **Limiting** a server [limits each of its accounts](#limiting-accounts), as limiting one account does. It federates as
+  usual, and nothing is removed.
+- **No action** lets a server federate as usual, apart from what you choose to reject.
 
-Comments on a block are only shown to admins. By default the list of suspended domains is hidden, though anyone can
-test whether a particular domain is suspended. Admins can publish the list with `elysium.domain-blocks.publish=true`.
+Limited servers and those with no action can also have their media rejected. Rejecting a server's media shows its posts'
+attachments as links to its server instead of downloading them, and removes the copies already kept, as rejecting an
+account's media does.
+
+Comments on a block are only shown to admins. By default the list of suspended and limited domains is hidden, though
+anyone can test whether a particular domain is suspended. Admins can publish the list with `elysium.domain-blocks.publish=true`.
 See [Configuration](configuration.md).
 
 ## Job queue

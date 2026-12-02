@@ -9,6 +9,7 @@ import dev.biribiri.elysium.actor.ActorService;
 import dev.biribiri.elysium.actor.ProfileChange;
 import dev.biribiri.elysium.actor.ProfileService;
 import dev.biribiri.elysium.graph.FollowService;
+import dev.biribiri.elysium.moderation.DomainBlock;
 import dev.biribiri.elysium.moderation.DomainBlocks;
 import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.BeforeEach;
@@ -121,6 +122,16 @@ class FollowIntegrationTests {
         assertThat(inner.path("actor").stringValue()).isEqualTo(followerUri);
         assertThat(inner.path("object").stringValue()).isEqualTo(followed.uri().toString());
         assertThat(deliveryInboxes()).containsExactly(followerUri + "/inbox");
+    }
+
+    @Test
+    void aFollowFromALimitedServerWaitsForApproval() {
+        blocks.create(host, DomainBlock.Severity.SILENCE, false, null);
+
+        followHandler.handle(follow(newId()));
+
+        assertThat(state()).isEqualTo("pending");
+        assertThat(accepts()).isEmpty();
     }
 
     @Test

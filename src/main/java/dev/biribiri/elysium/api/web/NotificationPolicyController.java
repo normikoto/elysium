@@ -34,9 +34,8 @@ import java.util.Map;
 public class NotificationPolicyController {
     private static final long MAX_BODY_BYTES = 4 * 1024;
     private static final String DIFFERENCES = """
-            Differences from Mastodon: `for_limited_accounts` is kept but has no effect, since accounts and servers \
-            can't be limited. A private mention that's filtered stays out of conversations until its request is \
-            accepted.""";
+            Differences from Mastodon: a private mention that's filtered stays out of conversations until its request \
+            is accepted.""";
 
     private final NotificationService notifications;
     private final JsonBodies json;

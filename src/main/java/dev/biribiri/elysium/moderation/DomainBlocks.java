@@ -27,9 +27,14 @@ import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
 /**
- * The servers this one has cut off or limited. A block is either a suspension, which cuts a server off, or a {@code noop}
- * one that only limits it, such as by rejecting its attachments. Each check goes to the database rather than a cache, so that a block applies straight
- * away on every node. This is one indexed lookup, and requests that it's checked for already do far more work.
+ * The servers this one has cut off or limited. A block is a suspension, which cuts a server off, a {@code silence}, which
+ * limits it by hiding its actors from whoever doesn't follow them, or a {@code noop}, which only does what its other
+ * settings say, such as rejecting its attachments. Each check goes to the database rather than a cache, so that a block
+ * applies straight away on every node. This is one indexed lookup, and requests that it's checked for already do far more
+ * work.
+ *
+ * <p>Whether an actor is limited is read in SQL through {@link dev.biribiri.elysium.actor.ActorSql#limited}, which also
+ * counts an admin's limit on the account.
  */
 @Service
 public class DomainBlocks {
@@ -151,15 +156,20 @@ public class DomainBlocks {
         return blocks.findPage(page);
     }
 
-    public List<String> suspendedDomains() {
-        return blocks.findSuspendedDomains();
+    /**
+     * @return the blocks that suspend or limit a server, in order of their domains, which are the ones that can be
+     *         published
+     */
+    public List<DomainBlock> suspendedOrLimited() {
+        return blocks.findSuspendedOrLimited();
     }
 
     /**
      * @param host a host from another server, with or without a port. A host that can't be read isn't blocked, so callers
      *             still have to deal with it the way they would anyway.
-     * @return whether this host is covered by a suspension. A block that only limits a server doesn't count. For an actor,
-     *         {@link #isBlocked(Actor)} and {@link #isActorBlocked} also cover its address's domain.
+     * @return whether this host is covered by a suspension. A block that limits a server, or only rejects its media,
+     *         doesn't count. For an actor, {@link #isBlocked(Actor)} and {@link #isActorBlocked} also cover its address's
+     *         domain.
      */
     public boolean isBlocked(@Nullable String host) {
         return host != null && !blockedHosts(Collections.singleton(host)).isEmpty();

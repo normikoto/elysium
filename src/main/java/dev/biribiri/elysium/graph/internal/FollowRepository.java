@@ -157,6 +157,16 @@ public class FollowRepository {
     }
 
     /**
+     * @return whether an admin has limited the actor or its server, so that its follows wait for approval
+     */
+    public boolean isLimited(UUID actorId) {
+        return jdbc.sql("SELECT EXISTS (SELECT 1 FROM actor a WHERE a.id = :id AND " + ActorSql.limited("a") + ")")
+                .param("id", actorId)
+                .query(Boolean.class)
+                .single();
+    }
+
+    /**
      * @return whether the follower follows the actor, and has been accepted, through this activity
      */
     public boolean isAcceptedThrough(UUID followerId, UUID followedId, String activityUri) {

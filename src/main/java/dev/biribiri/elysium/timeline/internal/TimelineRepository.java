@@ -24,6 +24,7 @@ import static dev.biribiri.elysium.content.StatusSql.FROM_ACTIVE;
 import static dev.biribiri.elysium.content.StatusSql.HAS_MEDIA;
 import static dev.biribiri.elysium.content.StatusSql.hasTag;
 import static dev.biribiri.elysium.content.StatusSql.NOT_A_REPLY_TO_OTHERS;
+import static dev.biribiri.elysium.content.StatusSql.NOT_LIMITED;
 import static dev.biribiri.elysium.content.StatusSql.NOT_LOCAL_ONLY;
 import static dev.biribiri.elysium.content.StatusSql.mentions;
 import static dev.biribiri.elysium.content.StatusSql.notHidden;
@@ -60,7 +61,7 @@ public class TimelineRepository {
 
     private static Filter publicFilter(StatusOrigin origin, boolean onlyMedia, @Nullable UUID viewer) {
         var filter = "s.visibility = 'public' AND s.reblog_of_id IS NULL AND " + NOT_A_REPLY_TO_OTHERS + origin(origin)
-                + (onlyMedia ? HAS_MEDIA : "") + (viewer == null ? NOT_LOCAL_ONLY : NOT_HIDDEN);
+                + NOT_LIMITED + (onlyMedia ? HAS_MEDIA : "") + (viewer == null ? NOT_LOCAL_ONLY : NOT_HIDDEN);
         return new Filter(filter, viewer == null ? Map.of() : Map.of("viewer", viewer));
     }
 
@@ -83,7 +84,8 @@ public class TimelineRepository {
         var parameters = new HashMap<String, Object>();
         var filter = new StringBuilder("s.visibility = 'public' AND s.reblog_of_id IS NULL AND ")
                 .append(taggedWith(tags, parameters))
-                .append(origin(origin));
+                .append(origin(origin))
+                .append(NOT_LIMITED);
         if (onlyMedia) {
             filter.append(HAS_MEDIA);
         }
@@ -154,11 +156,11 @@ public class TimelineRepository {
      *
      * @param viewer   the viewer's ID, as SQL
      * @param follows  the condition that the viewer follows the account with the ID given as SQL
-     * @param withTags whether followed tags add statuses
+     * @param withTags whether followed tags add statuses, apart from limited accounts' ones, which only reach followers
      */
     private static String home(String viewer, Function<String, String> follows, boolean withTags) {
         var tagged = !withTags ? "" : " OR (s.visibility = 'public' AND s.reblog_of_id IS NULL AND "
-                + hasTag(name -> TagFollows.follows(viewer, name)) + ")";
+                + hasTag(name -> TagFollows.follows(viewer, name)) + NOT_LIMITED + ")";
         return "(s.actor_id = " + viewer + tagged
                 + " OR (" + follows.apply("s.actor_id") + " AND NOT " + ListMembers.inExclusiveList(viewer, "s.actor_id")
                 + " AND NOT " + Following.hidesFromFeeds(viewer, "s")

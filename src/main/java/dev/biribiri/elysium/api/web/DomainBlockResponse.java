@@ -15,8 +15,8 @@ import java.util.HexFormat;
  * Mastodon's Admin::DomainBlock entity.
  */
 @Schema(name = "AdminDomainBlock", description = """
-        Mastodon's Admin::DomainBlock entity. `severity` is `suspend` or `noop`. A suspension sets both `reject_media` \
-        and `reject_reports` to true. A `noop` block always has `reject_reports` set to false.
+        Mastodon's Admin::DomainBlock entity. `severity` is `suspend`, `silence`, or `noop`. A suspension sets both \
+        `reject_media` and `reject_reports` to true. Other blocks always have `reject_reports` set to false.
 
         `obfuscate` is always false, and `public_comment` is always null.""")
 @JsonNaming(PropertyNamingStrategies.SnakeCaseStrategy.class)

@@ -200,6 +200,32 @@ class AccountModerationIntegrationTests {
                 .andExpect(status().isForbidden());
     }
 
+    // Limiting
+
+    @Test
+    void silencingLimitsTheAccountAndUnsilencingEndsIt() throws Exception {
+        var user = newAccount();
+        getAccount(user).andExpect(jsonPath("$.silenced").value(false))
+                .andExpect(jsonPath("$.account.limited").doesNotExist());
+
+        mockMvc.perform(withToken(post(PATH + "/" + user.id() + "/action"), write())
+                        .contentType(MediaType.APPLICATION_FORM_URLENCODED)
+                        .param("type", "silence"))
+                .andExpect(status().isOk())
+                .andExpect(content().json("{}"));
+        getAccount(user).andExpect(jsonPath("$.silenced").value(true))
+                .andExpect(jsonPath("$.suspended").value(false))
+                .andExpect(jsonPath("$.account.limited").value(true));
+        assertThat(actors.findById(user.id()).orElseThrow().isActive()).isTrue();
+
+        mockMvc.perform(withToken(post(PATH + "/" + user.id() + "/unsilence"), write()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.silenced").value(false));
+        // Ending a limit that isn't there changes nothing, as on Mastodon.
+        mockMvc.perform(withToken(post(PATH + "/" + user.id() + "/unsilence"), write()))
+                .andExpect(status().isOk());
+    }
+
     @Test
     void takesTheActionAsJson() throws Exception {
         var user = newAccount();
@@ -216,7 +242,7 @@ class AccountModerationIntegrationTests {
     void refusesOtherActions() throws Exception {
         var user = newAccount();
 
-        for (var type : List.of("silence", "disable", "none")) {
+        for (var type : List.of("disable", "sensitive", "none")) {
             mockMvc.perform(withToken(post(PATH + "/" + user.id() + "/action"), write())
                             .contentType(MediaType.APPLICATION_FORM_URLENCODED)
                             .param("type", type))
@@ -583,6 +609,22 @@ class AccountModerationIntegrationTests {
                 .andExpect(status().isUnprocessableContent())
                 .andExpect(content().string(containsString("accounts on other servers")));
         assertThat(actors.isMediaRejected(local.id())).isFalse();
+    }
+
+    @Test
+    void anAdminCanLimitAnAccountFromThePage() throws Exception {
+        var user = newAccount();
+        var session = TestOAuth.logIn(mockMvc, ADMIN, PASSWORD);
+
+        mockMvc.perform(post("/admin/accounts/" + user.id() + "/limit").session(session).with(csrf()))
+                .andExpect(redirectedUrl("/admin/accounts"));
+        assertThat(actors.limitedAmong(List.of(user.id()))).containsExactly(user.id());
+        mockMvc.perform(get("/admin/accounts").session(session).param("username", user.username()))
+                .andExpect(content().string(containsString("Limited")))
+                .andExpect(content().string(containsString("Unlimit")));
+        mockMvc.perform(post("/admin/accounts/" + user.id() + "/unlimit").session(session).with(csrf()))
+                .andExpect(redirectedUrl("/admin/accounts"));
+        assertThat(actors.limitedAmong(List.of(user.id()))).isEmpty();
     }
 
     @Test

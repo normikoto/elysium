@@ -257,6 +257,30 @@ public class ActorService {
         }));
     }
 
+    /**
+     * Starts or stops an admin's limit on a local or remote actor, which hides it from whoever doesn't follow it, as
+     * {@link ActorSql#limited} says. Nothing is removed, and nothing is sent to other servers.
+     *
+     * @return whether that changed anything, which it doesn't for a deleted actor, or one already set this way
+     */
+    public boolean setLimited(UUID id, boolean limited) {
+        return actors.setLimited(id, limited);
+    }
+
+    /**
+     * @return those of these actors that are limited, by an admin or by a block on their server
+     */
+    public Set<UUID> limitedAmong(Collection<UUID> ids) {
+        return actors.limitedAmong(ids, true);
+    }
+
+    /**
+     * @return those of these actors that an admin has limited, leaving out limits on their servers
+     */
+    public Set<UUID> limitedByAdminAmong(Collection<UUID> ids) {
+        return actors.limitedAmong(ids, false);
+    }
+
     public boolean isMediaRejected(UUID id) {
         return !actors.mediaRejectedAmong(List.of(id)).isEmpty();
     }

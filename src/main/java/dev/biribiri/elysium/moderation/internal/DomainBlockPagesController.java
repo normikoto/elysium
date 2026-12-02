@@ -66,21 +66,30 @@ class DomainBlockPagesController {
     }
 
     /**
-     * A block that someone else has removed meanwhile is left removed.
+     * A block that someone else has removed meanwhile is left removed. The form only offers known severities, so another
+     * one changes nothing.
      */
     @PostMapping(PATH + "/{id}")
     String change(@PathVariable String id, @RequestParam(required = false) @Nullable String severity,
                   @RequestParam(required = false) @Nullable String rejectMedia) {
-        Ids.parse(id).flatMap(blocks::find).ifPresent(block ->
-                blocks.update(block.id(), severity(severity), rejectMedia != null, block.privateComment()));
+        try {
+            var newSeverity = severity(severity);
+            Ids.parse(id).flatMap(blocks::find).ifPresent(block ->
+                    blocks.update(block.id(), newSeverity, rejectMedia != null, block.privateComment()));
+        } catch (InvalidDomainBlockException _) {
+            // The page's own forms can't send one, so it's ignored, as a change to a removed block is.
+        }
         return "redirect:" + PATH;
     }
 
     /**
-     * Anything but {@code noop} is a suspension, which is what the form offers first.
+     * A missing severity is a suspension, which is what the form offers first.
+     *
+     * @throws InvalidDomainBlockException for a severity that isn't known, rather than guessing at more or less than was
+     *                                     meant
      */
     private static DomainBlock.Severity severity(@Nullable String value) {
-        return "noop".equals(value) ? DomainBlock.Severity.NOOP : DomainBlock.Severity.SUSPEND;
+        return value == null ? DomainBlock.Severity.SUSPEND : DomainBlock.Severity.fromValue(value);
     }
 
     /**
@@ -102,17 +111,25 @@ class DomainBlockPagesController {
     }
 
     /**
-     * @param suspended whether it cuts the server off, rather than only limiting it
+     * @param severity as the API gives it, which the form's options use
+     * @param summary  what the block does, in the words the page uses
      */
-    record Row(UUID id, String domain, @Nullable String comment, String createdAt, boolean suspended, boolean rejectMedia) {
+    record Row(UUID id, String domain, @Nullable String comment, String createdAt, String severity, String summary,
+               boolean rejectMedia) {
 
         static Row from(DomainBlock block) {
+            var summary = switch (block.severity()) {
+                case SUSPEND -> "Suspended";
+                case SILENCE -> block.rejectMedia() ? "Limited, media rejected" : "Limited";
+                case NOOP -> block.rejectMedia() ? "No action, media rejected" : "No action";
+            };
             return new Row(
                     block.id(),
                     block.domain(),
                     block.privateComment(),
                     block.createdAt().truncatedTo(ChronoUnit.SECONDS).toString(),
-                    block.severity() == DomainBlock.Severity.SUSPEND,
+                    block.severity().value(),
+                    summary,
                     block.rejectMedia());
         }
     }

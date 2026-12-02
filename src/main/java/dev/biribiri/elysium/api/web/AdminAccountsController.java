@@ -173,11 +173,14 @@ public class AdminAccountsController {
     // The API docs combine both mappings into one operation, and this replaces what the other one documents.
     @Operation(
             operationId = "actOnAccount",
-            summary = "Suspend an account",
+            summary = "Suspend or limit an account",
             description = """
-                    Differences from Mastodon: `type` must be `suspend`, and other values get 422, rather than \
-                    doing more than an admin meant to. Other parameters are ignored. Suspending yourself, or the \
-                    server's last admin, gets 403, with the reason in `error`.""",
+                    `silence` limits the account: it's hidden from people who don't follow it, and its follows wait \
+                    for approval.
+
+                    Differences from Mastodon: `type` must be `suspend` or `silence`, and other values get 422, \
+                    rather than doing more or less than an admin meant to. Other parameters are ignored. Suspending \
+                    yourself, or the server's last admin, gets 403, with the reason in `error`.""",
             externalDocs = @ExternalDocumentation(url = ApiDocs.MASTODON_DOCS + "admin/accounts/#action"),
             responses = {
                     @ApiResponse(responseCode = "200", description = "An empty object."),
@@ -186,7 +189,7 @@ public class AdminAccountsController {
                             admin's."""),
                     @ApiResponse(responseCode = "404", description = "Not found, or the account is deleted."),
                     @ApiResponse(responseCode = "413", description = "The body is too large."),
-                    @ApiResponse(responseCode = "422", description = "`type` isn't `suspend`.")
+                    @ApiResponse(responseCode = "422", description = "`type` isn't `suspend` or `silence`.")
             })
     @RequestBody(required = true, content = @Content(
             mediaType = MediaType.APPLICATION_JSON_VALUE, schema = @Schema(implementation = AccountActionBody.class)))
@@ -211,6 +214,25 @@ public class AdminAccountsController {
     public AdminAccountResponse unsuspend(@Parameter(description = ApiDocs.ID) @PathVariable String id) {
         var account = find(id);
         accounts.unsuspend(account.id());
+        return adminResponses.one(find(id));
+    }
+
+    @PostMapping("/{id}/unsilence")
+    @PreAuthorize("hasAuthority('SCOPE_admin:write:accounts')")
+    @Operation(
+            operationId = "unsilenceAccount",
+            summary = "End an account's limit",
+            description = """
+                    Only ends an admin's limit on the account itself. A limit on its server still applies, so \
+                    `silenced` can stay true.""",
+            externalDocs = @ExternalDocumentation(url = ApiDocs.MASTODON_DOCS + "admin/accounts/#unsilence"),
+            responses = {
+                    @ApiResponse(responseCode = "200", description = "The account."),
+                    @ApiResponse(responseCode = "404", description = "Not found, or the account is deleted.")
+            })
+    public AdminAccountResponse unsilence(@Parameter(description = ApiDocs.ID) @PathVariable String id) {
+        var account = find(id);
+        accounts.setLimited(account.id(), false);
         return adminResponses.one(find(id));
     }
 
@@ -245,14 +267,16 @@ public class AdminAccountsController {
     }
 
     /**
-     * Mastodon's other actions aren't implemented. Suspending instead would do more than an admin meant to.
+     * Mastodon's other actions aren't implemented. Doing one of these instead would do more or less than an admin meant to.
      */
     private Map<String, Object> action(TokenPrincipal token, String id, Map<String, ?> parameters) {
         var account = find(id);
-        if (!"suspend".equals(RequestParameters.string(parameters, "type"))) {
-            throw new InvalidRequestException("Validation failed: type has to be suspend, the only one supported");
+        switch (RequestParameters.string(parameters, "type")) {
+            case "suspend" -> accounts.suspend(account.id(), token.actorId());
+            case "silence" -> accounts.setLimited(account.id(), true);
+            case null, default -> throw new InvalidRequestException(
+                    "Validation failed: type has to be suspend or silence, the only ones supported");
         }
-        accounts.suspend(account.id(), token.actorId());
         return Map.of();
     }
 
@@ -271,7 +295,7 @@ public class AdminAccountsController {
      */
     @Schema(name = "AccountAction")
     private record AccountActionBody(
-            @Schema(requiredMode = Schema.RequiredMode.REQUIRED, allowableValues = "suspend")
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED, allowableValues = {"suspend", "silence"})
             String type) {
     }
 }
