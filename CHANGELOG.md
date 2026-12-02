@@ -15,6 +15,9 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   [Federation](FEDERATION.md#receiving-statuses).
 - Pleroma and Akkoma frontends show the server's custom emoji in their pickers, through Pleroma's
   `GET /api/v1/pleroma/emoji`. Emoji are grouped by category. See [Using the API](docs/api.md#emoji-and-hashtags).
+- Client API requests without a token are limited to 300 every 5 minutes from one address, as on Mastodon. Requests over
+  the limit get 429. `elysium.rate-limit.enabled=false` turns this off with the other limits. See [Rate
+  limits](docs/accounts.md#rate-limits).
 
 ### Changed
 

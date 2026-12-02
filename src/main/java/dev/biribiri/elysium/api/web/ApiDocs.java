@@ -42,7 +42,7 @@ import static org.springframework.http.MediaType.MULTIPART_FORM_DATA_VALUE;
  * <ul>
  * <li>Errors generally have Mastodon's {@code Error} body. An endpoint that takes a token gets a 401 for one that's invalid, or
  * for none at all if it needs one, and a 403 for one without any of the scopes it lists, which {@code ScopeRequirements}
- * has already listed.
+ * has already listed. A request without a token gets a 429 once its address is over the limit for those.
  * <li>A body documented as JSON can also be form-encoded or multipart, with the same fields. A multipart one gets a 411
  * without a length, and a 413 over its endpoint's limit, from {@link UploadLengthFilter}.
  * <li>A list that takes {@code max_id} is paged by the cursors that {@link PageLinks} links to.
@@ -153,6 +153,10 @@ class ApiDocs {
                 responses.putIfAbsent("403", new ApiResponse().description("The token has none of the accepted scopes."));
             }
         }
+
+        // The limit is checked before whether the endpoint needs a token, so every endpoint can answer this.
+        responses.putIfAbsent("429", new ApiResponse().description(
+                "The request has no token, and its address has made too many of those. `Retry-After` says when to retry."));
 
         var body = operation.getRequestBody();
         var content = body == null ? null : body.getContent();

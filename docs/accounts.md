@@ -471,9 +471,14 @@ Logins, sign-ups, and app registrations are limited, and requests over a limit g
 | Sign-ups from one address                        | 5 per hour        |
 | Apps registered from one address                 | 30 per hour       |
 | Follows from a profile page by visitors from other servers, from one address | 10 per minute |
+| Client API requests without a token from one address | 300 per 5 minutes |
 
 Wrong two-factor codes also count toward the limit for their address. After 5 wrong codes in a row, logging in starts again
 from the password, and so does waiting more than 5 minutes after typing it.
+
+API requests with a token don't count. A server that seems to be behind a misconfigured reverse proxy, because it gets
+requests from its own host or private network, doesn't limit API requests from those addresses, so that one client can't
+lock everyone out of the API.
 
 IPv6 addresses are counted by their /64 network. Someone trying many passwords can stop a username from logging in until the
 hour is up, including its owner. Counts are kept in memory, so restarting resets them, and each copy of the server counts on
