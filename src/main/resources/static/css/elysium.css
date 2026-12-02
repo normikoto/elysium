@@ -172,6 +172,48 @@ h2 {
     max-width: 40rem;
 }
 
+.page:has(.search) {
+    max-width: 44rem;
+}
+
+.search-form {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    display: grid;
+    gap: 0.5rem;
+    grid-template-columns: minmax(0, 1fr) auto;
+    padding: 0.75rem;
+}
+
+.search-form button {
+    margin: 0;
+    padding: 0 0.85rem;
+}
+
+.search .tabs {
+    margin-top: 0.5rem;
+}
+
+.search-account {
+    align-items: center;
+}
+
+.search-account a {
+    display: block;
+    overflow-wrap: anywhere;
+}
+
+.search-tag {
+    display: block;
+    font-weight: 600;
+    overflow-wrap: anywhere;
+    padding: 0.75rem 1.25rem;
+}
+
+.search-tag + .search-tag {
+    border-top: 1px solid var(--border);
+}
+
 /* Every page but the profile sits on a card like the profile's, so the two read as one site. */
 .card {
     background: var(--panel);
@@ -349,6 +391,7 @@ input[type=checkbox] {
 }
 
 input[type=text],
+input[type=search],
 input[type=password],
 input[type=number],
 input[type=email],

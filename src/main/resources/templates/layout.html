@@ -19,6 +19,7 @@
             <span th:text="${siteDomain} ?: 'Elysium'">Elysium</span>
         </a>
         <div class="topbar-links">
+            <a class="button button-quiet" th:href="@{/search}">Search</a>
             <a class="button button-quiet" href="/settings" th:if="${signedIn}">Settings</a>
             <a class="button button-quiet" href="/login" th:unless="${signedIn}">Log in</a>
         </div>

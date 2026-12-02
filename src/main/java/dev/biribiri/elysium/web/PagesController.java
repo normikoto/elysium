@@ -1,5 +1,6 @@
 package dev.biribiri.elysium.web;
 
+import dev.biribiri.elysium.actor.AccountFilter;
 import dev.biribiri.elysium.actor.Actor;
 import dev.biribiri.elysium.actor.ActorService;
 import dev.biribiri.elysium.actor.Ids;
@@ -9,6 +10,7 @@ import dev.biribiri.elysium.actor.Profile;
 import dev.biribiri.elysium.actor.ProfileService;
 import dev.biribiri.elysium.actor.RegistrationProperties;
 import dev.biribiri.elysium.auth.Admins;
+import dev.biribiri.elysium.content.AccountSearch;
 import dev.biribiri.elysium.content.BoostService;
 import dev.biribiri.elysium.content.BoostStats;
 import dev.biribiri.elysium.content.CustomEmoji;
@@ -24,6 +26,7 @@ import dev.biribiri.elysium.content.StatusOrigin;
 import dev.biribiri.elysium.actor.IdPage;
 import dev.biribiri.elysium.content.StatusPinService;
 import dev.biribiri.elysium.content.StatusQuote;
+import dev.biribiri.elysium.content.StatusSearch;
 import dev.biribiri.elysium.content.StatusService;
 import dev.biribiri.elysium.content.TagFilter;
 import dev.biribiri.elysium.graph.BlockService;
@@ -80,6 +83,9 @@ class PagesController {
      */
     private static final int PAGE_SIZE = 20;
 
+    // An offset still has to sort and count the matches it skips.
+    private static final int MAX_TAG_SEARCH_RESULTS = 200;
+
     private static final DateTimeFormatter JOINED = DateTimeFormatter.ofPattern("MMMM yyyy", Locale.ENGLISH);
 
     private final ActorService actors;
@@ -101,6 +107,8 @@ class PagesController {
     private final TimelineService timelines;
     private final QuoteService quotes;
     private final BlockService blocks;
+    private final AccountSearch accountSearch;
+    private final StatusSearch statusSearch;
 
     PagesController(
             ActorService actors,
@@ -121,10 +129,14 @@ class PagesController {
             BoostService boosts,
             TimelineService timelines,
             QuoteService quotes,
-            BlockService blocks) {
+            BlockService blocks,
+            AccountSearch accountSearch,
+            StatusSearch statusSearch) {
         this.timelines = timelines;
         this.quotes = quotes;
         this.blocks = blocks;
+        this.accountSearch = accountSearch;
+        this.statusSearch = statusSearch;
         this.likes = likes;
         this.boosts = boosts;
         this.admins = admins;
@@ -154,6 +166,79 @@ class PagesController {
         model.addAttribute("directoryShown", profiles.directoryShown());
         model.addAttribute("statuses", views(timelines.publicTimeline(StatusOrigin.LOCAL, firstPage(null), false, ANONYMOUS)));
         return "home";
+    }
+
+    @GetMapping(value = "/search", produces = MediaType.TEXT_HTML_VALUE)
+    String search(
+            @RequestParam(defaultValue = "") String q,
+            @RequestParam(defaultValue = "") String type,
+            @RequestParam(defaultValue = "0") int offset,
+            @RequestParam(name = "max_id", required = false) @Nullable String maxId,
+            @Nullable Principal principal,
+            Model model) {
+        var viewer = viewer(principal);
+        var query = q.strip();
+        var tab = switch (type) {
+            case "statuses", "accounts", "hashtags" -> type;
+            case "" -> viewer.isPresent() ? "statuses" : "accounts";
+            default -> throw notFound();
+        };
+        model.addAttribute("query", query);
+        model.addAttribute("type", tab);
+        if (query.isEmpty()) {
+            return "search";
+        }
+
+        switch (tab) {
+            case "statuses" -> {
+                if (viewer.isPresent()) {
+                    var cursor = maxId == null ? null : Ids.parse(maxId).orElseThrow(PagesController::notFound);
+                    var found = searchPosts(query, viewer.get(), cursor);
+                    var shown = found.stream().limit(PAGE_SIZE).toList();
+                    model.addAttribute("statuses", threadViews(shown, viewer));
+                    if (found.size() > PAGE_SIZE) {
+                        model.addAttribute("olderThan", shown.getLast().id());
+                    }
+                }
+            }
+            case "accounts" -> {
+                var skipped = Math.clamp(offset, 0, AccountFilter.MAX_LIMIT);
+                var found = accountSearch.find(query, viewer, false, false, PAGE_SIZE + 1, skipped);
+                var shown = found.stream().limit(PAGE_SIZE).toList();
+                var profilesById = profiles.findAll(shown.stream().map(Actor::id).toList());
+                model.addAttribute("accounts", shown.stream().map(actor -> new SearchAccount(
+                        AuthorView.of(actor).withProfile(profilesById.getOrDefault(actor.id(), Profile.EMPTY), instance),
+                        address(actor), profileUrl(actor))).toList());
+                if (found.size() > PAGE_SIZE) {
+                    model.addAttribute("nextOffset", skipped + PAGE_SIZE);
+                }
+            }
+            case "hashtags" -> {
+                var skipped = Math.clamp(offset, 0, MAX_TAG_SEARCH_RESULTS);
+                var limit = Math.min(PAGE_SIZE + 1, MAX_TAG_SEARCH_RESULTS - skipped);
+                var found = Hashtags.parse(query).filter(_ -> limit > 0)
+                        .map(tag -> statusSearch.searchTags(tag, limit, skipped)).orElse(List.of());
+                model.addAttribute("tags", found.stream().limit(PAGE_SIZE).toList());
+                if (found.size() > PAGE_SIZE) {
+                    model.addAttribute("nextOffset", skipped + PAGE_SIZE);
+                }
+            }
+        }
+        return "search";
+    }
+
+    private List<Status> searchPosts(String query, UUID viewer, @Nullable UUID cursor) {
+        if (AccountSearch.isUrl(query)) {
+            return cursor == null ? statuses.findStoredByUrl(query)
+                    .filter(status -> statuses.isVisible(status, Optional.of(viewer))).stream().toList() : List.of();
+        }
+        if (AccountSearch.isAddress(query)) {
+            return List.of();
+        }
+        return statusSearch.search(viewer, query, Optional.empty(), new IdPage(PAGE_SIZE + 1, cursor, null, null), 0);
+    }
+
+    record SearchAccount(AuthorView author, String address, String url) {
     }
 
     /**

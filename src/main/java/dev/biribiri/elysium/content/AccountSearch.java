@@ -1,9 +1,8 @@
-package dev.biribiri.elysium.api.web;
+package dev.biribiri.elysium.content;
 
 import dev.biribiri.elysium.actor.AccountFilter;
 import dev.biribiri.elysium.actor.Actor;
 import dev.biribiri.elysium.actor.ActorService;
-import dev.biribiri.elysium.content.RemoteUrlResolver;
 import dev.biribiri.elysium.graph.FollowService;
 import org.springframework.stereotype.Component;
 
@@ -28,7 +27,7 @@ import java.util.stream.Collectors;
  * skips any.
  */
 @Component
-class AccountSearch {
+public class AccountSearch {
 
     private static final Pattern ACCT = Pattern.compile("@?[^@\\s]+@[^@\\s]+");
     private static final Pattern USERNAME_PREFIX = Pattern.compile("@?[A-Za-z0-9_]{1,30}");
@@ -43,11 +42,11 @@ class AccountSearch {
         this.follows = follows;
     }
 
-    static boolean isAddress(String query) {
+    public static boolean isAddress(String query) {
         return ACCT.matcher(query).matches();
     }
 
-    static boolean isUrl(String query) {
+    public static boolean isUrl(String query) {
         return query.regionMatches(true, 0, "https://", 0, "https://".length());
     }
 
@@ -57,7 +56,7 @@ class AccountSearch {
      * @throws dev.biribiri.elysium.actor.RemoteActorResolver.ResolveLimitException if the viewer has asked other servers
      *                                                                             too often
      */
-    List<Actor> find(String query, Optional<UUID> viewer, boolean resolve, boolean following, int pageSize, int offset) {
+    public List<Actor> find(String query, Optional<UUID> viewer, boolean resolve, boolean following, int pageSize, int offset) {
         var followedBy = following ? viewer : Optional.<UUID>empty();
         var skipped = Math.min(offset, AccountFilter.MAX_LIMIT);
         if (isUrl(query)) {
@@ -85,7 +84,7 @@ class AccountSearch {
      *
      * @param followedBy the viewer, when only accounts they follow are found
      */
-    List<Actor> fromUrl(Optional<RemoteUrlResolver.Found> found, Optional<UUID> followedBy) {
+    public List<Actor> fromUrl(Optional<RemoteUrlResolver.Found> found, Optional<UUID> followedBy) {
         var account = found.flatMap(at -> at instanceof RemoteUrlResolver.Found.Account(var actor)
                 ? Optional.of(actor)
                 : Optional.empty());

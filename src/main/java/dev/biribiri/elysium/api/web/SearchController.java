@@ -5,6 +5,8 @@ import dev.biribiri.elysium.actor.AccountFilter;
 import dev.biribiri.elysium.actor.IdPage;
 import dev.biribiri.elysium.actor.RemoteActorResolver;
 import dev.biribiri.elysium.auth.TokenPrincipal;
+import dev.biribiri.elysium.content.AccountLookup;
+import dev.biribiri.elysium.content.AccountSearch;
 import dev.biribiri.elysium.content.RemoteUrlResolver;
 import dev.biribiri.elysium.content.StatusSearch;
 import dev.biribiri.elysium.content.StatusService;

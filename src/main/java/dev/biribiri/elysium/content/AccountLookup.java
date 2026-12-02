@@ -1,11 +1,9 @@
-package dev.biribiri.elysium.api.web;
+package dev.biribiri.elysium.content;
 
 import dev.biribiri.elysium.actor.Actor;
 import dev.biribiri.elysium.actor.ActorService;
 import dev.biribiri.elysium.actor.InstanceProperties;
 import dev.biribiri.elysium.actor.RemoteActorResolver;
-import dev.biribiri.elysium.content.RemoteUrlResolver;
-import dev.biribiri.elysium.content.StatusService;
 import org.springframework.stereotype.Component;
 
 import java.net.URI;
@@ -20,7 +18,7 @@ import java.util.UUID;
  * it hasn't refreshed for a while.
  */
 @Component
-class AccountLookup {
+public class AccountLookup {
 
     private final ActorService actors;
     private final RemoteActorResolver resolver;
@@ -45,7 +43,7 @@ class AccountLookup {
      * @return the account, if it exists and is active
      * @throws RemoteActorResolver.ResolveLimitException if the viewer has asked other servers too often
      */
-    Optional<Actor> byAcct(String acct, Optional<UUID> viewer, boolean resolve) {
+    public Optional<Actor> byAcct(String acct, Optional<UUID> viewer, boolean resolve) {
         var trimmed = acct.strip();
         if (trimmed.startsWith("@")) {
             trimmed = trimmed.substring(1);
@@ -76,7 +74,7 @@ class AccountLookup {
      * @return the account, if it exists and is active, or the status, whoever can see it
      * @throws RemoteActorResolver.ResolveLimitException if the viewer has asked other servers too often
      */
-    Optional<RemoteUrlResolver.Found> byUrl(String url, Optional<UUID> viewer, boolean resolve) {
+    public Optional<RemoteUrlResolver.Found> byUrl(String url, Optional<UUID> viewer, boolean resolve) {
         URI uri;
         try {
             uri = new URI(url.strip());

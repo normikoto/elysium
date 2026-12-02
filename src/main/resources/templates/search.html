@@ -1,0 +1,50 @@
+<!doctype html>
+<html xmlns:th="http://www.thymeleaf.org" th:replace="~{layout :: page('Search', ~{::content})}">
+<th:block th:fragment="content">
+    <div class="search">
+        <form class="search-form" role="search" method="get" th:action="@{/search}">
+            <label class="sr-only" for="search-query">Search query</label>
+            <input id="search-query" type="search" name="q" th:value="${query}" placeholder="Search Elysium" required>
+            <input type="hidden" name="type" th:value="${type}">
+            <button type="submit">Search</button>
+        </form>
+        <nav class="tabs" aria-label="Search categories">
+            <a th:href="@{/search(q=${query},type='statuses')}" th:attr="aria-current=${type == 'statuses'} ? 'page'">Posts</a>
+            <a th:href="@{/search(q=${query},type='accounts')}" th:attr="aria-current=${type == 'accounts'} ? 'page'">Users</a>
+            <a th:href="@{/search(q=${query},type='hashtags')}" th:attr="aria-current=${type == 'hashtags'} ? 'page'">Hashtags</a>
+        </nav>
+        <div class="posts">
+            <p class="posts-empty" th:if="${#strings.isEmpty(query)}">Enter a search term.</p>
+            <th:block th:unless="${#strings.isEmpty(query)}">
+                <th:block th:if="${type == 'statuses'}">
+                    <p class="posts-empty" th:unless="${signedIn}"><a th:href="@{/login}">Log in</a> to search posts.</p>
+                    <th:block th:if="${signedIn}">
+                        <p class="posts-empty" th:if="${#lists.isEmpty(statuses)}">No posts found.</p>
+                        <th:block th:each="view : ${statuses}" th:insert="~{status-card :: card(${view}, null)}"></th:block>
+                    </th:block>
+                </th:block>
+                <th:block th:if="${type == 'accounts'}">
+                    <p class="posts-empty" th:if="${#lists.isEmpty(accounts)}">No users found.</p>
+                    <article class="post search-account" th:each="account : ${accounts}">
+                        <th:block th:replace="~{status-card :: avatar(${account.author})}"></th:block>
+                        <a th:href="@{${account.url}}">
+                            <strong class="post-name" th:text="${account.author.displayName}"></strong><br>
+                            <span class="post-handle" th:text="${account.address}"></span>
+                        </a>
+                    </article>
+                </th:block>
+                <th:block th:if="${type == 'hashtags'}">
+                    <p class="posts-empty" th:if="${#lists.isEmpty(tags)}">No hashtags found.</p>
+                    <a class="search-tag" th:each="tag : ${tags}" th:href="@{/tags/{name}(name=${tag})}" th:text="|#${tag}|"></a>
+                </th:block>
+            </th:block>
+            <p class="posts-more" th:if="${olderThan != null}">
+                <a th:href="@{/search(q=${query},type=${type},max_id=${olderThan})}">Older posts</a>
+            </p>
+            <p class="posts-more" th:if="${nextOffset != null}">
+                <a th:href="@{/search(q=${query},type=${type},offset=${nextOffset})}">More results</a>
+            </p>
+        </div>
+    </div>
+</th:block>
+</html>
