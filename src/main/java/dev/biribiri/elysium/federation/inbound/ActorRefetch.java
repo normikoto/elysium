@@ -6,6 +6,7 @@ import com.github.kagkarlsson.scheduler.task.Task;
 import com.github.kagkarlsson.scheduler.task.TaskDescriptor;
 import dev.biribiri.elysium.jobs.Jobs;
 import dev.biribiri.elysium.jobs.PermanentJobFailure;
+import dev.biribiri.elysium.jobs.TemporaryJobFailure;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.ObjectProvider;
@@ -61,7 +62,7 @@ class ActorRefetch {
     }
 
     /**
-     * @throws IllegalStateException if the actor's server couldn't be reached, which is worth trying again
+     * @throws TemporaryJobFailure if the actor's server couldn't be reached, which is worth trying again
      */
     CompletionHandler<ActorRefetchJob> run(ActorRefetchJob job) {
         try {

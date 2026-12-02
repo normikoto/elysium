@@ -15,6 +15,7 @@ import dev.biribiri.elysium.content.StatusService;
 import dev.biribiri.elysium.content.Visibility;
 import dev.biribiri.elysium.moderation.DomainBlocks;
 import dev.biribiri.elysium.timeline.TimelineService;
+import dev.biribiri.elysium.jobs.TemporaryJobFailure;
 import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -229,7 +230,7 @@ class BoostedNotesIntegrationTests {
         when(documents.fetch(note)).thenThrow(DocumentFetchException.temporary("Timed out", null));
         var announce = accepted(announce(booster, note, "down"));
 
-        assertThatThrownBy(() -> boosts.run(job(announce))).isInstanceOf(IllegalStateException.class);
+        assertThatThrownBy(() -> boosts.run(job(announce))).isInstanceOf(TemporaryJobFailure.class);
     }
 
     /**

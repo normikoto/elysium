@@ -12,6 +12,7 @@ import dev.biribiri.elysium.actor.RemoteActorProfile;
 import dev.biribiri.elysium.content.CustomEmojis;
 import dev.biribiri.elysium.content.RemoteEmoji;
 import dev.biribiri.elysium.moderation.DomainBlocks;
+import dev.biribiri.elysium.jobs.TemporaryJobFailure;
 import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -124,7 +125,7 @@ public class RemoteActors {
             document = documents.fetch(uri);
         } catch (DocumentFetchException e) {
             if (e.isTemporary()) {
-                throw new IllegalStateException(e.getMessage(), e);
+                throw new TemporaryJobFailure(e.getMessage(), e);
             }
             // The actor's Delete is what removes it, so the older copy is kept until that arrives.
             log.debug("Keeping the older copy of {}: {}", uri, e.getMessage());
@@ -244,7 +245,7 @@ public class RemoteActors {
                 return Optional.empty();
             }
             if (e.isTemporary()) {
-                throw new IllegalStateException(e.getMessage(), e);
+                throw new TemporaryJobFailure(e.getMessage(), e);
             }
             throw new PermanentJobFailure(e.getMessage(), e);
         }

@@ -2,6 +2,7 @@ package dev.biribiri.elysium.federation.inbound;
 
 import dev.biribiri.elysium.federation.signature.ActivityDocuments;
 import dev.biribiri.elysium.federation.signature.DocumentFetchException;
+import dev.biribiri.elysium.jobs.TemporaryJobFailure;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Component;
@@ -39,7 +40,7 @@ class ActorNotes {
      *
      * @param document the activity's JSON
      * @return the note, or empty if the object isn't one {@code Note} of the actor's
-     * @throws IllegalStateException if the actor's server couldn't be reached, which is worth trying again
+     * @throws TemporaryJobFailure if the actor's server couldn't be reached, which is worth trying again
      */
     Optional<ActorNote> read(InboundActivity activity, JsonNode document) {
         return read(activity, document, "object");
@@ -97,14 +98,14 @@ class ActorNotes {
     /**
      * @param id an object on the actor's own server
      * @return the note, or empty if what's served there isn't a {@code Note} with this ID
-     * @throws IllegalStateException if the actor's server couldn't be reached, which is worth trying again
+     * @throws TemporaryJobFailure if the actor's server couldn't be reached, which is worth trying again
      */
     private Optional<RemoteNote> fetch(InboundActivity activity, URI id) {
         try {
             return RemoteNote.read(documents.fetch(id)).filter(note -> note.id().equals(id));
         } catch (DocumentFetchException e) {
             if (e.isTemporary()) {
-                throw new IllegalStateException(e.getMessage(), e);
+                throw new TemporaryJobFailure(e.getMessage(), e);
             }
             log.debug("Dropping {} {}, whose object couldn't be fetched: {}", activity.type(), activity.id(), e.getMessage());
             return Optional.empty();

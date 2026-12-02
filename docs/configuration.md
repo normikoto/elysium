@@ -47,6 +47,7 @@ Set these in your `application.properties`:
 | `elysium.federation.allowed-private-networks` | Optional, and should not normally be set. A comma-separated list of private networks, such as `172.30.0.0/24`, that requests to other servers may reach. Anyone can make the server send requests, so this would let them reach anything on these networks. Only for testing with servers on a private network. |
 | `db-scheduler.polling-strategy` | Optional, and experimental. Set to `LOCK_AND_FETCH` to change how background jobs are picked up, which may help with more than one copy of the server. Defaults to `FETCH`. See [Background jobs](#background-jobs). |
 | `db-scheduler.polling-strategy-upper-limit-fraction-of-threads` | Set to `1.0` along with `LOCK_AND_FETCH`. Leave it unset otherwise. |
+| `logging.level.dev.biribiri.elysium.federation` | Optional. Set to `DEBUG` to log why each activity from another server was refused or ignored. Defaults to `INFO`. See [Federation logs](#federation-logs). |
 | `management.server.port` | Optional. A second port, such as `9090`, that serves [metrics](#metrics) for Prometheus. Unset by default, which serves no metrics. Anyone who can reach this port can read them, without logging in. |
 | `management.server.address` | Optional. The address the metrics port listens on, such as `127.0.0.1`. Defaults to every address. Ignored unless `management.server.port` is set. |
 
@@ -199,6 +200,26 @@ Set the fraction to `1.0` so each instance claims only as many jobs as it can ru
 times as many, and if it stops, the other instances may take a long time to run the jobs it held.
 
 Remove both settings and restart to restore the defaults.
+
+## Federation logs
+Elysium logs each failure to deliver an activity to another server, with the activity's ID, the inbox, and the reason,
+such as a refused connection or an error status. Failed fetches from other servers, such as of a post's attachments,
+are logged the same way. Each failure says when it will be tried again, or that it was given up on. Given-up jobs can be
+retried in `/admin/db-scheduler`.
+
+A failure that another server caused takes one line, at `INFO` while it will be tried again and `WARN` once given up on.
+Anything else is logged as a `WARN` with its stack trace, since it may be a bug in Elysium.
+
+Activities that other servers send are refused or ignored for many ordinary reasons, such as a deleted account whose key
+is gone, so those reasons are only logged at `DEBUG`. To see them while you look into a problem with a server, set:
+```properties
+logging.level.dev.biribiri.elysium.federation=DEBUG
+```
+With Docker Compose, set `LOGGING_LEVEL_DEV_BIRIBIRI_ELYSIUM_FEDERATION=DEBUG` in `.env` instead. This logs several
+lines for each activity on a busy server, so remove it once you're done, and restart.
+
+After restarting, lines starting with `DEBUG` and naming `dev.biribiri.elysium.federation` appear as other servers send
+activities.
 
 ## Metrics
 Elysium can serve metrics in Prometheus's format, for Prometheus, VictoriaMetrics, Grafana Alloy, or anything else that

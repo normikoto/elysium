@@ -7,6 +7,7 @@ import dev.biribiri.elysium.actor.InstanceProperties;
 import dev.biribiri.elysium.content.Status;
 import dev.biribiri.elysium.content.StatusService;
 import dev.biribiri.elysium.moderation.DomainBlocks;
+import dev.biribiri.elysium.jobs.TemporaryJobFailure;
 import org.springframework.stereotype.Component;
 import tools.jackson.databind.JsonNode;
 
@@ -59,7 +60,7 @@ public class LookedUpNotes {
      * @param fetchedFrom the URL the document was fetched from
      * @param document    what was served there
      * @return the stored status, or empty if the note isn't its author's, or isn't one anyone can see
-     * @throws IllegalStateException if the note's server couldn't be reached
+     * @throws TemporaryJobFailure if the note's server couldn't be reached
      */
     public Optional<Status> store(URI fetchedFrom, JsonNode document) {
         var read = RemoteNote.read(document);

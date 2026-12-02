@@ -12,6 +12,7 @@ import dev.biribiri.elysium.content.Visibility;
 import dev.biribiri.elysium.jobs.Jobs;
 import dev.biribiri.elysium.jobs.PermanentJobFailure;
 import dev.biribiri.elysium.moderation.DomainBlocks;
+import dev.biribiri.elysium.jobs.TemporaryJobFailure;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.ObjectProvider;
@@ -120,7 +121,7 @@ class Boosts {
      * Fetches the boosted status once its host has a turn, stores it, and then the boost.
      *
      * @return what to do with the job, which is to wait for its turn if it hasn't come yet
-     * @throws IllegalStateException if the status's server couldn't be reached, which is worth trying again
+     * @throws TemporaryJobFailure if the status's server couldn't be reached, which is worth trying again
      */
     CompletionHandler<BoostedNoteJob> run(BoostedNoteJob job) {
         var activity = stored.find(job.announceId()).filter(found -> found.type().equals("Announce"));

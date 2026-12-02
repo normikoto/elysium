@@ -28,6 +28,7 @@ import dev.biribiri.elysium.content.RemoteMediaAdded;
 import dev.biribiri.elysium.jobs.Jobs;
 import dev.biribiri.elysium.moderation.DomainBlocks;
 import dev.biribiri.elysium.ratelimit.RateLimiter;
+import dev.biribiri.elysium.jobs.TemporaryJobFailure;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.ObjectProvider;
@@ -602,7 +603,7 @@ public class MediaDownloads {
         }
         var status = downloaded.status();
         if (status >= 500 || status == 408 || status == 429) {
-            throw new IllegalStateException("Downloading " + url + " returned " + status);
+            throw new TemporaryJobFailure("Downloading " + url + " returned " + status);
         }
         if (downloaded.body() == null) {
             log.debug("Not downloading {}, which returned {}", url, status);

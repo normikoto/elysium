@@ -13,6 +13,7 @@ import dev.biribiri.elysium.graph.FollowService;
 import dev.biribiri.elysium.jobs.Jobs;
 import dev.biribiri.elysium.jobs.PermanentJobFailure;
 import dev.biribiri.elysium.moderation.DomainBlocks;
+import dev.biribiri.elysium.jobs.TemporaryJobFailure;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.ObjectProvider;
@@ -169,7 +170,7 @@ class ReplyParentChecks {
 
     /**
      * @return what to do with the job, which is to wait if its turn to fetch the parent hasn't come yet
-     * @throws IllegalStateException if the parent's server couldn't be reached, which is worth trying again
+     * @throws TemporaryJobFailure if the parent's server couldn't be reached, which is worth trying again
      */
     CompletionHandler<ParentFetchJob> fetch(ParentFetchJob job) {
         var parent = URI.create(job.parentUri());

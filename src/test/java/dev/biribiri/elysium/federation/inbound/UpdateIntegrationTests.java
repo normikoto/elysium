@@ -16,6 +16,7 @@ import dev.biribiri.elysium.content.StatusService;
 import dev.biribiri.elysium.content.StatusTranslation;
 import dev.biribiri.elysium.jobs.PermanentJobFailure;
 import dev.biribiri.elysium.moderation.DomainBlocks;
+import dev.biribiri.elysium.jobs.TemporaryJobFailure;
 import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -692,7 +693,7 @@ class UpdateIntegrationTests {
         when(documents.fetch(eq(author.uri()))).thenThrow(DocumentFetchException.temporary("down", null));
 
         assertThatThrownBy(() -> handler.handle(updateOf(author.uri() + "#updates/1", author.uri(), "\"" + author.uri() + "\"")))
-                .isInstanceOf(IllegalStateException.class);
+                .isInstanceOf(TemporaryJobFailure.class);
     }
 
     @Test

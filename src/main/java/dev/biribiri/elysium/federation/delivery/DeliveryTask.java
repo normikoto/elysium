@@ -9,6 +9,7 @@ import dev.biribiri.elysium.federation.http.ResponseTooLargeException;
 import dev.biribiri.elysium.federation.jobs.ActivityJobs;
 import dev.biribiri.elysium.jobs.Jobs;
 import dev.biribiri.elysium.jobs.PermanentJobFailure;
+import dev.biribiri.elysium.jobs.TemporaryJobFailure;
 import dev.biribiri.elysium.federation.signature.SignedSender;
 import dev.biribiri.elysium.federation.delivery.OutboundActivity.WhileSuspended;
 import dev.biribiri.elysium.actor.Actor;
@@ -261,7 +262,7 @@ class DeliveryTask {
             var now = Instant.now();
             gate.failed(host, now, response.retryAfterDelay(now));
             recordRequest("retryable", started);
-            throw new TemporaryDeliveryFailure("The inbox answered with a " + status);
+            throw new TemporaryJobFailure("The inbox answered with a " + status);
         }
         gate.succeeded(host);
         if (status < 200 || status >= 300) {
@@ -288,11 +289,5 @@ class DeliveryTask {
      */
     private static CompletionHandler<DeliveryJob> later(Instant time, DeliveryJob job) {
         return Jobs.waitUntil(time.plusMillis(ThreadLocalRandom.current().nextLong(BACKOFF_SPREAD.toMillis())), job);
-    }
-
-    private static final class TemporaryDeliveryFailure extends RuntimeException {
-        TemporaryDeliveryFailure(String message) {
-            super(message);
-        }
     }
 }

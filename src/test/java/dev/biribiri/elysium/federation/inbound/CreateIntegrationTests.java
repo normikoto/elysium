@@ -20,6 +20,7 @@ import dev.biribiri.elysium.content.StatusService;
 import dev.biribiri.elysium.content.StatusTranslation;
 import dev.biribiri.elysium.content.Visibility;
 import dev.biribiri.elysium.moderation.DomainBlocks;
+import dev.biribiri.elysium.jobs.TemporaryJobFailure;
 import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -497,7 +498,7 @@ class CreateIntegrationTests {
         when(documents.fetch(eq(URI.create(noteId)))).thenThrow(DocumentFetchException.temporary("down", null));
 
         assertThatThrownBy(() -> handler.handle(createOf(noteId, "\"" + noteId + "\"")))
-                .isInstanceOf(IllegalStateException.class);
+                .isInstanceOf(TemporaryJobFailure.class);
     }
 
     @Test

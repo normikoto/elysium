@@ -10,6 +10,7 @@ import dev.biribiri.elysium.federation.signature.DocumentFetchException;
 import dev.biribiri.elysium.actor.ActorService;
 import dev.biribiri.elysium.jobs.Jobs;
 import dev.biribiri.elysium.moderation.DomainBlocks;
+import dev.biribiri.elysium.jobs.TemporaryJobFailure;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.ObjectProvider;
@@ -113,7 +114,7 @@ class ForwardedActivities {
      * waits on other servers.
      *
      * @return what to do with the job, which is to wait for its turn if it hasn't come yet
-     * @throws IllegalStateException if a server couldn't be reached, which is worth trying again
+     * @throws TemporaryJobFailure if a server couldn't be reached, which is worth trying again
      */
     CompletionHandler<ForwardedJob> fetch(ForwardedJob job) {
         var id = job.activityId();
@@ -168,7 +169,7 @@ class ForwardedActivities {
             body = json.writeValueAsString(documents.fetch(uri)).getBytes(StandardCharsets.UTF_8);
         } catch (DocumentFetchException e) {
             if (e.isTemporary()) {
-                throw new IllegalStateException(e.getMessage(), e);
+                throw new TemporaryJobFailure(e.getMessage(), e);
             }
             // This isn't something for an admin to fix. Many servers don't serve their activities, and a forged one has
             // nothing to find.

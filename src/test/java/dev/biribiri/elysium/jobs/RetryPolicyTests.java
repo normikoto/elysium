@@ -4,6 +4,9 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 
+import java.io.IOException;
+import java.io.UncheckedIOException;
+import java.net.ConnectException;
 import java.time.Duration;
 import java.time.Instant;
 
@@ -42,6 +45,27 @@ class RetryPolicyTests {
         assertThat(Jobs.instanceId("a", "b")).isEqualTo(Jobs.instanceId("a", "b"));
         assertThat(Jobs.instanceId("a", "bc")).isNotEqualTo(Jobs.instanceId("ab", "c"));
         assertThat(Jobs.instanceId("x".repeat(100_000))).hasSize(64);
+    }
+
+    @Test
+    void aReasonFollowsItsCausesAndSkipsWrappersThatRepeatThem() {
+        var refused = new UncheckedIOException(new ConnectException("Connection refused"));
+        assertThat(RetryPolicy.reason(refused)).isEqualTo("ConnectException: Connection refused");
+        assertThat(RetryPolicy.reason(new TemporaryJobFailure("The inbox answered with a 503")))
+                .isEqualTo("The inbox answered with a 503");
+        assertThat(RetryPolicy.reason(new PermanentJobFailure("The inbox URL isn't allowed", new IOException("private"))))
+                .isEqualTo("The inbox URL isn't allowed, because of IOException: private");
+        assertThat(RetryPolicy.reason(new TemporaryJobFailure("Timed out", new IOException("Timed out"))))
+                .isEqualTo("Timed out");
+    }
+
+    @Test
+    void onlyFailuresThatOtherServersCauseAreExpected() {
+        assertThat(RetryPolicy.isExpected(new TemporaryJobFailure("down"))).isTrue();
+        assertThat(RetryPolicy.isExpected(new PermanentJobFailure("gone"))).isTrue();
+        assertThat(RetryPolicy.isExpected(new UncheckedIOException(new IOException("reset")))).isTrue();
+        assertThat(RetryPolicy.isExpected(new IllegalStateException("bug"))).isFalse();
+        assertThat(RetryPolicy.isExpected(new NullPointerException())).isFalse();
     }
 
     private static QueuedJob jobAged(Duration age) {

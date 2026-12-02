@@ -19,11 +19,17 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 - Client API requests without a token are limited to 300 every 5 minutes from one address, as on Mastodon. Requests over
   the limit get 429. `elysium.rate-limit.enabled=false` turns this off with the other limits. See [Rate
   limits](docs/accounts.md#rate-limits).
+- Failed deliveries to other servers are logged with the activity, the inbox, and the reason, such as a refused
+  connection or an error status, and say when they'll be tried again. Setting
+  `logging.level.dev.biribiri.elysium.federation=DEBUG` also logs why activities from other servers were refused or
+  ignored. See [Federation logs](docs/configuration.md#federation-logs).
 
 ### Changed
 
 - A hashtag search through the API always lists the tag searched for first, even when public posts use it. Before,
   `offset` skipped one hashtag on the second page when the tag wasn't used, and a used tag could show up twice.
+- A background job that fails because another server couldn't be reached is logged as one line, without a stack trace,
+  at `INFO` until it's given up on.
 - The container image and `elysium.service` turn on Java's compact object headers, which lowers memory use. If you run
   Elysium as a service, install the new `elysium.service` and run `systemctl daemon-reload`, then restart it.
 

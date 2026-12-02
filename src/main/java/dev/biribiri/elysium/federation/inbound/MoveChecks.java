@@ -12,6 +12,7 @@ import dev.biribiri.elysium.actor.InstanceProperties;
 import dev.biribiri.elysium.actor.ProfileService;
 import dev.biribiri.elysium.jobs.Jobs;
 import dev.biribiri.elysium.moderation.DomainBlocks;
+import dev.biribiri.elysium.jobs.TemporaryJobFailure;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.ObjectProvider;
@@ -120,7 +121,7 @@ class MoveChecks {
     /**
      * Has to be called with no transaction open, because it can wait on another server.
      *
-     * @throws IllegalStateException if the target's server couldn't be reached, which is worth trying again
+     * @throws TemporaryJobFailure if the target's server couldn't be reached, which is worth trying again
      */
     void confirm(String activityId, URI actorUri, URI targetUri) {
         var actor = actors.findByUri(actorUri).filter(Actor::isActive).filter(found -> !actors.isLocal(found));
