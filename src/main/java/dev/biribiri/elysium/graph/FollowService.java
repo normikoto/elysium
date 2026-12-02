@@ -389,13 +389,16 @@ public class FollowService {
      * the same transaction, after the same lock as {@link #receive}, so an account that locks itself again stops any more
      * from being approved.
      *
-     * @return false if the request waits for the account's approval, and nothing was changed
+     * A limited follower's request is left waiting, since it would wait anyway.
+     *
+     * @return false if the account approves requests by hand again, and nothing was changed
      */
     @Transactional
     public boolean authorizeUnlessLocked(Actor follower, UUID followedId) {
         follows.lock(pairKey(follower.uri().toString(), followedId));
         if (waitsForApproval(follower.id(), followedId)) {
-            return false;
+            // Only the account's setting stops the requests after this one from being approved.
+            return !profiles.lockFollowerApproval(followedId).byHand();
         }
         authorizeLocked(follower, followedId);
         return true;

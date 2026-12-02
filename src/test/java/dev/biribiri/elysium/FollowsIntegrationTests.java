@@ -6,6 +6,7 @@ import dev.biribiri.elysium.actor.ActorService;
 import dev.biribiri.elysium.actor.RemoteActorProfile;
 import dev.biribiri.elysium.actor.RemoteActorResolver;
 import dev.biribiri.elysium.content.RemoteUrlResolver;
+import dev.biribiri.elysium.graph.FollowService;
 import dev.biribiri.elysium.moderation.DomainBlocks;
 import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.BeforeEach;
@@ -81,6 +82,8 @@ class FollowsIntegrationTests {
     private ActorService actors;
     @Autowired
     private DomainBlocks blocks;
+    @Autowired
+    private FollowService followService;
     @MockitoBean
     private RemoteActorResolver resolver;
     @MockitoBean
@@ -559,6 +562,27 @@ class FollowsIntegrationTests {
         mockMvc.perform(withToken(get("/api/v1/accounts/relationships").param("id[]", account("carol").id().toString()),
                         token("alice")))
                 .andExpect(jsonPath("$[0].following").value(true));
+    }
+
+    @Test
+    void unlockingLeavesALimitedAccountsRequestWaitingAndApprovesTheRest() throws Exception {
+        var alice = account("alice");
+        var bob = account("bob");
+        lock("bob", true);
+        follow("alice", bob);
+        follow("carol", bob);
+        actors.setLimited(alice.id(), true);
+
+        lock("bob", false);
+
+        await().atMost(WAIT).untilAsserted(() -> mockMvc.perform(get("/api/v1/accounts/" + bob.id()))
+                .andExpect(jsonPath("$.followers_count").value(1)));
+        mockMvc.perform(withToken(get("/api/v1/follow_requests"), token("bob")))
+                .andExpect(jsonPath("$[*].id", contains(alice.id().toString())));
+        // The requests are approved in no set order, so the limited one may have come first, where it mustn't stop the rest.
+        assertThat(followService.authorizeUnlessLocked(alice, bob.id())).isTrue();
+        lock("bob", true);
+        assertThat(followService.authorizeUnlessLocked(alice, bob.id())).isFalse();
     }
 
     @Test
