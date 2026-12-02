@@ -15,7 +15,8 @@
         </nav>
         <div class="posts">
             <p class="posts-empty" th:if="${#strings.isEmpty(query)}">Enter a search term.</p>
-            <th:block th:unless="${#strings.isEmpty(query)}">
+            <p class="posts-empty" th:if="${searchError != null}" th:text="${searchError}"></p>
+            <th:block th:unless="${#strings.isEmpty(query) or searchError != null}">
                 <th:block th:if="${type == 'statuses'}">
                     <p class="posts-empty" th:unless="${signedIn}"><a th:href="@{/login}">Log in</a> to search posts.</p>
                     <th:block th:if="${signedIn}">

@@ -29,13 +29,18 @@ import dev.biribiri.elysium.content.StatusQuote;
 import dev.biribiri.elysium.content.StatusSearch;
 import dev.biribiri.elysium.content.StatusService;
 import dev.biribiri.elysium.content.TagFilter;
+import dev.biribiri.elysium.ratelimit.ClientAddresses;
+import dev.biribiri.elysium.ratelimit.RateLimiter;
 import dev.biribiri.elysium.graph.BlockService;
 import dev.biribiri.elysium.graph.FollowService;
 import dev.biribiri.elysium.text.Hashtags;
+import com.github.benmanes.caffeine.cache.Ticker;
 import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpServletResponse;
 import dev.biribiri.elysium.text.EmojiHtml;
 import dev.biribiri.elysium.timeline.TimelineService;
 import org.jspecify.annotations.Nullable;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.stereotype.Controller;
@@ -49,6 +54,7 @@ import org.springframework.web.context.request.ServletWebRequest;
 import org.springframework.web.server.ResponseStatusException;
 
 import java.security.Principal;
+import java.time.Duration;
 import java.time.LocalDate;
 import java.time.ZoneOffset;
 import java.time.format.DateTimeFormatter;
@@ -71,7 +77,8 @@ import java.util.stream.Stream;
  * Pages read as an anonymous viewer, even with a login session, so that a page someone shares shows everyone the same.
  * A status's own page is the exception: it's where apps link every status but a boost, so it shows the logged-in account
  * what it could see in the API. A profile's follow controls are the other: they're the viewer's own, and change nothing
- * else on the page.
+ * else on the page. Search is the last: only a logged-in account can search posts, and it finds what that account could
+ * find in the API.
  */
 @Controller
 class PagesController {
@@ -85,6 +92,14 @@ class PagesController {
 
     // An offset still has to sort and count the matches it skips.
     private static final int MAX_TAG_SEARCH_RESULTS = 200;
+
+    /**
+     * Searches without a login, per address, as the API's anonymous limit allows. Without one, a client could page through
+     * every account and hashtag here, which the API's limit exists to prevent.
+     */
+    private static final int ANONYMOUS_SEARCHES = 300;
+    private static final Duration ANONYMOUS_SEARCH_WINDOW = Duration.ofMinutes(5);
+    private static final int MAX_TRACKED_ADDRESSES = 100_000;
 
     private static final DateTimeFormatter JOINED = DateTimeFormatter.ofPattern("MMMM yyyy", Locale.ENGLISH);
 
@@ -109,6 +124,8 @@ class PagesController {
     private final BlockService blocks;
     private final AccountSearch accountSearch;
     private final StatusSearch statusSearch;
+    private final ClientAddresses clients;
+    private final RateLimiter anonymousSearches;
 
     PagesController(
             ActorService actors,
@@ -131,12 +148,16 @@ class PagesController {
             QuoteService quotes,
             BlockService blocks,
             AccountSearch accountSearch,
-            StatusSearch statusSearch) {
+            StatusSearch statusSearch,
+            ClientAddresses clients) {
         this.timelines = timelines;
         this.quotes = quotes;
         this.blocks = blocks;
         this.accountSearch = accountSearch;
         this.statusSearch = statusSearch;
+        this.clients = clients;
+        this.anonymousSearches = new RateLimiter(
+                ANONYMOUS_SEARCHES, ANONYMOUS_SEARCH_WINDOW, MAX_TRACKED_ADDRESSES, Ticker.systemTicker());
         this.likes = likes;
         this.boosts = boosts;
         this.admins = admins;
@@ -172,10 +193,12 @@ class PagesController {
     String search(
             @RequestParam(defaultValue = "") String q,
             @RequestParam(defaultValue = "") String type,
-            @RequestParam(defaultValue = "0") int offset,
+            @RequestParam(defaultValue = "0") String offset,
             @RequestParam(name = "max_id", required = false) @Nullable String maxId,
             @Nullable Principal principal,
-            Model model) {
+            Model model,
+            HttpServletRequest request,
+            HttpServletResponse response) {
         var viewer = viewer(principal);
         var query = q.strip();
         var tab = switch (type) {
@@ -188,6 +211,17 @@ class PagesController {
         if (query.isEmpty()) {
             return "search";
         }
+        if (viewer.isEmpty()) {
+            var key = clients.keyFor(request);
+            if (anonymousSearches.tryAcquire(key).isEmpty()) {
+                response.setStatus(HttpStatus.TOO_MANY_REQUESTS.value());
+                response.setHeader(HttpHeaders.RETRY_AFTER,
+                        RateLimiter.retryAfterSeconds(anonymousSearches.timeUntilReset(key)));
+                model.addAttribute("searchError", "Too many searches. Wait a few minutes, or log in, then try again.");
+                return "search";
+            }
+        }
+        var skippedMatches = parseOffset(offset);
 
         switch (tab) {
             case "statuses" -> {
@@ -202,7 +236,7 @@ class PagesController {
                 }
             }
             case "accounts" -> {
-                var skipped = Math.clamp(offset, 0, AccountFilter.MAX_LIMIT);
+                var skipped = Math.min(skippedMatches, AccountFilter.MAX_LIMIT);
                 var found = accountSearch.find(query, viewer, false, false, PAGE_SIZE + 1, skipped);
                 var shown = found.stream().limit(PAGE_SIZE).toList();
                 var profilesById = profiles.findAll(shown.stream().map(Actor::id).toList());
@@ -214,7 +248,7 @@ class PagesController {
                 }
             }
             case "hashtags" -> {
-                var skipped = Math.clamp(offset, 0, MAX_TAG_SEARCH_RESULTS);
+                var skipped = Math.min(skippedMatches, MAX_TAG_SEARCH_RESULTS);
                 var limit = Math.min(PAGE_SIZE + 1, MAX_TAG_SEARCH_RESULTS - skipped);
                 var found = Hashtags.parse(query).filter(_ -> limit > 0)
                         .map(tag -> statusSearch.searchTags(tag, limit, skipped)).orElse(List.of());
@@ -225,6 +259,17 @@ class PagesController {
             }
         }
         return "search";
+    }
+
+    /**
+     * A malformed offset gets 404, as a malformed {@code max_id} does, rather than a type mismatch's 400.
+     */
+    private static int parseOffset(String offset) {
+        try {
+            return Math.max(Integer.parseInt(offset), 0);
+        } catch (NumberFormatException e) {
+            throw notFound();
+        }
     }
 
     private List<Status> searchPosts(String query, UUID viewer, @Nullable UUID cursor) {

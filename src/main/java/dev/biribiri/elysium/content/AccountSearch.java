@@ -16,8 +16,8 @@ import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 
 /**
- * Finds accounts for both searches, so that {@code /api/v1/accounts/search} and {@code /api/v2/search} agree on what a query
- * finds. An address or URL names one account, and any other query matches the start of usernames.
+ * Finds accounts for every search, so that {@code /api/v1/accounts/search}, {@code /api/v2/search}, and the web search page
+ * agree on what a query finds. An address or URL names one account, and any other query matches the start of usernames.
  *
  * <p>Only {@code /api/v2/search} asks another server about a URL, as on Mastodon, where account search reads a URL as text.
  * A URL can name a status, and resolving it for a search that only returns accounts would fetch and store the status, and
