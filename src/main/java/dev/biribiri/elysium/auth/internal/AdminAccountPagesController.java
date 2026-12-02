@@ -21,7 +21,7 @@ import java.util.Optional;
 import java.util.UUID;
 
 /**
- * The admin page for suspending and deleting accounts. Everything under {@code /admin} is limited to admins and needs a CSRF
+ * The admin page for suspending, limiting, and deleting accounts. Everything under {@code /admin} is limited to admins and needs a CSRF
  * token, through the security configuration.
  */
 @Controller
@@ -53,6 +53,16 @@ class AdminAccountPagesController {
     @PostMapping(PATH + "/{id}/unsuspend")
     String unsuspend(@PathVariable String id, Model model, HttpServletResponse response) {
         return act(model, response, () -> moderation.unsuspend(parse(id)));
+    }
+
+    @PostMapping(PATH + "/{id}/limit")
+    String limit(@PathVariable String id, Model model, HttpServletResponse response) {
+        return act(model, response, () -> moderation.setLimited(parse(id), true));
+    }
+
+    @PostMapping(PATH + "/{id}/unlimit")
+    String unlimit(@PathVariable String id, Model model, HttpServletResponse response) {
+        return act(model, response, () -> moderation.setLimited(parse(id), false));
     }
 
     @PostMapping(PATH + "/{id}/reject-media")
@@ -106,7 +116,7 @@ class AdminAccountPagesController {
     }
 
     private String confirmation(Actor account, Model model) {
-        model.addAttribute("account", Row.from(account, false, actors.isLocal(account), false));
+        model.addAttribute("account", Row.from(account, false, actors.isLocal(account), false, false));
         return "admin-account-delete";
     }
 
@@ -117,9 +127,10 @@ class AdminAccountPagesController {
         var ids = found.stream().map(Actor::id).toList();
         var admins = moderation.adminsAmong(ids);
         var mediaRejected = moderation.mediaRejectedAmong(ids);
+        var limited = moderation.limitedByAdminAmong(ids);
         model.addAttribute("accounts", found.stream()
                 .map(account -> Row.from(account, admins.contains(account.id()), actors.isLocal(account),
-                        mediaRejected.contains(account.id())))
+                        mediaRejected.contains(account.id()), limited.contains(account.id())))
                 .toList());
         model.addAttribute("older", found.size() == filter.limit() ? found.getLast().id() : null);
         model.addAttribute("username", prefix == null ? "" : prefix);
@@ -140,11 +151,13 @@ class AdminAccountPagesController {
     /**
      * @param server the account's own server, shown when its address names another domain, since that's the one a domain
      *               block has to name
+     * @param limited whether an admin has limited the account itself, which is what its buttons undo, whatever its server's
+     *                block does
      */
     record Row(UUID id, String username, String handle, @Nullable String server, boolean admin, boolean local,
-               boolean suspended, boolean mediaRejected) {
+               boolean suspended, boolean mediaRejected, boolean limited) {
 
-        static Row from(Actor account, boolean admin, boolean local, boolean mediaRejected) {
+        static Row from(Actor account, boolean admin, boolean local, boolean mediaRejected, boolean limited) {
             return new Row(
                     account.id(),
                     account.username(),
@@ -153,7 +166,8 @@ class AdminAccountPagesController {
                     admin,
                     local,
                     account.isSuspended(),
-                    mediaRejected);
+                    mediaRejected,
+                    limited);
         }
     }
 }

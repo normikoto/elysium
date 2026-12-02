@@ -467,6 +467,10 @@ it waits for them. A user who approves followers by hand can choose to accept a 
 straight away, even though their `manuallyApprovesFollowers` is true. An actor they've only asked to follow doesn't
 count. Who's following comes from the signature, and not from the activity's body.
 
+A `Follow` from a [limited](#domain-blocks) actor waits for the user's approval even when they don't approve followers
+by hand, as on Mastodon, unless the user already follows that actor. Its server isn't told why, and only gets an
+`Accept` once the user approves.
+
 The `object` can be an ID, an embedded object with an `id`, or an array of one of those. A `Follow` of anything else
 is ignored.
 
@@ -531,7 +535,8 @@ If the user refuses it, the follower gets a `Reject`, with the `id` `{actor-uri}
 A user can also remove an accepted follower, which gets a `Reject` of the same form. A repeat of a refused or removed
 `Follow`'s `id` is ignored for about 34 days, as for one that's been undone, and a `Follow` with a
 new `id` is a new request. When the user stops approving followers by hand, every request that's waiting is approved,
-and when they choose to accept actors they follow straight away, those actors' requests that are waiting are approved.
+apart from limited actors' ones, and when they choose to accept actors they follow straight away, those actors' requests
+that are waiting are approved.
 Turning it on doesn't change who's already following.
 
 An `Undo` removes a follow, or a request that's waiting, if its `object` names the `Follow` that created it, by `id`, or
@@ -1841,9 +1846,13 @@ A suspended account's actor document has no profile: no `name`, `summary`, `icon
 ### Domain blocks
 
 Admins can [block a domain](docs/accounts.md#domain-blocks), which also covers its subdomains and every port. Domains
-are compared in lowercase ASCII, without a trailing dot. A block is either a suspension, which is what the rest of
-this section describes, or a limit (Mastodon's `noop`), which only rejects what it says. A limited server federates as
-usual.
+are compared in lowercase ASCII, without a trailing dot. A block is a suspension, which is what most of this section
+describes, a limit (Mastodon's `silence`), or no action (Mastodon's `noop`), which only rejects what it says.
+
+A limited server federates as usual, and nothing is removed. Its actors' `Follow`s of local users
+[wait for approval](#follows), and their statuses are left out of public timelines and trends here, but they're
+delivered, accepted, and served as before. An admin can also limit a single actor, local or remote, with the same
+effects. Limits aren't sent to other servers. A server with no action federates as usual.
 
 If its media is rejected, its actors' attachments aren't downloaded, and are shown as links to their server, whatever
 the file's host is, and neither are its custom emoji. An admin can also reject the media of one account on another
@@ -1876,7 +1885,7 @@ A block doesn't stop a server's users from reading this server's public pages, o
 [signed fetches are required](#authorized-fetch), or recall a delivery that's already being sent. It only covers names, so it doesn't apply to a server that moves to an unrelated
 domain, or that's reached by its IP address, and IP addresses can't be blocked.
 
-Admins can [publish the list of suspended domains](docs/accounts.md#domain-blocks). Anyone can check whether a domain
+Admins can [publish the list of suspended and limited domains](docs/accounts.md#domain-blocks). Anyone can check whether a domain
 is suspended even when the list is hidden. The `403` comes before the signature is checked, so a request naming a key
 on that domain gets one regardless of where it came from. Mastodon and GoToSocial answer the same way.
 

@@ -127,18 +127,22 @@ class DomainBlocksIntegrationTests {
     }
 
     @Test
-    void refusesToCreateWithoutASeverity() throws Exception {
+    void limitsWithoutASeverity() throws Exception {
+        var domain = newDomain();
+
         mockMvc.perform(withToken(post(PATH), write())
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"domain\":\"" + newDomain() + "\"}"))
-                .andExpect(status().isUnprocessableContent())
-                .andExpect(jsonPath("$.error").value(containsString("severity")));
+                        .content("{\"domain\":\"" + domain + "\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.severity").value("silence"))
+                .andExpect(jsonPath("$.reject_media").value(false))
+                .andExpect(jsonPath("$.reject_reports").value(false));
 
-        assertThat(count()).isZero();
+        assertThat(blocks.isBlocked(domain)).isFalse();
     }
 
     @Test
-    void aLimitedBlockCanRejectMediaWithoutCuttingTheServerOff() throws Exception {
+    void aBlockWithNoActionCanRejectMediaWithoutCuttingTheServerOff() throws Exception {
         var domain = newDomain();
 
         var created = mockMvc.perform(withToken(post(PATH), write())
@@ -174,11 +178,16 @@ class DomainBlocksIntegrationTests {
         mockMvc.perform(withToken(put(PATH + "/" + id(created)), write())
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"severity\":\"silence\"}"))
+                .andExpect(jsonPath("$.severity").value("silence"));
+        assertThat(blocks.isBlocked(domain)).isFalse();
+        mockMvc.perform(withToken(put(PATH + "/" + id(created)), write())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"severity\":\"disable\"}"))
                 .andExpect(status().isUnprocessableContent());
     }
 
     @Test
-    void aLimitedBlockDoesntHideItsServersLikes() {
+    void aBlockWithNoActionDoesntHideItsServersLikes() {
         var domain = newDomain();
         var author = actors.findLocalByUsername(USER).orElseThrow();
         var liker = actors.upsertRemote(new RemoteActorProfile(URI.create("https://" + domain + "/users/l"), "l", domain,
@@ -192,7 +201,7 @@ class DomainBlocksIntegrationTests {
     }
 
     @Test
-    void thePageCanLimitAndChangeABlock() throws Exception {
+    void thePageCanRejectMediaAndChangeABlock() throws Exception {
         var session = logIn(ADMIN);
         var domain = newDomain();
 
@@ -202,7 +211,7 @@ class DomainBlocksIntegrationTests {
                         .param("rejectMedia", "true"))
                 .andExpect(status().is3xxRedirection());
         mockMvc.perform(get(PAGE).session(session))
-                .andExpect(content().string(containsString("Limited: media rejected")));
+                .andExpect(content().string(containsString("No action, media rejected")));
         var id = jdbc.sql("SELECT id FROM domain_block WHERE domain = :domain").param("domain", domain)
                 .query(UUID.class).single();
 
@@ -213,8 +222,27 @@ class DomainBlocksIntegrationTests {
         assertThat(blocks.find(id).orElseThrow().rejectMedia()).isFalse();
     }
 
+    @Test
+    void thePageCanLimitAServer() throws Exception {
+        var session = logIn(ADMIN);
+        var domain = newDomain();
+
+        mockMvc.perform(post(PAGE).session(session).with(csrf()).param("domain", domain).param("severity", "silence"))
+                .andExpect(status().is3xxRedirection());
+        mockMvc.perform(get(PAGE).session(session))
+                .andExpect(content().string(containsString("Limited")));
+        var id = jdbc.sql("SELECT id FROM domain_block WHERE domain = :domain").param("domain", domain)
+                .query(UUID.class).single();
+        assertThat(blocks.find(id).orElseThrow().severity()).isEqualTo(DomainBlock.Severity.SILENCE);
+
+        // Rather than taking an unknown severity for the strictest one.
+        mockMvc.perform(post(PAGE + "/" + id).session(session).with(csrf()).param("severity", "disable"))
+                .andExpect(status().is3xxRedirection());
+        assertThat(blocks.find(id).orElseThrow().severity()).isEqualTo(DomainBlock.Severity.SILENCE);
+    }
+
     @ParameterizedTest
-    @ValueSource(strings = {"silence", "SUSPEND"})
+    @ValueSource(strings = {"disable", "SUSPEND"})
     void refusesOtherSeverities(String severity) throws Exception {
         mockMvc.perform(withToken(post(PATH), write())
                         .contentType(MediaType.APPLICATION_JSON)
@@ -263,6 +291,21 @@ class DomainBlocksIntegrationTests {
         assertThat(blocks.isBlocked(domain)).isFalse();
         assertThat(blocks.rejectsMedia("media." + domain)).isTrue();
         assertThat(blocks.rejectsMedia(domain)).isFalse();
+    }
+
+    @Test
+    void ordersLimitsBetweenSuspensionsAndNoAction() throws Exception {
+        var domain = newDomain();
+        var limited = id(create(domain, "silence", false).andExpect(status().isOk()));
+
+        create("spam." + domain).andExpect(status().isOk());
+        create("other." + domain, "noop", true)
+                .andExpect(status().isUnprocessableContent())
+                .andExpect(jsonPath("$.existing_domain_block.id").value(limited));
+        create("noop." + newDomain(), "noop", false).andExpect(status().isOk());
+        var broader = newDomain();
+        create(broader, "noop", false).andExpect(status().isOk());
+        create("sub." + broader, "silence", false).andExpect(status().isOk());
     }
 
     @Test

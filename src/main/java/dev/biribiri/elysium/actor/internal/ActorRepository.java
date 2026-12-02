@@ -156,6 +156,36 @@ public class ActorRepository {
     }
 
     /**
+     * Starts or stops an admin's limit on an actor.
+     *
+     * @return whether that changed anything, which it doesn't for a deleted actor, or one already set this way
+     */
+    public boolean setLimited(UUID id, boolean limited) {
+        return jdbc.sql("""
+                        UPDATE actor SET limited_at = CASE WHEN :limited THEN now() END
+                        WHERE id = :id AND deleted_at IS NULL AND (limited_at IS NOT NULL) <> :limited
+                        """)
+                .param("id", id)
+                .param("limited", limited)
+                .update() == 1;
+    }
+
+    /**
+     * @param byServer whether a limit on an actor's server counts, rather than only an admin's limit on the actor
+     * @return those of these actors that are limited
+     */
+    public Set<UUID> limitedAmong(Collection<UUID> ids, boolean byServer) {
+        if (ids.isEmpty()) {
+            return Set.of();
+        }
+        var condition = byServer ? ActorSql.limited("actor") : "actor.limited_at IS NOT NULL";
+        return Set.copyOf(jdbc.sql("SELECT id FROM actor WHERE id IN (:ids) AND " + condition)
+                .param("ids", ids)
+                .query((rs, _) -> rs.getObject(1, UUID.class))
+                .list());
+    }
+
+    /**
      * @return those of these actors whose attachments are rejected
      */
     public Set<UUID> mediaRejectedAmong(Collection<UUID> ids) {

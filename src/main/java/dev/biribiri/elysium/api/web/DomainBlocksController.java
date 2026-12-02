@@ -39,7 +39,7 @@ import java.util.Map;
 @RestController
 @RequestMapping(DomainBlocksController.PATH)
 @Tag(name = "Admin: domain blocks", description = """
-        Blocking or limiting other servers, as `suspend` or `noop` blocks. Needs an admin's token.""",
+        Blocking or limiting other servers, as `suspend`, `silence`, or `noop` blocks. Needs an admin's token.""",
         externalDocs = @ExternalDocumentation(url = ApiDocs.MASTODON_DOCS + "admin/domain_blocks/"))
 public class DomainBlocksController {
 
@@ -118,12 +118,9 @@ public class DomainBlocksController {
             description = """
                     Differences from Mastodon:
 
-                    - `severity` is required, and must be `suspend` or `noop`. Mastodon's default is `silence`, \
-                    which is unsupported, and gets 422 here, rather than a block that does more or less than an \
-                    admin meant.
-                    - `reject_media` keeps a `noop` block's server's attachments from being downloaded, and removes \
-                    the copies already kept. A suspension rejects them anyway. `reject_reports`, `obfuscate`, and \
-                    `public_comment` are ignored.
+                    - `reject_media` keeps a `silence` or `noop` block's server's attachments from being downloaded, \
+                    and removes the copies already kept. A suspension rejects them anyway. `reject_reports`, \
+                    `obfuscate`, and `public_comment` are ignored.
                     - A domain with a wildcard, a port, or a URL's other parts is refused, as are IP addresses, a \
                     domain with only one label such as `com`, and this server's own domain or one above it. Blocks \
                     always cover subdomains and every port. A Unicode domain that converting would change, such as \
@@ -135,13 +132,14 @@ public class DomainBlocksController {
                      characters.
 
                     A suspension removes follows to and from the server's accounts, which come back only if they're \
-                    made again. A `noop` block doesn't stop the server federating.""",
+                    made again. A `silence` block hides the server's accounts from people who don't follow them, and \
+                    their follows wait for approval. Neither it nor a `noop` block stops the server federating.""",
             externalDocs = @ExternalDocumentation(url = ApiDocs.MASTODON_DOCS + "admin/domain_blocks/#create"),
             responses = {
                     @ApiResponse(responseCode = "200", description = "The new block."),
                     @ApiResponse(responseCode = "413", description = "The body is too large."),
                     @ApiResponse(responseCode = "422", description = """
-                            The domain or severity is missing or refused, or the domain is already blocked, in which \
+                            The domain is missing or refused, the severity is refused, or the domain is already blocked, in which \
                             case the body also has the block as `existing_domain_block`.""")
             })
     @RequestBody(required = true, content = @Content(
@@ -170,8 +168,7 @@ public class DomainBlocksController {
                     rejecting media removes the copies of its attachments. Neither comes back if it's undone, \
                     though attachments are shown as links again.
 
-                    Differences from Mastodon: `severity` must be `suspend` or `noop`, an empty `private_comment` \
-                    removes it, and other fields are ignored. A block's domain can't be changed, as on Mastodon.""",
+                    Differences from Mastodon: an empty `private_comment` removes it, and other fields are ignored. A block's domain can't be changed, as on Mastodon.""",
             externalDocs = @ExternalDocumentation(url = ApiDocs.MASTODON_DOCS + "admin/domain_blocks/#update"),
             responses = {
                     @ApiResponse(responseCode = "200", description = "The block, as changed."),
@@ -220,16 +217,13 @@ public class DomainBlocksController {
     }
 
     /**
-     * Mastodon's default severity is the milder {@code silence}, so a client that leaves it out isn't asking for what this
-     * would do.
+     * A missing severity is Mastodon's default, {@code silence}.
      */
     private DomainBlockResponse create(Map<String, ?> parameters) {
         var severity = RequestParameters.string(parameters, "severity");
-        if (severity == null) {
-            throw new InvalidRequestException("Validation failed: severity is required, and has to be suspend or noop");
-        }
         return DomainBlockResponse.from(blocks.create(
-                RequestParameters.string(parameters, "domain"), severity(severity),
+                RequestParameters.string(parameters, "domain"),
+                severity == null ? DomainBlock.Severity.SILENCE : severity(severity),
                 RequestParameters.flag(parameters, "reject_media"),
                 RequestParameters.string(parameters, "private_comment")));
     }
@@ -254,15 +248,11 @@ public class DomainBlocksController {
                 .orElseThrow(RecordNotFoundException::new);
     }
 
-    /**
-     * Silencing isn't implemented. Making a full block instead would cut off a server that an admin only meant to limit,
-     * and ignoring it would do less than they meant.
-     */
     private static DomainBlock.Severity severity(String severity) {
         try {
             return DomainBlock.Severity.fromValue(severity);
         } catch (InvalidDomainBlockException e) {
-            throw new InvalidRequestException("Validation failed: severity has to be suspend or noop");
+            throw new InvalidRequestException("Validation failed: severity has to be suspend, silence, or noop");
         }
     }
 
@@ -274,8 +264,9 @@ public class DomainBlocksController {
             @Schema(requiredMode = Schema.RequiredMode.REQUIRED, description = """
                     The domain, which also covers its subdomains and every port.""")
             String domain,
-            @Schema(requiredMode = Schema.RequiredMode.REQUIRED, allowableValues = {"suspend", "noop"}, description = """
-                    `suspend` cuts the server off. `noop` only does what the block's other settings say.""")
+            @Schema(allowableValues = {"suspend", "silence", "noop"}, defaultValue = "silence", description = """
+                    `suspend` cuts the server off. `silence` limits it, by hiding its accounts from people who don't \
+                    follow them. `noop` only does what the block's other settings say.""")
             String severity,
             @Schema(description = "Whether to keep its attachments from being downloaded.", defaultValue = "false")
             Boolean reject_media,
@@ -288,7 +279,7 @@ public class DomainBlocksController {
      */
     @Schema(name = "DomainBlockChange")
     private record DomainBlockChangeBody(
-            @Schema(allowableValues = {"suspend", "noop"}, description = "Leaving it out keeps it.")
+            @Schema(allowableValues = {"suspend", "silence", "noop"}, description = "Leaving it out keeps it.")
             String severity,
             @Schema(description = "Whether to keep its attachments from being downloaded. Leaving it out keeps it.")
             Boolean reject_media,

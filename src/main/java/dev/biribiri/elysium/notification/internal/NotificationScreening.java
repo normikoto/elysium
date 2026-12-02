@@ -1,5 +1,6 @@
 package dev.biribiri.elysium.notification.internal;
 
+import dev.biribiri.elysium.actor.ActorSql;
 import dev.biribiri.elysium.notification.Notification;
 import dev.biribiri.elysium.notification.NotificationPolicy;
 import dev.biribiri.elysium.notification.NotificationPolicy.Treatment;
@@ -86,14 +87,15 @@ public class NotificationScreening {
                                NOT EXISTS (SELECT 1 FROM follow WHERE follower_id = :sender AND followed_id = :recipient
                                            AND state = 'accepted' AND created_at <= now() - INTERVAL '3 days') AS not_follower,
                                COALESCE(la.created_at, p.published, a.created_at) > now() - INTERVAL '30 days' AS new_account,
-                               COALESCE(p.bot, FALSE) AS bot
+                               COALESCE(p.bot, FALSE) AS bot,
+                               %s AS limited
                         FROM actor a LEFT JOIN profile p ON p.actor_id = a.id LEFT JOIN local_account la ON la.actor_id = a.id
                         WHERE a.id = :sender
-                        """)
+                        """.formatted(ActorSql.limited("a")))
                 .param("recipient", recipient).param("sender", sender)
                 .query((rs, row) -> new Sender(rs.getBoolean("permitted"), rs.getBoolean("admin"),
                         rs.getBoolean("not_following"), rs.getBoolean("not_follower"), rs.getBoolean("new_account"),
-                        rs.getBoolean("bot")))
+                        rs.getBoolean("bot"), rs.getBoolean("limited")))
                 .optional();
         if (found.isEmpty()) return Treatment.ACCEPT;
         var facts = found.get();
@@ -107,6 +109,7 @@ public class NotificationScreening {
         if (facts.notFollowing()) {
             if (facts.newAccount()) treatment = treatment.stricter(policy.forNewAccounts());
             if (facts.bot()) treatment = treatment.stricter(policy.forBots());
+            if (facts.limited()) treatment = treatment.stricter(policy.forLimitedAccounts());
             if (mention && treatment != Treatment.DROP && policy.forPrivateMentions() != Treatment.ACCEPT
                     && privateMentionNotInResponse(recipient, sender, statusId)) {
                 treatment = treatment.stricter(policy.forPrivateMentions());
@@ -145,6 +148,6 @@ public class NotificationScreening {
     }
 
     private record Sender(boolean permitted, boolean admin, boolean notFollowing, boolean notFollower, boolean newAccount,
-                          boolean bot) {
+                          boolean bot, boolean limited) {
     }
 }

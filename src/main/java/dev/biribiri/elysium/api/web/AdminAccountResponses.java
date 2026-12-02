@@ -65,6 +65,7 @@ class AdminAccountResponses {
                 ApiTimestamps.format(account.createdAt()),
                 local ? new AdminAccountResponse.Role(admin ? "Admin" : "User") : null,
                 !account.isActive(),
+                Boolean.TRUE.equals(response.limited()),
                 response);
     }
 }

@@ -85,6 +85,10 @@ record AccountResponse(
                 suspended, deleted, or on a blocked server. That account's own `moved` is always left out. A local \
                 account that's moved keeps working.""")
         @JsonInclude(JsonInclude.Include.NON_NULL) @Nullable AccountResponse moved,
+        @Schema(description = """
+                True when an admin has limited the account or its server, and left out otherwise, as on Mastodon. \
+                Clients hide a limited account's profile until the user asks to see it.""")
+        @JsonInclude(JsonInclude.Include.NON_NULL) @Nullable Boolean limited,
         Pleroma pleroma
 ) {
 
@@ -129,6 +133,7 @@ record AccountResponse(
      * @param local   whether the account is on this server
      * @param acct    the username for a local account, and the address for a remote one
      * @param emojis  the custom emoji the profile names
+     * @param limited whether an admin has limited the account or its server
      */
     static AccountResponse from(
             Actor actor,
@@ -139,6 +144,7 @@ record AccountResponse(
             FollowCounts follows,
             @Nullable Boolean hideCollections,
             List<CustomEmojiResponse> emojis,
+            boolean limited,
             InstanceProperties instance) {
         var placeholder = instance.resolve(PLACEHOLDER_IMAGE_PATH).toString();
         var remote = profile.remote();
@@ -173,13 +179,14 @@ record AccountResponse(
                 profile.fields().stream().map(field -> Field.of(field, field.valueHtml())).toList(),
                 hideCollections,
                 null,
+                limited ? Boolean.TRUE : null,
                 new Pleroma(profile.background() == null ? null : profile.background().url(instance, false).toString()));
     }
 
     AccountResponse withMoved(AccountResponse moved) {
         return new AccountResponse(id, username, acct, displayName, locked, bot, group, discoverable, indexable, isCat,
                 createdAt, note, url, uri, avatar, avatarStatic, header, headerStatic, followersCount, followingCount, statusesCount,
-                lastStatusAt, emojis, fields, hideCollections, moved, pleroma);
+                lastStatusAt, emojis, fields, hideCollections, moved, limited, pleroma);
     }
 
     private static String url(@Nullable ProfileImage image, boolean still, String placeholder, InstanceProperties instance) {

@@ -26,7 +26,9 @@ public class DirectoryRepository {
                 JOIN actor a ON a.id = p.actor_id
                 WHERE p.discoverable AND p.moved_to_uri IS NULL AND\s""")
                 .append(ActorSql.active("a"))
-                .append(" AND ").append(ActorSql.serverNotSuspended("a"));
+                .append(" AND ").append(ActorSql.serverNotSuspended("a"))
+                // As on Mastodon, limited accounts aren't listed, even to their followers.
+                .append(" AND NOT ").append(ActorSql.limited("a"));
         if (localOnly) {
             sql.append(" AND a.is_local");
         }

@@ -9,8 +9,8 @@ import java.util.Optional;
  * What an account does with notifications from each kind of sender, with Mastodon's names. A sender the account accepted
  * a request from, and an admin's mention, always get through.
  *
- * @param forLimitedAccounts kept so that clients can set it and read it back, but nothing matches it, since accounts and
- *                           servers can't be limited yet
+ * @param forLimitedAccounts for accounts that an admin has limited, or whose servers are limited, which the account doesn't
+ *                           follow
  */
 public record NotificationPolicy(Treatment forNotFollowing, Treatment forNotFollowers, Treatment forNewAccounts,
                                  Treatment forPrivateMentions, Treatment forLimitedAccounts, Treatment forBots) {

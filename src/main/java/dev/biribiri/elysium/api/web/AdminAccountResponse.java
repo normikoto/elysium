@@ -6,8 +6,7 @@ import tools.jackson.databind.PropertyNamingStrategies;
 import tools.jackson.databind.annotation.JsonNaming;
 
 /**
- * The parts of Mastodon's Admin::Account entity that exist here. There are no stored IP addresses to report, and a suspension
- * is the only thing that can be done to an account. Sign-ups waiting for approval aren't accounts yet, so they aren't
+ * The parts of Mastodon's Admin::Account entity that exist here. There are no stored IP addresses to report. Sign-ups waiting for approval aren't accounts yet, so they aren't
  * listed.
  *
  * @param domain null for a local account
@@ -32,6 +31,8 @@ record AdminAccountResponse(
         @Schema(description = "Null for an account on another server.")
         @Nullable Role role,
         boolean suspended,
+        @Schema(description = "Whether an admin has limited the account or its server, as Mastodon's `silenced` says.")
+        boolean silenced,
         AccountResponse account
 ) {
 

@@ -32,6 +32,13 @@ public final class StatusSql {
      */
     public static final String NOT_LOCAL_ONLY = " AND NOT s.local_only";
 
+    /**
+     * Leaves out statuses by limited accounts, for listings of public statuses that anyone can come across, such as public
+     * timelines, as Mastodon's do. Following the account doesn't bring them back here, since its statuses already reach its
+     * followers' home timelines.
+     */
+    public static final String NOT_LIMITED = " AND NOT " + ActorSql.limited("author");
+
     public static final String HAS_MEDIA = " AND EXISTS (SELECT 1 FROM media_attachment m WHERE m.status_id = s.id)";
 
     /**

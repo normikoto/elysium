@@ -178,13 +178,13 @@ A status can have text in several languages, as ActivityPub's `contentMap` allow
   when shortened. These fields are empty when the description is unset or cleared.
 - [`GET /api/v1/instance/peers`](https://docs.joinmastodon.org/methods/instance/#peers) is public and returns known
   remote account domains in alphabetical order. Suspended servers, and domains known only from suspended or deleted
-  accounts, are excluded. Servers with blocks that only limit them can still appear. If the admin has turned the list
+  accounts, are excluded. Limited servers, and those with blocks that only reject media, can still appear. If the admin has turned the list
   off with `elysium.peers.publish`, it returns 404. `stats.domain_count` in `GET /api/v1/instance` counts those domains
   either way.
 - [`GET /api/v1/instance/domain_blocks`](https://docs.joinmastodon.org/methods/instance/#domain_blocks) returns an empty
-  404 by default. With `elysium.domain-blocks.publish=true`, anyone can list suspended domains in alphabetical order.
-  Each entry contains the full `domain`, its SHA-256 `digest`, `severity` set to `suspend`, and `comment` set to null.
-  Blocks that only reject media are excluded.
+  404 by default. With `elysium.domain-blocks.publish=true`, anyone can list suspended and limited domains in
+  alphabetical order. Each entry contains the full `domain`, its SHA-256 `digest`, `severity` set to `suspend` or
+  `silence`, and `comment` set to null. Blocks that only reject media are excluded.
 - `GET /api/v1/instance/activity` returns 12 weeks of counts as strings, newest week first. Weeks start Monday at
   midnight UTC, and counts may be up to an hour old.
 
@@ -662,7 +662,6 @@ Follow Mastodon's [policy](https://docs.joinmastodon.org/methods/notifications/#
   V1 policy, with its `filter_*` booleans, isn't implemented.
 - The defaults are Mastodon's: private mentions from accounts the user doesn't follow, other than replies to a private
   mention of the user's that mentioned the sender, are filtered, and everything else is accepted.
-- `for_limited_accounts` is kept, but has no effect, since accounts and servers can't be limited.
 - As on Mastodon, a follower counts as one after 3 days, an account is new for 30 days after it was created, and the
   new-account, bot, and private-mention policies only apply to accounts the user doesn't follow. Admins' mentions are
   never filtered or dropped, nor are `status`, `update`, `quoted_update`, `poll`, `move`, `admin.report`, and
@@ -1104,11 +1103,10 @@ the `admin:read:reports` and `admin:write:reports` scopes.
 Follow [Mastodon's admin API](https://docs.joinmastodon.org/methods/admin/domain_blocks/), under
 `/api/v1/admin/domain_blocks`, with the `admin:read:domain_blocks` and `admin:write:domain_blocks` scopes.
 
-- `severity` is required when creating a block, and has to be `suspend` or `noop`. Mastodon's default is `silence`,
-  which isn't supported, and gets a 422 here rather than a block that does more or less than an admin meant.
-- `reject_media` works on a `noop` block. A `suspend` block always rejects media, and is returned with `reject_media`
-  and `reject_reports` as `true`.
-- A `noop` block's `reject_reports` is always `false`, since a limited server's reports are accepted.
+- `severity` is `suspend`, `silence`, or `noop`, and defaults to `silence`, as on Mastodon. Other values get a 422.
+- `reject_media` works on `silence` and `noop` blocks. A `suspend` block always rejects media, and is returned with
+  `reject_media` and `reject_reports` as `true`.
+- `silence` and `noop` blocks always have `reject_reports` as `false`, since those servers' reports are accepted.
 - `obfuscate` is always `false`, and `public_comment` null. Any values sent for `reject_reports`, `obfuscate`, and
   `public_comment` are ignored.
 - `PUT` changes only what it's sent, as on Mastodon, and an empty `private_comment` removes it. Changing a block to
@@ -1119,19 +1117,24 @@ Follow [Mastodon's admin API](https://docs.joinmastodon.org/methods/admin/domain
 - A Unicode domain that converting would change, such as `faß.example`, has to be sent in its `xn--` form.
 - `private_comment` can be up to 1000 characters.
 - A domain that a broader block already covers gets a 422 with `existing_domain_block`, like one that's already blocked,
-  unless the new block does more, such as suspending a subdomain of a `noop` block.
+  unless the new block does more, such as limiting a subdomain of a `noop` block. `suspend` does the most, then
+  `silence`, then `noop`, and then whether media is rejected.
 
 ## Admin accounts
 
 Follow [Mastodon's admin API](https://docs.joinmastodon.org/methods/admin/accounts/), under `/api/v1/admin/accounts`,
 with the `admin:read:accounts` and `admin:write:accounts` scopes.
 
-- Only `GET /api/v1/admin/accounts` and `/:id`, `POST /:id/action`, `POST /:id/unsuspend`, and `DELETE /:id` exist.
+- Only `GET /api/v1/admin/accounts` and `/:id`, `POST /:id/action`, `POST /:id/unsuspend`, `POST /:id/unsilence`, and
+  `DELETE /:id` exist.
   There's no `/api/v2/admin/accounts`.
 - `GET /api/v1/admin/accounts` only filters by `local`, `remote`, `suspended`, `username`, which matches the start of
   the username, and `by_domain`. Accounts are ordered by their random IDs, not by age, and deleted accounts aren't
   listed.
-- An account only has `id`, `username`, `domain`, `email`, `created_at`, `role`, `suspended`, and `account`.
+- An account only has `id`, `username`, `domain`, `email`, `created_at`, `role`, `suspended`, `silenced`, and
+  `account`.
+  - `silenced` is true when an admin limited the account or its server. `unsilence` only ends the account's own limit,
+    so it stays true while its server is limited.
   - `role` only has a `name`, of `Admin` or `User`, or is null for a remote account.
   - `domain` is the host of a remote account's actor URL. It can differ from the domain in `account.acct`, which uses
     the account's verified WebFinger address. [Domain blocks](#admin-domain-blocks) cover both, but `by_domain` only
@@ -1140,8 +1143,8 @@ with the `admin:read:accounts` and `admin:write:accounts` scopes.
     line.
 - Sign-ups waiting for approval aren't accounts yet, so they aren't listed, and the `pending` filter and the `approve`
   and `reject` endpoints don't exist. Admins approve them on the `/admin/sign-ups` page.
-- `type` has to be `suspend`, and other values get a 422, rather than doing more than an admin meant. Other parameters
-  are ignored.
+- `type` has to be `suspend` or `silence`, and other values get a 422, rather than doing more or less than an admin
+  meant. Other parameters are ignored.
 - `DELETE` doesn't need the account to be suspended first. It's only for local accounts, and gets a 403 for a remote
   one.
 - Suspending or deleting yourself, or the server's last admin, gets a 403, with the reason in `error`.

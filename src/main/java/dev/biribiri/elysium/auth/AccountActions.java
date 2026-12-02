@@ -7,8 +7,8 @@ import java.util.Set;
 import java.util.UUID;
 
 /**
- * Suspends and deletes accounts, for admins and commands. This decides who's allowed, apart from checking that whoever asked
- * is an admin, which is up to the caller.
+ * Suspends, limits, and deletes accounts, for admins and commands. This decides who's allowed, apart from checking that
+ * whoever asked is an admin, which is up to the caller.
  */
 public interface AccountActions {
 
@@ -29,6 +29,20 @@ public interface AccountActions {
      * @throws AccountActionRefusedException if the account isn't suspended
      */
     boolean unsuspend(UUID accountId);
+
+    /**
+     * Starts or stops an admin's limit on a local or remote account, which hides it from whoever doesn't follow it and makes
+     * its follows wait for approval. Doing this to an account that's already set this way changes nothing, and a limit on
+     * its server isn't affected.
+     *
+     * @return whether the account exists
+     */
+    boolean setLimited(UUID accountId, boolean limited);
+
+    /**
+     * @return those of these accounts that are limited, by an admin or by a limit on their server
+     */
+    Set<UUID> limitedAmong(Collection<UUID> accountIds);
 
     /**
      * Permanently deletes a local account. Its username stays taken, because other servers can still know its URI.
