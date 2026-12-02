@@ -184,6 +184,8 @@ tasks.test {
     useJUnitPlatform {
         excludeTags("load")
     }
+    // The whole suite is slow, so a run that's already going to fail shouldn't make anyone wait for the rest of it.
+    failFast = true
     // Gradle's 512 MB default runs out with many cached contexts and concurrent Argon2 hashing in FirstAccountIntegrationTests.
     maxHeapSize = "2g"
     // CI turns this on with -PlogEveryTest=true, since its log is all there is to read there. A local run has the HTML report.
