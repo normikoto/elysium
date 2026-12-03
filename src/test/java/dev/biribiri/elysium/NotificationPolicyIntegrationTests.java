@@ -100,6 +100,8 @@ class NotificationPolicyIntegrationTests {
         jdbc.sql("DELETE FROM follow").update();
         jdbc.sql("DELETE FROM account_block").update();
         jdbc.sql("UPDATE profile SET manually_approves_followers = false").update();
+        jdbc.sql("DELETE FROM domain_block").update();
+        jdbc.sql("UPDATE actor SET limited_at = NULL").update();
         alice = local("policyalice");
         bob = local("policybob");
         // Old enough not to count as new accounts, unless a test says otherwise.
@@ -120,6 +122,35 @@ class NotificationPolicyIntegrationTests {
                 .andExpect(jsonPath("$.summary.pending_requests_count").value(0))
                 .andExpect(jsonPath("$.summary.pending_notifications_count").value(0));
         createStatus(alice, "@policybob public", PUBLIC, null);
+        settled();
+        mvc.perform(get(NOTIFICATIONS).with(user(bob))).andExpect(jsonPath("$", hasSize(1)));
+    }
+
+    @Test
+    void aLimitedAccountsMentionWaitsUnlessTheRecipientFollowsIt() throws Exception {
+        actors.setLimited(alice.id(), true);
+        createStatus(alice, "@policybob hello", PUBLIC, null);
+        settled();
+        mvc.perform(get(NOTIFICATIONS).with(user(bob))).andExpect(jsonPath("$", empty()));
+        mvc.perform(get(REQUESTS).with(user(bob))).andExpect(jsonPath("$", hasSize(1)));
+
+        follows.follow(bob, alice);
+        createStatus(alice, "@policybob again", PUBLIC, null);
+        settled();
+        mvc.perform(get(NOTIFICATIONS).with(user(bob))).andExpect(jsonPath("$", hasSize(1)));
+    }
+
+    @Test
+    void anAccountOnALimitedServerCountsAsLimited() throws Exception {
+        var remote = remote("social.quiet.example");
+        jdbc.sql("INSERT INTO domain_block (id, domain, severity) VALUES (:id, 'quiet.example', 'silence')")
+                .param("id", UUID.randomUUID()).update();
+        store(remote, Map.of(bob.id(), false), PUBLIC);
+        settled();
+        mvc.perform(get(NOTIFICATIONS).with(user(bob))).andExpect(jsonPath("$", empty()));
+
+        policy(bob, "for_limited_accounts", "accept");
+        store(remote, Map.of(bob.id(), false), PUBLIC);
         settled();
         mvc.perform(get(NOTIFICATIONS).with(user(bob))).andExpect(jsonPath("$", hasSize(1)));
     }

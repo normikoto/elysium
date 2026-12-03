@@ -38,6 +38,7 @@ import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.contains;
+import static org.hamcrest.Matchers.containsInAnyOrder;
 import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.hasSize;
 import static org.hamcrest.Matchers.nullValue;
@@ -92,7 +93,7 @@ class TrendsIntegrationTests {
         jdbc.sql("DELETE FROM account_block").update();
         jdbc.sql("DELETE FROM account_mute").update();
         jdbc.sql("DELETE FROM domain_block").update();
-        jdbc.sql("UPDATE actor SET suspended_at = NULL").update();
+        jdbc.sql("UPDATE actor SET suspended_at = NULL, limited_at = NULL").update();
         jdbc.sql("UPDATE profile SET discoverable = false").update();
         alice = local("trendalice");
         bob = local("trendbob");
@@ -160,6 +161,36 @@ class TrendsIntegrationTests {
                 .andExpect(status().isOk());
         mvc.perform(get(BASE + "tags").with(token(viewer, "write:statuses"))).andExpect(status().isOk())
                 .andExpect(jsonPath("$").isEmpty());
+    }
+
+    @Test
+    void limitedAccountsDontTrendOrCount() throws Exception {
+        discoverable(alice);
+        discoverable(bob);
+        var host = "limited.trends.example";
+        var remote = remoteActor(host);
+        storeRemote(remote, "<p>#quiet</p>", Set.of("quiet"));
+        create(alice, "#quiet #loud");
+        create(bob, "#loud");
+        var byAlice = create(alice, "Liked by two");
+        var byBob = create(bob, "Also liked by two");
+        for (var id : List.of(byAlice, byBob)) {
+            favourite(carol, id);
+            favourite(viewer, id);
+        }
+        mvc.perform(get(BASE + "tags")).andExpect(jsonPath("$[*].name", containsInAnyOrder("quiet", "loud")));
+
+        jdbc.sql("INSERT INTO domain_block (id, domain, severity) VALUES (:id, :host, 'silence')")
+                .param("id", UUID.randomUUID()).param("host", host).update();
+        actors.setLimited(bob.id(), true);
+        actors.setLimited(carol.id(), true);
+
+        mvc.perform(get(BASE + "tags")).andExpect(status().isOk()).andExpect(jsonPath("$").isEmpty());
+        // Carol's like no longer counts, and Bob's own post doesn't trend.
+        mvc.perform(get(BASE + "statuses")).andExpect(status().isOk()).andExpect(jsonPath("$").isEmpty());
+        actors.setLimited(carol.id(), false);
+        mvc.perform(get(BASE + "statuses")).andExpect(status().isOk())
+                .andExpect(jsonPath("$[*].id", contains(byAlice)));
     }
 
     @Test

@@ -86,6 +86,7 @@ class TagFollowsIntegrationTests {
         jdbc.sql("DELETE FROM tag_follow").update();
         jdbc.sql("DELETE FROM account_block").update();
         jdbc.sql("DELETE FROM account_mute").update();
+        jdbc.sql("UPDATE actor SET limited_at = NULL").update();
         alice = local("tfalice");
         bob = local("tfbob");
         carol = local("tfcarol");
@@ -180,6 +181,17 @@ class TagFollowsIntegrationTests {
 
         tag(alice, "cats", "unfollow").andExpect(status().isOk());
         expectHome(alice);
+    }
+
+    @Test
+    void leavesOutLimitedAccountsTheUserDoesntFollow() throws Exception {
+        tag(alice, "cats", "follow").andExpect(status().isOk());
+        var shown = publish(carol, "#cats", Visibility.PUBLIC, null);
+        publish(bob, "#cats limited", Visibility.PUBLIC, null);
+        actors.setLimited(bob.id(), true);
+        settled();
+
+        expectHome(alice, shown.id().toString());
     }
 
     @Test

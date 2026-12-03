@@ -389,13 +389,16 @@ public class FollowService {
      * the same transaction, after the same lock as {@link #receive}, so an account that locks itself again stops any more
      * from being approved.
      *
-     * @return false if the request waits for the account's approval, and nothing was changed
+     * A limited follower's request is left waiting, since it would wait anyway.
+     *
+     * @return false if the account approves requests by hand again, and nothing was changed
      */
     @Transactional
     public boolean authorizeUnlessLocked(Actor follower, UUID followedId) {
         follows.lock(pairKey(follower.uri().toString(), followedId));
         if (waitsForApproval(follower.id(), followedId)) {
-            return false;
+            // Only the account's setting stops the requests after this one from being approved.
+            return !profiles.lockFollowerApproval(followedId).byHand();
         }
         authorizeLocked(follower, followedId);
         return true;
@@ -425,10 +428,16 @@ public class FollowService {
      * caller's transaction ends. The reverse pair's lock isn't taken, since two accounts asking to follow each other at once
      * would take the two pair locks in opposite orders. So an unfollow at the same moment can let a request through, as it
      * would have if the request had arrived a moment earlier.
+     *
+     * <p>A limited follower waits even for an account that doesn't approve by hand, as on Mastodon, unless the account
+     * already follows it, which shows that it wants to see it.
      */
     private boolean waitsForApproval(UUID followerId, UUID followedId) {
         var approval = profiles.lockFollowerApproval(followedId);
-        return approval.byHand() && !(approval.exceptFollowed() && follows.isFollowing(followedId, followerId));
+        if (!approval.byHand()) {
+            return follows.isLimited(followerId) && !follows.isFollowing(followedId, followerId);
+        }
+        return !(approval.exceptFollowed() && follows.isFollowing(followedId, followerId));
     }
 
     private boolean authorizeLocked(Actor follower, UUID followedId) {

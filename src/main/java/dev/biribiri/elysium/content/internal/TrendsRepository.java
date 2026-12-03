@@ -27,7 +27,8 @@ public class TrendsRepository {
             + StatusSql.NOT_LOCAL_ONLY;
     /** Links in sensitive or spoilered posts don't count, nor do those posts themselves. */
     static final String WITHOUT_WARNING = PUBLIC_ORIGINAL + " AND NOT s.sensitive AND s.spoiler_text = ''";
-    private static final String AUTHOR_ELIGIBLE = " AND " + ActorSql.serverNotSuspended("author");
+    /** Limited accounts' posts don't trend, as on Mastodon. */
+    private static final String AUTHOR_ELIGIBLE = " AND " + ActorSql.serverNotSuspended("author") + StatusSql.NOT_LIMITED;
 
     private final JdbcClient jdbc;
     private final StatusRepository statuses;
@@ -123,11 +124,19 @@ public class TrendsRepository {
                 )
                 ORDER BY score.accounts DESC, s.published_at DESC, s.id DESC
                 LIMIT :limit OFFSET :offset
-                """.formatted(LikeRepository.eligible("a"), LikeRepository.hiddenFrom(viewer, "a"),
+                """.formatted(eligibleAndNotLimited("a"), LikeRepository.hiddenFrom(viewer, "a"),
                 StatusSql.FROM_ACTIVE, WITHOUT_WARNING, AUTHOR_ELIGIBLE + visible(viewer),
-                LikeRepository.eligible("qa"), LikeRepository.hiddenFrom(viewer, "qa"));
+                eligibleAndNotLimited("qa"), LikeRepository.hiddenFrom(viewer, "qa"));
         return statuses.findByIdsInOrder(page(sql, viewer, limit, offset, now)
                 .param("first", now.minusDays(HISTORY_DAYS)).query((rs, _) -> rs.getObject(1, UUID.class)).list());
+    }
+
+    /**
+     * Limited accounts' likes and boosts don't count either, and a quote of a limited account's post doesn't trend, so that
+     * nothing brings what they post to everyone.
+     */
+    private static String eligibleAndNotLimited(String actor) {
+        return LikeRepository.eligible(actor) + " AND NOT " + ActorSql.limited(actor);
     }
 
     private JdbcClient.StatementSpec page(String sql, Optional<UUID> viewer, int limit, int offset, OffsetDateTime now) {

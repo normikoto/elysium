@@ -131,9 +131,13 @@ public class DomainBlockRepository {
         return page.newestFirst(jdbc.sql(sql.toString()).params(parameters).query(MAPPER).list());
     }
 
-    public List<String> findSuspendedDomains() {
-        return jdbc.sql("SELECT domain FROM domain_block WHERE severity = 'suspend' ORDER BY domain")
-                .query((rs, _) -> rs.getString(1))
+    /**
+     * @return the blocks that suspend or limit a server, by domain
+     */
+    public List<DomainBlock> findSuspendedOrLimited() {
+        return jdbc.sql("SELECT %s FROM domain_block WHERE severity IN ('suspend', 'silence') ORDER BY domain"
+                        .formatted(COLUMNS))
+                .query(MAPPER)
                 .list();
     }
 

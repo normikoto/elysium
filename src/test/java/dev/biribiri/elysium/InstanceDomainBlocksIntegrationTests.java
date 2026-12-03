@@ -31,7 +31,7 @@ class InstanceDomainBlocksIntegrationTests {
     private DomainBlocks blocks;
 
     @Test
-    void listsSuspensionsPubliclyWithoutPrivateDetailsWhenEnabled() throws Exception {
+    void listsSuspensionsAndLimitsPubliclyWithoutPrivateDetailsWhenEnabled() throws Exception {
         mockMvc.perform(get(PATH))
                 .andExpect(status().isOk())
                 .andExpect(content().json("[]"));
@@ -39,6 +39,7 @@ class InstanceDomainBlocksIntegrationTests {
         blocks.create("suspended.example", "Private reason");
         blocks.create("another.example", null);
         blocks.create("limited.example", DomainBlock.Severity.NOOP, true, "Private reason");
+        blocks.create("quiet.example", DomainBlock.Severity.SILENCE, false, "Private reason");
 
         mockMvc.perform(get(PATH))
                 .andExpect(status().isOk())
@@ -49,6 +50,12 @@ class InstanceDomainBlocksIntegrationTests {
                             "domain": "another.example",
                             "digest": "b2357c7df331a4ba33d64f6c8838ea9a71b40dfb50c5242bb091fb049a086a3c",
                             "severity": "suspend",
+                            "comment": null
+                          },
+                          {
+                            "domain": "quiet.example",
+                            "digest": "1d6b37a1ad7482ea767226cfc0a0e19648a762986839cd37e12e8e8ec8cb3b99",
+                            "severity": "silence",
                             "comment": null
                           },
                           {

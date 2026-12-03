@@ -4,11 +4,11 @@ import dev.biribiri.elysium.moderation.DomainBlock;
 import io.swagger.v3.oas.annotations.media.Schema;
 import org.jspecify.annotations.Nullable;
 
-@Schema(name = "DomainBlock", description = "A publicly listed domain suspension.")
+@Schema(name = "DomainBlock", description = "A publicly listed domain suspension or limit.")
 record InstanceDomainBlockResponse(String domain, String digest, String severity, @Nullable String comment) {
 
-    static InstanceDomainBlockResponse from(String domain) {
-        return new InstanceDomainBlockResponse(domain, DomainBlockResponse.digest(domain),
-                DomainBlock.Severity.SUSPEND.value(), null);
+    static InstanceDomainBlockResponse from(DomainBlock block) {
+        return new InstanceDomainBlockResponse(block.domain(), DomainBlockResponse.digest(block.domain()),
+                block.severity().value(), null);
     }
 }

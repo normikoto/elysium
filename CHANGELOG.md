@@ -19,12 +19,22 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 - Client API requests without a token are limited to 300 every 5 minutes from one address, as on Mastodon. Requests over
   the limit get 429. `elysium.rate-limit.enabled=false` turns this off with the other limits. See [Rate
   limits](docs/accounts.md#rate-limits).
+- Admins can limit a server or an account, as Mastodon does. A limited account's posts stay out of public timelines,
+  trends, and the directory, its notifications are filtered for people who don't follow it, and its follows wait for
+  approval. Limit a server at `/admin/domain-blocks`, and an account at `/admin/accounts` or with `limit-account`.
+  Apps can use Mastodon's `silence` severity and account action, and accounts have `limited`. See [Limiting
+  accounts](docs/accounts.md#limiting-accounts).
+- The notification policy for limited accounts now takes effect. By default it filters their notifications.
 - Failed deliveries to other servers are logged with the activity, the inbox, and the reason, such as a refused
   connection or an error status, and say when they'll be tried again. Setting
   `logging.level.dev.biribiri.elysium.federation=DEBUG` also logs why activities from other servers were refused or
   ignored. See [Federation logs](docs/configuration.md#federation-logs).
 
 ### Changed
+
+- Domain blocks that don't suspend or limit a server are now labeled "No action", as on Mastodon, rather than "Limited".
+  Through the API, a new block's `severity` defaults to `silence`, as on Mastodon, rather than being required.
+- The published list of domain blocks includes limited servers, with `severity` set to `silence`.
 
 - A hashtag search through the API always lists the tag searched for first, even when public posts use it. Before,
   `offset` skipped one hashtag on the second page when the tag wasn't used, and a used tag could show up twice.

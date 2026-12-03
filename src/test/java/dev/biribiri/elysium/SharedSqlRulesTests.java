@@ -60,6 +60,20 @@ class SharedSqlRulesTests {
                 .isEmpty();
     }
 
+    /**
+     * An admin's limit on the account, which is only half of whether an actor is limited.
+     */
+    private static final Pattern CHECKS_LIMITED = Pattern.compile("\\blimited_at\\b");
+
+    @Test
+    void onlyActorChecksWhetherAnActorIsLimited() throws IOException {
+        var actor = SOURCES.resolve("actor");
+        assertThat(sourcesMatching(CHECKS_LIMITED, path -> !path.startsWith(actor)))
+                .as("SQL outside actor should check whether an actor is limited with actor.ActorSql.limited, which also "
+                        + "counts limits on its server")
+                .isEmpty();
+    }
+
     @Test
     void theRulesTellTheTablesApart() {
         assertThat(READS_DOMAIN_BLOCKS.matcher("SELECT 1 FROM domain_block b").find()).isTrue();

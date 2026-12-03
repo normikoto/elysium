@@ -8,11 +8,11 @@ import java.util.Objects;
 import java.util.UUID;
 
 /**
- * A server that this one has cut off or limited, along with its subdomains.
+ * A server that this one has cut off, limited, or rejects some of what it sends, along with its subdomains.
  *
  * @param domain         the domain, in the form {@link DomainName#parse} gives
  * @param privateComment a note for admins, or null
- * @param severity       whether it's cut off, or only limited by what's below
+ * @param severity       whether it's cut off, limited, or only affected by what's below
  * @param rejectMedia    whether its attachments are kept from being downloaded, which a suspension does anyway
  */
 public record DomainBlock(UUID id, String domain, @Nullable String privateComment, Instant createdAt, Severity severity,
@@ -21,7 +21,9 @@ public record DomainBlock(UUID id, String domain, @Nullable String privateCommen
     public enum Severity {
         /** Nothing is taken from it, and nothing is stored from it. */
         SUSPEND,
-        /** It federates as usual, apart from what the block's other settings limit. */
+        /** It federates as usual, but its actors are hidden from whoever doesn't follow them, as Mastodon's "Limit" does. */
+        SILENCE,
+        /** It federates as usual, apart from what the block's other settings reject. */
         NOOP;
 
         public String value() {
@@ -29,14 +31,15 @@ public record DomainBlock(UUID id, String domain, @Nullable String privateCommen
         }
 
         /**
-         * @throws InvalidDomainBlockException for anything else, such as {@code silence}, which isn't supported
+         * @throws InvalidDomainBlockException for anything else
          */
         public static Severity fromValue(String value) {
             return switch (value) {
                 case "suspend" -> SUSPEND;
+                case "silence" -> SILENCE;
                 case "noop" -> NOOP;
                 case null, default -> throw new InvalidDomainBlockException(
-                        "Severity has to be suspend or noop.");
+                        "Severity has to be suspend, silence, or noop.");
             };
         }
     }
@@ -57,7 +60,8 @@ public record DomainBlock(UUID id, String domain, @Nullable String privateCommen
      */
     public boolean stricterThan(DomainBlock other) {
         if (severity != other.severity) {
-            return severity == Severity.SUSPEND;
+            // Declared from the strictest.
+            return severity.compareTo(other.severity) < 0;
         }
         return rejectsMedia() && !other.rejectsMedia();
     }

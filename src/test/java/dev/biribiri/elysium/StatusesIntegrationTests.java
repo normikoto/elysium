@@ -127,6 +127,8 @@ class StatusesIntegrationTests {
     void setUp() {
         jdbc.sql("DELETE FROM status").update();
         jdbc.sql("DELETE FROM follow").update();
+        jdbc.sql("DELETE FROM domain_block").update();
+        jdbc.sql("UPDATE actor SET limited_at = NULL").update();
         TestAccounts.makeSureAnAccountExists(actors);
     }
 
@@ -1066,6 +1068,29 @@ class StatusesIntegrationTests {
         mockMvc.perform(get(TIMELINE).param("remote", "true"))
                 .andExpect(header().string("Link", containsString("remote=true")));
         mockMvc.perform(get(TIMELINE).param("only_media", "false")).andExpect(jsonPath("$", hasSize(2)));
+    }
+
+    @Test
+    void publicAndTagTimelinesLeaveOutLimitedAccountsEvenForTheirFollowers() throws Exception {
+        var alice = actors.findLocalByUsername("alice").orElseThrow();
+        var bob = actors.findLocalByUsername("bob").orElseThrow();
+        var limited = create(alice(), "Quiet #limits");
+        var kept = create(bob(), "Loud #limits");
+        var remote = remote(Visibility.PUBLIC);
+        var remoteHost = jdbc.sql("SELECT a.domain FROM status s JOIN actor a ON a.id = s.actor_id WHERE s.id = :id")
+                .param("id", remote).query(String.class).single();
+        follow(bob.id().toString(), alice.id().toString(), "accepted");
+
+        actors.setLimited(alice.id(), true);
+        jdbc.sql("INSERT INTO domain_block (id, domain, severity) VALUES (:id, :domain, 'silence')")
+                .param("id", UUID.randomUUID()).param("domain", remoteHost).update();
+
+        expectIds(get(TIMELINE), kept);
+        expectIds(withToken(get(TIMELINE), bob()), kept);
+        expectIds(get("/api/v1/timelines/tag/limits"), kept);
+        // Its followers still see it at home, and anyone can on its profile.
+        mockMvc.perform(withToken(get(HOME), bob())).andExpect(jsonPath("$[*].id", hasItem(limited)));
+        expectIds(get("/api/v1/accounts/" + alice.id() + "/statuses"), limited);
     }
 
     @Test

@@ -8,8 +8,8 @@ import java.util.Locale;
  *
  * <p>The conditions about blocked servers read {@code domain_block}, which {@code moderation} owns and decides. They're
  * here because modules that {@code moderation} depends on, such as {@code content}, need them too, and this is the one
- * copy that SQL outside {@code moderation} uses. A block either suspends a server or only limits it, so each one says
- * which blocks count.
+ * copy that SQL outside {@code moderation} uses. A block suspends a server, limits it, or only does what its other settings
+ * say, such as rejecting media, so each one says which blocks count.
  */
 public final class ActorSql {
 
@@ -72,8 +72,8 @@ public final class ActorSql {
     }
 
     /**
-     * Whether the actor is local, or no suspension covers its server or its address's domain. A block that only limits a
-     * server, such as by rejecting its media, doesn't count.
+     * Whether the actor is local, or no suspension covers its server or its address's domain. A block that limits a server,
+     * or only rejects its media, doesn't count.
      */
     public static String serverNotSuspended(String actor) {
         return "(" + actor + ".is_local OR (" + domainNotSuspended(actor + ".domain") + " AND "
@@ -89,6 +89,20 @@ public final class ActorSql {
     public static String domainNotSuspended(String domainColumn) {
         return "NOT EXISTS (SELECT 1 FROM domain_block sb WHERE sb.severity = 'suspend' AND "
                 + domainCovers("sb.domain", domainColumn) + ")";
+    }
+
+    /**
+     * Whether the actor is limited, by an admin or by a block that limits its server or its address's domain, so that it's
+     * hidden from whoever doesn't follow it. Each place that hides it decides whether a viewer's follow counts.
+     */
+    public static String limited(String actor) {
+        return "(" + actor + ".limited_at IS NOT NULL OR (NOT " + actor + ".is_local AND ("
+                + domainLimited(actor + ".domain") + " OR " + domainLimited(addressDomain(actor)) + ")))";
+    }
+
+    private static String domainLimited(String domainColumn) {
+        return "EXISTS (SELECT 1 FROM domain_block lb WHERE lb.severity = 'silence' AND "
+                + domainCovers("lb.domain", domainColumn) + ")";
     }
 
     /**

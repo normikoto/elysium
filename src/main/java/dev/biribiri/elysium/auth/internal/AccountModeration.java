@@ -70,6 +70,27 @@ class AccountModeration implements AccountActions {
     }
 
     @Override
+    public boolean setLimited(UUID accountId, boolean limited) {
+        if (find(accountId).isEmpty()) {
+            return false;
+        }
+        actors.setLimited(accountId, limited);
+        return true;
+    }
+
+    @Override
+    public Set<UUID> limitedAmong(Collection<UUID> accountIds) {
+        return actors.limitedAmong(accountIds);
+    }
+
+    /**
+     * @return those of these accounts that an admin has limited, which is what can be undone on the account
+     */
+    public Set<UUID> limitedByAdminAmong(Collection<UUID> accountIds) {
+        return actors.limitedByAdminAmong(accountIds);
+    }
+
+    @Override
     public boolean unsuspend(UUID accountId) {
         var account = find(accountId);
         if (account.isEmpty()) {

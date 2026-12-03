@@ -183,20 +183,21 @@ public class InstanceController {
     @GetMapping("/v1/instance/domain_blocks")
     @Operation(
             operationId = DOMAIN_BLOCKS_OPERATION,
-            summary = "List suspended domains",
+            summary = "List suspended and limited domains",
             description = """
-                    Lists suspended domains in alphabetical order when `elysium.domain-blocks.publish` is enabled. \
-                    The list is public and contains full domain names and their SHA-256 digests. `severity` is \
-                    always `suspend` and `comment` is always null.""",
+                    Lists suspended and limited domains in alphabetical order when `elysium.domain-blocks.publish` is \
+                    enabled. The list is public and contains full domain names and their SHA-256 digests. `severity` \
+                    is `suspend` or `silence`, and `comment` is always null. Blocks that only reject media aren't \
+                    listed.""",
             externalDocs = @ExternalDocumentation(url = ApiDocs.MASTODON_DOCS + "instance/#domain_blocks"),
             responses = {
-                    @ApiResponse(responseCode = "200", description = "Suspended domains."),
+                    @ApiResponse(responseCode = "200", description = "Suspended and limited domains."),
                     @ApiResponse(responseCode = "404", description = "Publishing is disabled. The response body is empty.")})
     public ResponseEntity<List<InstanceDomainBlockResponse>> domainBlocks() {
         if (!publishDomainBlocks) {
             return ResponseEntity.notFound().build();
         }
-        return ResponseEntity.ok(domainBlocks.suspendedDomains().stream().map(InstanceDomainBlockResponse::from).toList());
+        return ResponseEntity.ok(domainBlocks.suspendedOrLimited().stream().map(InstanceDomainBlockResponse::from).toList());
     }
 
     @GetMapping("/v1/instance/rules")
