@@ -367,6 +367,17 @@ class ForwardedActivitiesIntegrationTests {
         verify(documents, never()).fetch(URI.create(id));
     }
 
+    @Test
+    void storesAnActivityWithAnMlDsaProofFromItsActor() throws Exception {
+        var key = mlDsaProofKeyOf(actor);
+
+        var result = receive(TestProofs.sign(activity(id, actor, "forwarded"), key));
+
+        assertThat(result.outcome()).isEqualTo(Inbox.Outcome.ACCEPTED);
+        assertThat(storedActor()).isEqualTo(actor);
+        verify(documents, never()).fetch(URI.create(id));
+    }
+
     /**
      * A proof older than activities are kept is fetched too, since by then a repeat of it might no longer be recognized,
      * and an activity that's since been undone could come back.
@@ -446,6 +457,24 @@ class ForwardedActivitiesIntegrationTests {
         var pem = "-----BEGIN PUBLIC KEY-----\n" + Base64.getEncoder().encodeToString(pair.getPublic().getEncoded())
                 + "\n-----END PUBLIC KEY-----\n";
         var multikey = Multikey.ed25519(keyId, URI.create(documentOwner), pem);
+        var document = json.createObjectNode()
+                .put("id", documentOwner)
+                .put("type", "Person")
+                .put("inbox", documentOwner + "/inbox")
+                .set("assertionMethod", json.createArrayNode().add(json.valueToTree(multikey)));
+        DocumentStubs.actor(documents, URI.create(documentOwner), document);
+        return new SigningKey(keyId, pair.getPrivate());
+    }
+
+    /**
+     * Serves the actor's document with an ML-DSA-44 key in assertionMethod.
+     */
+    private SigningKey mlDsaProofKeyOf(String documentOwner) throws Exception {
+        var pair = KeyPairGenerator.getInstance("ML-DSA-44").generateKeyPair();
+        var keyId = documentOwner + "#mldsa44-key";
+        var pem = "-----BEGIN PUBLIC KEY-----\n" + Base64.getEncoder().encodeToString(pair.getPublic().getEncoded())
+                + "\n-----END PUBLIC KEY-----\n";
+        var multikey = Multikey.mlDsa44(keyId, URI.create(documentOwner), pem);
         var document = json.createObjectNode()
                 .put("id", documentOwner)
                 .put("type", "Person")

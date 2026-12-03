@@ -437,6 +437,21 @@ class KeyDocumentsTests {
     }
 
     @Test
+    void readsAnMlDsa44KeyFromAssertionMethodAsOnlyForProofs() throws Exception {
+        var mlDsaKeyId = ACTOR + "#mldsa44-key";
+        var mlDsaKey = KeyPairGenerator.getInstance("ML-DSA-44").generateKeyPair().getPublic();
+        var multibase = Multikey.mlDsa44(mlDsaKeyId, URI.create(ACTOR), "-----BEGIN PUBLIC KEY-----\n"
+                + Base64.getEncoder().encodeToString(mlDsaKey.getEncoded()) + "\n-----END PUBLIC KEY-----\n")
+                .publicKeyMultibase();
+        serve(ACTOR, actorWithBoth(keyObject(KEY_ID, ACTOR), multikey(PROOF_KEY_ID, ACTOR, PROOF_KEY_MULTIBASE) + ","
+                + multikey(mlDsaKeyId, ACTOR, multibase)));
+
+        assertThat(documents.fetch(keyId(mlDsaKeyId)))
+                .isEqualTo(new ResolvedKey(mlDsaKeyId, URI.create(ACTOR), mlDsaKey, ResolvedKey.Use.INTEGRITY_PROOFS));
+        assertThat(documents.fetch(keyId(PROOF_KEY_ID)).key()).isEqualTo(PROOF_KEY.getPublic());
+    }
+
+    @Test
     void readsAssertionMethodFromAnActorWithoutPublicKey() throws Exception {
         serve(ACTOR, "{\"id\":\"%s\",\"type\":\"Person\",\"assertionMethod\":%s}"
                 .formatted(ACTOR, multikey(PROOF_KEY_ID, ACTOR, PROOF_KEY_MULTIBASE)));
@@ -457,9 +472,10 @@ class KeyDocumentsTests {
             "\"%s\"",
             "{\"id\":\"%s\",\"type\":\"JsonWebKey\",\"controller\":\"" + ACTOR + "\",\"publicKeyMultibase\":\"z6Mk\"}",
             "{\"id\":\"%s\",\"type\":\"Multikey\",\"controller\":\"" + ACTOR + "\",\"publicKeyMultibase\":\"z6Mk\"}",
-            "{\"id\":\"%s\",\"type\":\"Multikey\",\"controller\":\"" + ACTOR + "\"}"
+            "{\"id\":\"%s\",\"type\":\"Multikey\",\"controller\":\"" + ACTOR + "\"}",
+            "{\"id\":\"%s\",\"type\":\"Multikey\",\"controller\":\"" + ACTOR + "\",\"publicKeyMultibase\":\"ukCQ\"}"
     })
-    void refusesAKeyInAssertionMethodThatIsNotAnEd25519Multikey(String entry) throws Exception {
+    void refusesAKeyInAssertionMethodThatIsNotAnEd25519OrMlDsa44Multikey(String entry) throws Exception {
         serve(ACTOR, actorWithBoth(keyObject(KEY_ID, ACTOR), entry.formatted(PROOF_KEY_ID)));
 
         assertPermanent(PROOF_KEY_ID);

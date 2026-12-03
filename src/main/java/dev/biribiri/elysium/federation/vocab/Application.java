@@ -43,6 +43,9 @@ public record Application(
                 true,
                 new Endpoints(sharedInbox),
                 new PublicKey(actor.publicKeyId(), actor.uri(), actor.publicKeyPem()),
-                List.of(Multikey.ed25519(actor.proofKeyId(), actor.uri(), actor.proofPublicKeyPem())));
+                List.of(
+                        Multikey.ed25519(actor.proofKeyId(), actor.uri(), actor.proofPublicKeys().ed25519Pem()),
+                        Multikey.mlDsa44(
+                                actor.mlDsaProofKeyId(), actor.uri(), actor.proofPublicKeys().mlDsa44Pem())));
     }
 }

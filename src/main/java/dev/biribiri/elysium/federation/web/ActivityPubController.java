@@ -153,8 +153,9 @@ public class ActivityPubController {
             summary = "Fetch a user's actor document",
             description = """
                     A `Person`, or a `Service` for a user who marks the account as a bot, with an RSA 2048 \
-                    `publicKey` identified as `{actor-uri}#main-key`, an Ed25519 \
-                    `Multikey` in `assertionMethod` identified as `{actor-uri}#ed25519-key` (FEP-521a), and the \
+                    `publicKey` identified as `{actor-uri}#main-key`, an Ed25519 and an ML-DSA-44 \
+                    `Multikey` in `assertionMethod` identified as `{actor-uri}#ed25519-key` and \
+                    `{actor-uri}#mldsa44-key` (FEP-521a), and the \
                     shared inbox at `/inbox` as `endpoints.sharedInbox`. Its canonical account address is in \
                     `webfinger` (FEP-2c59). The profile is in `name`, `summary` \
                     (HTML), `icon` and `image` (WebP `Image`s), and `attachment` (`PropertyValue`s), each left out \
@@ -700,8 +701,9 @@ public class ActivityPubController {
             description = """
                     An `Application` with the `preferredUsername` `""" + InstanceActor.USERNAME + """
                     `, for signing requests that no user is behind, such as fetches of keys and actor documents. Its \
-                    key is identified as `{actor-uri}#main-key`, its Ed25519 `Multikey` in `assertionMethod` as \
-                    `{actor-uri}#ed25519-key`, and its `url` is the front page. Its canonical account address is in \
+                    key is identified as `{actor-uri}#main-key`, its Ed25519 and ML-DSA-44 `Multikey`s in \
+                    `assertionMethod` as `{actor-uri}#ed25519-key` and `{actor-uri}#mldsa44-key`, and its `url` is \
+                    the front page. Its canonical account address is in \
                     `webfinger` (FEP-2c59). It can't be followed, \
                     so a `Follow` of it is ignored. It never needs a signature.
 

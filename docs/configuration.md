@@ -44,6 +44,7 @@ Set these in your `application.properties`:
 | `elysium.federation.inbox-limits.refused-per-minute` | Optional. How many requests to the inboxes each address can have refused a minute, for being unsigned, having a signature that's wrong, or being too large. Defaults to `60`. |
 | `elysium.federation.send-blocks` | Optional. Set to `false` to stop sending user blocks to other servers. Defaults to `true`. See the effects in [Blocks and mutes](accounts.md#blocks-and-mutes). |
 | `elysium.federation.authorized-fetch` | Optional. Set to `true` to make other servers sign their requests to read your users' profiles, posts, and follower lists. Defaults to `false`. See [Authorized fetch](#authorized-fetch). |
+| `elysium.federation.ml-dsa-proofs` | Optional. Set to `true` to add a post-quantum ML-DSA-44 integrity proof to every activity sent, next to the Ed25519 one. Defaults to `false`. See [ML-DSA proofs](#ml-dsa-proofs). |
 | `elysium.federation.allowed-private-networks` | Optional, and should not normally be set. A comma-separated list of private networks, such as `172.30.0.0/24`, that requests to other servers may reach. Anyone can make the server send requests, so this would let them reach anything on these networks. Only for testing with servers on a private network. |
 | `db-scheduler.polling-strategy` | Optional, and experimental. Set to `LOCK_AND_FETCH` to change how background jobs are picked up, which may help with more than one copy of the server. Defaults to `FETCH`. See [Background jobs](#background-jobs). |
 | `db-scheduler.polling-strategy-upper-limit-fraction-of-threads` | Set to `1.0` along with `LOCK_AND_FETCH`. Leave it unset otherwise. |
@@ -184,6 +185,20 @@ then rejects requests signed by [blocked servers](accounts.md#domain-blocks) or 
 Public web pages stay accessible to anyone, including blocked servers. A blocked server can also have an account on
 another server sign the request. Servers that never sign requests can still follow your users and receive posts, but
 they cannot fetch posts or follower lists. Mastodon, GoToSocial, and Misskey sign their requests.
+
+## ML-DSA proofs
+Every activity Elysium sends carries an [integrity proof](../FEDERATION.md#integrity-proofs) made with the sender's
+Ed25519 key. Set `elysium.federation.ml-dsa-proofs=true` to also add a proof made with the sender's ML-DSA-44 key, a
+signature scheme meant to resist quantum computers. The proof uses `mldsa44-jcs-2024`, from a W3C draft that is still
+experimental.
+
+**Warning:** Servers built on Fedify, such as Hollo and Ghost, reject an activity's proofs when any of them uses a
+cryptosuite they don't know. With this setting on, they can't check activities from your users that reach them through
+another server, and fetch those activities from your server instead, or drop them. Activities your server delivers to
+them directly should still be accepted on their HTTP signatures.
+
+Elysium always publishes each account's ML-DSA-44 key and accepts ML-DSA proofs on activities from other servers,
+whatever this setting is.
 
 ## Background jobs
 Elysium instances that share a database also share the background job queue. `LOCK_AND_FETCH` lets each instance pick

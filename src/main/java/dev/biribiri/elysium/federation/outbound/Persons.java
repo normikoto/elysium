@@ -5,6 +5,7 @@ import dev.biribiri.elysium.actor.Actor;
 import dev.biribiri.elysium.actor.ActorService;
 import dev.biribiri.elysium.actor.InstanceProperties;
 import dev.biribiri.elysium.actor.Profile;
+import dev.biribiri.elysium.actor.ProofPublicKeys;
 import dev.biribiri.elysium.actor.ProfileService;
 import dev.biribiri.elysium.content.CustomEmojis;
 import org.jspecify.annotations.Nullable;
@@ -50,7 +51,7 @@ public class Persons {
         return Person.minimal(actor, profiles.find(actor.id()).bot(), proofKey(actor), instance);
     }
 
-    private @Nullable String proofKey(Actor actor) {
-        return actors.findProofPublicKeyPem(actor).orElse(null);
+    private @Nullable ProofPublicKeys proofKey(Actor actor) {
+        return actors.findProofPublicKeys(actor).orElse(null);
     }
 }

@@ -14,10 +14,15 @@ import java.util.List;
  * @param authorizedFetch        whether fetches of local users' documents need a valid signature, as with Mastodon's
  *                               {@code AUTHORIZED_FETCH}. Without it, a blocked server or suspended actor can still read
  *                               whatever an anonymous request can.
+ * @param mlDsaProofs            whether activities get an {@code mldsa44-jcs-2024} integrity proof as well as the
+ *                               {@code eddsa-jcs-2022} one. It's off by default, because Fedify requires every proof on an
+ *                               activity to verify and only knows {@code eddsa-jcs-2022}, so it would stop accepting the
+ *                               activities that reach it through other servers.
  */
 @ConfigurationProperties("elysium.federation")
 public record FederationProperties(
         @DefaultValue List<String> allowedPrivateNetworks,
         @DefaultValue("true") boolean sendBlocks,
-        @DefaultValue("false") boolean authorizedFetch) {
+        @DefaultValue("false") boolean authorizedFetch,
+        @DefaultValue("false") boolean mlDsaProofs) {
 }

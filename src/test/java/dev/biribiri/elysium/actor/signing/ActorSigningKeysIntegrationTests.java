@@ -57,20 +57,55 @@ class ActorSigningKeysIntegrationTests {
         assertThat(verifies(key, publicKey(publicKeyPem))).isTrue();
     }
 
+    @Test
+    void aNewAccountSignsMlDsaProofsWithItsOwnMlDsa44Key() throws Exception {
+        var actor = actors.createLocalIfAbsent("mldsasigner", created -> {
+        }).orElseThrow();
+
+        var key = signingKeys.mlDsaProofKeyFor(actor).orElseThrow();
+
+        assertThat(key.keyId()).isEqualTo(actor.uri() + "#mldsa44-key");
+        var publicKeyPem = jdbc.sql("SELECT mldsa44_public_key_pem FROM local_account WHERE actor_id = :id")
+                .param("id", actor.id())
+                .query(String.class)
+                .single();
+        assertThat(verifies(key, publicKey(publicKeyPem, "ML-DSA-44"), "ML-DSA-44")).isTrue();
+        assertThat(actors.findProofPublicKeys(actor).orElseThrow().mlDsa44Pem()).isEqualTo(publicKeyPem);
+    }
+
+    @Test
+    void theInstanceActorSignsMlDsaProofsWithItsOwnMlDsa44Key() throws Exception {
+        var key = signingKeys.mlDsaProofKeyForInstance();
+
+        assertThat(key.keyId()).isEqualTo(actors.instanceActor().uri() + "#mldsa44-key");
+        var publicKeyPem = jdbc.sql("SELECT mldsa44_public_key_pem FROM instance_actor")
+                .query(String.class)
+                .single();
+        assertThat(verifies(key, publicKey(publicKeyPem, "ML-DSA-44"), "ML-DSA-44")).isTrue();
+    }
+
     private static boolean verifies(SigningKey key, PublicKey publicKey) throws Exception {
+        return verifies(key, publicKey, "Ed25519");
+    }
+
+    private static boolean verifies(SigningKey key, PublicKey publicKey, String algorithm) throws Exception {
         var data = "data".getBytes(StandardCharsets.UTF_8);
-        var signer = Signature.getInstance("Ed25519");
+        var signer = Signature.getInstance(algorithm);
         signer.initSign(key.privateKey());
         signer.update(data);
         var signature = signer.sign();
-        var verifier = Signature.getInstance("Ed25519");
+        var verifier = Signature.getInstance(algorithm);
         verifier.initVerify(publicKey);
         verifier.update(data);
         return verifier.verify(signature);
     }
 
     private static PublicKey publicKey(String pem) throws Exception {
+        return publicKey(pem, "Ed25519");
+    }
+
+    private static PublicKey publicKey(String pem, String algorithm) throws Exception {
         var der = Base64.getMimeDecoder().decode(pem.replaceAll("-----[A-Z ]+-----", ""));
-        return KeyFactory.getInstance("Ed25519").generatePublic(new X509EncodedKeySpec(der));
+        return KeyFactory.getInstance(algorithm).generatePublic(new X509EncodedKeySpec(der));
     }
 }

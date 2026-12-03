@@ -3,6 +3,7 @@ package dev.biribiri.elysium.actor.internal;
 import dev.biribiri.elysium.actor.AccountFilter;
 import dev.biribiri.elysium.actor.Actor;
 import dev.biribiri.elysium.actor.ActorSql;
+import dev.biribiri.elysium.actor.ProofPublicKeys;
 import dev.biribiri.elysium.actor.RemoteActorProfile;
 import org.jspecify.annotations.Nullable;
 import org.springframework.jdbc.core.RowMapper;
@@ -553,10 +554,13 @@ public class ActorRepository {
                 .optional();
     }
 
-    public Optional<String> findEd25519PublicKeyPem(UUID actorId) {
-        return jdbc.sql("SELECT ed25519_public_key_pem FROM local_account WHERE actor_id = :actorId")
+    public Optional<ProofPublicKeys> findProofPublicKeys(UUID actorId) {
+        return jdbc.sql("""
+                        SELECT ed25519_public_key_pem, mldsa44_public_key_pem FROM local_account WHERE actor_id = :actorId
+                        """)
                 .param("actorId", actorId)
-                .query(String.class)
+                .query((row, n) -> new ProofPublicKeys(
+                        row.getString("ed25519_public_key_pem"), row.getString("mldsa44_public_key_pem")))
                 .optional();
     }
 
@@ -565,6 +569,16 @@ public class ActorRepository {
      */
     public Optional<String> findEd25519PrivateKeyPem(UUID actorId) {
         return jdbc.sql("SELECT ed25519_private_key_pem FROM local_account WHERE actor_id = :actorId")
+                .param("actorId", actorId)
+                .query(String.class)
+                .optional();
+    }
+
+    /**
+     * Reads the private key an actor signs {@code mldsa44-jcs-2024} integrity proofs with.
+     */
+    public Optional<String> findMlDsa44PrivateKeyPem(UUID actorId) {
+        return jdbc.sql("SELECT mldsa44_private_key_pem FROM local_account WHERE actor_id = :actorId")
                 .param("actorId", actorId)
                 .query(String.class)
                 .optional();
@@ -633,7 +647,8 @@ public class ActorRepository {
      * @return whether the actor was created
      */
     @Transactional
-    public boolean createLocalIfAbsent(Actor actor, String privateKeyPem, Ed25519Keys ed25519) {
+    public boolean createLocalIfAbsent(
+            Actor actor, String privateKeyPem, Ed25519Keys ed25519, MlDsa44Keys mlDsa44) {
         var inserted = jdbc.sql("""
                         INSERT INTO actor (id, uri, username, domain, inbox_uri, outbox_uri, shared_inbox_uri,
                                            public_key_pem, created_at, updated_at, is_local)
@@ -657,13 +672,17 @@ public class ActorRepository {
             return false;
         }
         jdbc.sql("""
-                        INSERT INTO local_account (actor_id, private_key_pem, ed25519_public_key_pem, ed25519_private_key_pem)
-                        VALUES (:actorId, :privateKeyPem, :ed25519PublicKeyPem, :ed25519PrivateKeyPem)
+                        INSERT INTO local_account (actor_id, private_key_pem, ed25519_public_key_pem, ed25519_private_key_pem,
+                                                   mldsa44_public_key_pem, mldsa44_private_key_pem)
+                        VALUES (:actorId, :privateKeyPem, :ed25519PublicKeyPem, :ed25519PrivateKeyPem,
+                                :mlDsa44PublicKeyPem, :mlDsa44PrivateKeyPem)
                         """)
                 .param("actorId", actor.id())
                 .param("privateKeyPem", privateKeyPem)
                 .param("ed25519PublicKeyPem", ed25519.publicKeyPem())
                 .param("ed25519PrivateKeyPem", ed25519.privateKeyPem())
+                .param("mlDsa44PublicKeyPem", mlDsa44.publicKeyPem())
+                .param("mlDsa44PrivateKeyPem", mlDsa44.privateKeyPem())
                 .update();
         return true;
     }

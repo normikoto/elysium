@@ -29,6 +29,12 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   connection or an error status, and say when they'll be tried again. Setting
   `logging.level.dev.biribiri.elysium.federation=DEBUG` also logs why activities from other servers were refused or
   ignored. See [Federation logs](docs/configuration.md#federation-logs).
+- Every account and the instance actor now also publish an ML-DSA-44 key in their actor documents. It's a post-quantum
+  signature key, which other servers can use to check integrity proofs with the experimental `mldsa44-jcs-2024`
+  cryptosuite. Elysium accepts forwarded activities that carry such a proof. Set
+  `elysium.federation.ml-dsa-proofs=true` to add one to outbound activities as well. The first startup after upgrading
+  may take a few seconds longer on servers with many accounts, because Elysium generates keys for existing accounts.
+  See [ML-DSA proofs](docs/configuration.md#ml-dsa-proofs) and [Integrity proofs](FEDERATION.md#integrity-proofs).
 
 ### Changed
 

@@ -22,7 +22,7 @@ This reference describes what peers can send, receive, and fetch.
 - [FEP-2c59: Discovery of a WebFinger address from an ActivityPub actor](https://codeberg.org/fediverse/fep/src/branch/main/fep/2c59/fep-2c59.md),
   as [WebFinger](#webfinger) describes
 - [FEP-521a: Representing actor's public keys](https://codeberg.org/fediverse/fep/src/branch/main/fep/521a/fep-521a.md),
-  for the Ed25519 key that checks integrity proofs, as [Actors](#actors) describes
+  for the Ed25519 and ML-DSA-44 keys that check integrity proofs, as [Actors](#actors) describes
 - [FEP-67ff: FEDERATION.md](https://codeberg.org/fediverse/fep/src/branch/main/fep/67ff/fep-67ff.md)
 - [FEP-8b32: Object Integrity Proofs](https://codeberg.org/fediverse/fep/src/branch/main/fep/8b32/fep-8b32.md), on
   activities that are sent, and checked on forwarded activities that arrive, as [Integrity proofs](#integrity-proofs)
@@ -54,8 +54,13 @@ Actor documents include an RSA 2048 `publicKey` at `{actor-uri}#main-key` and `e
 [`/inbox`](#inboxes). With [authorized fetch](#authorized-fetch), an unsigned request gets a shorter document without
 the profile.
 
-Each actor document, including the shorter one, also has an Ed25519 key in `assertionMethod`, as FEP-521a describes. It
-checks the actor's [integrity proofs](#integrity-proofs). HTTP signatures still use only the RSA key.
+Each actor document, including the shorter one, also has two keys in `assertionMethod`, as FEP-521a describes. They
+check the actor's [integrity proofs](#integrity-proofs). HTTP signatures still use only the RSA key.
+
+- An Ed25519 key, `{actor-uri}#ed25519-key`, for `eddsa-jcs-2022` proofs. Its `publicKeyMultibase` is base58btc (`z`).
+- An ML-DSA-44 key, `{actor-uri}#mldsa44-key`, for `mldsa44-jcs-2024` proofs. Its `publicKeyMultibase` is base64url
+  without padding (`u`), with the `mldsa-44-pub` multicodec prefix (`0x1210`), as the [Quantum-Resistant
+  Cryptosuites](https://w3c.github.io/vc-di-quantum-resistant/) draft requires.
 
 ```json
 "assertionMethod": [{
@@ -63,6 +68,11 @@ checks the actor's [integrity proofs](#integrity-proofs). HTTP signatures still 
   "type": "Multikey",
   "controller": "https://elysium.example/users/alice",
   "publicKeyMultibase": "z6Mk..."
+}, {
+  "id": "https://elysium.example/users/alice#mldsa44-key",
+  "type": "Multikey",
+  "controller": "https://elysium.example/users/alice",
+  "publicKeyMultibase": "ukCQ..."
 }]
 ```
 
@@ -1928,6 +1938,8 @@ and `Note`s, unsigned WebFinger lookups, and deliveries of `Follow`, `Undo`, `Ac
 
 Every activity this server sends has an integrity proof, as [FEP-8b32](https://codeberg.org/fediverse/fep/src/branch/main/fep/8b32/fep-8b32.md)
 describes, made with the `eddsa-jcs-2022` cryptosuite and the sender's Ed25519 key from [`assertionMethod`](#actors).
+A server can also be [set](docs/configuration.md#ml-dsa-proofs) to add a second proof, made with the
+`mldsa44-jcs-2024` cryptosuite and the sender's ML-DSA-44 key. That's off by default.
 Activities with no user behind them, such as forwarded reports, are signed by the [instance actor](#instance-actor). A
 server that's sent an activity by someone else can check it with the proof, without fetching it.
 
@@ -1938,6 +1950,9 @@ server that's sent an activity by someone else can check it with the proof, with
 - Most activity IDs are fragments of the object's URI, such as `{status-uri}#create`, and FEP-8b32 says objects with
   fragment IDs shouldn't have proofs. These get one anyway, because each is sent as a document of its own. Fedify (and
   so Hollo), tootik, and Streams also sign activities with fragment IDs, such as `#create`, `#delete`, and `#update`.
+- With the second proof, `proof` is an array, as a Data Integrity proof set: the Ed25519 proof first, then the ML-DSA-44
+  one, with `verificationMethod` `{actor-uri}#mldsa44-key` and a base64url (`u`) `proofValue`. Each proof covers the
+  activity without `proof`, so either can be checked alone.
 - Objects that are fetched, such as `Note`s and actor documents, don't have proofs, and neither do the objects embedded in
   an activity, which the activity's proof covers.
 
@@ -1959,15 +1974,19 @@ Elysium verifies integrity proofs on [forwarded activities](#forwarded-activitie
 `actor`, the HTTP signature decides whether Elysium accepts it. If a proof fails any of the following checks, Elysium
 fetches the activity from the origin.
 
-- `type` is `DataIntegrityProof`, `cryptosuite` is `eddsa-jcs-2022`, and `proofPurpose` is `assertionMethod`.
-- `verificationMethod` is an Ed25519 `Multikey` in the `assertionMethod` of the `actor`'s document, as FEP-521a describes,
-  with the `actor` as its `controller`. It's looked up as an HTTP signature's key is, so it has to be on the `actor`'s
+- `type` is `DataIntegrityProof`, `cryptosuite` is `eddsa-jcs-2022` or `mldsa44-jcs-2024`, and `proofPurpose` is
+  `assertionMethod`.
+- `proofValue` is base58btc (`z`) for `eddsa-jcs-2022`, and base64url without padding (`u`) for `mldsa44-jcs-2024`.
+- `verificationMethod` is a `Multikey` in the `assertionMethod` of the `actor`'s document, as FEP-521a describes,
+  with the `actor` as its `controller`. It's an Ed25519 key for `eddsa-jcs-2022`, and an ML-DSA-44 key in base64url for
+  `mldsa44-jcs-2024`. It's looked up as an HTTP signature's key is, so it has to be on the `actor`'s
   host, and the key has to be in the document, rather than only its ID. A key that's only in `assertionMethod` isn't
   accepted for HTTP signatures, and a key in `publicKey` isn't accepted for proofs.
 - `created` is there, no more than an hour ahead of this server's clock, and less than about 34 days old, since a repeat
   of an older activity, such as a deleted post's `Create`, might no longer be recognized. `expires`, if it's there, is no
   more than an hour behind the clock.
-- If the proof has a `@context`, the activity's `@context` starts with the same entries.
+- If the proof has a `@context`, the activity's `@context` starts with the same entries. A `mldsa44-jcs-2024` proof
+  without one is checked with the activity's, as the Data Integrity spec says.
 - The signature matches the activity, without its `proof`, and without any `signature`, which FEP-8b32 has made after the
   proof.
 

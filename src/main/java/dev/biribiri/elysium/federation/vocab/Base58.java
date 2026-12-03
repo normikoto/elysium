@@ -3,8 +3,8 @@ package dev.biribiri.elysium.federation.vocab;
 import java.math.BigInteger;
 
 /**
- * The base58btc encoding that FEP-521a requires for {@code publicKeyMultibase}, and {@code eddsa-jcs-2022} for a proof's
- * {@code proofValue}. It's only used for public keys and signatures, so it doesn't need to take the same time for every
+ * The base58btc encoding of an Ed25519 key's {@code publicKeyMultibase}, which FEP-521a requires, and of an
+ * {@code eddsa-jcs-2022} proof's {@code proofValue}. ML-DSA-44 keys and proofs use base64url instead. It's only used for public keys and signatures, so it doesn't need to take the same time for every
  * input, as an encoder of secrets would.
  */
 public final class Base58 {

@@ -112,6 +112,11 @@ spring.datasource.password=
 # sign their requests can't read them. Web pages stay public either way. See docs/configuration.md.
 #elysium.federation.authorized-fetch=false
 
+# Whether activities get a post-quantum ML-DSA-44 integrity proof as well as the Ed25519 one. Servers built on Fedify,
+# such as Hollo and Ghost, can't check activities that reach them through another server while this is on. See
+# docs/configuration.md.
+#elysium.federation.ml-dsa-proofs=false
+
 # This should not normally be set. Lets requests to other servers reach these private networks, as a comma-separated list
 # in CIDR form. It's only for federating with servers on a private network, because anyone can make this server send
 # requests to any host, and could then reach anything on these networks.

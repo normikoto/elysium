@@ -10,7 +10,7 @@ import java.util.Map;
 import java.util.TreeMap;
 
 /**
- * The JSON Canonicalization Scheme (RFC 8785), which {@code eddsa-jcs-2022} signs. Its output is what JavaScript's
+ * The JSON Canonicalization Scheme (RFC 8785), which both cryptosuites sign. Its output is what JavaScript's
  * {@code JSON.stringify} writes with each object's keys sorted, so another server can produce the same bytes from the
  * same JSON whatever its key order or whitespace.
  */

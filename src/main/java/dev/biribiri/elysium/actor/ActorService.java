@@ -2,6 +2,7 @@ package dev.biribiri.elysium.actor;
 
 import dev.biribiri.elysium.actor.internal.ActorRepository;
 import dev.biribiri.elysium.actor.internal.Ed25519Keys;
+import dev.biribiri.elysium.actor.internal.MlDsa44Keys;
 import dev.biribiri.elysium.actor.internal.InstanceActorKeys;
 import dev.biribiri.elysium.actor.internal.RsaKeys;
 import org.springframework.context.ApplicationEventPublisher;
@@ -72,16 +73,16 @@ public class ActorService {
                 instance.resolve(InstanceActor.PATH + "/inbox"),
                 instance.resolve(InstanceActor.PATH + "/outbox"),
                 keys.rsa().publicKeyPem(),
-                keys.ed25519().publicKeyPem());
+                new ProofPublicKeys(keys.ed25519().publicKeyPem(), keys.mlDsa44().publicKeyPem()));
     }
 
     /**
-     * Finds the Ed25519 key that checks a local actor's integrity proofs.
+     * Finds the keys that check a local actor's integrity proofs.
      *
-     * @return the key in PEM form, or empty if the actor isn't local, or was deleted long enough ago that its keys are gone
+     * @return the keys, or empty if the actor isn't local, or was deleted long enough ago that its keys are gone
      */
-    public Optional<String> findProofPublicKeyPem(Actor actor) {
-        return actors.findEd25519PublicKeyPem(actor.id());
+    public Optional<ProofPublicKeys> findProofPublicKeys(Actor actor) {
+        return actors.findProofPublicKeys(actor.id());
     }
 
     /**
@@ -487,6 +488,7 @@ public class ActorService {
         // Generating keys is slow, so it happens before the transaction takes a database connection.
         var keys = RsaKeys.generate();
         var ed25519 = Ed25519Keys.generate();
+        var mlDsa44 = MlDsa44Keys.generate();
         var actorPath = "/users/" + username;
         // PostgreSQL stores microseconds, so this matches what a later read returns.
         var now = Instant.now().truncatedTo(ChronoUnit.MICROS);
@@ -502,7 +504,7 @@ public class ActorService {
                 now,
                 now);
         var created = transaction.execute(status -> {
-            if (!actors.createLocalIfAbsent(actor, keys.privateKeyPem(), ed25519)) {
+            if (!actors.createLocalIfAbsent(actor, keys.privateKeyPem(), ed25519, mlDsa44)) {
                 return false;
             }
             onCreated.accept(actor);
