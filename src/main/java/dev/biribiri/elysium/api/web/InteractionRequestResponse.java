@@ -10,6 +10,9 @@ import tools.jackson.databind.annotation.JsonNaming;
 
 import java.time.Instant;
 
+/**
+ * GoToSocial's InteractionRequest entity, for a quote of the user's status.
+ */
 @Schema(name = "InteractionRequest", description = """
         GoToSocial's InteractionRequest entity, for a quote. `accepted_at` and `rejected_at` are when the quote was last \
         decided, and both are missing while it's waiting. A rejected request that's approved later has only \

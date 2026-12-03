@@ -75,6 +75,10 @@ import static dev.biribiri.elysium.federation.vocab.ActivityStreams.ACTIVITY_JSO
 import static dev.biribiri.elysium.federation.vocab.ActivityStreams.ANY_LD_JSON;
 import static dev.biribiri.elysium.federation.vocab.ActivityStreams.LD_JSON;
 
+/**
+ * The ActivityPub documents of local actors and statuses, and their collections, for other servers to fetch. Those that
+ * only some can see are only served to a fetch signed by an actor that can see them.
+ */
 @RestController
 @Tag(name = FederationDocs.ACTIVITYPUB_TAG, description = """
         ActivityPub documents and inboxes, for other servers. `FEDERATION.md` in the repository describes them in full.""",

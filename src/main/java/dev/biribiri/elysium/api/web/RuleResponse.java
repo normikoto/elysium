@@ -3,6 +3,9 @@ package dev.biribiri.elysium.api.web;
 import dev.biribiri.elysium.moderation.Rule;
 import io.swagger.v3.oas.annotations.media.Schema;
 
+/**
+ * Mastodon's Rule entity.
+ */
 @Schema(name = "Rule", description = "Mastodon's Rule entity, with no `translations`.")
 record RuleResponse(
         String id,

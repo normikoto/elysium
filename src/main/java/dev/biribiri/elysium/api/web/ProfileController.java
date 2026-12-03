@@ -14,6 +14,9 @@ import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
+/**
+ * Mastodon's API for removing the user's avatar and header. Updating the profile is in {@link AccountsController}.
+ */
 @RestController
 @RequestMapping("/api/v1/profile")
 @Tag(name = "Profile", description = "Removing the user's profile images.",

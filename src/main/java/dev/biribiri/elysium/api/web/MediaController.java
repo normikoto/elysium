@@ -34,6 +34,9 @@ import java.io.InputStream;
 import java.util.Map;
 import java.util.UUID;
 
+/**
+ * Mastodon's API for uploading images, video, and audio before they're attached to a status.
+ */
 @RestController
 @Tag(name = "Media", description = "Uploading images, video, and audio to attach to statuses.",
         externalDocs = @ExternalDocumentation(url = ApiDocs.MASTODON_DOCS + "media/"))

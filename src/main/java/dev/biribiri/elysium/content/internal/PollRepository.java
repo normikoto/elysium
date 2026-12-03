@@ -24,6 +24,10 @@ import java.util.UUID;
 import static dev.biribiri.elysium.content.internal.ContentRows.instantOrNull;
 import static dev.biribiri.elysium.content.internal.ContentRows.offsetOrNull;
 
+/**
+ * Polls and their votes. A local poll's counts come from its votes, and another server's poll has the counts that
+ * server gave.
+ */
 @Repository
 public class PollRepository {
 

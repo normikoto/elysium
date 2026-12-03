@@ -25,6 +25,9 @@ import java.util.Map;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 
+/**
+ * Mastodon's list of the accounts the user blocks. {@link AccountsController} blocks and unblocks them.
+ */
 @RestController
 @RequestMapping(BlocksController.PATH)
 @Tag(name = "Blocks", description = "The accounts the user blocks. Accounts are blocked through the accounts API.",

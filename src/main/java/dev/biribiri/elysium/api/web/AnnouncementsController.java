@@ -33,6 +33,9 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.UUID;
 
+/**
+ * Mastodon's API for the admins' announcements, which the user can dismiss and react to.
+ */
 @RestController
 @RequestMapping(AnnouncementsController.PATH)
 @Tag(name = "Announcements", description = "Announcements from the server's admins.",

@@ -27,6 +27,9 @@ import java.util.Map;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 
+/**
+ * Mastodon's API for approving or refusing requests to follow a locked account.
+ */
 @RestController
 @RequestMapping("/api/v1/follow_requests")
 @Tag(name = "Follow requests", description = "Approving or refusing requests to follow the user, while `locked` is on.",

@@ -21,6 +21,10 @@ import java.util.Optional;
 import java.util.UUID;
 import java.util.function.Predicate;
 
+/**
+ * What an account reads and does with its notifications, its notification requests and policy, and its conversations.
+ * {@link Notifier} makes them.
+ */
 @Service
 @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
 public class NotificationService {

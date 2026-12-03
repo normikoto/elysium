@@ -11,6 +11,10 @@ import java.util.List;
 import java.util.Set;
 import java.util.UUID;
 
+/**
+ * The accounts each account features on its profile, which Mastodon calls endorsements. Only a followed account can be
+ * featured.
+ */
 @Repository
 public class AccountEndorsementRepository {
 

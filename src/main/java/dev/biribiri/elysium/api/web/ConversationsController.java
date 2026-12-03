@@ -26,6 +26,10 @@ import org.springframework.web.bind.annotation.RestController;
 import java.util.List;
 import java.util.Map;
 
+/**
+ * Mastodon's direct-message conversations. Hiding or reading one only affects the user, and leaves notifications
+ * alone.
+ */
 @RestController
 @RequestMapping("/api/v1/conversations")
 @Tag(name = "Conversations", externalDocs = @ExternalDocumentation(url = ApiDocs.MASTODON_DOCS + "conversations/"))

@@ -18,6 +18,9 @@ import java.util.Locale;
 import java.util.Set;
 import java.util.stream.Collectors;
 
+/**
+ * Conversions that this package's row mappers share.
+ */
 final class ContentRows {
 
     /**

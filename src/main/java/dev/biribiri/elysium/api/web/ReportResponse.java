@@ -9,6 +9,9 @@ import tools.jackson.databind.annotation.JsonNaming;
 import java.util.List;
 import java.util.UUID;
 
+/**
+ * Mastodon's Report entity.
+ */
 @Schema(name = "Report", description = """
         Mastodon's Report entity. `rule_ids` is always null, since reports can't cite rules yet, and `status_ids` leaves \
         out statuses that have been deleted since.""")

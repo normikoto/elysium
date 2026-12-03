@@ -8,6 +8,9 @@ import java.util.HashSet;
 import java.util.Set;
 import java.util.UUID;
 
+/**
+ * Threads that accounts have muted, so that they aren't notified about them.
+ */
 @Repository
 public class ThreadMuteRepository {
     private final JdbcClient jdbc;

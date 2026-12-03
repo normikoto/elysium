@@ -28,6 +28,10 @@ import tools.jackson.databind.annotation.JsonNaming;
 import java.io.IOException;
 import java.util.Map;
 
+/**
+ * Mastodon's notification policy, which decides whose notifications are accepted, filtered into requests, or
+ * dropped.
+ */
 @RestController
 @RequestMapping("/api/v2/notifications/policy")
 @Tag(name = "Notifications", externalDocs = @ExternalDocumentation(url = ApiDocs.MASTODON_DOCS + "notifications/"))

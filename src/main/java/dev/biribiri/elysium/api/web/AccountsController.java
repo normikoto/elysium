@@ -66,6 +66,10 @@ import java.util.UUID;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 
+/**
+ * Mastodon's accounts API, for viewing accounts and acting on them: following, blocking, muting, endorsing, and
+ * keeping a note about them.
+ */
 @RestController
 @RequestMapping("/api/v1/accounts")
 @Tag(name = "Accounts", description = "Viewing accounts, and following, blocking, and muting them.",

@@ -5,6 +5,9 @@ import org.springframework.stereotype.Component;
 
 import java.util.UUID;
 
+/**
+ * Removes deleted accounts' dismissals of announcements, and their reactions to them.
+ */
 @Component
 class AnnouncementRemoval implements ActorDataRemoval {
 

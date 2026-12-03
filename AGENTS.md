@@ -162,6 +162,8 @@ decision behind it, or what would break if it changed.
 - Javadoc, including `package-info.java`, can also say what a class or method does, for a caller who won't read its
   body: what it's for, what it returns, and what it refuses or throws. Leave out how it does it, and what its name and
   types already say.
+- Every top-level class, interface, record, and enum in `src/main/java` has a Javadoc. Picocli commands are the
+  exception, since their `@Command` description already says what they do.
 - Inline comments only say why. Don't restate or overdescribe what the code does, narrate it step by step, or repeat
   what names and types already say.
 - If a comment would only paraphrase the code beneath it, leave it out.

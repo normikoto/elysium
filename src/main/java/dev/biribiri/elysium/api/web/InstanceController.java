@@ -33,6 +33,9 @@ import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
 
+/**
+ * Mastodon's API for information about the server, which clients also read to decide which features to use.
+ */
 @RestController
 @RequestMapping("/api")
 @Tag(name = "Instance", description = "Information about the server.",

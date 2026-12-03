@@ -26,6 +26,11 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 
+/**
+ * Follows, and requests to follow that are waiting for an answer, which are rows in {@code follow} in the
+ * {@code pending} state. A follow that federates keeps the {@code Follow} activity behind it, so that an {@code Accept},
+ * {@code Reject}, or {@code Undo} can be matched to it.
+ */
 @Repository
 public class FollowRepository {
 

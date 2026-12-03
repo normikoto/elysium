@@ -5,6 +5,9 @@ import dev.biribiri.elysium.notification.NotificationRequest;
 import tools.jackson.databind.PropertyNamingStrategies;
 import tools.jackson.databind.annotation.JsonNaming;
 
+/**
+ * Mastodon's v2 NotificationPolicy entity.
+ */
 @JsonNaming(PropertyNamingStrategies.SnakeCaseStrategy.class)
 record NotificationPolicyResponse(
         String forNotFollowing,

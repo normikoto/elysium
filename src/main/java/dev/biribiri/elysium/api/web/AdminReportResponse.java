@@ -7,6 +7,9 @@ import tools.jackson.databind.annotation.JsonNaming;
 
 import java.util.List;
 
+/**
+ * Mastodon's Admin::Report entity.
+ */
 @Schema(name = "AdminReport", description = """
         Mastodon's Admin::Report entity. `rules` is always empty, since reports can't cite rules yet, and `statuses` \
         leaves out statuses that have been deleted since. For a report from another server, `account` is whoever sent \

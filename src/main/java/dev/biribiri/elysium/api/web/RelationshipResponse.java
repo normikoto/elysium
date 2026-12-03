@@ -8,6 +8,9 @@ import tools.jackson.databind.annotation.JsonNaming;
 
 import java.util.List;
 
+/**
+ * Mastodon's Relationship entity.
+ */
 @Schema(name = "Relationship", description = "Mastodon's Relationship entity.")
 @JsonNaming(PropertyNamingStrategies.SnakeCaseStrategy.class)
 record RelationshipResponse(

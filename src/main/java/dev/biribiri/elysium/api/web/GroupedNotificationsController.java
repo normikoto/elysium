@@ -26,6 +26,9 @@ import org.springframework.web.bind.annotation.RestController;
 import java.util.List;
 import java.util.Map;
 
+/**
+ * Mastodon's v2 notifications, which group follows, and the favourites and reblogs of the same status.
+ */
 @RestController
 @RequestMapping("/api/v2/notifications")
 @Tag(name = "Grouped notifications", externalDocs = @ExternalDocumentation(url = ApiDocs.MASTODON_DOCS + "grouped_notifications/"))

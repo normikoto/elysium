@@ -20,6 +20,9 @@ import org.springframework.transaction.support.TransactionTemplate;
 import java.time.Duration;
 import java.util.Map;
 
+/**
+ * Sets up the OAuth authorization server and password hashing.
+ */
 @Configuration(proxyBeanMethods = false)
 class AuthorizationServerConfig {
 

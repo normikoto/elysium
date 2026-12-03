@@ -25,6 +25,9 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
 
+/**
+ * WebFinger, which other servers use to turn an address such as {@code alice@example.com} into an actor's URI.
+ */
 @RestController
 @Tag(name = "WebFinger", description = "Finding actors by address.",
         externalDocs = @ExternalDocumentation(url = "https://webfinger.net/"))

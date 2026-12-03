@@ -33,6 +33,9 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 
+/**
+ * Mastodon's API for viewing polls and voting in them.
+ */
 @RestController
 @RequestMapping("/api/v1/polls")
 @Tag(name = "Polls", description = "Viewing and voting in polls.",

@@ -26,6 +26,10 @@ import java.util.Optional;
 import java.util.UUID;
 import java.util.function.BiFunction;
 
+/**
+ * Mastodon's trends: the tags, statuses, and links with recent activity. They're open to anonymous requests, as on
+ * Mastodon.
+ */
 @RestController
 @RequestMapping(TrendsController.PATH)
 @PreAuthorize("isAnonymous() or isAuthenticated()")

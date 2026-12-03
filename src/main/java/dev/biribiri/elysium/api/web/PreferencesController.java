@@ -13,6 +13,9 @@ import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RestController;
 
+/**
+ * Mastodon's preferences, which clients read to set up a new post and to decide what to show.
+ */
 @RestController
 @Tag(name = "Preferences", description = "The user's posting and reading defaults.",
         externalDocs = @ExternalDocumentation(url = ApiDocs.MASTODON_DOCS + "preferences/"))

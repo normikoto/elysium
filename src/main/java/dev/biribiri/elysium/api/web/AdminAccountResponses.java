@@ -13,6 +13,10 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.UUID;
 
+/**
+ * Builds admin account responses, loading roles and email addresses for all of the accounts together rather than one
+ * query each.
+ */
 @Component
 class AdminAccountResponses {
 

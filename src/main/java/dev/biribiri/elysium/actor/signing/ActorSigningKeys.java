@@ -10,6 +10,10 @@ import org.springframework.stereotype.Service;
 
 import java.util.Optional;
 
+/**
+ * The private keys that sign requests and integrity proofs, for local actors and for the server itself. Only modules
+ * that send activities should need them.
+ */
 @Service
 public class ActorSigningKeys {
 

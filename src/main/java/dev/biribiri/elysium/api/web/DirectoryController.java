@@ -17,6 +17,9 @@ import org.springframework.web.bind.annotation.RestController;
 
 import java.util.List;
 
+/**
+ * Mastodon's directory of the accounts that choose to be listed. It's refused when the operator has turned it off.
+ */
 @RestController
 @Tag(name = "Directory", description = "The accounts that choose to be listed.",
         externalDocs = @ExternalDocumentation(url = ApiDocs.MASTODON_DOCS + "directory/"))

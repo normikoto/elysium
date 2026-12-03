@@ -7,6 +7,9 @@ import org.jspecify.annotations.Nullable;
 import tools.jackson.databind.PropertyNamingStrategies;
 import tools.jackson.databind.annotation.JsonNaming;
 
+/**
+ * Mastodon's Notification entity, with Pleroma's emoji reactions and {@code is_seen}.
+ */
 @Schema(name = "Notification", description = "An account notification.  Currently only mention, status, follow, follow_request, favourite, reblog, quote, quoted_update, update, poll, move, admin.report, pending.quote, and Pleroma's pleroma:emoji_reaction events are generated.")
 @JsonNaming(PropertyNamingStrategies.SnakeCaseStrategy.class)
 record NotificationResponse(

@@ -11,6 +11,10 @@ import java.time.OffsetDateTime;
 import java.util.Optional;
 import java.util.UUID;
 
+/**
+ * Moves of accounts, here and on other servers, to their new accounts. They also decide how long an account waits
+ * before it can move again.
+ */
 @Repository
 public class AccountMoveRepository {
 

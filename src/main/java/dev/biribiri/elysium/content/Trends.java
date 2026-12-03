@@ -10,6 +10,10 @@ import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
+/**
+ * Trending tags, links, and statuses. Callers check {@link #enabled}, which {@code elysium.trends.enabled} sets,
+ * before listing them.
+ */
 @Service
 public class Trends {
 

@@ -16,6 +16,9 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 
+/**
+ * Hashtags that accounts feature on their profiles, with how often they've used each one.
+ */
 @Repository
 public class FeaturedTagRepository {
 

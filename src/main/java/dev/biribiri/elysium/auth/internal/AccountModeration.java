@@ -16,6 +16,10 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 
+/**
+ * The server's {@link AccountActions}. It refuses to let an admin act on their own account, or to leave the server
+ * without an admin.
+ */
 @Service
 class AccountModeration implements AccountActions {
 

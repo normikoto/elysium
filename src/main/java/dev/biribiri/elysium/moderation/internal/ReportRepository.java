@@ -21,6 +21,9 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 
+/**
+ * Reports, with the statuses each one includes.
+ */
 @Repository
 public class ReportRepository {
 

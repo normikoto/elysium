@@ -14,6 +14,9 @@ import java.util.Map;
 import java.util.UUID;
 import java.util.stream.IntStream;
 
+/**
+ * The versions of a status in other languages that its author gave.
+ */
 @Repository
 public class StatusTranslationRepository {
 

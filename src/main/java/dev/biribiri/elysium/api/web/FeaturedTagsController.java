@@ -30,6 +30,9 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 
+/**
+ * Mastodon's API for the hashtags accounts feature on their profiles.
+ */
 @RestController
 @Tag(name = "Featured tags", description = """
         The hashtags accounts feature on their profiles. An account on another server features what its server \

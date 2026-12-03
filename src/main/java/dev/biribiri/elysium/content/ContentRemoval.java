@@ -5,6 +5,10 @@ import org.springframework.stereotype.Component;
 
 import java.util.UUID;
 
+/**
+ * Removes the statuses, interactions, uploads, and settings that this module keeps for deleted actors and blocked
+ * servers.
+ */
 @Component
 class ContentRemoval implements ActorDataRemoval {
 

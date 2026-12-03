@@ -10,6 +10,9 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 
+/**
+ * The admin page for editing the server's extended description.
+ */
 @Controller
 class InstanceDescriptionPagesController {
 

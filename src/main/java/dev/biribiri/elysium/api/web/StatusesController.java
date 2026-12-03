@@ -70,6 +70,10 @@ import java.util.UUID;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 
+/**
+ * Mastodon's statuses API, for posting, editing, and deleting statuses, and for acting on them: reblogging,
+ * favouriting, bookmarking, pinning, muting their thread, and quoting.
+ */
 @RestController
 @RequestMapping("/api/v1/statuses")
 @Tag(name = "Statuses", description = "Posting, viewing, editing, and deleting statuses.",

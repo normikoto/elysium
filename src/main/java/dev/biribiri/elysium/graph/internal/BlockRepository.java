@@ -21,6 +21,10 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 
+/**
+ * Account blocks, and the questions of who refuses whom that they and server blocks answer together. Each block keeps
+ * the {@code Block} activity behind it, so that an {@code Undo} can be matched to it.
+ */
 @Repository
 public class BlockRepository {
 

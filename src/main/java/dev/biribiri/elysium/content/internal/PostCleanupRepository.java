@@ -16,6 +16,10 @@ import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
+/**
+ * Accounts' policies for deleting their old posts, and how far the cleanup job has got through each account's
+ * statuses.
+ */
 @Repository
 public class PostCleanupRepository {
 

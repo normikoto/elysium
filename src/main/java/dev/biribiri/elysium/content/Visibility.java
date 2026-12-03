@@ -3,6 +3,9 @@ package dev.biribiri.elysium.content;
 import java.util.Arrays;
 import java.util.Locale;
 
+/**
+ * Who can see a status, in Mastodon's four levels.
+ */
 public enum Visibility {
     PUBLIC, UNLISTED, PRIVATE, DIRECT;
 

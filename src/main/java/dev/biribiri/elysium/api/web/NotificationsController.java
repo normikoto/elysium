@@ -26,6 +26,9 @@ import org.springframework.web.bind.annotation.RestController;
 import java.util.List;
 import java.util.Map;
 
+/**
+ * Mastodon's v1 notifications, listed one at a time. {@link GroupedNotificationsController} groups them.
+ */
 @RestController
 @RequestMapping("/api/v1/notifications")
 @Tag(name = "Notifications", externalDocs = @ExternalDocumentation(url = ApiDocs.MASTODON_DOCS + "notifications/"))

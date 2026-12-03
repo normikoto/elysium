@@ -16,6 +16,9 @@ import java.util.Map;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 
+/**
+ * Runs each activity the inbox stored through the handler for its type, and drops those of a type with no handler.
+ */
 @Configuration(proxyBeanMethods = false)
 class InboundActivityTask {
 

@@ -21,6 +21,10 @@ import java.util.stream.Collectors;
 
 import static dev.biribiri.elysium.content.internal.ContentRows.offsetOrNull;
 
+/**
+ * Statuses that accounts have pinned to their profiles, and when each was last unpinned, so that an older {@code Add}
+ * doesn't pin it again.
+ */
 @Repository
 public class StatusPinRepository {
     private final JdbcClient jdbc;

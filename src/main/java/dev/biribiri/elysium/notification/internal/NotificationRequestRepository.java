@@ -16,6 +16,10 @@ import java.util.Objects;
 import java.util.Optional;
 import java.util.UUID;
 
+/**
+ * Requests, which hold the filtered notifications from one sender until the recipient accepts or dismisses them, and
+ * the permissions that let a sender's notifications through once accepted.
+ */
 @Repository
 public class NotificationRequestRepository {
     /**

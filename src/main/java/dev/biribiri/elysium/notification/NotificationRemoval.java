@@ -5,6 +5,9 @@ import org.springframework.stereotype.Component;
 
 import java.util.UUID;
 
+/**
+ * Removes the notifications and conversations of deleted actors, and those of a blocked server's actors.
+ */
 @Component
 class NotificationRemoval implements ActorDataRemoval {
 

@@ -26,6 +26,9 @@ import java.util.Map;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 
+/**
+ * Mastodon's list of the accounts the user has muted. {@link AccountsController} mutes them.
+ */
 @RestController
 @RequestMapping(MutesController.PATH)
 @Tag(name = "Mutes", description = "The accounts the user has muted. Accounts are muted through the accounts API.",

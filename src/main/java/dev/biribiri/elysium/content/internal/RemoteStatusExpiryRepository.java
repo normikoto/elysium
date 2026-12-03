@@ -14,6 +14,10 @@ import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
+/**
+ * Finds other servers' statuses that are old enough to remove and that nothing here keeps, for the job that removes
+ * them, and holds how far that job has got.
+ */
 @Repository
 public class RemoteStatusExpiryRepository {
 
