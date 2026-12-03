@@ -27,7 +27,7 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * Mastodon's v2 notifications, which group follows, favourites, and reblogs of the same status.
+ * Mastodon's v2 notifications, which group follows, and the favourites and reblogs of the same status.
  */
 @RestController
 @RequestMapping("/api/v2/notifications")

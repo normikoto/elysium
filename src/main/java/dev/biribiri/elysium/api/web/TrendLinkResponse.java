@@ -11,7 +11,7 @@ import java.net.URI;
 import java.util.List;
 
 /**
- * Mastodon's TrendsLink entity. Pages aren't fetched, so its preview card fields are filler.
+ * Mastodon's Trends::Link entity. Pages aren't fetched, so its preview card fields are filler.
  *
  * @param missingAttribution only for a logged-in viewer, as on Mastodon
  */
