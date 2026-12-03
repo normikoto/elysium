@@ -3,7 +3,12 @@ package dev.biribiri.elysium.jobs;
 import com.github.kagkarlsson.scheduler.serializer.Jackson3Serializer;
 import com.github.kagkarlsson.scheduler.boot.config.DbSchedulerCustomizer;
 import com.github.kagkarlsson.scheduler.boot.config.DbSchedulerStarter;
+import com.github.kagkarlsson.scheduler.event.AbstractSchedulerListener;
+import com.github.kagkarlsson.scheduler.event.SchedulerListener;
 import com.github.kagkarlsson.scheduler.serializer.Serializer;
+import com.github.kagkarlsson.scheduler.task.ExecutionComplete;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.context.annotation.Bean;
@@ -15,6 +20,8 @@ import java.util.concurrent.Executors;
 
 @Configuration(proxyBeanMethods = false)
 class JobsConfig {
+
+    private static final Logger log = LoggerFactory.getLogger(JobsConfig.class);
 
     /**
      * Job data is stored as JSON so that admins can read it. Java serialization, the library's fallback, couldn't be read,
@@ -42,6 +49,24 @@ class JobsConfig {
             public Optional<ExecutorService> executorService() {
                 var virtual = Thread.ofVirtual().factory();
                 return Optional.of(Executors.newFixedThreadPool(threads, Jobs.markingJobThreads(virtual)));
+            }
+        };
+    }
+
+    /**
+     * Logs the failures of tasks that {@link RetryPolicy} doesn't handle, such as recurring ones. The scheduler's own log of
+     * failures is turned down to debug, because it only names the task, and would log each of {@link RetryPolicy}'s twice.
+     */
+    @Bean
+    SchedulerListener otherTaskFailureLog() {
+        return new AbstractSchedulerListener() {
+            @Override
+            public void onExecutionComplete(ExecutionComplete complete) {
+                var execution = complete.getExecution();
+                if (complete.getResult() == ExecutionComplete.Result.FAILED
+                        && !(execution.taskInstance.getData() instanceof QueuedJob)) {
+                    log.warn("Task {} failed", execution.taskInstance.getTaskAndInstance(), complete.getCause().orElse(null));
+                }
             }
         };
     }

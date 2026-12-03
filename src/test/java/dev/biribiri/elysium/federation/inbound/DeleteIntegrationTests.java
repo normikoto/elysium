@@ -9,6 +9,7 @@ import dev.biribiri.elysium.federation.signature.VerifiedSignature;
 import dev.biribiri.elysium.actor.Actor;
 import dev.biribiri.elysium.actor.ActorService;
 import dev.biribiri.elysium.actor.RemoteActorProfile;
+import dev.biribiri.elysium.jobs.TemporaryJobFailure;
 import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -222,7 +223,7 @@ class DeleteIntegrationTests {
         var status = stored(author);
         when(documents.fetch(URI.create(status))).thenThrow(DocumentFetchException.temporary("down", null));
 
-        assertThatThrownBy(() -> checks.confirm(URI.create(status), author.uri())).isInstanceOf(IllegalStateException.class);
+        assertThatThrownBy(() -> checks.confirm(URI.create(status), author.uri())).isInstanceOf(TemporaryJobFailure.class);
         assertThat(exists(status)).isTrue();
     }
 

@@ -2,6 +2,7 @@ package dev.biribiri.elysium.federation.inbound;
 
 import dev.biribiri.elysium.federation.signature.ActivityDocuments;
 import dev.biribiri.elysium.federation.signature.DocumentFetchException;
+import dev.biribiri.elysium.jobs.TemporaryJobFailure;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import tools.jackson.databind.JsonNode;
@@ -21,14 +22,14 @@ record AttributedNote(RemoteNote note, URI author) {
 
     /**
      * @return the note, or empty if what's served there isn't a {@code Note} with this ID and one author on its server
-     * @throws IllegalStateException if the note's server couldn't be reached, which is worth trying again
+     * @throws TemporaryJobFailure if the note's server couldn't be reached, which is worth trying again
      */
     static Optional<AttributedNote> fetch(URI id, ActivityDocuments documents) {
         try {
             return of(id, documents.fetch(id));
         } catch (DocumentFetchException e) {
             if (e.isTemporary()) {
-                throw new IllegalStateException(e.getMessage(), e);
+                throw new TemporaryJobFailure(e.getMessage(), e);
             }
             log.debug("Ignoring note {}, which couldn't be fetched: {}", id, e.getMessage());
             return Optional.empty();

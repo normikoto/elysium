@@ -19,6 +19,7 @@ import dev.biribiri.elysium.content.RemoteStatus;
 import dev.biribiri.elysium.content.RemoteStatuses;
 import dev.biribiri.elysium.content.Visibility;
 import dev.biribiri.elysium.moderation.DomainBlocks;
+import dev.biribiri.elysium.jobs.TemporaryJobFailure;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -279,7 +280,7 @@ class ForwardedActivitiesIntegrationTests {
     void triesAgainWhenTheOriginCannotBeReached() throws Exception {
         when(documents.fetch(URI.create(id))).thenThrow(DocumentFetchException.temporary("down", null));
 
-        assertThatThrownBy(() -> forwarded.fetch(new ForwardedJob(id, now(), null, null, null, null, null, null))).isInstanceOf(IllegalStateException.class);
+        assertThatThrownBy(() -> forwarded.fetch(new ForwardedJob(id, now(), null, null, null, null, null, null))).isInstanceOf(TemporaryJobFailure.class);
         assertThat(stored()).isZero();
     }
 

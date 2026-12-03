@@ -11,6 +11,7 @@ import dev.biribiri.elysium.content.QuoteService;
 import dev.biribiri.elysium.content.RemoteStatuses;
 import dev.biribiri.elysium.jobs.Jobs;
 import dev.biribiri.elysium.moderation.DomainBlocks;
+import dev.biribiri.elysium.jobs.TemporaryJobFailure;
 import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -119,7 +120,7 @@ class DeletionChecks {
      * on another server.
      *
      * @param object an object on the actor's server
-     * @throws IllegalStateException if the object's server couldn't be reached, which is worth trying again
+     * @throws TemporaryJobFailure if the object's server couldn't be reached, which is worth trying again
      */
     void confirm(URI object, URI actor) {
         // A block can have been added since this was queued.
@@ -136,7 +137,7 @@ class DeletionChecks {
             }
         } catch (DocumentFetchException e) {
             if (e.isTemporary()) {
-                throw new IllegalStateException(e.getMessage(), e);
+                throw new TemporaryJobFailure(e.getMessage(), e);
             }
             if (!e.isGone()) {
                 log.debug("Ignoring a Delete of {}, which couldn't be checked: {}", object, e.getMessage());

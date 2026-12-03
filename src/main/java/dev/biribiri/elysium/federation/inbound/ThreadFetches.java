@@ -18,6 +18,7 @@ import dev.biribiri.elysium.content.ThreadRefresh;
 import dev.biribiri.elysium.jobs.Jobs;
 import dev.biribiri.elysium.jobs.PermanentJobFailure;
 import dev.biribiri.elysium.moderation.DomainBlocks;
+import dev.biribiri.elysium.jobs.TemporaryJobFailure;
 import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -259,7 +260,7 @@ class ThreadFetches implements RemoteThreadFetcher {
 
     /**
      * @return what to do with the job, which is to wait if its turn hasn't come yet, or to go on to the next parent or page
-     * @throws IllegalStateException if a server couldn't be reached, which is worth trying again
+     * @throws TemporaryJobFailure if a server couldn't be reached, which is worth trying again
      */
     CompletionHandler<ThreadFetchJob> run(ThreadFetchJob job) {
         // A later fetch of the thread has started, which does everything this would, or it's so old that its row is gone.
@@ -423,7 +424,7 @@ class ThreadFetches implements RemoteThreadFetcher {
             document = fetch(target);
         } catch (HostBusyException e) {
             return Jobs.waitForHost(job, job::withTurn);
-        } catch (IllegalStateException e) {
+        } catch (TemporaryJobFailure e) {
             // Retrying could leave the replies unread once the retries run out, and they're on another server.
             if (!first) {
                 throw e;
@@ -695,14 +696,14 @@ class ThreadFetches implements RemoteThreadFetcher {
 
     /**
      * @return the document, or empty if its server refuses to serve it
-     * @throws IllegalStateException if the server couldn't be reached, which is worth trying again
+     * @throws TemporaryJobFailure if the server couldn't be reached, which is worth trying again
      */
     private Optional<JsonNode> fetch(URI url) {
         try {
             return Optional.of(documents.fetch(url));
         } catch (DocumentFetchException e) {
             if (e.isTemporary()) {
-                throw new IllegalStateException(e.getMessage(), e);
+                throw new TemporaryJobFailure(e.getMessage(), e);
             }
             log.debug("Not filling in a thread from {}, which couldn't be fetched: {}", url, e.getMessage());
             return Optional.empty();

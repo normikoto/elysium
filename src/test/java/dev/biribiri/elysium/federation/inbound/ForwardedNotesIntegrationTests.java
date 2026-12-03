@@ -12,6 +12,7 @@ import dev.biribiri.elysium.actor.Actor;
 import dev.biribiri.elysium.actor.ActorService;
 import dev.biribiri.elysium.actor.RemoteActorProfile;
 import dev.biribiri.elysium.moderation.DomainBlocks;
+import dev.biribiri.elysium.jobs.TemporaryJobFailure;
 import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.BeforeEach;
 import org.mockito.ArgumentCaptor;
@@ -195,7 +196,7 @@ class ForwardedNotesIntegrationTests {
     void triesAgainWhenTheNotesServerCannotBeReached() throws Exception {
         when(documents.fetch(URI.create(note))).thenThrow(DocumentFetchException.temporary("down", null));
 
-        assertThatThrownBy(() -> notes.run(noteJob(now()))).isInstanceOf(IllegalStateException.class);
+        assertThatThrownBy(() -> notes.run(noteJob(now()))).isInstanceOf(TemporaryJobFailure.class);
     }
 
     @Test

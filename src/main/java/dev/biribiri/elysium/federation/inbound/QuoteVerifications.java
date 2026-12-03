@@ -18,6 +18,7 @@ import dev.biribiri.elysium.content.StatusService;
 import dev.biribiri.elysium.jobs.Jobs;
 import dev.biribiri.elysium.jobs.PermanentJobFailure;
 import dev.biribiri.elysium.moderation.DomainBlocks;
+import dev.biribiri.elysium.jobs.TemporaryJobFailure;
 import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -108,7 +109,7 @@ class QuoteVerifications {
 
     /**
      * @return what to do with the job, which is to wait for a turn if one hasn't come yet
-     * @throws IllegalStateException if a server couldn't be reached, which is worth trying again
+     * @throws TemporaryJobFailure if a server couldn't be reached, which is worth trying again
      */
     CompletionHandler<QuoteVerificationJob> run(QuoteVerificationJob job) {
         var quotedUri = URI.create(job.quotedUri());
@@ -243,14 +244,14 @@ class QuoteVerifications {
 
     /**
      * @return the document, or empty if it's gone, or can't be read
-     * @throws IllegalStateException if its server couldn't be reached, which is worth trying again
+     * @throws TemporaryJobFailure if its server couldn't be reached, which is worth trying again
      */
     private Optional<JsonNode> fetch(URI id) {
         try {
             return Optional.of(documents.fetch(id));
         } catch (DocumentFetchException e) {
             if (e.isTemporary()) {
-                throw new IllegalStateException(e.getMessage(), e);
+                throw new TemporaryJobFailure(e.getMessage(), e);
             }
             log.debug("Not checking a quote, since {} couldn't be fetched: {}", id, e.getMessage());
             return Optional.empty();

@@ -15,6 +15,7 @@ import dev.biribiri.elysium.jobs.Jobs;
 import dev.biribiri.elysium.jobs.PermanentJobFailure;
 import dev.biribiri.elysium.moderation.DomainBlocks;
 import dev.biribiri.elysium.text.Hashtags;
+import dev.biribiri.elysium.jobs.TemporaryJobFailure;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.ObjectProvider;
@@ -114,7 +115,7 @@ class FeaturedTagFetch {
     /**
      * @return what to do with the job, which is to wait if its turn hasn't come yet, or to go on to the collection's first
      * page
-     * @throws IllegalStateException if the actor's server couldn't be reached, which is worth trying again
+     * @throws TemporaryJobFailure if the actor's server couldn't be reached, which is worth trying again
      */
     CompletionHandler<FeaturedTagFetchJob> run(FeaturedTagFetchJob job) {
         var actorId = UUID.fromString(job.actorId());
@@ -204,14 +205,14 @@ class FeaturedTagFetch {
 
     /**
      * @return the document, or empty if the actor's server refuses to serve it
-     * @throws IllegalStateException if the server couldn't be reached, which is worth trying again
+     * @throws TemporaryJobFailure if the server couldn't be reached, which is worth trying again
      */
     private Optional<JsonNode> fetch(URI url) {
         try {
             return Optional.of(documents.fetch(url));
         } catch (DocumentFetchException e) {
             if (e.isTemporary()) {
-                throw new IllegalStateException(e.getMessage(), e);
+                throw new TemporaryJobFailure(e.getMessage(), e);
             }
             log.debug("Not reading featured tags from {}, which couldn't be fetched: {}", url, e.getMessage());
             return Optional.empty();

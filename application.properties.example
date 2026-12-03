@@ -122,6 +122,10 @@ spring.datasource.password=
 #db-scheduler.polling-strategy=LOCK_AND_FETCH
 #db-scheduler.polling-strategy-upper-limit-fraction-of-threads=1.0
 
+# Logs why each activity from another server was refused or ignored, which is several lines for each. Failed deliveries
+# are logged anyway. See docs/configuration.md.
+#logging.level.dev.biribiri.elysium.federation=DEBUG
+
 # Serves Prometheus metrics at /actuator/prometheus on this port, without a login. Keep it private, such as with the
 # address below. See docs/configuration.md.
 #management.server.port=9090

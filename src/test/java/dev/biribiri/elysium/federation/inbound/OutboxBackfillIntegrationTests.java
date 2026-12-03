@@ -16,6 +16,7 @@ import dev.biribiri.elysium.content.Visibility;
 import dev.biribiri.elysium.graph.FollowService;
 import dev.biribiri.elysium.moderation.DomainBlocks;
 import dev.biribiri.elysium.timeline.TimelineService;
+import dev.biribiri.elysium.jobs.TemporaryJobFailure;
 import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -284,7 +285,7 @@ class OutboxBackfillIntegrationTests {
         when(documents.fetch(requireNonNull(remote.outboxUri())))
                 .thenThrow(DocumentFetchException.temporary("Timed out", null));
 
-        assertThatThrownBy(() -> backfill.run(job())).isInstanceOf(IllegalStateException.class);
+        assertThatThrownBy(() -> backfill.run(job())).isInstanceOf(TemporaryJobFailure.class);
     }
 
     /**
