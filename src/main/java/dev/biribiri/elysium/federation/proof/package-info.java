@@ -1,5 +1,6 @@
 /**
- * Integrity proofs on activities (FEP-8b32), with the {@code eddsa-jcs-2022} cryptosuite.
+ * Integrity proofs on activities (FEP-8b32), with the {@code eddsa-jcs-2022} cryptosuite, and optionally
+ * {@code mldsa44-jcs-2024} too.
  *
  * <p>Proofs are added where an activity's body is stored for delivery, so that every activity gets one, and the body sent
  * is the one that was signed. On activities that arrive, they're only checked on forwarded ones, which would otherwise be

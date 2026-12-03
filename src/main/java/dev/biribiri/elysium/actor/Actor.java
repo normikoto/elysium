@@ -113,6 +113,13 @@ public record Actor(
         return uri + "#ed25519-key";
     }
 
+    /**
+     * The ID of the ML-DSA-44 key that checks this actor's {@code mldsa44-jcs-2024} integrity proofs.
+     */
+    public String mlDsaProofKeyId() {
+        return uri + "#mldsa44-key";
+    }
+
     public static boolean isValidLocalUsername(String username) {
         return VALID_LOCAL_USERNAME.matcher(username).matches();
     }

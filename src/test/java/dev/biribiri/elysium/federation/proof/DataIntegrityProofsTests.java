@@ -51,7 +51,7 @@ class DataIntegrityProofsTests {
 
     private static final Instant CREATED = Instant.parse("2023-02-24T23:36:38Z");
     private static final Instant NOW = Instant.parse("2026-11-21T12:00:00Z");
-    private static final PublicKey PUBLIC_KEY = Multikey.parseEd25519(PUBLIC_KEY_MULTIBASE);
+    private static final PublicKey PUBLIC_KEY = Multikey.parse(PUBLIC_KEY_MULTIBASE);
 
     @Test
     void makesTheSameProofAsTheTestVectors() throws Exception {

@@ -9,7 +9,7 @@ import java.net.URI;
  * @param uri the actor's URL. Other servers store this, so it can't change.
  * @param url the page for people to look at, which is the server's front page
  * @param publicKeyPem the RSA key that checks its HTTP signatures
- * @param proofPublicKeyPem the Ed25519 key that checks its integrity proofs
+ * @param proofPublicKeys the keys that check its integrity proofs
  */
 public record InstanceActor(
         URI uri,
@@ -19,7 +19,7 @@ public record InstanceActor(
         URI inboxUri,
         URI outboxUri,
         String publicKeyPem,
-        String proofPublicKeyPem
+        ProofPublicKeys proofPublicKeys
 ) {
 
     public static final String PATH = "/actor";
@@ -47,5 +47,12 @@ public record InstanceActor(
      */
     public String proofKeyId() {
         return uri + "#ed25519-key";
+    }
+
+    /**
+     * The ID of the ML-DSA-44 key that checks this actor's {@code mldsa44-jcs-2024} integrity proofs.
+     */
+    public String mlDsaProofKeyId() {
+        return uri + "#mldsa44-key";
     }
 }

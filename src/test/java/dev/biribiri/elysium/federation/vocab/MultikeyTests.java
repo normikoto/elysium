@@ -6,10 +6,12 @@ import org.junit.jupiter.params.provider.ValueSource;
 
 import java.math.BigInteger;
 import java.net.URI;
+import java.nio.charset.StandardCharsets;
 import java.security.KeyPairGenerator;
 import java.util.Arrays;
 import java.util.Base64;
 import java.util.HexFormat;
+import java.util.regex.Pattern;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -49,7 +51,7 @@ class MultikeyTests {
         var publicKey = KeyPairGenerator.getInstance("Ed25519").generateKeyPair().getPublic();
         var key = Multikey.ed25519(ALICE + "#ed25519-key", ALICE, pem(publicKey.getEncoded()));
 
-        assertThat(Multikey.parseEd25519(key.publicKeyMultibase())).isEqualTo(publicKey);
+        assertThat(Multikey.parse(key.publicKeyMultibase())).isEqualTo(publicKey);
     }
 
     /**
@@ -57,7 +59,7 @@ class MultikeyTests {
      */
     @Test
     void readsAKeyFromAnotherImplementation() {
-        var key = Multikey.parseEd25519("z6MkrJVnaZkeFzdQyMZu1cgjg7k1pZZ6pvBQ7XJPt4swbTQ2");
+        var key = Multikey.parse("z6MkrJVnaZkeFzdQyMZu1cgjg7k1pZZ6pvBQ7XJPt4swbTQ2");
 
         var spki = key.getEncoded();
         assertThat(HexFormat.of().formatHex(Arrays.copyOfRange(spki, spki.length - 32, spki.length)))
@@ -73,8 +75,77 @@ class MultikeyTests {
             // A secp256k1 key, whose multicodec prefix is 0xe7.
             "zQ3shokFTS3brHcDQrn82RUDfCZESWL1ZdCEJwekUDPQiYBme"
     })
-    void refusesAnythingButAnEd25519Key(String multibase) {
-        assertThatThrownBy(() -> Multikey.parseEd25519(multibase)).isInstanceOf(IllegalArgumentException.class);
+    void refusesAnythingButAnEd25519OrMlDsa44Key(String multibase) {
+        assertThatThrownBy(() -> Multikey.parse(multibase)).isInstanceOf(IllegalArgumentException.class);
+    }
+
+    @Test
+    void encodesAnMlDsa44KeyInBase64url() throws Exception {
+        var publicKey = KeyPairGenerator.getInstance("ML-DSA-44").generateKeyPair().getPublic();
+
+        var key = Multikey.mlDsa44(ALICE + "#mldsa44-key", ALICE, pem(publicKey.getEncoded()));
+
+        assertThat(key.id()).isEqualTo(ALICE + "#mldsa44-key");
+        assertThat(key.type()).isEqualTo("Multikey");
+        assertThat(key.controller()).isEqualTo(ALICE);
+        assertThat(key.publicKeyMultibase()).startsWith("u").hasSize(1753).doesNotContain("=", "+", "/");
+        var decoded = Base64.getUrlDecoder().decode(key.publicKeyMultibase().substring(1));
+        var spki = publicKey.getEncoded();
+        assertThat(decoded).hasSize(1314);
+        assertThat(Arrays.copyOf(decoded, 2)).containsExactly(0x90, 0x24);
+        assertThat(Arrays.copyOfRange(decoded, 2, 1314))
+                .isEqualTo(Arrays.copyOfRange(spki, spki.length - 1312, spki.length));
+        assertThat(Multikey.parse(key.publicKeyMultibase())).isEqualTo(publicKey);
+    }
+
+    /**
+     * The key in the {@code did:key} of the {@code mldsa44-jcs-2024} test vector in W3C's Quantum-Resistant Cryptosuites.
+     */
+    @Test
+    void readsAnMlDsa44KeyFromAnotherImplementation() throws Exception {
+        var vector = new String(MultikeyTests.class.getResourceAsStream("/proof/w3c-mldsa44-signed.json").readAllBytes(),
+                StandardCharsets.UTF_8);
+        var matcher = Pattern.compile("did:key:(u[A-Za-z0-9_-]+)").matcher(vector);
+        assertThat(matcher.find()).isTrue();
+
+        var key = Multikey.parse(matcher.group(1));
+
+        assertThat(key.getAlgorithm()).startsWith("ML-DSA");
+        assertThat(key.getEncoded()).hasSize(1334);
+    }
+
+    @Test
+    void refusesAnMlDsa44KeyThatIsNotOne() throws Exception {
+        var rsa = KeyPairGenerator.getInstance("RSA").generateKeyPair().getPublic();
+        var ed25519 = KeyPairGenerator.getInstance("Ed25519").generateKeyPair().getPublic();
+
+        assertThatThrownBy(() -> Multikey.mlDsa44(ALICE + "#mldsa44-key", ALICE, pem(rsa.getEncoded())))
+                .isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> Multikey.mlDsa44(ALICE + "#mldsa44-key", ALICE, pem(ed25519.getEncoded())))
+                .isInstanceOf(IllegalArgumentException.class);
+    }
+
+    @Test
+    void refusesAnMlDsa44KeyInAnotherEncodingOrOfAnotherSize() throws Exception {
+        var publicKey = KeyPairGenerator.getInstance("ML-DSA-44").generateKeyPair().getPublic();
+        var multibase = Multikey.mlDsa44(ALICE + "#mldsa44-key", ALICE, pem(publicKey.getEncoded())).publicKeyMultibase();
+        var prefixed = Base64.getUrlDecoder().decode(multibase.substring(1));
+        var wrongPrefix = prefixed.clone();
+        wrongPrefix[1] = 0x25;
+        var bigger = KeyPairGenerator.getInstance("ML-DSA-65").generateKeyPair().getPublic().getEncoded();
+
+        for (var refused : new String[]{
+                "z" + Base58.encode(prefixed),
+                multibase + "=",
+                multibase.substring(0, multibase.length() - 4),
+                multibase + "AAAA",
+                "u" + Base64.getUrlEncoder().withoutPadding().encodeToString(wrongPrefix),
+                "u" + Base64.getUrlEncoder().withoutPadding().encodeToString(bigger),
+                "m" + Base64.getEncoder().withoutPadding().encodeToString(prefixed)
+        }) {
+            assertThatThrownBy(() -> Multikey.parse(refused)).as(refused.substring(0, 8))
+                    .isInstanceOf(IllegalArgumentException.class);
+        }
     }
 
     private static String pem(byte[] der) {

@@ -5,6 +5,7 @@ import dev.biribiri.elysium.actor.ActorService;
 import dev.biribiri.elysium.actor.internal.ActorRepository;
 import dev.biribiri.elysium.actor.internal.Ed25519Keys;
 import dev.biribiri.elysium.actor.internal.InstanceActorKeys;
+import dev.biribiri.elysium.actor.internal.MlDsa44Keys;
 import dev.biribiri.elysium.actor.internal.RsaKeys;
 import org.springframework.stereotype.Service;
 
@@ -63,5 +64,24 @@ public class ActorSigningKeys {
         return new SigningKey(
                 actorService.instanceActor().proofKeyId(),
                 Ed25519Keys.parsePrivateKey(instanceActorKeys.get().ed25519().privateKeyPem()));
+    }
+
+    /**
+     * Finds the ML-DSA-44 key to sign this actor's {@code mldsa44-jcs-2024} integrity proofs with.
+     *
+     * @return the key, or empty if the actor isn't local
+     */
+    public Optional<SigningKey> mlDsaProofKeyFor(Actor actor) {
+        return actors.findMlDsa44PrivateKeyPem(actor.id())
+                .map(pem -> new SigningKey(actor.mlDsaProofKeyId(), MlDsa44Keys.parsePrivateKey(pem)));
+    }
+
+    /**
+     * Gets the ML-DSA-44 key to sign {@code mldsa44-jcs-2024} integrity proofs with for activities that no user is behind.
+     */
+    public SigningKey mlDsaProofKeyForInstance() {
+        return new SigningKey(
+                actorService.instanceActor().mlDsaProofKeyId(),
+                MlDsa44Keys.parsePrivateKey(instanceActorKeys.get().mlDsa44().privateKeyPem()));
     }
 }

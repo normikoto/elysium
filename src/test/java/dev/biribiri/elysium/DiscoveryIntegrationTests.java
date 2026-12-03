@@ -124,6 +124,7 @@ class DiscoveryIntegrationTests {
 
     @Test
     void servesActorDocumentAsActivityJson() throws Exception {
+        var proofKeys = actors.findProofPublicKeys(actors.findLocalByUsername("admin").orElseThrow()).orElseThrow();
         var body = mockMvc.perform(get("/users/admin").accept(ACTIVITY_JSON))
                 .andExpect(status().isOk())
                 .andExpect(content().contentTypeCompatibleWith(ACTIVITY_JSON))
@@ -137,12 +138,13 @@ class DiscoveryIntegrationTests {
                 .andExpect(jsonPath("$.endpoints.sharedInbox").value("https://elysium.example/inbox"))
                 .andExpect(jsonPath("$.publicKey.id").value(ACTOR_URI + "#main-key"))
                 .andExpect(jsonPath("$.publicKey.owner").value(ACTOR_URI))
+                // The ML-DSA-44 key is only published with elysium.federation.ml-dsa-proofs, which
+                // MlDsaKeysIntegrationTests turns on.
                 .andExpect(jsonPath("$.assertionMethod.length()").value(1))
                 .andExpect(jsonPath("$.assertionMethod[0].id").value(ACTOR_URI + "#ed25519-key"))
                 .andExpect(jsonPath("$.assertionMethod[0].type").value("Multikey"))
                 .andExpect(jsonPath("$.assertionMethod[0].controller").value(ACTOR_URI))
-                .andExpect(jsonPath("$.assertionMethod[0].publicKeyMultibase").value(multibase(
-                        actors.findProofPublicKeyPem(actors.findLocalByUsername("admin").orElseThrow()).orElseThrow())))
+                .andExpect(jsonPath("$.assertionMethod[0].publicKeyMultibase").value(multibase(proofKeys.ed25519Pem())))
                 .andExpect(jsonPath("$['@context'][3].assertionMethod['@id']")
                         .value("https://w3id.org/security#assertionMethod"))
                 .andReturn().getResponse().getContentAsString();
@@ -177,7 +179,8 @@ class DiscoveryIntegrationTests {
                 .andExpect(jsonPath("$.assertionMethod[0].type").value("Multikey"))
                 .andExpect(jsonPath("$.assertionMethod[0].controller").value(INSTANCE_ACTOR_URI))
                 .andExpect(jsonPath("$.assertionMethod[0].publicKeyMultibase")
-                        .value(multibase(actors.instanceActor().proofPublicKeyPem())))
+                        .value(multibase(actors.instanceActor().proofPublicKeys().ed25519Pem())))
+                .andExpect(jsonPath("$.assertionMethod.length()").value(1))
                 .andExpect(jsonPath("$['@context'][2].Multikey").value("https://w3id.org/security#Multikey"))
                 .andReturn().getResponse().getContentAsString();
 

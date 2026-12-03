@@ -46,6 +46,7 @@ class InstanceActorKeysTests {
         assertThat(second).isEqualTo(first);
         assertThat(RsaKeys.parsePrivateKey(first.rsa().privateKeyPem())).isNotNull();
         assertThat(Ed25519Keys.parsePrivateKey(first.ed25519().privateKeyPem())).isNotNull();
+        assertThat(MlDsa44Keys.parsePrivateKey(first.mlDsa44().privateKeyPem())).isNotNull();
     }
 
     @Test
@@ -122,14 +123,17 @@ class InstanceActorKeysTests {
 
         var inserted = jdbc.sql("""
                         INSERT INTO instance_actor (public_key_pem, private_key_pem,
-                                                    ed25519_public_key_pem, ed25519_private_key_pem)
-                        VALUES (:pub, :priv, :edPub, :edPriv)
+                                                    ed25519_public_key_pem, ed25519_private_key_pem,
+                                                    mldsa44_public_key_pem, mldsa44_private_key_pem)
+                        VALUES (:pub, :priv, :edPub, :edPriv, :mlPub, :mlPriv)
                         ON CONFLICT DO NOTHING
                         """)
                 .param("pub", keys.rsa().publicKeyPem())
                 .param("priv", keys.rsa().privateKeyPem())
                 .param("edPub", keys.ed25519().publicKeyPem())
                 .param("edPriv", keys.ed25519().privateKeyPem())
+                .param("mlPub", keys.mlDsa44().publicKeyPem())
+                .param("mlPriv", keys.mlDsa44().privateKeyPem())
                 .update();
 
         assertThat(inserted).isZero();

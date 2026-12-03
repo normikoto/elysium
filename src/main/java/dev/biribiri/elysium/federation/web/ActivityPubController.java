@@ -154,7 +154,8 @@ public class ActivityPubController {
             description = """
                     A `Person`, or a `Service` for a user who marks the account as a bot, with an RSA 2048 \
                     `publicKey` identified as `{actor-uri}#main-key`, an Ed25519 \
-                    `Multikey` in `assertionMethod` identified as `{actor-uri}#ed25519-key` (FEP-521a), and the \
+                    `Multikey` in `assertionMethod` identified as `{actor-uri}#ed25519-key` (FEP-521a), followed by \
+                    an ML-DSA-44 one identified as `{actor-uri}#mldsa44-key` if the server sends ML-DSA proofs, and the \
                     shared inbox at `/inbox` as `endpoints.sharedInbox`. Its canonical account address is in \
                     `webfinger` (FEP-2c59). The profile is in `name`, `summary` \
                     (HTML), `icon` and `image` (WebP `Image`s), and `attachment` (`PropertyValue`s), each left out \
@@ -701,7 +702,8 @@ public class ActivityPubController {
                     An `Application` with the `preferredUsername` `""" + InstanceActor.USERNAME + """
                     `, for signing requests that no user is behind, such as fetches of keys and actor documents. Its \
                     key is identified as `{actor-uri}#main-key`, its Ed25519 `Multikey` in `assertionMethod` as \
-                    `{actor-uri}#ed25519-key`, and its `url` is the front page. Its canonical account address is in \
+                    `{actor-uri}#ed25519-key`, followed by an ML-DSA-44 one as `{actor-uri}#mldsa44-key` if the \
+                    server sends ML-DSA proofs, and its `url` is the front page. Its canonical account address is in \
                     `webfinger` (FEP-2c59). It can't be followed, \
                     so a `Follow` of it is ignored. It never needs a signature.
 
@@ -710,7 +712,7 @@ public class ActivityPubController {
                     @Content(mediaType = ACTIVITY_JSON, schema = @Schema(implementation = Application.class)),
             }))
     Application instanceActor() {
-        return Application.from(actors.instanceActor(), instance.sharedInboxUri());
+        return Application.from(actors.instanceActor(), instance.sharedInboxUri(), federation.mlDsaProofs());
     }
 
     @CrossOrigin

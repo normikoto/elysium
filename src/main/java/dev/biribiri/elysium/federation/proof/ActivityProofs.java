@@ -1,5 +1,6 @@
 package dev.biribiri.elysium.federation.proof;
 
+import dev.biribiri.elysium.federation.http.FederationProperties;
 import dev.biribiri.elysium.federation.http.HostHeader;
 import dev.biribiri.elysium.federation.jobs.ActivityJobs;
 import dev.biribiri.elysium.federation.signature.KeyFetchBudget;
@@ -19,13 +20,15 @@ import java.net.URI;
 import java.net.URISyntaxException;
 import java.time.Clock;
 import java.time.Duration;
-import java.util.Optional;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.UUID;
 
 /**
  * Adds an integrity proof (FEP-8b32) to each activity this server sends, signed with its actor's Ed25519 key, so that a
  * server it's forwarded to can check it came from that actor without fetching it, and checks the proofs on activities
- * that are forwarded here.
+ * that are forwarded here. With {@link FederationProperties#mlDsaProofs()}, each activity also gets a proof made with the
+ * actor's ML-DSA-44 key.
  *
  * <p>Most activity IDs here are fragments, as Mastodon's are, and FEP-8b32 says objects with fragment IDs shouldn't have
  * proofs. They get one anyway, because the FEP means objects inside another document, and each of these is sent as a
@@ -56,35 +59,41 @@ public class ActivityProofs {
     private final ActorSigningKeys signingKeys;
     private final ProofKeys proofKeys;
     private final JsonMapper json;
+    private final FederationProperties federation;
     private final Clock clock;
 
     @Autowired
-    ActivityProofs(ActorService actors, ActorSigningKeys signingKeys, ProofKeys proofKeys, JsonMapper json) {
-        this(actors, signingKeys, proofKeys, json, Clock.systemUTC());
+    ActivityProofs(
+            ActorService actors, ActorSigningKeys signingKeys, ProofKeys proofKeys, JsonMapper json,
+            FederationProperties federation) {
+        this(actors, signingKeys, proofKeys, json, federation, Clock.systemUTC());
     }
 
-    ActivityProofs(ActorService actors, ActorSigningKeys signingKeys, ProofKeys proofKeys, JsonMapper json, Clock clock) {
+    ActivityProofs(
+            ActorService actors, ActorSigningKeys signingKeys, ProofKeys proofKeys, JsonMapper json,
+            FederationProperties federation, Clock clock) {
         this.actors = actors;
         this.signingKeys = signingKeys;
         this.proofKeys = proofKeys;
         this.json = json;
+        this.federation = federation;
         this.clock = clock;
     }
 
     /**
      * @param body    an activity's JSON, without a proof
      * @param actorId the local actor who sends it, or null for the instance actor
-     * @return the activity with its proof, or as it was if the actor's keys are gone, as they are once it's been deleted
+     * @return the activity with its proofs, or as it was if the actor's keys are gone, as they are once it's been deleted
      *         long enough
      */
     public String sign(String body, @Nullable UUID actorId) {
-        var key = keyFor(actorId);
-        if (key.isEmpty()) {
+        var keys = keysFor(actorId);
+        if (keys.isEmpty()) {
             return body;
         }
         var activity = (ObjectNode) json.readTree(body);
         activity.set("@context", withDataIntegrity(activity.get("@context")));
-        return json.writeValueAsString(DataIntegrityProofs.addProof(activity, key.get(), clock.instant()));
+        return json.writeValueAsString(DataIntegrityProofs.addProofs(activity, keys, clock.instant()));
     }
 
     /**
@@ -126,11 +135,24 @@ public class ActivityProofs {
         }
     }
 
-    private Optional<SigningKey> keyFor(@Nullable UUID actorId) {
+    /**
+     * @return the Ed25519 key first, since a verifier that checks only one proof, as some do, most likely knows its suite
+     */
+    private List<SigningKey> keysFor(@Nullable UUID actorId) {
+        var keys = new ArrayList<SigningKey>();
         if (actorId == null) {
-            return Optional.of(signingKeys.proofKeyForInstance());
+            keys.add(signingKeys.proofKeyForInstance());
+            if (federation.mlDsaProofs()) {
+                keys.add(signingKeys.mlDsaProofKeyForInstance());
+            }
+            return keys;
         }
-        return actors.findById(actorId).flatMap(signingKeys::proofKeyFor);
+        var actor = actors.findById(actorId);
+        actor.flatMap(signingKeys::proofKeyFor).ifPresent(keys::add);
+        if (federation.mlDsaProofs() && !keys.isEmpty()) {
+            actor.flatMap(signingKeys::mlDsaProofKeyFor).ifPresent(keys::add);
+        }
+        return keys;
     }
 
     private ArrayNode withDataIntegrity(@Nullable JsonNode context) {

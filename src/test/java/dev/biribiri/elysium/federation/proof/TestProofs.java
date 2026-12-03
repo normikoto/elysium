@@ -17,7 +17,7 @@ public final class TestProofs {
     }
 
     /**
-     * @param key an Ed25519 key, whose ID becomes the proof's {@code verificationMethod}
+     * @param key an Ed25519 or ML-DSA-44 key, whose ID becomes the proof's {@code verificationMethod}
      */
     public static String sign(String activity, SigningKey key) {
         return sign(activity, key, Instant.now());

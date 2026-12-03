@@ -95,9 +95,9 @@ class KeyDocuments {
     }
 
     /**
-     * FEP-521a requires each key's {@code controller} to be the actor. Only Ed25519 keys are read, since they're the only
-     * kind that {@code eddsa-jcs-2022} proofs use. A key in {@code assertionMethod} that's only an ID would need another
-     * fetch, so it isn't followed.
+     * FEP-521a requires each key's {@code controller} to be the actor. Only Ed25519 and ML-DSA-44 keys are read, since
+     * they're the only kinds that the cryptosuites this server checks use. A key in {@code assertionMethod} that's only
+     * an ID would need another fetch, so it isn't followed.
      */
     private static ResolvedKey fromAssertionMethod(KeyId keyId, JsonNode actor) throws DocumentFetchException {
         var id = actor.path("id").asString();
@@ -113,7 +113,7 @@ class KeyDocuments {
         }
         var key = multikey(entry);
         if (key == null) {
-            throw permanent("Key " + keyId.value() + " in assertionMethod isn't an Ed25519 key");
+            throw permanent("Key " + keyId.value() + " in assertionMethod isn't an Ed25519 or ML-DSA-44 key");
         }
         return new ResolvedKey(keyId.value(), URI.create(id), key, ResolvedKey.Use.INTEGRITY_PROOFS);
     }
@@ -191,7 +191,7 @@ class KeyDocuments {
     }
 
     /**
-     * @return the Ed25519 key in a {@code Multikey}, or null if it doesn't have one that can be read
+     * @return the Ed25519 or ML-DSA-44 key in a {@code Multikey}, or null if it doesn't have one that can be read
      */
     static @Nullable PublicKey multikey(JsonNode entry) {
         var multibase = entry.path("publicKeyMultibase").stringValue(null);
@@ -199,7 +199,7 @@ class KeyDocuments {
             return null;
         }
         try {
-            return Multikey.parseEd25519(multibase);
+            return Multikey.parse(multibase);
         } catch (IllegalArgumentException e) {
             return null;
         }
