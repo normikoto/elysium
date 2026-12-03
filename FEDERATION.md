@@ -22,7 +22,7 @@ This reference describes what peers can send, receive, and fetch.
 - [FEP-2c59: Discovery of a WebFinger address from an ActivityPub actor](https://codeberg.org/fediverse/fep/src/branch/main/fep/2c59/fep-2c59.md),
   as [WebFinger](#webfinger) describes
 - [FEP-521a: Representing actor's public keys](https://codeberg.org/fediverse/fep/src/branch/main/fep/521a/fep-521a.md),
-  for the Ed25519 and ML-DSA-44 keys that check integrity proofs, as [Actors](#actors) describes
+  for the keys that check integrity proofs, as [Actors](#actors) describes
 - [FEP-67ff: FEDERATION.md](https://codeberg.org/fediverse/fep/src/branch/main/fep/67ff/fep-67ff.md)
 - [FEP-8b32: Object Integrity Proofs](https://codeberg.org/fediverse/fep/src/branch/main/fep/8b32/fep-8b32.md), on
   activities that are sent, and checked on forwarded activities that arrive, as [Integrity proofs](#integrity-proofs)
@@ -54,13 +54,15 @@ Actor documents include an RSA 2048 `publicKey` at `{actor-uri}#main-key` and `e
 [`/inbox`](#inboxes). With [authorized fetch](#authorized-fetch), an unsigned request gets a shorter document without
 the profile.
 
-Each actor document, including the shorter one, also has two keys in `assertionMethod`, as FEP-521a describes. They
-check the actor's [integrity proofs](#integrity-proofs). HTTP signatures still use only the RSA key.
+Each actor document, including the shorter one, also has keys in `assertionMethod`, as FEP-521a describes. They check
+the actor's [integrity proofs](#integrity-proofs). HTTP signatures still use only the RSA key.
 
 - An Ed25519 key, `{actor-uri}#ed25519-key`, for `eddsa-jcs-2022` proofs. Its `publicKeyMultibase` is base58btc (`z`).
-- An ML-DSA-44 key, `{actor-uri}#mldsa44-key`, for `mldsa44-jcs-2024` proofs. Its `publicKeyMultibase` is base64url
-  without padding (`u`), with the `mldsa-44-pub` multicodec prefix (`0x1210`), as the [Quantum-Resistant
-  Cryptosuites](https://w3c.github.io/vc-di-quantum-resistant/) draft requires.
+- An ML-DSA-44 key, `{actor-uri}#mldsa44-key`, for `mldsa44-jcs-2024` proofs, only on servers
+  [set](docs/configuration.md#ml-dsa-proofs) to send ML-DSA proofs. Its `publicKeyMultibase` is base64url without
+  padding (`u`), with the `mldsa-44-pub` multicodec prefix (`0x1210`), as the [Quantum-Resistant
+  Cryptosuites](https://w3c.github.io/vc-di-quantum-resistant/) draft requires. It's left out otherwise, because Fedify
+  can't read an actor document with a key type it doesn't know.
 
 ```json
 "assertionMethod": [{
@@ -1939,7 +1941,8 @@ and `Note`s, unsigned WebFinger lookups, and deliveries of `Follow`, `Undo`, `Ac
 Every activity this server sends has an integrity proof, as [FEP-8b32](https://codeberg.org/fediverse/fep/src/branch/main/fep/8b32/fep-8b32.md)
 describes, made with the `eddsa-jcs-2022` cryptosuite and the sender's Ed25519 key from [`assertionMethod`](#actors).
 A server can also be [set](docs/configuration.md#ml-dsa-proofs) to add a second proof, made with the
-`mldsa44-jcs-2024` cryptosuite and the sender's ML-DSA-44 key. That's off by default.
+`mldsa44-jcs-2024` cryptosuite and the sender's ML-DSA-44 key, which its actor documents then list. That's off by
+default.
 Activities with no user behind them, such as forwarded reports, are signed by the [instance actor](#instance-actor). A
 server that's sent an activity by someone else can check it with the proof, without fetching it.
 

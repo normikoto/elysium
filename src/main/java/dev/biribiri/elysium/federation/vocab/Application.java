@@ -27,9 +27,11 @@ public record Application(
 ) {
 
     /**
-     * @param sharedInbox this server's shared inbox
+     * @param sharedInbox  this server's shared inbox
+     * @param withMlDsaKey whether to publish the ML-DSA-44 key, which Fedify can't read an actor document with
      */
-    public static Application from(InstanceActor actor, URI sharedInbox) {
+    public static Application from(InstanceActor actor, URI sharedInbox, boolean withMlDsaKey) {
+        var ed25519 = Multikey.ed25519(actor.proofKeyId(), actor.uri(), actor.proofPublicKeys().ed25519Pem());
         return new Application(
                 ActivityStreams.ACTOR_CONTEXT,
                 actor.uri(),
@@ -43,9 +45,9 @@ public record Application(
                 true,
                 new Endpoints(sharedInbox),
                 new PublicKey(actor.publicKeyId(), actor.uri(), actor.publicKeyPem()),
-                List.of(
-                        Multikey.ed25519(actor.proofKeyId(), actor.uri(), actor.proofPublicKeys().ed25519Pem()),
-                        Multikey.mlDsa44(
-                                actor.mlDsaProofKeyId(), actor.uri(), actor.proofPublicKeys().mlDsa44Pem())));
+                withMlDsaKey
+                        ? List.of(ed25519, Multikey.mlDsa44(
+                                actor.mlDsaProofKeyId(), actor.uri(), actor.proofPublicKeys().mlDsa44Pem()))
+                        : List.of(ed25519));
     }
 }

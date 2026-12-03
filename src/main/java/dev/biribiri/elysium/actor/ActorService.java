@@ -2,8 +2,8 @@ package dev.biribiri.elysium.actor;
 
 import dev.biribiri.elysium.actor.internal.ActorRepository;
 import dev.biribiri.elysium.actor.internal.Ed25519Keys;
-import dev.biribiri.elysium.actor.internal.MlDsa44Keys;
 import dev.biribiri.elysium.actor.internal.InstanceActorKeys;
+import dev.biribiri.elysium.actor.internal.MlDsa44Keys;
 import dev.biribiri.elysium.actor.internal.RsaKeys;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;

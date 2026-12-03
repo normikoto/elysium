@@ -96,8 +96,8 @@ class KeyDocuments {
 
     /**
      * FEP-521a requires each key's {@code controller} to be the actor. Only Ed25519 and ML-DSA-44 keys are read, since
-     * they're the only kinds that the cryptosuites this server checks use. A key in {@code assertionMethod} that's only an ID would need another
-     * fetch, so it isn't followed.
+     * they're the only kinds that the cryptosuites this server checks use. A key in {@code assertionMethod} that's only
+     * an ID would need another fetch, so it isn't followed.
      */
     private static ResolvedKey fromAssertionMethod(KeyId keyId, JsonNode actor) throws DocumentFetchException {
         var id = actor.path("id").asString();

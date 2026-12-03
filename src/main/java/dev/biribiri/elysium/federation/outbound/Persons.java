@@ -1,5 +1,6 @@
 package dev.biribiri.elysium.federation.outbound;
 
+import dev.biribiri.elysium.federation.http.FederationProperties;
 import dev.biribiri.elysium.federation.vocab.Person;
 import dev.biribiri.elysium.actor.Actor;
 import dev.biribiri.elysium.actor.ActorService;
@@ -21,12 +22,16 @@ public class Persons {
     private final ProfileService profiles;
     private final CustomEmojis emojis;
     private final InstanceProperties instance;
+    private final FederationProperties federation;
 
-    Persons(ActorService actors, ProfileService profiles, CustomEmojis emojis, InstanceProperties instance) {
+    Persons(
+            ActorService actors, ProfileService profiles, CustomEmojis emojis, InstanceProperties instance,
+            FederationProperties federation) {
         this.actors = actors;
         this.profiles = profiles;
         this.emojis = emojis;
         this.instance = instance;
+        this.federation = federation;
     }
 
     public Person of(Actor actor) {
@@ -34,21 +39,23 @@ public class Persons {
     }
 
     public Person of(Actor actor, Profile profile) {
-        return Person.from(actor, profile, emojis.findLocalIn(profile.texts()).values(), proofKey(actor), instance);
+        return Person.from(actor, profile, emojis.findLocalIn(profile.texts()).values(), proofKey(actor),
+                federation.mlDsaProofs(), instance);
     }
 
     /**
      * @see Person#suspended
      */
     public Person suspended(Actor actor) {
-        return Person.suspended(actor, proofKey(actor), instance);
+        return Person.suspended(actor, proofKey(actor), federation.mlDsaProofs(), instance);
     }
 
     /**
      * @see Person#minimal
      */
     public Person minimal(Actor actor) {
-        return Person.minimal(actor, profiles.find(actor.id()).bot(), proofKey(actor), instance);
+        return Person.minimal(
+                actor, profiles.find(actor.id()).bot(), proofKey(actor), federation.mlDsaProofs(), instance);
     }
 
     private @Nullable ProofPublicKeys proofKey(Actor actor) {

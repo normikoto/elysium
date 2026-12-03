@@ -29,8 +29,8 @@ import java.util.Objects;
  * @param attachment the profile's fields, as Mastodon sends them
  * @param tag        the hashtags in the bio, and the custom emoji in the profile, as Mastodon sends them, left out if there
  *                   are none
- * @param assertionMethod the Ed25519 and ML-DSA-44 keys that check the actor's integrity proofs, as FEP-521a has them,
- *                   or left out if the actor has none
+ * @param assertionMethod the Ed25519 key, and the ML-DSA-44 key if it's published, that check the actor's integrity
+ *                   proofs, as FEP-521a has them, or left out if the actor has none
  * @param featured   the collection of pinned statuses, left out while the actor is suspended, since it can't be read then
  * @param featuredTags the collection of featured hashtags, at the path Mastodon uses, left out while the actor is
  *                   suspended, as {@code featured} is
@@ -135,10 +135,11 @@ public record Person(
     /**
      * @param emojis       this server's custom emoji that the profile names
      * @param proofKeys    the actor's integrity proof keys, or null if it has none
+     * @param withMlDsaKey whether to publish the ML-DSA-44 key, which Fedify can't read an actor document with
      */
     public static Person from(
             Actor actor, Profile profile, Collection<CustomEmoji> emojis, @Nullable ProofPublicKeys proofKeys,
-            InstanceProperties instance) {
+            boolean withMlDsaKey, InstanceProperties instance) {
         var tags = new ArrayList<Tag>(Hashtag.of(profile.hashtags(), instance));
         tags.addAll(Emoji.of(emojis, instance));
         return new Person(
@@ -159,7 +160,7 @@ public record Person(
                 featuredTagsOf(actor),
                 new Endpoints(instance.sharedInboxUri()),
                 new PublicKey(actor.publicKeyId(), actor.uri(), localKey(actor)),
-                assertionMethod(actor, proofKeys),
+                assertionMethod(actor, proofKeys, withMlDsaKey),
                 Image.of(profile.avatar(), instance),
                 Image.of(profile.header(), instance),
                 Image.of(profile.background(), instance),
@@ -184,8 +185,9 @@ public record Person(
      * What's served for a suspended actor. It keeps its key, so that other servers can check its signature on the activity
      * saying this, and so that the actor is still there to come back. Its profile isn't shown, as Mastodon does.
      */
-    public static Person suspended(Actor actor, @Nullable ProofPublicKeys proofKeys, InstanceProperties instance) {
-        return from(actor, Profile.EMPTY, List.of(), proofKeys, instance)
+    public static Person suspended(
+            Actor actor, @Nullable ProofPublicKeys proofKeys, boolean withMlDsaKey, InstanceProperties instance) {
+        return from(actor, Profile.EMPTY, List.of(), proofKeys, withMlDsaKey, instance)
                 .with(ActivityStreams.SUSPENDED_ACTOR_CONTEXT, null, null, null, null, null, true);
     }
 
@@ -200,7 +202,8 @@ public record Person(
      *            its profile isn't
      */
     public static Person minimal(
-            Actor actor, boolean bot, @Nullable ProofPublicKeys proofKeys, InstanceProperties instance) {
+            Actor actor, boolean bot, @Nullable ProofPublicKeys proofKeys, boolean withMlDsaKey,
+            InstanceProperties instance) {
         return new Person(
                 actor.isSuspended() ? ActivityStreams.SUSPENDED_ACTOR_CONTEXT : ActivityStreams.ACTOR_CONTEXT,
                 actor.uri(),
@@ -218,7 +221,7 @@ public record Person(
                 null,
                 new Endpoints(instance.sharedInboxUri()),
                 new PublicKey(actor.publicKeyId(), actor.uri(), localKey(actor)),
-                assertionMethod(actor, proofKeys),
+                assertionMethod(actor, proofKeys, withMlDsaKey),
                 null,
                 null,
                 null,
@@ -239,10 +242,15 @@ public record Person(
         return bot ? "Service" : "Person";
     }
 
-    private static @Nullable List<Multikey> assertionMethod(Actor actor, @Nullable ProofPublicKeys proofKeys) {
-        return proofKeys == null ? null : List.of(
-                Multikey.ed25519(actor.proofKeyId(), actor.uri(), proofKeys.ed25519Pem()),
-                Multikey.mlDsa44(actor.mlDsaProofKeyId(), actor.uri(), proofKeys.mlDsa44Pem()));
+    private static @Nullable List<Multikey> assertionMethod(
+            Actor actor, @Nullable ProofPublicKeys proofKeys, boolean withMlDsaKey) {
+        if (proofKeys == null) {
+            return null;
+        }
+        var ed25519 = Multikey.ed25519(actor.proofKeyId(), actor.uri(), proofKeys.ed25519Pem());
+        return withMlDsaKey
+                ? List.of(ed25519, Multikey.mlDsa44(actor.mlDsaProofKeyId(), actor.uri(), proofKeys.mlDsa44Pem()))
+                : List.of(ed25519);
     }
 
     /**
