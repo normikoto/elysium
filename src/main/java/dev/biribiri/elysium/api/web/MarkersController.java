@@ -31,6 +31,10 @@ import java.util.Map;
 import java.util.UUID;
 import java.util.stream.Collectors;
 
+/**
+ * Mastodon's markers, which save where the user stopped reading the home timeline and notifications, so that
+ * other clients can carry on from there.
+ */
 @RestController
 @RequestMapping("/api/v1/markers")
 @Tag(name = "Markers", externalDocs = @ExternalDocumentation(url = ApiDocs.MASTODON_DOCS + "markers/"))

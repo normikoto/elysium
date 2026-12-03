@@ -14,6 +14,10 @@ import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
+/**
+ * Which thread each status is in. A reply can arrive before the status it replies to, so threads are joined by URI,
+ * and merged once a status links two of them.
+ */
 @Repository
 public class StatusThreads {
     private final JdbcClient jdbc;

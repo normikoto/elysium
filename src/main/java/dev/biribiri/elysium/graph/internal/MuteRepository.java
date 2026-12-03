@@ -16,6 +16,9 @@ import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 
+/**
+ * Account mutes, which can expire.
+ */
 @Repository
 public class MuteRepository {
 

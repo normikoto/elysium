@@ -24,6 +24,12 @@ import java.util.UUID;
 import java.util.function.Consumer;
 import java.util.stream.Collectors;
 
+/**
+ * Finds, creates, and changes the state of local and remote actors.
+ *
+ * <p>The {@code findLocal} methods only find active actors. The {@code findAnyLocal} methods, {@link #findById}, and
+ * {@link #findByUri} also find suspended and deleted ones, so check the state of what they return.
+ */
 @Service
 public class ActorService {
 

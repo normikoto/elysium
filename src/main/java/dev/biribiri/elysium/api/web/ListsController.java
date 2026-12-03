@@ -39,6 +39,9 @@ import java.util.UUID;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 
+/**
+ * Mastodon's lists, which are groups of followed accounts with a timeline of their own.
+ */
 @RestController
 @RequestMapping(ListsController.PATH)
 @Tag(name = "Lists", description = "Groups of followed accounts, each with a timeline of its own.",

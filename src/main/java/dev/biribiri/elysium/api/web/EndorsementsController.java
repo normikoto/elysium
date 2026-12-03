@@ -25,6 +25,9 @@ import java.util.Map;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 
+/**
+ * Mastodon's list of the accounts the user endorses. {@link AccountsController} endorses them.
+ */
 @RestController
 @RequestMapping(EndorsementsController.PATH)
 @Tag(name = "Endorsements", description = """

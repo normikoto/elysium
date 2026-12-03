@@ -15,6 +15,9 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 
+/**
+ * Web Push subscriptions, at most one for each OAuth grant, as on Mastodon.
+ */
 @Repository
 public class PushSubscriptionRepository {
 

@@ -25,6 +25,9 @@ import java.util.Objects;
 import java.util.Optional;
 import java.util.UUID;
 
+/**
+ * Notifications, and the groups that Mastodon's grouped notifications API shows them in.
+ */
 @Repository
 public class NotificationRepository {
     /**

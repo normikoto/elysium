@@ -19,6 +19,9 @@ import org.springframework.web.bind.annotation.RestController;
 import java.util.List;
 import java.util.Optional;
 
+/**
+ * Mastodon's list of the statuses the user has favourited. {@link StatusesController} favourites them.
+ */
 @RestController
 @RequestMapping(FavouritesController.PATH)
 @Tag(name = "Favourites", description = "The statuses the user has favourited. Statuses are favourited through the "

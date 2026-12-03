@@ -61,6 +61,10 @@ import java.util.UUID;
 import static org.springframework.security.config.Customizer.withDefaults;
 import static org.springframework.security.web.servlet.util.matcher.PathPatternRequestMatcher.pathPattern;
 
+/**
+ * Decides which requests need someone to be logged in, and how they log in. Each part of the server has its own filter
+ * chain, and anything that no chain allows is denied.
+ */
 @Configuration(proxyBeanMethods = false)
 @EnableMethodSecurity
 class SecurityConfig {

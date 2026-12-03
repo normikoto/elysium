@@ -26,6 +26,10 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 
+/**
+ * Local and remote actors. The {@code findLocal} methods only find active ones, and the {@code findAnyLocal} methods
+ * find them in any state.
+ */
 @Repository
 public class ActorRepository {
 

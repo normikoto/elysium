@@ -8,6 +8,9 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.UUID;
 
+/**
+ * The servers each account has blocked for itself, as opposed to the domain blocks an admin makes.
+ */
 @Repository
 public class AccountDomainBlockRepository {
 

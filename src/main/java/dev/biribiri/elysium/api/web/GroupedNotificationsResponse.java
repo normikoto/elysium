@@ -8,6 +8,12 @@ import tools.jackson.databind.annotation.JsonNaming;
 
 import java.util.List;
 
+/**
+ * Mastodon's GroupedNotificationsResults entity.
+ *
+ * @param partialAccounts null unless the client asks for partial accounts. Then only each group's first account is whole,
+ *                        and the rest are here
+ */
 @Schema(name = "GroupedNotificationsResults")
 @JsonNaming(PropertyNamingStrategies.SnakeCaseStrategy.class)
 record GroupedNotificationsResponse(

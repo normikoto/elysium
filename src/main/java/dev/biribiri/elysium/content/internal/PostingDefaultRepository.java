@@ -6,6 +6,9 @@ import org.springframework.stereotype.Repository;
 import java.util.Optional;
 import java.util.UUID;
 
+/**
+ * Who an account lets quote its new statuses. An account without a row has the defaults.
+ */
 @Repository
 public class PostingDefaultRepository {
 

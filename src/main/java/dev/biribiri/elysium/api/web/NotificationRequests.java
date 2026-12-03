@@ -12,6 +12,9 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 
+/**
+ * Reads the parameters that the notification, notification request, and conversation endpoints share.
+ */
 final class NotificationRequests {
     private NotificationRequests() {
     }

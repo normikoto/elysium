@@ -18,6 +18,9 @@ import java.util.Optional;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
+/**
+ * Sets up db-scheduler, which runs the background jobs.
+ */
 @Configuration(proxyBeanMethods = false)
 class JobsConfig {
 

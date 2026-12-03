@@ -55,6 +55,12 @@ import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
+/**
+ * Posts, edits, deletes, and finds statuses, here and from other servers.
+ *
+ * <p>The {@code findVisible} methods only find what a viewer can see. The {@code findStored} methods find any status by
+ * an active author, for what checks who can see it itself.
+ */
 @Service
 public class StatusService {
 

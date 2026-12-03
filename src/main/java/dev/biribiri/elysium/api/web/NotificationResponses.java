@@ -30,6 +30,10 @@ import java.util.function.Function;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
+/**
+ * Builds notification, notification group, notification request, and conversation responses, loading what they embed
+ * together rather than one query each. Notifications whose account, status, or report can't be shown are left out.
+ */
 @Component
 class NotificationResponses {
 

@@ -14,6 +14,9 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 
+/**
+ * Each account's lists, and the followed accounts in them.
+ */
 @Repository
 public class AccountListRepository {
 

@@ -23,6 +23,10 @@ import java.util.Optional;
 import java.util.UUID;
 import java.util.stream.Collectors;
 
+/**
+ * Quotes of statuses, and where each one's approval stands. A quote can be stored before the status it quotes, and is
+ * linked to it once that arrives.
+ */
 @Repository
 public class QuoteRepository {
 

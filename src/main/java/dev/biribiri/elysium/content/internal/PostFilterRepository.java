@@ -19,6 +19,9 @@ import java.util.Set;
 import java.util.UUID;
 import java.util.stream.Collectors;
 
+/**
+ * Accounts' filters, with their keywords and statuses.
+ */
 @Repository
 public class PostFilterRepository {
 

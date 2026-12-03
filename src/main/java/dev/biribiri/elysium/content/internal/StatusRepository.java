@@ -46,6 +46,10 @@ import static dev.biribiri.elysium.content.StatusSql.mentions;
 import static dev.biribiri.elysium.content.StatusSql.notHidden;
 import static dev.biribiri.elysium.content.StatusSql.visibleTo;
 
+/**
+ * Statuses and boosts, here and from other servers, with their edits, and records of those that were deleted or
+ * removed.
+ */
 @Repository
 public class StatusRepository {
 

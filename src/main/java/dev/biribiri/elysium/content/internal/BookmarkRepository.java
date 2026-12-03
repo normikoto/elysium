@@ -15,6 +15,9 @@ import java.util.List;
 import java.util.Set;
 import java.util.UUID;
 
+/**
+ * Local accounts' bookmarks of statuses.
+ */
 @Repository
 public class BookmarkRepository {
     private final JdbcClient jdbc;

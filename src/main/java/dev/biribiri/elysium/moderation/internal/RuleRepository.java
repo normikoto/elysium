@@ -11,6 +11,9 @@ import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
+/**
+ * The server's rules, in the order admins give them.
+ */
 @Repository
 public class RuleRepository {
 

@@ -21,6 +21,9 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 
+/**
+ * Admins' announcements, and local accounts' dismissals of them and reactions to them.
+ */
 @Repository
 public class AnnouncementRepository {
 

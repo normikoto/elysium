@@ -9,6 +9,9 @@ import tools.jackson.databind.annotation.JsonNaming;
 
 import java.util.List;
 
+/**
+ * Mastodon's NotificationGroup entity.
+ */
 @Schema(name = "NotificationGroup")
 @JsonInclude(JsonInclude.Include.NON_NULL)
 @JsonNaming(PropertyNamingStrategies.SnakeCaseStrategy.class)

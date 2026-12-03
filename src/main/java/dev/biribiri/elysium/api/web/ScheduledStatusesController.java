@@ -31,6 +31,9 @@ import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 
+/**
+ * Mastodon's API for statuses the user has scheduled to be posted later.
+ */
 @RestController
 @RequestMapping(ScheduledStatusesController.PATH)
 @Tag(name = "Scheduled statuses", description = "Statuses that the user has scheduled to be posted later.",

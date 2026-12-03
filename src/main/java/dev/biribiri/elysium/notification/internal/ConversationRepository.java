@@ -16,6 +16,10 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 
+/**
+ * Conversations, each an account's view of a thread of direct statuses with the same people in it, and the checks that
+ * what would notify still exists when the notification is made.
+ */
 @Repository
 public class ConversationRepository {
     private static final String SELECT = """

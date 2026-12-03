@@ -14,6 +14,9 @@ import java.util.List;
 import java.util.Set;
 import java.util.UUID;
 
+/**
+ * The hashtags each account follows.
+ */
 @Repository
 public class TagFollowRepository {
 

@@ -13,6 +13,9 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 
+/**
+ * Markers. Saving one only succeeds if it hasn't changed since it was read, while moving one forward locks it.
+ */
 @Repository
 public class MarkerRepository {
     private final JdbcClient jdbc;

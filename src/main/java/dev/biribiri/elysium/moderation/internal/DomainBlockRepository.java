@@ -16,6 +16,9 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 
+/**
+ * The blocks admins place on servers, one at most for each domain. A block on a domain covers its subdomains.
+ */
 @Repository
 public class DomainBlockRepository {
 

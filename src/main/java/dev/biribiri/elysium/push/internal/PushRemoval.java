@@ -5,6 +5,9 @@ import org.springframework.stereotype.Component;
 
 import java.util.UUID;
 
+/**
+ * Removes deleted accounts' Web Push subscriptions.
+ */
 @Component
 class PushRemoval implements ActorDataRemoval {
 

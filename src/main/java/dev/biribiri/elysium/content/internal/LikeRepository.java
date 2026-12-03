@@ -24,6 +24,11 @@ import java.util.Optional;
 import java.util.UUID;
 import java.util.stream.Collectors;
 
+/**
+ * Favourites, and the {@code Undo}s that keep a {@code Like} arriving after its own {@code Undo} from being stored.
+ * Likes by suspended or deleted actors, or by those on suspended servers, are hidden rather than removed, so that they
+ * come back if that ends.
+ */
 @Repository
 public class LikeRepository {
     /**

@@ -20,6 +20,9 @@ import org.springframework.web.bind.annotation.RestController;
 import java.util.List;
 import java.util.Optional;
 
+/**
+ * Mastodon's API for viewing hashtags and following them.
+ */
 @RestController
 @RequestMapping("/api/v1/tags")
 @Tag(name = "Tags", description = "Viewing and following hashtags.",

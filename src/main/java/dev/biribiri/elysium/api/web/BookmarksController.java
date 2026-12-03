@@ -19,6 +19,9 @@ import org.springframework.web.bind.annotation.RestController;
 import java.util.List;
 import java.util.Optional;
 
+/**
+ * Mastodon's list of the statuses the user has bookmarked. {@link StatusesController} bookmarks them.
+ */
 @RestController
 @RequestMapping(BookmarksController.PATH)
 @Tag(name = "Bookmarks", description = "The statuses the user has bookmarked. Statuses are bookmarked through the "

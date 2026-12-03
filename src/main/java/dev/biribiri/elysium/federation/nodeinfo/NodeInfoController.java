@@ -24,6 +24,10 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 
+/**
+ * NodeInfo 2.0 and 2.1, which other servers and crawlers read to learn the server's software and usage, and the
+ * {@code /.well-known/nodeinfo} links that lead to them.
+ */
 @CrossOrigin
 @RestController
 @Tag(name = "NodeInfo", description = """

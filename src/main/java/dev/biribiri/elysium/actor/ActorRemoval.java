@@ -4,6 +4,9 @@ import org.springframework.stereotype.Component;
 
 import java.util.UUID;
 
+/**
+ * Removes the profiles, moves, and days of use that this module keeps about deleted actors and blocked servers.
+ */
 @Component
 class ActorRemoval implements ActorDataRemoval {
 

@@ -6,6 +6,9 @@ import tools.jackson.databind.json.JsonMapper;
 
 import java.net.URI;
 
+/**
+ * Receives {@code Like}s of local statuses, which are favourites, or reactions when they carry an emoji.
+ */
 @Component
 class LikeHandler implements InboundActivityHandler {
     private final LikeService likes;

@@ -9,6 +9,9 @@ import java.util.HashMap;
 import java.util.Map;
 import java.util.UUID;
 
+/**
+ * The days on which each local account used the server, which the counts of active users come from.
+ */
 @Repository
 public class AccountUseRepository {
 

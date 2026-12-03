@@ -10,6 +10,11 @@ import tools.jackson.databind.annotation.JsonNaming;
 import java.net.URI;
 import java.util.List;
 
+/**
+ * Mastodon's TrendsLink entity. Pages aren't fetched, so its preview card fields are filler.
+ *
+ * @param missingAttribution only for a logged-in viewer, as on Mastodon
+ */
 @Schema(name = "TrendLink", description = "A shared link with seven days of use. The title is the URL and the provider "
         + "name is its host. Page metadata is empty because Elysium does not fetch the page.")
 @JsonNaming(PropertyNamingStrategies.SnakeCaseStrategy.class)

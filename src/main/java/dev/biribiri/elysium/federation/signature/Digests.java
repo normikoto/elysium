@@ -5,6 +5,9 @@ import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.util.HexFormat;
 
+/**
+ * SHA-256 digests, for the headers that carry a request body's digest, and for IDs made from other IDs.
+ */
 public final class Digests {
 
     private Digests() {

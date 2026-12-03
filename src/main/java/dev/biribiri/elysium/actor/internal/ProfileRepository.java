@@ -22,6 +22,10 @@ import java.util.Objects;
 import java.util.Optional;
 import java.util.UUID;
 
+/**
+ * What accounts show about themselves, here and on other servers, and their profile fields. A remote account's profile
+ * is the one with a {@code note_html}.
+ */
 @Repository
 public class ProfileRepository {
 

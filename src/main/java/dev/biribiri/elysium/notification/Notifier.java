@@ -46,6 +46,10 @@ import java.util.Set;
 import java.util.UUID;
 import java.util.function.Predicate;
 
+/**
+ * Makes notifications, and adds direct statuses to conversations, from what other modules publish. A recipient that
+ * filters or hides the sender gets a filtered notification or none at all, as {@link NotificationScreening} decides.
+ */
 @Service
 public class Notifier {
     private final ConversationRepository conversations;

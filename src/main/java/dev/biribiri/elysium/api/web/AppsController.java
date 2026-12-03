@@ -35,6 +35,9 @@ import java.util.List;
 import java.util.Map;
 import java.util.stream.Stream;
 
+/**
+ * Mastodon's API for registering the applications that then sign in with OAuth.
+ */
 @RestController
 @RequestMapping("/api/v1/apps")
 @Tag(name = "Apps", description = "Registering applications, which then sign in with OAuth.",

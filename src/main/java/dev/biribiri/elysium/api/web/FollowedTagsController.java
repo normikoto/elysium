@@ -22,6 +22,9 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 
+/**
+ * Mastodon's list of the hashtags the user follows. {@link TagsController} follows them.
+ */
 @RestController
 @RequestMapping(FollowedTagsController.PATH)
 @Tag(name = "Followed tags", description = """

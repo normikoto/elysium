@@ -16,6 +16,9 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
+/**
+ * The server's custom emoji, at Mastodon's path and at the paths Pleroma's clients read.
+ */
 @RestController
 @Tag(name = "Custom emoji", description = "The server's own custom emoji.",
         externalDocs = @ExternalDocumentation(url = ApiDocs.MASTODON_DOCS + "custom_emojis/"))

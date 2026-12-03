@@ -10,6 +10,9 @@ import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
+/**
+ * The directory of accounts that ask to be listed, leaving out those that have moved or are limited.
+ */
 @Repository
 public class DirectoryRepository {
 

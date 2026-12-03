@@ -2,6 +2,9 @@ package dev.biribiri.elysium.media.internal;
 
 import com.sksamuel.scrimage.ImmutableImage;
 
+/**
+ * Encodes the blurred preview that clients show while an image loads, as Mastodon does.
+ */
 final class BlurHash {
 
     private static final String BASE83 = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz#$%*+,-.:;=?@[]^_{|}~";

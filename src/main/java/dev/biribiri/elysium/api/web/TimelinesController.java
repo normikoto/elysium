@@ -27,6 +27,9 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 
+/**
+ * Mastodon's timelines: the home, list, direct, public, and hashtag feeds.
+ */
 @RestController
 @RequestMapping("/api/v1/timelines")
 @Tag(name = "Timelines", description = "Reading feeds of statuses.",
