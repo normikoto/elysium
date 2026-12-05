@@ -269,9 +269,11 @@ public class StatusesController {
             @AuthenticationPrincipal TokenPrincipal token, HttpServletRequest request,
             @Parameter(description = """
                     Posts the status only once, as on Mastodon: another request from the same user with this key \
-                    within an hour gets what the first one made, without its body being checked. If that's been \
-                    deleted, posted from being scheduled, or cancelled, or the first request was scheduled and this \
-                    one isn't, or the other way round, it gets 404. A request that fails doesn't use up the key.""")
+                    within an hour gets what the first one made. Its body isn't checked once the first has finished, \
+                    but one that arrives while the first is still posting is checked before it waits. If what the \
+                    first made has been deleted, posted from being scheduled, or cancelled, or the first request was \
+                    scheduled and this one isn't, or the other way round, it gets 404. A request that fails doesn't \
+                    use up the key.""")
             @RequestHeader(name = IDEMPOTENCY_KEY, required = false) @Nullable String idempotencyKey)
             throws IOException {
         var body = json.read(request, maxBodyBytes());

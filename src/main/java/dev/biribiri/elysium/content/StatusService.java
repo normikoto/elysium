@@ -181,7 +181,8 @@ public class StatusService {
     /**
      * Like {@link #create}, but only once for each of the author's {@code Idempotency-Key}s within
      * {@link IdempotencyKeyRepository#LIFETIME}, as on Mastodon. A request that repeats a key gets what the first one
-     * posted, without the draft being checked, and waits for it if it's still being posted.
+     * posted, without the draft being checked. One that arrives while the first is still being posted waits for it, but
+     * only after its own draft has been checked, and its mentions and quote looked up.
      *
      * @return the status, or empty if the key was used for a status that's since been deleted, or for a scheduled
      * status
