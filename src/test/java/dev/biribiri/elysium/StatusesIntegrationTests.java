@@ -1372,6 +1372,67 @@ class StatusesIntegrationTests {
     }
 
     @Test
+    void anIdempotencyKeyPostsOnlyOnceForEachUser() throws Exception {
+        var key = UUID.randomUUID().toString();
+        var first = expectCreated(createRequest(alice(), "Hello").header("Idempotency-Key", key));
+        // A retry isn't checked against the first request, as on Mastodon, so an empty one still gets the status.
+        mockMvc.perform(createRequest(alice(), "").header("Idempotency-Key", key))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.id").value(first))
+                .andExpect(jsonPath("$.content").value("<p>Hello</p>"));
+        mockMvc.perform(jsonCreateRequest(alice(), "{\"status\": \"Hello\"}").header("Idempotency-Key", key))
+                .andExpect(jsonPath("$.id").value(first));
+
+        assertThat(expectCreated(createRequest(bob(), "Hello").header("Idempotency-Key", key))).isNotEqualTo(first);
+        assertThat(expectCreated(createRequest(alice(), "Hello").header("Idempotency-Key", key + "-2")))
+                .isNotEqualTo(first);
+        // An empty key is no key, so that it doesn't make every status after the first a retry.
+        var empty = expectCreated(createRequest(alice(), "Hello").header("Idempotency-Key", ""));
+        assertThat(expectCreated(createRequest(alice(), "Hello").header("Idempotency-Key", ""))).isNotEqualTo(empty);
+        assertThat(jdbc.sql("SELECT count(*) FROM status").query(Long.class).single()).isEqualTo(5);
+    }
+
+    @Test
+    void aRequestThatFailsDoesNotUseUpItsIdempotencyKey() throws Exception {
+        var key = UUID.randomUUID().toString();
+        mockMvc.perform(createRequest(alice(), "").header("Idempotency-Key", key))
+                .andExpect(status().isUnprocessableContent());
+        mockMvc.perform(createRequest(alice(), "Hello").header("Idempotency-Key", key))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.content").value("<p>Hello</p>"));
+    }
+
+    @Test
+    void concurrentRequestsWithAnIdempotencyKeyPostOnce() throws Exception {
+        var token = alice();
+        var key = UUID.randomUUID().toString();
+        var ids = new ArrayList<String>();
+        try (var executor = Executors.newFixedThreadPool(8)) {
+            List<Callable<String>> creates = IntStream.range(0, 8)
+                    .<Callable<String>>mapToObj(i -> () ->
+                            expectCreated(createRequest(token, "Hello").header("Idempotency-Key", key)))
+                    .toList();
+            for (var created : executor.invokeAll(creates)) {
+                ids.add(created.get());
+            }
+        }
+        assertThat(ids).hasSize(8).containsOnly(ids.getFirst());
+        assertThat(jdbc.sql("SELECT count(*) FROM status").query(Long.class).single()).isEqualTo(1);
+    }
+
+    @Test
+    void anIdempotencyKeyForADeletedStatusGets404UntilItExpires() throws Exception {
+        var key = UUID.randomUUID().toString();
+        var first = expectCreated(createRequest(alice(), "Hello").header("Idempotency-Key", key));
+        mockMvc.perform(withToken(delete("/api/v1/statuses/" + first), alice())).andExpect(status().isOk());
+        mockMvc.perform(createRequest(alice(), "Hello").header("Idempotency-Key", key))
+                .andExpect(status().isNotFound());
+
+        jdbc.sql("UPDATE idempotency_key SET created_at = now() - interval '61 minutes'").update();
+        assertThat(expectCreated(createRequest(alice(), "Hello").header("Idempotency-Key", key))).isNotEqualTo(first);
+    }
+
+    @Test
     void browsersCanReadLinkAndSendIdempotencyKey() throws Exception {
         create(alice(), "Hello");
         mockMvc.perform(get(TIMELINE).header("Origin", "https://app.example"))

@@ -6,6 +6,7 @@ import dev.biribiri.elysium.actor.InstanceProperties;
 import dev.biribiri.elysium.actor.RemoteActorResolver;
 import dev.biribiri.elysium.content.internal.BoostRepository;
 import dev.biribiri.elysium.content.internal.FollowersOnlyRecipientRepository;
+import dev.biribiri.elysium.content.internal.IdempotencyKeyRepository;
 import dev.biribiri.elysium.content.internal.MediaAttachmentRepository;
 import dev.biribiri.elysium.content.internal.PollRepository;
 import dev.biribiri.elysium.content.internal.QuoteRepository;
@@ -82,7 +83,8 @@ class StatusServiceTests {
                 mock(PollRepository.class),
                 mock(CustomEmojis.class),
                 mock(RemoteStatuses.class),
-                mock(StatusTranslationRepository.class));
+                mock(StatusTranslationRepository.class),
+                mock(IdempotencyKeyRepository.class));
     }
 
     private static Actor actor(String username, String domain) {

@@ -8,6 +8,7 @@ import dev.biribiri.elysium.actor.InstanceProperties;
 import dev.biribiri.elysium.actor.RemoteActorResolver;
 import dev.biribiri.elysium.content.internal.BoostRepository;
 import dev.biribiri.elysium.content.internal.FollowersOnlyRecipientRepository;
+import dev.biribiri.elysium.content.internal.IdempotencyKeyRepository;
 import dev.biribiri.elysium.content.internal.MediaAttachmentRepository;
 import dev.biribiri.elysium.content.internal.PollRepository;
 import dev.biribiri.elysium.content.internal.QuoteRepository;
@@ -113,6 +114,7 @@ public class StatusService {
     private final CustomEmojis emojis;
     private final RemoteStatuses remoteStatuses;
     private final StatusTranslationRepository translations;
+    private final IdempotencyKeyRepository idempotencyKeys;
 
     StatusService(
             StatusRepository statuses,
@@ -136,7 +138,9 @@ public class StatusService {
             PollRepository polls,
             CustomEmojis emojis,
             RemoteStatuses remoteStatuses,
-            StatusTranslationRepository translations) {
+            StatusTranslationRepository translations,
+            IdempotencyKeyRepository idempotencyKeys) {
+        this.idempotencyKeys = idempotencyKeys;
         this.remoteStatuses = remoteStatuses;
         this.translations = translations;
         this.polls = polls;
@@ -171,7 +175,31 @@ public class StatusService {
      * @throws QuotedStatusNotFoundException if the status to quote doesn't exist or the author can't see it
      */
     public Status create(UUID authorId, NewStatus draft) {
-        return create(authorId, draft, mediaIds -> Optional.of(claimMedia(mediaIds, authorId))).orElseThrow();
+        return create(authorId, draft, mediaIds -> Optional.of(claimMedia(mediaIds, authorId)), null).orElseThrow();
+    }
+
+    /**
+     * Like {@link #create}, but only once for each of the author's {@code Idempotency-Key}s within
+     * {@link IdempotencyKeyRepository#LIFETIME}, as on Mastodon. A request that repeats a key gets what the first one
+     * posted, without the draft being checked. One that arrives while the first is still being posted waits for it, but
+     * only after its own draft has been checked, and its mentions and quote looked up.
+     *
+     * @return the status, or empty if the key was used for a status that's since been deleted, or for a scheduled
+     * status
+     * @throws InvalidStatusException       if the status breaks a validation rule
+     * @throws ReplyParentNotFoundException if the status being replied to doesn't exist or the author can't see it
+     * @throws QuotedStatusNotFoundException if the status to quote doesn't exist or the author can't see it
+     */
+    public Optional<Status> createOnce(UUID authorId, NewStatus draft, String idempotencyKey) {
+        var used = idempotencyKeys.findTarget(authorId, idempotencyKey);
+        if (used.isPresent()) {
+            return findOwn(used.get(), authorId);
+        }
+        return create(authorId, draft, mediaIds -> Optional.of(claimMedia(mediaIds, authorId)), idempotencyKey);
+    }
+
+    private Optional<Status> findOwn(UUID id, UUID authorId) {
+        return findStored(id).filter(found -> found.actorId().equals(authorId) && !found.isReblog());
     }
 
     /**
@@ -194,6 +222,16 @@ public class StatusService {
      * @return the status, or empty if {@code claim} said not to post it
      */
     Optional<Status> create(UUID authorId, NewStatus draft, Function<List<UUID>, Optional<List<UUID>>> claim) {
+        return create(authorId, draft, claim, null);
+    }
+
+    /**
+     * @param idempotencyKey a key that's to post the status only once, as {@link #createOnce} explains, or null
+     * @return the status, what the key posted if it's been used, or empty if {@code claim} said not to post it or the key
+     * was used for something that's gone
+     */
+    private Optional<Status> create(UUID authorId, NewStatus draft, Function<List<UUID>, Optional<List<UUID>>> claim,
+                                    @Nullable String idempotencyKey) {
         var prepared = prepare(authorId, draft);
         var text = prepared.text();
         var spoilerText = prepared.spoilerText();
@@ -222,6 +260,11 @@ public class StatusService {
                 text, spoilerText, otherTexts(poll == null ? List.of() : poll.options(), translated));
 
         return transaction.execute(tx -> {
+            // First, so that a request with the same key that got this far too waits here, rather than failing to claim
+            // the same media.
+            if (idempotencyKey != null && !idempotencyKeys.claim(authorId, idempotencyKey)) {
+                return idempotencyKeys.findTarget(authorId, idempotencyKey).flatMap(used -> findOwn(used, authorId));
+            }
             // Before the status, so that one that can't have them isn't given an ID.
             var claiming = claim.apply(mediaIds);
             if (claiming.isEmpty()) {
@@ -284,6 +327,9 @@ public class StatusService {
             if (quoted != null) {
                 insertLocalQuote(status, quoted, Objects.requireNonNull(quoting).local(),
                         StatusQuote.requestUriFor(status.uri()));
+            }
+            if (idempotencyKey != null) {
+                idempotencyKeys.setTarget(authorId, idempotencyKey, id);
             }
             events.publishEvent(new StatusStored(id));
             events.publishEvent(new StatusPublished(id, authorId));
@@ -1347,6 +1393,7 @@ public class StatusService {
      * because other servers are told about the account instead, which covers its statuses.
      */
     public void removeAllBy(UUID authorId) {
+        idempotencyKeys.removeAllBy(authorId);
         statuses.removeAllBy(authorId);
         threads.removeForActor(authorId);
         attachments.removeOrphans();

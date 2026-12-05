@@ -196,6 +196,27 @@ class ScheduledStatusesIntegrationTests {
                 .andExpect(status().isUnprocessableContent());
     }
 
+    @Test
+    void anIdempotencyKeySchedulesOnlyOnce() throws Exception {
+        var key = UUID.randomUUID().toString();
+        var at = later();
+        String first = JsonPath.read(mockMvc.perform(schedule("alice", "Later", at).header("Idempotency-Key", key))
+                .andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString(), "$.id");
+        mockMvc.perform(schedule("alice", "Later", at).header("Idempotency-Key", key))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.id").value(first));
+        assertThat(count("SELECT count(*) FROM scheduled_status")).isOne();
+
+        // What the key made is a scheduled status, so a retry that would post at once finds no status, as on Mastodon.
+        mockMvc.perform(withToken(post("/api/v1/statuses"), "alice")
+                        .contentType(MediaType.APPLICATION_FORM_URLENCODED)
+                        .param("status", "Now")
+                        .header("Idempotency-Key", key))
+                .andExpect(status().isNotFound());
+        assertThat(count("SELECT count(*) FROM status")).isZero();
+    }
+
     // Listing, changing, and cancelling
 
     @Test

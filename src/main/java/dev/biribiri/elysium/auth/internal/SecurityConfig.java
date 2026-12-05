@@ -598,7 +598,6 @@ class SecurityConfig {
         var configuration = new CorsConfiguration();
         configuration.addAllowedOrigin(CorsConfiguration.ALL);
         configuration.setAllowedMethods(List.of("GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"));
-        // Idempotency-Key is ignored, but clients that send it would otherwise fail the preflight request.
         configuration.setAllowedHeaders(List.of("Authorization", "Content-Type", "Idempotency-Key"));
         configuration.setExposedHeaders(List.of("Link", "Mastodon-Async-Refresh"));
 

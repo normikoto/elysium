@@ -9,6 +9,8 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Added
 
+- Apps that retry posting with the same `Idempotency-Key` no longer post twice. A retry within an hour gets the post
+  that the first request made, as on Mastodon.
 - The web interface has a Search page for posts, users, and hashtags. Searching posts requires logging in.
 - Posts can be written in several languages, as ActivityPub's `contentMap` allows. Apps can post them with
   `translations`, and their Translate buttons show the other languages. Posts from other servers keep all their

@@ -39,7 +39,8 @@ Follows [Mastodon's statuses API](https://docs.joinmastodon.org/methods/statuses
 
 - `scheduled_at` schedules the status instead, and the response is a `ScheduledStatus`. See
   [Scheduled statuses](#scheduled-statuses).
-- `Idempotency-Key` is accepted but ignored, so a client that retries a request can create a duplicate status.
+- `Idempotency-Key` posts a status only once within an hour, as on Mastodon. A retry that arrives while the first
+  request is still posting waits for it, rather than posting a duplicate.
 - `visibility` defaults to `public` when omitted. Empty or repeated values and `visibility[]` are rejected.
 - `media_ids` can have up to 4 of the user's unattached uploads, as on Mastodon. A video or audio can't be attached with
   anything else, and a status with media can have no text.
