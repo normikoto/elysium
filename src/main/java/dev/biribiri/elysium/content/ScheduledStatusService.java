@@ -3,6 +3,7 @@ package dev.biribiri.elysium.content;
 import dev.biribiri.elysium.actor.ActorService;
 import dev.biribiri.elysium.actor.IdPage;
 import dev.biribiri.elysium.actor.Ids;
+import dev.biribiri.elysium.content.internal.IdempotencyKeyRepository;
 import dev.biribiri.elysium.content.internal.MediaAttachmentRepository;
 import dev.biribiri.elysium.content.internal.ScheduledStatusRepository;
 import org.jspecify.annotations.Nullable;
@@ -73,6 +74,7 @@ public class ScheduledStatusService {
     private final ActorService actors;
     private final AttachmentProperties attachmentProperties;
     private final TransactionTemplate transaction;
+    private final IdempotencyKeyRepository idempotencyKeys;
 
     ScheduledStatusService(
             ScheduledStatusRepository scheduled,
@@ -80,7 +82,9 @@ public class ScheduledStatusService {
             StatusService statuses,
             ActorService actors,
             AttachmentProperties attachmentProperties,
-            PlatformTransactionManager transactionManager) {
+            PlatformTransactionManager transactionManager,
+            IdempotencyKeyRepository idempotencyKeys) {
+        this.idempotencyKeys = idempotencyKeys;
         this.scheduled = scheduled;
         this.media = media;
         this.statuses = statuses;
@@ -98,11 +102,43 @@ public class ScheduledStatusService {
      * @throws QuotedStatusNotFoundException if the status to quote doesn't exist or the author can't see it
      */
     public ScheduledStatus schedule(UUID authorId, NewStatus draft, Instant scheduledAt) {
+        return schedule(authorId, draft, scheduledAt, null).orElseThrow();
+    }
+
+    /**
+     * Like {@link #schedule}, but only once for each of the author's {@code Idempotency-Key}s, as
+     * {@link StatusService#createOnce} explains.
+     *
+     * @return the scheduled status, or empty if the key was used for one that's since been posted or cancelled, or for a
+     * status that was posted at once
+     * @throws InvalidStatusException       if it's too soon, the author has too many scheduled, or the status breaks a
+     *                                      validation rule
+     * @throws ReplyParentNotFoundException if the status being replied to doesn't exist or the author can't see it
+     * @throws QuotedStatusNotFoundException if the status to quote doesn't exist or the author can't see it
+     */
+    public Optional<ScheduledStatus> scheduleOnce(
+            UUID authorId, NewStatus draft, Instant scheduledAt, String idempotencyKey) {
+        var used = idempotencyKeys.findTarget(authorId, idempotencyKey);
+        if (used.isPresent()) {
+            return find(used.get(), authorId);
+        }
+        return schedule(authorId, draft, scheduledAt, idempotencyKey);
+    }
+
+    private Optional<ScheduledStatus> schedule(
+            UUID authorId, NewStatus draft, Instant scheduledAt, @Nullable String idempotencyKey) {
         var at = scheduledAt.truncatedTo(ChronoUnit.MICROS);
         checkTime(at);
         statuses.check(authorId, draft);
         var id = Ids.timeOrdered(Instant.now());
         return transaction.execute(tx -> {
+            // First, so that a request with the same key that got this far too waits here, as StatusService's does.
+            if (idempotencyKey != null) {
+                if (!idempotencyKeys.claim(authorId, idempotencyKey)) {
+                    return idempotencyKeys.findTarget(authorId, idempotencyKey).flatMap(used -> find(used, authorId));
+                }
+                idempotencyKeys.setTarget(authorId, idempotencyKey, id);
+            }
             scheduled.lockActor(authorId);
             checkLimits(authorId, at, null);
             var claimed = statuses.claimMedia(draft.mediaIds(), authorId);
@@ -112,7 +148,7 @@ public class ScheduledStatusService {
             }
             scheduled.insert(id, authorId, at, draft);
             media.hold(id, authorId, claimed);
-            return withMedia(scheduled.find(id, authorId).orElseThrow());
+            return Optional.of(withMedia(scheduled.find(id, authorId).orElseThrow()));
         });
     }
 

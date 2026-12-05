@@ -51,6 +51,7 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
+import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
@@ -79,6 +80,8 @@ import java.util.stream.Collectors;
 @Tag(name = "Statuses", description = "Posting, viewing, editing, and deleting statuses.",
         externalDocs = @ExternalDocumentation(url = ApiDocs.MASTODON_DOCS + "statuses/"))
 public class StatusesController {
+
+    private static final String IDEMPOTENCY_KEY = "Idempotency-Key";
 
     private static final Optional<PostFilter.Context> THREAD = Optional.of(PostFilter.Context.THREAD);
 
@@ -147,9 +150,10 @@ public class StatusesController {
     @PostMapping(consumes = {MediaType.APPLICATION_FORM_URLENCODED_VALUE, MediaType.MULTIPART_FORM_DATA_VALUE})
     @PreAuthorize("hasAuthority('SCOPE_write:statuses')")
     public Object createFromForm(
-            @AuthenticationPrincipal TokenPrincipal token, @RequestParam MultiValueMap<String, String> form) {
+            @AuthenticationPrincipal TokenPrincipal token, @RequestParam MultiValueMap<String, String> form,
+            @RequestHeader(name = IDEMPOTENCY_KEY, required = false) @Nullable String idempotencyKey) {
         rejectRepeatedVisibility(form);
-        return create(token, withLists(form));
+        return create(token, withLists(form), idempotencyKey);
     }
 
     /**
@@ -229,8 +233,6 @@ public class StatusesController {
                     stored here, stays as text rather than failing the request.
                     - `visibility` defaults to `public` only when omitted. An empty value gets 422, as do a \
                     repeated value and `visibility[]`.
-                    - `Idempotency-Key` is accepted but ignored, so a client that retries a request can create a \
-                    duplicate status.
                     - `quoted_status_id` can be a status on a server that doesn't say who can quote its statuses, \
                     which is quoted as such servers quote each other, without asking. A status from before this \
                     server supported quotes can only be quoted by its author. A status that can't be quoted gets \
@@ -253,7 +255,8 @@ public class StatusesController {
                             content = @Content(mediaType = MediaType.APPLICATION_JSON_VALUE, schema = @Schema(
                                     oneOf = {StatusResponse.class, ScheduledStatusResponse.class}))),
                     @ApiResponse(responseCode = "404", description = """
-                            `in_reply_to_id` or `quoted_status_id` isn't a status the user can see."""),
+                            `in_reply_to_id` or `quoted_status_id` isn't a status the user can see, or \
+                            `Idempotency-Key` was used for something that's gone."""),
                     @ApiResponse(responseCode = "413", description = "The body is too large."),
                     @ApiResponse(responseCode = "422", description = """
                             The status is empty or too long, media can't be attached, a value is unsupported or of the \
@@ -262,11 +265,18 @@ public class StatusesController {
             })
     @RequestBody(required = true, content = @Content(
             mediaType = MediaType.APPLICATION_JSON_VALUE, schema = @Schema(implementation = NewStatusBody.class)))
-    public Object createFromJson(@AuthenticationPrincipal TokenPrincipal token, HttpServletRequest request)
+    public Object createFromJson(
+            @AuthenticationPrincipal TokenPrincipal token, HttpServletRequest request,
+            @Parameter(description = """
+                    Posts the status only once, as on Mastodon: another request from the same user with this key \
+                    within an hour gets what the first one made, without its body being checked. If that's been \
+                    deleted, posted from being scheduled, or cancelled, or the first request was scheduled and this \
+                    one isn't, or the other way round, it gets 404. A request that fails doesn't use up the key.""")
+            @RequestHeader(name = IDEMPOTENCY_KEY, required = false) @Nullable String idempotencyKey)
             throws IOException {
         var body = json.read(request, maxBodyBytes());
         rejectRepeatedVisibility(body);
-        return create(token, body);
+        return create(token, body, idempotencyKey);
     }
 
     @GetMapping("/{id}")
@@ -995,9 +1005,10 @@ public class StatusesController {
     }
 
     /**
+     * @param idempotencyKey null or empty to post the status whatever was posted before
      * @return the status, or the scheduled status if it's to be posted later
      */
-    private Object create(TokenPrincipal token, Map<String, ?> parameters) {
+    private Object create(TokenPrincipal token, Map<String, ?> parameters, @Nullable String idempotencyKey) {
         var author = requireUser(token);
         var scheduledAt = scheduledAt(parameters.get("scheduled_at"));
         var draft = new NewStatus(
@@ -1015,11 +1026,16 @@ public class StatusesController {
                 Objects.requireNonNullElse(contentType(parameters), ContentType.PLAIN),
                 quoteOthers(parameters),
                 Objects.requireNonNullElse(TranslationParameters.read(parameters.get("translations")), List.of()));
+        var key = idempotencyKey == null || idempotencyKey.isEmpty() ? null : idempotencyKey;
         // A time that's passed posts the status now, as on Mastodon, so a client whose clock is a little ahead still posts.
         if (scheduledAt != null && scheduledAt.isAfter(Instant.now())) {
-            return ScheduledStatusResponse.from(scheduled.schedule(author, draft, scheduledAt), instance);
+            var made = key == null ? scheduled.schedule(author, draft, scheduledAt)
+                    : scheduled.scheduleOnce(author, draft, scheduledAt, key).orElseThrow(RecordNotFoundException::new);
+            return ScheduledStatusResponse.from(made, instance);
         }
-        return responses.one(statuses.create(author, draft), RequestParameters.viewer(token));
+        var posted = key == null ? statuses.create(author, draft)
+                : statuses.createOnce(author, draft, key).orElseThrow(RecordNotFoundException::new);
+        return responses.one(posted, RequestParameters.viewer(token));
     }
 
     /**
