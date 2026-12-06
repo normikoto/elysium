@@ -37,7 +37,9 @@ class CavageSignatureSchemeTests {
         assertThat(claim.keyId()).isEqualTo(KEY_ID);
         assertThat(claim.created()).isEqualTo(Instant.ofEpochSecond(SignatureFixtures.CREATED));
         assertThat(claim.expires()).isNull();
-        assertThat(claim.algorithm().verify(SignatureFixtures.publicKey(), claim.signatureBase(), claim.signature()))
+        // Ed25519 and ML-DSA-44 are only for RFC 9421, which defines how to sign with them.
+        assertThat(claim.algorithms()).containsExactly(SignatureAlgorithm.RSA_SHA256);
+        assertThat(SignatureFixtures.verifies(claim, SignatureFixtures.publicKey()))
                 .isTrue();
     }
 
@@ -48,7 +50,7 @@ class CavageSignatureSchemeTests {
 
         var claim = scheme.parse(new HttpRequestData("GET", "/users/alice?page=1", headers, new byte[0]));
 
-        assertThat(claim.algorithm().verify(SignatureFixtures.publicKey(), claim.signatureBase(), claim.signature()))
+        assertThat(SignatureFixtures.verifies(claim, SignatureFixtures.publicKey()))
                 .isTrue();
     }
 
@@ -62,7 +64,7 @@ class CavageSignatureSchemeTests {
         var claim = scheme.parse(new HttpRequestData("GET", "/users/alice", headers(header), new byte[0]));
 
         assertThat(claim.created()).isEqualTo(Instant.ofEpochSecond(SignatureFixtures.CREATED));
-        assertThat(claim.algorithm().verify(SignatureFixtures.publicKey(), claim.signatureBase(), claim.signature()))
+        assertThat(SignatureFixtures.verifies(claim, SignatureFixtures.publicKey()))
                 .isTrue();
     }
 

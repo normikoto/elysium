@@ -141,6 +141,14 @@ final class SignatureFixtures {
         return PublicKeyPem.parse(PUBLIC_KEY_PEM);
     }
 
+    /**
+     * Checks a claim as {@link SignatureVerifier} does, with whichever of its algorithms suits the key.
+     */
+    static boolean verifies(SignatureClaim claim, PublicKey key) {
+        return claim.algorithms().stream()
+                .anyMatch(algorithm -> algorithm.verify(key, claim.signatureBase(), claim.signature()));
+    }
+
     static PrivateKey privateKey() {
         try {
             return KeyFactory.getInstance("RSA").generatePrivate(new PKCS8EncodedKeySpec(der(PRIVATE_KEY_PEM)));

@@ -64,7 +64,7 @@ public class Rfc9421RequestSigner implements RequestSigner {
         SequencedMap<String, Object> parameters = new LinkedHashMap<>();
         parameters.put("created", clock.instant().getEpochSecond());
         parameters.put("keyid", key.keyId());
-        parameters.put("alg", Rfc9421SignatureScheme.ALGORITHM);
+        parameters.put("alg", SignatureAlgorithm.RSA_SHA256.rfc9421Name());
         var components = new InnerList(
                 names.stream().map(name -> new Item(name, new LinkedHashMap<>())).toList(), parameters);
         var signatureParams = StructuredFields.serialize(components);

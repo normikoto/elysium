@@ -91,7 +91,7 @@ class SignedRequestOnTheWireTests {
         assertThat(request.headers().getFirst("Content-Type")).isEqualTo("application/activity+json");
         var claim = format.scheme(new InstanceProperties(URI.create("http://" + authority))).parse(request);
         assertThat(claim.keyId()).isEqualTo(KEY.keyId());
-        assertThat(claim.algorithm().verify(SignatureFixtures.publicKey(), claim.signatureBase(), claim.signature()))
+        assertThat(SignatureFixtures.verifies(claim, SignatureFixtures.publicKey()))
                 .isTrue();
     }
 
@@ -116,7 +116,7 @@ class SignedRequestOnTheWireTests {
         assertThat(request.headers().getFirst("Host")).isEqualTo(authority);
         var claim = format.scheme(new InstanceProperties(URI.create("http://" + authority))).parse(request);
         assertThat(claim.keyId()).isEqualTo(KEY.keyId());
-        assertThat(claim.algorithm().verify(SignatureFixtures.publicKey(), claim.signatureBase(), claim.signature()))
+        assertThat(SignatureFixtures.verifies(claim, SignatureFixtures.publicKey()))
                 .isTrue();
     }
 
