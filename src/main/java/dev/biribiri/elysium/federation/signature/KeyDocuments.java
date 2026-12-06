@@ -20,7 +20,8 @@ import java.util.List;
  * <ul>
  * <li>An actor document that has the key in {@code publicKey}, usually as {@code {actor}#main-key}, or a {@code Multikey}
  * in {@code assertionMethod}, as FEP-521a describes. Nothing further is needed, because the actor is speaking for itself.
- * A key in {@code assertionMethod} is only for integrity proofs, so it's marked as such.
+ * A key in {@code assertionMethod} is marked as such, because only those keys check integrity proofs. Either kind can
+ * check an HTTP signature.
  * <li>A separate key document with an {@code owner}. Anyone could claim to own a key, so the owner's actor document also
  * has to list it.
  * <li>A stub of an actor, whose {@code id} is the actor's own URL rather than the one it was fetched from. GoToSocial
@@ -96,7 +97,7 @@ class KeyDocuments {
 
     /**
      * FEP-521a requires each key's {@code controller} to be the actor. Only Ed25519 and ML-DSA-44 keys are read, since
-     * they're the only kinds that the cryptosuites this server checks use. A key in {@code assertionMethod} that's only
+     * they're the only kinds that the cryptosuites and HTTP signature algorithms this server checks use. A key in {@code assertionMethod} that's only
      * an ID would need another fetch, so it isn't followed.
      */
     private static ResolvedKey fromAssertionMethod(KeyId keyId, JsonNode actor) throws DocumentFetchException {

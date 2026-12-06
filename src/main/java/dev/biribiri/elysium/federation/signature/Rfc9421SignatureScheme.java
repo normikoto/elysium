@@ -13,6 +13,7 @@ import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.time.Instant;
 import java.util.ArrayList;
+import java.util.EnumSet;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -44,7 +45,6 @@ class Rfc9421SignatureScheme implements SignatureScheme {
     static final String SIGNATURE_INPUT = "Signature-Input";
     static final String SIGNATURE = "Signature";
     static final String CONTENT_DIGEST = "Content-Digest";
-    static final String ALGORITHM = "rsa-v1_5-sha256";
 
     static final String METHOD = "@method";
     static final String TARGET_URI = "@target-uri";
@@ -108,10 +108,7 @@ class Rfc9421SignatureScheme implements SignatureScheme {
         if (keyId == null) {
             throw rejected("Signature " + label + " is missing its keyid");
         }
-        var algorithm = stringParameter(parameters, "alg");
-        if (algorithm != null && !algorithm.equals(ALGORITHM)) {
-            throw rejected("Unsupported signature algorithm: " + algorithm);
-        }
+        var algorithms = algorithms(stringParameter(parameters, "alg"));
         var created = timeParameter(parameters, "created");
         if (created == null) {
             throw rejected("Signature " + label + " is missing its created time");
@@ -124,8 +121,20 @@ class Rfc9421SignatureScheme implements SignatureScheme {
         if (names.contains(CONTENT_DIGEST_COMPONENT)) {
             checkContentDigest(request);
         }
-        // Fediverse keys are RSA, and Mastodon assumes this algorithm when a signature doesn't name one.
-        return new SignatureClaim(keyId, SignatureAlgorithm.RSA_SHA256, base, signature, created, expires);
+        return new SignatureClaim(keyId, algorithms, base, signature, created, expires);
+    }
+
+    /**
+     * Without an {@code alg}, the key's type decides, as httpsig-pq advises. An RSA key then means
+     * {@code rsa-v1_5-sha256}, which is what Mastodon assumes.
+     */
+    private static Set<SignatureAlgorithm> algorithms(@Nullable String name) {
+        if (name == null) {
+            return EnumSet.allOf(SignatureAlgorithm.class);
+        }
+        return SignatureAlgorithm.fromRfc9421(name)
+                .map(EnumSet::of)
+                .orElseThrow(() -> rejected("Unsupported signature algorithm: " + name));
     }
 
     /**

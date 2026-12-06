@@ -5,6 +5,7 @@ import dev.biribiri.elysium.federation.signature.StructuredFields.InnerList;
 import dev.biribiri.elysium.actor.InstanceProperties;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.core.annotation.AnnotationAwareOrderComparator;
 import org.springframework.http.HttpHeaders;
@@ -291,7 +292,40 @@ class Rfc9421SignatureSchemeTests {
     }
 
     @ParameterizedTest
-    @ValueSource(strings = {"rsa-pss-sha512", "ed25519", "hmac-sha256", "ecdsa-p256-sha256"})
+    @CsvSource({
+            "rsa-v1_5-sha256, RSA_SHA256",
+            "ed25519,         ED25519",
+            "ml-dsa-44,       ML_DSA_44",
+    })
+    void limitsTheClaimToTheAlgorithmItNames(String name, SignatureAlgorithm algorithm) {
+        var claim = scheme.parse(get("/a", "sig1=(\"@method\" \"@target-uri\")" + PARAMS + ";alg=\"" + name + "\"",
+                ANY_SIGNATURE));
+
+        assertThat(claim.algorithms()).containsExactly(algorithm);
+    }
+
+    /**
+     * The key's type then decides, so an RSA key is checked as rsa-v1_5-sha256, as Mastodon assumes.
+     */
+    @Test
+    void leavesTheAlgorithmToTheKeyIfTheSignatureDoesNotNameOne() {
+        var claim = scheme.parse(get("/a", "sig1=(\"@method\" \"@target-uri\")" + PARAMS, ANY_SIGNATURE));
+
+        assertThat(claim.algorithms()).containsExactlyInAnyOrder(SignatureAlgorithm.values());
+    }
+
+    @Test
+    void usesALaterSignatureIfAnEarlierOneHasAnAlgorithmItDoesNotCheck() {
+        var input = "other=(\"@method\" \"@target-uri\")" + PARAMS + ";alg=\"ecdsa-p256-sha256\", "
+                + "sig1=(\"@method\" \"@target-uri\")" + PARAMS + ";alg=\"ml-dsa-44\"";
+
+        var claim = scheme.parse(get("/a", input, "other=:c2ln:, " + ANY_SIGNATURE));
+
+        assertThat(claim.algorithms()).containsExactly(SignatureAlgorithm.ML_DSA_44);
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"rsa-pss-sha512", "hmac-sha256", "ecdsa-p256-sha256", "ML-DSA-44", "Ed25519", "rsa"})
     void rejectsOtherAlgorithms(String algorithm) {
         assertRejected(get("/a", "sig1=(\"@method\" \"@target-uri\")" + PARAMS + ";alg=\"" + algorithm + "\"",
                 ANY_SIGNATURE));
@@ -371,7 +405,7 @@ class Rfc9421SignatureSchemeTests {
     }
 
     private static boolean verifies(SignatureClaim claim) {
-        return claim.algorithm().verify(SignatureFixtures.publicKey(), claim.signatureBase(), claim.signature());
+        return SignatureFixtures.verifies(claim, SignatureFixtures.publicKey());
     }
 
     private void assertRejected(HttpRequestData request) {

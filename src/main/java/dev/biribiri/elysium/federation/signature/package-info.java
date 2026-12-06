@@ -10,6 +10,12 @@
  * is a weaker way in, and each signer signs what every scheme here requires. The rules they share are in
  * {@link dev.biribiri.elysium.federation.signature.SignedRequests}.
  *
+ * <p>A scheme only says which algorithms a signature could have been made with, and the key's type chooses among them,
+ * so a request can't make this server check a key with an algorithm that's wrong for it. RSA keys come from an actor's
+ * {@code publicKey}, and Ed25519 and ML-DSA-44 keys, which only RFC 9421 signatures can use, from its
+ * {@code assertionMethod}. Requests are only signed with RSA, since servers that don't know the other algorithms may
+ * not refuse them.
+ *
  * <p>The two orders are separate choices. Schemes are chosen by what a request was signed with, so RFC 9421's goes
  * first. Signers are tried until a server stops refusing, so a signer should only go first if servers that don't
  * understand its format refuse it, because some are reported to answer with a 200 instead. That's why requests are signed

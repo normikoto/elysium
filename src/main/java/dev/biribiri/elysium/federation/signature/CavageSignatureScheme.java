@@ -96,7 +96,7 @@ class CavageSignatureScheme implements SignatureScheme {
         }
         // The draft says hs2019 means SHA-512 and that the algorithm comes from the key. In practice servers sign with
         // RSA and SHA-256 under either name, and Mastodon always verifies that way, so this has to as well.
-        return new SignatureClaim(keyId, SignatureAlgorithm.RSA_SHA256, base, signature, created, expires);
+        return new SignatureClaim(keyId, Set.of(SignatureAlgorithm.RSA_SHA256), base, signature, created, expires);
     }
 
     /**

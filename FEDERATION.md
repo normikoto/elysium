@@ -22,7 +22,8 @@ This reference describes what peers can send, receive, and fetch.
 - [FEP-2c59: Discovery of a WebFinger address from an ActivityPub actor](https://codeberg.org/fediverse/fep/src/branch/main/fep/2c59/fep-2c59.md),
   as [WebFinger](#webfinger) describes
 - [FEP-521a: Representing actor's public keys](https://codeberg.org/fediverse/fep/src/branch/main/fep/521a/fep-521a.md),
-  for the keys that check integrity proofs, as [Actors](#actors) describes
+  for the keys that check integrity proofs, as [Actors](#actors) describes, and Ed25519 and ML-DSA-44 RFC 9421
+  [HTTP signatures](#http-signatures)
 - [FEP-67ff: FEDERATION.md](https://codeberg.org/fediverse/fep/src/branch/main/fep/67ff/fep-67ff.md)
 - [FEP-8b32: Object Integrity Proofs](https://codeberg.org/fediverse/fep/src/branch/main/fep/8b32/fep-8b32.md), on
   activities that are sent, and checked on forwarded activities that arrive, as [Integrity proofs](#integrity-proofs)
@@ -55,7 +56,8 @@ Actor documents include an RSA 2048 `publicKey` at `{actor-uri}#main-key` and `e
 the profile.
 
 Each actor document, including the shorter one, also has keys in `assertionMethod`, as FEP-521a describes. They check
-the actor's [integrity proofs](#integrity-proofs). HTTP signatures still use only the RSA key.
+the actor's [integrity proofs](#integrity-proofs). Elysium signs its own HTTP requests only with the RSA key, but
+[checks](#http-signatures) RFC 9421 signatures from other servers made with keys like these.
 
 - An Ed25519 key, `{actor-uri}#ed25519-key`, for `eddsa-jcs-2022` proofs. Its `publicKeyMultibase` is base58btc (`z`).
 - An ML-DSA-44 key, `{actor-uri}#mldsa44-key`, for `mldsa44-jcs-2024` proofs, only on servers
@@ -1904,7 +1906,8 @@ on that domain gets one regardless of where it came from. Mastodon and GoToSocia
 ### HTTP Signatures
 
 The server supports [draft-cavage-http-signatures-12](https://datatracker.ietf.org/doc/html/draft-cavage-http-signatures-12)
-and [RFC 9421](https://www.rfc-editor.org/rfc/rfc9421) HTTP Message Signatures. Inboxes require signatures, fetches of
+and [RFC 9421](https://www.rfc-editor.org/rfc/rfc9421) HTTP Message Signatures, including RFC 9421 signatures made
+with Ed25519 or with post-quantum ML-DSA-44, as [httpsig-pq v1.0.1](https://c2sp.org/httpsig-pq@v1.0.1) defines it. Inboxes require signatures, fetches of
 `Note`s check one if it's sent, and fetches of other documents can be made to [require one](#authorized-fetch). The only requests this server makes are fetches of keys, actors, outboxes, and other servers' activities
 and `Note`s, unsigned WebFinger lookups, and deliveries of `Follow`, `Undo`, `Accept`, `Create`, `Update`, `Delete`, `Like`,
 `Announce`, and `Flag`.
@@ -1920,11 +1923,17 @@ and `Note`s, unsigned WebFinger lookups, and deliveries of `Follow`, `Undo`, `Ac
 - **Verifying.** Elysium reads requests with both `Signature-Input` and `Signature` as RFC 9421 and requests with only
   `Signature` as draft-cavage.
   - draft-cavage signatures have to cover `(request-target)`, `host`, and either `date` or `(created)`, plus `digest`
-    in the same cases as above. Both `rsa-sha256` and `hs2019` are verified as RSA with SHA-256. Only `hs2019`
-    supports `(created)`.
+    in the same cases as above. Both `rsa-sha256` and `hs2019` are verified as RSA with SHA-256, whatever the key, so
+    draft-cavage signatures can't use Ed25519 or ML-DSA-44 keys. Only `hs2019` supports `(created)`.
   - RFC 9421 signatures must cover `@method` and either `@target-uri` or `@authority` with `@request-target` or both
     `@path` and `@query`. They must cover `content-digest` under the same conditions as `digest` above and include
-    `created` and `keyid`. If present, `alg` must be `rsa-v1_5-sha256`.
+    `created` and `keyid`. If present, `alg` must be `rsa-v1_5-sha256`, `ed25519`, or `ml-dsa-44`.
+
+    The key's type decides the algorithm, and `alg` has to agree with it. Without `alg`, an RSA key is checked as
+    `rsa-v1_5-sha256`. RSA keys come from the actor's `publicKey`. Ed25519 and ML-DSA-44 keys come from `Multikey`s in
+    its `assertionMethod`, read as they are for [integrity proofs](#integrity-proofs), so the `keyid` is the key's `id`,
+    such as `{actor-uri}#mldsa44-key`. An ML-DSA-44 signature is pure ML-DSA with an empty context, and the `Signature`
+    field holds its raw 2420 bytes.
 
     Every `sha-256` or `sha-512` value in `Content-Digest` must match. Elysium rejects components with parameters such
     as `;sf` or `;req`, as well as `@query-param` and `@status`.

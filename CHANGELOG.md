@@ -35,6 +35,9 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   federation with Fedify servers. The first startup after upgrading may take a few seconds longer on servers with many
   accounts, because Elysium generates keys for existing accounts.
   See [ML-DSA proofs](docs/configuration.md#ml-dsa-proofs) and [Integrity proofs](FEDERATION.md#integrity-proofs).
+- Elysium accepts RFC 9421 HTTP signatures from other servers made with Ed25519 or post-quantum ML-DSA-44 keys, which
+  those servers list in their actors' `assertionMethod`. Elysium still signs its own requests with RSA. See
+  [HTTP Signatures](FEDERATION.md#http-signatures).
 
 ### Changed
 

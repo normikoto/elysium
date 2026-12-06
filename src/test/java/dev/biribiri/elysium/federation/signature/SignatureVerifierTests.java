@@ -13,12 +13,17 @@ import org.springframework.http.HttpHeaders;
 
 import java.net.URI;
 import java.nio.charset.StandardCharsets;
+import java.security.GeneralSecurityException;
+import java.security.KeyPair;
+import java.security.KeyPairGenerator;
 import java.security.PublicKey;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.ZoneOffset;
+import java.util.EnumSet;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -58,14 +63,64 @@ class SignatureVerifierTests {
         verify(keys, never()).refresh(any(), any(), any());
     }
 
-    @Test
-    void refusesAKeyThatIsOnlyForIntegrityProofs() {
+    /**
+     * As an actor lists them in assertionMethod, for a signature that doesn't name its algorithm.
+     */
+    @ParameterizedTest
+    @CsvSource({"Ed25519, ED25519", "ML-DSA-44, ML_DSA_44"})
+    void acceptsAnAssertionMethodKeyWithTheAlgorithmForItsType(String keyType, SignatureAlgorithm algorithm) {
+        var pair = keyPair(keyType);
         when(keys.resolve(any(), any()))
-                .thenReturn(new ResolvedKey(KEY_ID, OWNER, SignatureFixtures.publicKey(), ResolvedKey.Use.INTEGRITY_PROOFS));
-        when(keys.refresh(any(), any(), any()))
-                .thenReturn(Optional.of(new ResolvedKey(KEY_ID, OWNER, SignatureFixtures.publicKey(), ResolvedKey.Use.INTEGRITY_PROOFS)));
+                .thenReturn(new ResolvedKey(KEY_ID, OWNER, pair.getPublic(), ResolvedKey.Use.INTEGRITY_PROOFS));
+        var claim = new SignatureClaim(KEY_ID, EnumSet.allOf(SignatureAlgorithm.class), BASE,
+                algorithm.sign(pair.getPrivate(), BASE), NOW, null);
 
-        assertFails(verifier(scheme(claim(NOW, null))), Failure.REJECTED);
+        assertThat(verifier(scheme(claim)).verify(REQUEST, SignatureFixtures.UNLIMITED))
+                .isEqualTo(new VerifiedSignature(KEY_ID, OWNER));
+        verify(keys, never()).refresh(any(), any(), any());
+    }
+
+    /**
+     * A draft-cavage signature is RSA only, so even a valid Ed25519 signature doesn't pass as one.
+     */
+    @Test
+    void rejectsAKeyOfAnotherTypeThanTheClaimsAlgorithms() {
+        var pair = keyPair("Ed25519");
+        when(keys.resolve(any(), any()))
+                .thenReturn(new ResolvedKey(KEY_ID, OWNER, pair.getPublic(), ResolvedKey.Use.INTEGRITY_PROOFS));
+        when(keys.refresh(any(), any(), any())).thenReturn(Optional.empty());
+        var claim = new SignatureClaim(KEY_ID, Set.of(SignatureAlgorithm.RSA_SHA256), BASE,
+                SignatureAlgorithm.ED25519.sign(pair.getPrivate(), BASE), NOW, null);
+
+        assertFails(verifier(scheme(claim)), Failure.REJECTED);
+    }
+
+    @Test
+    void rejectsAnMlDsa44KeyForASignatureThatNamesEd25519() {
+        var pair = keyPair("ML-DSA-44");
+        when(keys.resolve(any(), any()))
+                .thenReturn(new ResolvedKey(KEY_ID, OWNER, pair.getPublic(), ResolvedKey.Use.INTEGRITY_PROOFS));
+        when(keys.refresh(any(), any(), any())).thenReturn(Optional.empty());
+        var claim = new SignatureClaim(KEY_ID, Set.of(SignatureAlgorithm.ED25519), BASE,
+                SignatureAlgorithm.ML_DSA_44.sign(pair.getPrivate(), BASE), NOW, null);
+
+        assertFails(verifier(scheme(claim)), Failure.REJECTED);
+    }
+
+    @Test
+    void refreshesAnAssertionMethodKeyThatChanged() {
+        var stale = keyPair("ML-DSA-44");
+        var current = keyPair("ML-DSA-44");
+        var staleKey = new ResolvedKey(KEY_ID, OWNER, stale.getPublic(), ResolvedKey.Use.INTEGRITY_PROOFS);
+        when(keys.resolve(any(), any())).thenReturn(staleKey);
+        when(keys.refresh(any(), any(), any())).thenReturn(
+                Optional.of(new ResolvedKey(KEY_ID, OWNER, current.getPublic(), ResolvedKey.Use.INTEGRITY_PROOFS)));
+        var claim = new SignatureClaim(KEY_ID, Set.of(SignatureAlgorithm.ML_DSA_44), BASE,
+                SignatureAlgorithm.ML_DSA_44.sign(current.getPrivate(), BASE), NOW, null);
+
+        assertThat(verifier(scheme(claim)).verify(REQUEST, SignatureFixtures.UNLIMITED))
+                .isEqualTo(new VerifiedSignature(KEY_ID, OWNER));
+        verify(keys).refresh(any(), eq(staleKey), any());
     }
 
     @Test
@@ -141,7 +196,7 @@ class SignatureVerifierTests {
     @Test
     void rejectsAKeyIdItWontLookUpWithoutAskingForTheKey() {
         var claim = new SignatureClaim(
-                "acct:bob@remote.example", SignatureAlgorithm.RSA_SHA256, BASE, sign(BASE), NOW, null);
+                "acct:bob@remote.example", Set.of(SignatureAlgorithm.RSA_SHA256), BASE, sign(BASE), NOW, null);
 
         assertFails(verifier(scheme(claim)), Failure.REJECTED);
         verify(keys, never()).resolve(any(), any());
@@ -203,15 +258,23 @@ class SignatureVerifierTests {
     }
 
     private static SignatureClaim claim(Instant created, @Nullable Instant expires) {
-        return new SignatureClaim(KEY_ID, SignatureAlgorithm.RSA_SHA256, BASE, sign(BASE), created, expires);
+        return new SignatureClaim(KEY_ID, Set.of(SignatureAlgorithm.RSA_SHA256), BASE, sign(BASE), created, expires);
     }
 
     private static SignatureClaim invalidClaim(Instant created) {
-        return new SignatureClaim(KEY_ID, SignatureAlgorithm.RSA_SHA256, BASE, new byte[256], created, null);
+        return new SignatureClaim(KEY_ID, Set.of(SignatureAlgorithm.RSA_SHA256), BASE, new byte[256], created, null);
     }
 
     private static byte[] sign(byte[] base) {
         return SignatureAlgorithm.RSA_SHA256.sign(SignatureFixtures.privateKey(), base);
+    }
+
+    private static KeyPair keyPair(String algorithm) {
+        try {
+            return KeyPairGenerator.getInstance(algorithm).generateKeyPair();
+        } catch (GeneralSecurityException e) {
+            throw new IllegalStateException(e);
+        }
     }
 
     private static PublicKey otherKey() {

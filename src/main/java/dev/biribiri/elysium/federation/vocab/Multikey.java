@@ -9,8 +9,9 @@ import java.util.Arrays;
 import java.util.Base64;
 
 /**
- * A public key in an actor's {@code assertionMethod}, as FEP-521a describes, which checks the actor's integrity proofs.
- * It's either an Ed25519 key, for {@code eddsa-jcs-2022}, or an ML-DSA-44 key, for {@code mldsa44-jcs-2024}.
+ * A public key in an actor's {@code assertionMethod}, as FEP-521a describes, which checks the actor's integrity proofs,
+ * and RFC 9421 signatures from other servers' actors. It's either an Ed25519 key, for {@code eddsa-jcs-2022} and
+ * {@code ed25519}, or an ML-DSA-44 key, for {@code mldsa44-jcs-2024} and {@code ml-dsa-44}.
  *
  * @param controller         the actor, which FEP-521a requires
  * @param publicKeyMultibase the multibase header, then the key's multicodec prefix and its raw bytes. That's {@code z},

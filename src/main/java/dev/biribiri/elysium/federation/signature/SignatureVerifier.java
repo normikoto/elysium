@@ -100,16 +100,13 @@ public class SignatureVerifier {
         if (!keyId.local() && actors.isInactive(keyId.document())) {
             throw suspended(keyId.document(), claim.keyId());
         }
+        // A key from either publicKey or assertionMethod will do. Each list only holds keys of the types it's read for,
+        // and an algorithm only verifies with keys of its own type.
         var key = keys.resolve(keyId, budget);
-        // An actor that lists a key only in assertionMethod has said it's for integrity proofs.
-        if (key.use() != ResolvedKey.Use.HTTP_SIGNATURES) {
-            throw new SignatureVerificationException(
-                    Failure.REJECTED, "Key " + claim.keyId() + " is only for integrity proofs");
-        }
         if (!matches(claim, key)) {
             // The sender may have changed its key since this server fetched it.
             key = keys.refresh(keyId, key, budget)
-                    .filter(refreshed -> refreshed.use() == ResolvedKey.Use.HTTP_SIGNATURES && matches(claim, refreshed))
+                    .filter(refreshed -> matches(claim, refreshed))
                     .orElseThrow(() -> new SignatureVerificationException(
                             Failure.REJECTED, "Signature doesn't match the key " + claim.keyId()));
         }
@@ -134,7 +131,8 @@ public class SignatureVerifier {
     }
 
     private static boolean matches(SignatureClaim claim, ResolvedKey key) {
-        return claim.algorithm().verify(key.key(), claim.signatureBase(), claim.signature());
+        return claim.algorithms().stream()
+                .anyMatch(algorithm -> algorithm.verify(key.key(), claim.signatureBase(), claim.signature()));
     }
 
     private static SignatureVerificationException suspended(URI actor, String keyId) {
