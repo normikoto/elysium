@@ -88,11 +88,11 @@ class SignatureVerifierTests {
         var pair = keyPair("Ed25519");
         when(keys.resolve(any(), any()))
                 .thenReturn(new ResolvedKey(KEY_ID, OWNER, pair.getPublic(), ResolvedKey.Use.INTEGRITY_PROOFS));
-        when(keys.refresh(any(), any(), any())).thenReturn(Optional.empty());
         var claim = new SignatureClaim(KEY_ID, Set.of(SignatureAlgorithm.RSA_SHA256), BASE,
                 SignatureAlgorithm.ED25519.sign(pair.getPrivate(), BASE), NOW, null);
 
         assertFails(verifier(scheme(claim)), Failure.REJECTED);
+        verify(keys, never()).refresh(any(), any(), any());
     }
 
     @Test
@@ -100,11 +100,11 @@ class SignatureVerifierTests {
         var pair = keyPair("ML-DSA-44");
         when(keys.resolve(any(), any()))
                 .thenReturn(new ResolvedKey(KEY_ID, OWNER, pair.getPublic(), ResolvedKey.Use.INTEGRITY_PROOFS));
-        when(keys.refresh(any(), any(), any())).thenReturn(Optional.empty());
         var claim = new SignatureClaim(KEY_ID, Set.of(SignatureAlgorithm.ED25519), BASE,
                 SignatureAlgorithm.ML_DSA_44.sign(pair.getPrivate(), BASE), NOW, null);
 
         assertFails(verifier(scheme(claim)), Failure.REJECTED);
+        verify(keys, never()).refresh(any(), any(), any());
     }
 
     @Test

@@ -103,6 +103,13 @@ public class SignatureVerifier {
         // A key from either publicKey or assertionMethod will do. Each list only holds keys of the types it's read for,
         // and an algorithm only verifies with keys of its own type.
         var key = keys.resolve(keyId, budget);
+        // A key of the wrong type, such as an Ed25519 key named by a draft-cavage signature, can't be fixed by fetching it
+        // again, so it's refused here rather than letting the sender cause a refresh.
+        var resolved = key;
+        if (claim.algorithms().stream().noneMatch(algorithm -> algorithm.suits(resolved.key()))) {
+            throw new SignatureVerificationException(
+                    Failure.REJECTED, "Key " + claim.keyId() + " isn't of a type the signature's algorithm can use");
+        }
         if (!matches(claim, key)) {
             // The sender may have changed its key since this server fetched it.
             key = keys.refresh(keyId, key, budget)

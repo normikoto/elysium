@@ -64,7 +64,7 @@ enum SignatureAlgorithm {
      * @return whether the signature is valid. A key of the wrong type isn't valid for this algorithm.
      */
     boolean verify(PublicKey key, byte[] signatureBase, byte[] signature) {
-        if (!keyAlgorithm.equals(key.getAlgorithm()) && !keyAlgorithmAlias.equals(key.getAlgorithm())) {
+        if (!suits(key)) {
             return false;
         }
         try {
@@ -75,6 +75,14 @@ enum SignatureAlgorithm {
         } catch (GeneralSecurityException e) {
             return false;
         }
+    }
+
+    /**
+     * @return whether the key's type is this algorithm's. The JDK can still refuse a key of another parameter set when
+     *         it's used.
+     */
+    boolean suits(PublicKey key) {
+        return keyAlgorithm.equals(key.getAlgorithm()) || keyAlgorithmAlias.equals(key.getAlgorithm());
     }
 
     byte[] sign(PrivateKey key, byte[] signatureBase) {
