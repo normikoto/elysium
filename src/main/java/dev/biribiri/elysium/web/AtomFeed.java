@@ -7,6 +7,7 @@ import javax.xml.stream.XMLStreamWriter;
 import java.io.ByteArrayOutputStream;
 import java.time.Instant;
 import java.time.format.DateTimeFormatter;
+import java.util.Comparator;
 
 import static dev.biribiri.elysium.web.FeedXml.text;
 import static dev.biribiri.elysium.web.FeedXml.xmlSafe;
@@ -44,10 +45,12 @@ final class AtomFeed {
             if (!feed.description().isBlank()) {
                 text(xml, "subtitle", feed.description());
             }
-            // Atom requires a feed's update time even when it has no entries, and nothing else says when that was.
-            text(xml, "updated", date(feed.entries().isEmpty()
-                    ? Instant.now()
-                    : feed.entries().getFirst().updatedAt()));
+            // Atom requires a feed's update time even when it has no entries, and nothing else says when that was. The
+            // newest entry isn't always the latest change, since an older post can be edited after it.
+            text(xml, "updated", date(feed.entries().stream()
+                    .map(AccountFeed.Entry::updatedAt)
+                    .max(Comparator.naturalOrder())
+                    .orElseGet(Instant::now)));
             link(xml, "alternate", "text/html", feed.link().toString());
             link(xml, "self", MEDIA_TYPE, feed.self().toString());
             xml.writeStartElement("author");
@@ -119,7 +122,7 @@ final class AtomFeed {
         var end = text.offsetByCodePoints(0, TITLE_LENGTH - 1);
         var space = text.lastIndexOf(' ', end);
         // A long word, such as a link, is cut where it stands rather than leaving almost nothing.
-        var cut = space > TITLE_LENGTH / 2 ? space : end;
+        var cut = space >= 0 && text.codePointCount(0, space) > TITLE_LENGTH / 2 ? space : end;
         return text.substring(0, cut).strip() + "…";
     }
 

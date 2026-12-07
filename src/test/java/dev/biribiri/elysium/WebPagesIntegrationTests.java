@@ -502,12 +502,17 @@ class WebPagesIntegrationTests {
     @Test
     void atomEntryIsUpdatedWhenItsPostIsEdited() throws Exception {
         var status = post(wanda, "first draft", Visibility.PUBLIC);
+        post(wanda, "a newer post", Visibility.PUBLIC);
         var edited = statuses.edit(status.id(), wanda.id(), new StatusEdit("second draft", null, null, null))
                 .orElseThrow();
+        var editedAt = Objects.requireNonNull(edited.editedAt()).toString();
 
-        var entry = feed("/users/wanda.atom").expectFirst("entry");
+        var feed = feed("/users/wanda.atom");
+        // The feed changed when the older post was edited, after the newest was published.
+        assertThat(feed.expectFirst("feed > updated").text()).isEqualTo(editedAt);
+        var entry = feed.select("entry").getLast();
         assertThat(entry.expectFirst("published").text()).isEqualTo(status.publishedAt().toString());
-        assertThat(entry.expectFirst("updated").text()).isEqualTo(Objects.requireNonNull(edited.editedAt()).toString());
+        assertThat(entry.expectFirst("updated").text()).isEqualTo(editedAt);
     }
 
     @Test
