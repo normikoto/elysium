@@ -1,13 +1,14 @@
 package dev.biribiri.elysium.web;
 
-import javax.xml.stream.XMLOutputFactory;
 import javax.xml.stream.XMLStreamException;
 import javax.xml.stream.XMLStreamWriter;
 import java.io.ByteArrayOutputStream;
 import java.time.Instant;
 import java.time.ZoneOffset;
 import java.time.format.DateTimeFormatter;
-import java.util.regex.Pattern;
+
+import static dev.biribiri.elysium.web.FeedXml.text;
+import static dev.biribiri.elysium.web.FeedXml.xmlSafe;
 
 /**
  * Writes an {@link AccountFeed} as RSS 2.0, with Media RSS for attachments, as Mastodon's account feeds are.
@@ -22,15 +23,6 @@ final class RssFeed {
 
     private static final DateTimeFormatter DATE = DateTimeFormatter.RFC_1123_DATE_TIME.withZone(ZoneOffset.UTC);
 
-    /**
-     * XML 1.0 can't hold these even escaped, and the writer passes them through, so a post containing one would make the
-     * whole feed unreadable.
-     */
-    private static final Pattern NOT_XML =
-            Pattern.compile("[^\\x09\\x0A\\x0D\\x20-\\x{D7FF}\\x{E000}-\\x{FFFD}\\x{10000}-\\x{10FFFF}]");
-
-    private static final XMLOutputFactory OUTPUT = XMLOutputFactory.newFactory();
-
     private RssFeed() {
     }
 
@@ -40,7 +32,7 @@ final class RssFeed {
     static byte[] write(AccountFeed feed) {
         var bytes = new ByteArrayOutputStream();
         try {
-            var xml = OUTPUT.createXMLStreamWriter(bytes, "UTF-8");
+            var xml = FeedXml.OUTPUT.createXMLStreamWriter(bytes, "UTF-8");
             xml.writeStartDocument("UTF-8", "1.0");
             xml.writeStartElement("rss");
             xml.writeAttribute("version", "2.0");
@@ -123,17 +115,7 @@ final class RssFeed {
         xml.writeEndElement();
     }
 
-    private static void text(XMLStreamWriter xml, String name, String value) throws XMLStreamException {
-        xml.writeStartElement(name);
-        xml.writeCharacters(xmlSafe(value));
-        xml.writeEndElement();
-    }
-
     private static String date(Instant instant) {
         return DATE.format(instant);
-    }
-
-    private static String xmlSafe(String text) {
-        return NOT_XML.matcher(text).replaceAll("");
     }
 }

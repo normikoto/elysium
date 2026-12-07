@@ -9,11 +9,11 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Added
 
-- Each account has an RSS feed of its public and unlisted posts, such as `/users/alice.rss`, without boosts or replies to
-  other people, as on Mastodon. Readers list a post with a content warning by its warning. Profile pages link to the
-  feed, so feed readers find it from a profile's address. Feeds are limited to 60 every 5 minutes from one address, and
-  `elysium.rate-limit.enabled=false` turns this off with the other limits. See [Profiles](docs/accounts.md#profiles) and
-  [Rate limits](docs/accounts.md#rate-limits).
+- Each account has an RSS and an Atom feed of its public and unlisted posts, such as `/users/alice.rss` and
+  `/users/alice.atom`, without boosts or replies to other people, as on Mastodon. Readers list a post with a content
+  warning by its warning. Profile pages link to both feeds, so feed readers find them from a profile's address. Feeds
+  are limited to 60 every 5 minutes from one address, and `elysium.rate-limit.enabled=false` turns this off with the
+  other limits. See [Profiles](docs/accounts.md#profiles) and [Rate limits](docs/accounts.md#rate-limits).
 - Apps that retry posting with the same `Idempotency-Key` no longer post twice. A retry within an hour gets the post
   that the first request made, as on Mastodon.
 - The web interface has a Search page for posts, users, and hashtags. Searching posts requires logging in.

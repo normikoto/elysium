@@ -368,9 +368,11 @@ class RateLimitIntegrationTests {
     void limitsFeedsPerAddress() throws Exception {
         createAccount("feedreader");
         var address = newAddress();
+        // Both formats, and accounts that don't exist, count toward the one limit.
+        var paths = new String[]{"/users/feedreader.rss", "/users/feedreader.atom", "/users/nobody.rss"};
         for (var i = 0; i < 60; i++) {
-            mockMvc.perform(from(address, get(i % 2 == 0 ? "/users/feedreader.rss" : "/users/nobody.rss")))
-                    .andExpect(status().is(i % 2 == 0 ? 200 : 404));
+            mockMvc.perform(from(address, get(paths[i % 3])))
+                    .andExpect(status().is(i % 3 == 2 ? 404 : 200));
         }
 
         mockMvc.perform(from(address, get("/users/feedreader.rss")))
