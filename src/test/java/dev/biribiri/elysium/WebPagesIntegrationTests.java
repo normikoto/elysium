@@ -6,6 +6,8 @@ import dev.biribiri.elysium.actor.ProfileChange;
 import dev.biribiri.elysium.actor.ProfileService;
 import dev.biribiri.elysium.content.BoostService;
 import dev.biribiri.elysium.content.ContentType;
+import dev.biribiri.elysium.content.MediaAttachments;
+import dev.biribiri.elysium.content.MediaUpload;
 import dev.biribiri.elysium.content.NewStatus;
 import dev.biribiri.elysium.content.NewTranslation;
 import dev.biribiri.elysium.content.Status;
@@ -15,6 +17,8 @@ import dev.biribiri.elysium.content.Visibility;
 import dev.biribiri.elysium.graph.BlockService;
 import dev.biribiri.elysium.graph.FollowService;
 import org.jsoup.Jsoup;
+import org.jsoup.nodes.Document;
+import org.jsoup.parser.Parser;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -27,6 +31,7 @@ import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 import org.springframework.test.web.servlet.request.RequestPostProcessor;
 
+import java.io.ByteArrayInputStream;
 import java.net.URI;
 import java.time.temporal.ChronoUnit;
 import java.util.List;
@@ -88,6 +93,9 @@ class WebPagesIntegrationTests {
 
     @Autowired
     private ProfileService profiles;
+
+    @Autowired
+    private MediaAttachments attachments;
 
     private Actor wanda;
     private Actor walt;
@@ -332,6 +340,109 @@ class WebPagesIntegrationTests {
                 .andExpect(status().isOk())
                 .andExpect(content().string(not(containsString("plain text"))))
                 .andExpect(content().string(containsString("No posts to show.")));
+    }
+
+    // RSS feeds
+
+    @Test
+    void servesTheFeedToReadersWhateverTheyAccept() throws Exception {
+        for (var accept : new String[]{"*/*", "application/rss+xml", "application/xml", "text/html"}) {
+            mockMvc.perform(get("/users/wanda.rss").header("Accept", accept))
+                    .andExpect(status().isOk())
+                    .andExpect(content().contentTypeCompatibleWith("application/rss+xml"))
+                    .andExpect(header().string("Cache-Control", "max-age=60, public"));
+        }
+        mockMvc.perform(get("/users/wanda.rss")).andExpect(status().isOk());
+        mockMvc.perform(head("/users/wanda.rss")).andExpect(status().isOk());
+    }
+
+    @Test
+    void feedListsOnlyPublicAndUnlistedPostsThatArentReplies() throws Exception {
+        var parent = post(walt, "parent text", Visibility.PUBLIC);
+        post(wanda, "public text", Visibility.PUBLIC);
+        post(wanda, "unlisted text", Visibility.UNLISTED);
+        post(wanda, "private text", Visibility.PRIVATE);
+        post(wanda, "direct text", Visibility.DIRECT);
+        statuses.create(wanda.id(), new NewStatus(
+                "local-only text", null, null, Visibility.PUBLIC, false, null, List.of(), null, null, null, true));
+        reply(wanda, "reply text", parent);
+        boosts.reblog(parent.id(), wanda.id(), Visibility.PUBLIC).orElseThrow();
+
+        var feed = feed("/users/wanda.rss");
+        assertThat(feed.select("item > description").eachText())
+                .containsExactly("<p>unlisted text</p>", "<p>public text</p>");
+        assertThat(feed.select("item > title")).isEmpty();
+        assertThat(feed.select("item > dc|creator").eachText()).containsExactly("@wanda", "@wanda");
+    }
+
+    @Test
+    void feedDescribesTheAccountAndEachPost() throws Exception {
+        profiles.update(wanda.id(), ProfileChange.NONE.withDisplayName("Wanda <& \"W\">"));
+        var status = statuses.create(wanda.id(), new NewStatus(
+                "text with #Cats & <b>", "spoilers & such", null, Visibility.PUBLIC, false, null));
+
+        var feed = feed("/users/wanda.rss");
+        assertThat(feed.expectFirst("channel > title").text()).isEqualTo("Wanda <& \"W\">");
+        assertThat(feed.expectFirst("channel > link").text()).isEqualTo("https://elysium.example/users/wanda");
+        assertThat(feed.expectFirst("channel > atom|link").attr("href"))
+                .isEqualTo("https://elysium.example/users/wanda.rss");
+        var item = feed.expectFirst("item");
+        assertThat(item.expectFirst("link").text()).isEqualTo(status.uri().toString());
+        assertThat(item.expectFirst("guid").text()).isEqualTo(status.uri().toString());
+        assertThat(item.expectFirst("guid").attr("isPermaLink")).isEqualTo("true");
+        assertThat(item.expectFirst("pubDate").text()).endsWith("GMT");
+        assertThat(item.expectFirst("title").text()).isEqualTo("spoilers & such");
+        assertThat(item.expectFirst("dc|creator").text()).isEqualTo("Wanda <& \"W\">");
+        assertThat(item.select("category").eachText()).containsExactly("cats");
+        var description = item.expectFirst("description").text();
+        assertThat(description).startsWith("<p>spoilers &amp; such</p><hr />");
+        assertThat(Jsoup.parse(description).text()).contains("text with #Cats & <b>");
+    }
+
+    @Test
+    void feedListsOnlyAMarkdownPostsRealHashtags() throws Exception {
+        statuses.create(wanda.id(), new NewStatus(
+                "`#include` and [a section](https://elysium.example/page#section) of #real", null, null,
+                Visibility.PUBLIC, false, null, List.of(), null, null, null, false, ContentType.MARKDOWN));
+
+        assertThat(feed("/users/wanda.rss").select("item > category").eachText()).containsExactly("real");
+    }
+
+    @Test
+    void feedListsAttachmentsWithTheirAltText() throws Exception {
+        var upload = attachments.upload(wanda.id(), new MediaUpload(
+                new ByteArrayInputStream(TestImages.png(8, 8)), null, "a tiny square", null));
+        statuses.create(wanda.id(), new NewStatus(
+                "with an image", null, null, Visibility.PUBLIC, false, null, List.of(upload.id()), null, null, null,
+                false));
+
+        var media = feed("/users/wanda.rss").expectFirst("item > media|content");
+        assertThat(media.attr("url")).startsWith("https://elysium.example/");
+        assertThat(media.attr("type")).startsWith("image/");
+        assertThat(media.expectFirst("media|description").text()).isEqualTo("a tiny square");
+    }
+
+    @Test
+    void feedIsOnlyForActiveLocalAccounts() throws Exception {
+        var sadie = account("sadie");
+        actors.suspend(sadie.id());
+        var dora = account("dora");
+        actors.markDeleted(dora.id());
+
+        for (var path : new String[]{"/users/nobody.rss", "/users/sadie.rss", "/users/dora.rss"}) {
+            mockMvc.perform(get(path)).andExpect(status().isNotFound());
+        }
+    }
+
+    @Test
+    void profilePagesLinkTheirFeed() throws Exception {
+        for (var path : new String[]{"/users/wanda", "/users/wanda/with_replies", "/users/wanda/media"}) {
+            var link = Jsoup.parse(mockMvc.perform(get(path)).andReturn().getResponse().getContentAsString())
+                    .expectFirst("head link[rel=alternate][type=application/rss+xml]");
+            assertThat(link.attr("href")).isEqualTo("/users/wanda.rss");
+        }
+        assertThat(Jsoup.parse(mockMvc.perform(get("/")).andReturn().getResponse().getContentAsString())
+                .select("link[rel=alternate]")).isEmpty();
     }
 
     @Test
@@ -949,6 +1060,11 @@ class WebPagesIntegrationTests {
                 .andExpect(content().contentTypeCompatibleWith(MediaType.TEXT_HTML))
                 .andExpect(header().stringValues("Vary", hasItem("Accept")))
                 .andExpect(content().string(containsString("@wanda@elysium.example")));
+    }
+
+    private Document feed(String path) throws Exception {
+        var body = mockMvc.perform(get(path)).andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+        return Jsoup.parse(body, "", Parser.xmlParser());
     }
 
     private Actor account(String username) {

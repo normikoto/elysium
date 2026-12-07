@@ -364,6 +364,21 @@ class RateLimitIntegrationTests {
                 .andExpect(header().exists(HttpHeaders.RETRY_AFTER));
     }
 
+    @Test
+    void limitsFeedsPerAddress() throws Exception {
+        createAccount("feedreader");
+        var address = newAddress();
+        for (var i = 0; i < 60; i++) {
+            mockMvc.perform(from(address, get(i % 2 == 0 ? "/users/feedreader.rss" : "/users/nobody.rss")))
+                    .andExpect(status().is(i % 2 == 0 ? 200 : 404));
+        }
+
+        mockMvc.perform(from(address, get("/users/feedreader.rss")))
+                .andExpect(status().isTooManyRequests())
+                .andExpect(header().exists(HttpHeaders.RETRY_AFTER));
+        mockMvc.perform(from(newAddress(), get("/users/feedreader.rss"))).andExpect(status().isOk());
+    }
+
     private void createAccount(String username) throws Exception {
         signUp(username, PASSWORD, newAddress()).andExpect(redirectedUrl("/login?registered"));
     }
