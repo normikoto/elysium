@@ -239,6 +239,11 @@ Other servers are told about the choice, and Mastodon lists the account in its o
 turn the directory off with [`elysium.profiles.directory`](configuration.md), which keeps everyone's choice, and other
 servers still see it.
 
+Each account has an RSS feed of its 20 newest posts, such as `/users/alice.rss`. It lists only public and unlisted
+posts, without boosts or replies to other people, and anyone can read it without logging in. Readers list a post with
+a content warning by its warning, and show the post once it's opened. Profile pages link to the feed, so feed readers
+find it from a profile's address. A suspended or deleted account's feed is gone.
+
 Signed-in users can follow an account from its profile page. A visitor from another server can enter their address,
 such as `@alice@mastodon.social`, to follow from their own server if it supports remote follow, as Mastodon, Akkoma,
 and Misskey do. Otherwise, Elysium directs them to search for the profile in their app. Local users who enter their

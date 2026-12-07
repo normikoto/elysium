@@ -6,6 +6,8 @@
     <title th:text="|${title} - Elysium|"></title>
     <link rel="stylesheet" th:href="@{/css/elysium.css}">
     <script th:src="@{/js/blurhash.js}" defer></script>
+    <link rel="alternate" type="application/rss+xml" th:if="${feedUrl != null}" th:href="${feedUrl}"
+          th:title="${title}">
 </head>
 <body>
 <header class="topbar" th:fragment="topbar">
