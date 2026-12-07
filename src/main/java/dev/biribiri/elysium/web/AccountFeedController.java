@@ -30,7 +30,9 @@ import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
+import java.util.function.Function;
 import java.util.stream.Collectors;
 
 /**
@@ -97,11 +99,21 @@ class AccountFeedController {
     }
 
     /**
-     * Readers ask for any of several XML types, or for none, so this doesn't declare what it produces: the type it sets is
-     * sent whatever they accept.
+     * Readers ask for any of several XML types, or for none, so these don't declare what they produce: the type each sets
+     * is sent whatever they accept.
      */
     @GetMapping("/users/{username}.rss")
     ResponseEntity<byte[]> rss(@PathVariable String username, HttpServletRequest request) {
+        return serve(username, request, "rss", RssFeed.MEDIA_TYPE, RssFeed::write);
+    }
+
+    @GetMapping("/users/{username}.atom")
+    ResponseEntity<byte[]> atom(@PathVariable String username, HttpServletRequest request) {
+        return serve(username, request, "atom", AtomFeed.MEDIA_TYPE, AtomFeed::write);
+    }
+
+    private ResponseEntity<byte[]> serve(String username, HttpServletRequest request, String extension,
+                                         String mediaType, Function<AccountFeed, byte[]> writer) {
         var wait = tryFetch(request);
         if (wait.isPresent()) {
             return ResponseEntity.status(HttpStatus.TOO_MANY_REQUESTS)
@@ -109,9 +121,9 @@ class AccountFeedController {
                     .build();
         }
         return ResponseEntity.ok()
-                .contentType(new MediaType(MediaType.parseMediaType(RssFeed.MEDIA_TYPE), StandardCharsets.UTF_8))
+                .contentType(new MediaType(MediaType.parseMediaType(mediaType), StandardCharsets.UTF_8))
                 .cacheControl(CACHE)
-                .body(RssFeed.write(feed(username, "rss")));
+                .body(writer.apply(feed(username, extension)));
     }
 
     /**
@@ -155,6 +167,7 @@ class AccountFeedController {
                 found.stream().map(status -> new AccountFeed.Entry(
                         status.link(),
                         status.publishedAt(),
+                        Objects.requireNonNullElse(status.editedAt(), status.publishedAt()),
                         name,
                         status.spoilerText(),
                         html(status, foundEmojis.getOrDefault(status.id(), List.of())),

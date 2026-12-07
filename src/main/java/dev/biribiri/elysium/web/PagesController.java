@@ -334,8 +334,8 @@ class PagesController {
         var profile = profiles.find(actor.id());
         model.addAttribute("actor", actor);
         model.addAttribute("tab", tab);
-        // Readers find the feed from the page's address, which is what people copy.
-        model.addAttribute("feedUrl", "/users/" + actor.username() + ".rss");
+        // Readers find the feeds from the page's address, which is what people copy.
+        model.addAttribute("feedPath", "/users/" + actor.username());
         model.addAttribute("postCount", statuses.countVisibleToAnyone(actor.id()));
         model.addAttribute("followingCount", follows.countFollowing(actor.id()));
         model.addAttribute("followerCount", follows.countFollowers(actor.id()));

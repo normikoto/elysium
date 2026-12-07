@@ -23,14 +23,15 @@ record AccountFeed(String title, URI link, URI self, String description, @Nullab
     }
 
     /**
-     * @param author  the author's display name, or their address if they have none
-     * @param warning the content warning, as plain text, or empty if there's none
-     * @param html    the content, safe to show, with its content warning before it
-     * @param tags    the hashtags' names, without the hash
-     * @param media   the attachments, in order
+     * @param updatedAt when the post was last edited, or when it was published if it never was
+     * @param author    the author's display name, or their address if they have none
+     * @param warning   the content warning, as plain text, or empty if there's none
+     * @param html      the content, safe to show, with its content warning before it
+     * @param tags      the hashtags' names, without the hash
+     * @param media     the attachments, in order
      */
-    record Entry(URI link, Instant publishedAt, String author, String warning, String html, List<String> tags,
-                 List<Media> media) {
+    record Entry(URI link, Instant publishedAt, Instant updatedAt, String author, String warning, String html,
+                 List<String> tags, List<Media> media) {
 
         Entry {
             tags = List.copyOf(tags);

@@ -13,6 +13,7 @@ import dev.biribiri.elysium.content.NewTranslation;
 import dev.biribiri.elysium.content.Status;
 import dev.biribiri.elysium.content.StatusPinService;
 import dev.biribiri.elysium.content.StatusService;
+import dev.biribiri.elysium.content.StatusEdit;
 import dev.biribiri.elysium.content.Visibility;
 import dev.biribiri.elysium.graph.BlockService;
 import dev.biribiri.elysium.graph.FollowService;
@@ -35,6 +36,7 @@ import java.io.ByteArrayInputStream;
 import java.net.URI;
 import java.time.temporal.ChronoUnit;
 import java.util.List;
+import java.util.Objects;
 import java.util.regex.Pattern;
 import java.util.UUID;
 import java.util.stream.IntStream;
@@ -342,7 +344,7 @@ class WebPagesIntegrationTests {
                 .andExpect(content().string(containsString("No posts to show.")));
     }
 
-    // RSS feeds
+    // Feeds
 
     @Test
     void servesTheFeedToReadersWhateverTheyAccept() throws Exception {
@@ -429,17 +431,114 @@ class WebPagesIntegrationTests {
         var dora = account("dora");
         actors.markDeleted(dora.id());
 
-        for (var path : new String[]{"/users/nobody.rss", "/users/sadie.rss", "/users/dora.rss"}) {
-            mockMvc.perform(get(path)).andExpect(status().isNotFound());
+        for (var username : new String[]{"nobody", "sadie", "dora"}) {
+            mockMvc.perform(get("/users/" + username + ".rss")).andExpect(status().isNotFound());
+            mockMvc.perform(get("/users/" + username + ".atom")).andExpect(status().isNotFound());
         }
     }
 
     @Test
-    void profilePagesLinkTheirFeed() throws Exception {
+    void servesTheAtomFeedToReadersWhateverTheyAccept() throws Exception {
+        for (var accept : new String[]{"*/*", "application/atom+xml", "application/xml", "text/html"}) {
+            mockMvc.perform(get("/users/wanda.atom").header("Accept", accept))
+                    .andExpect(status().isOk())
+                    .andExpect(content().contentTypeCompatibleWith("application/atom+xml"))
+                    .andExpect(header().string("Cache-Control", "max-age=60, public"));
+        }
+        mockMvc.perform(get("/users/wanda.atom")).andExpect(status().isOk());
+        mockMvc.perform(head("/users/wanda.atom")).andExpect(status().isOk());
+    }
+
+    @Test
+    void atomFeedDescribesTheAccountAndEachPost() throws Exception {
+        profiles.update(wanda.id(), ProfileChange.NONE.withDisplayName("Wanda <& \"W\">"));
+        var status = statuses.create(wanda.id(), new NewStatus(
+                "text with #Cats & <b>", "spoilers & such", null, Visibility.PUBLIC, false, null));
+
+        var feed = feed("/users/wanda.atom");
+        assertThat(feed.expectFirst("feed > id").text()).isEqualTo("https://elysium.example/users/wanda");
+        assertThat(feed.expectFirst("feed > title").text()).isEqualTo("Wanda <& \"W\">");
+        assertThat(feed.expectFirst("feed > link[rel=self]").attr("href"))
+                .isEqualTo("https://elysium.example/users/wanda.atom");
+        assertThat(feed.expectFirst("feed > link[rel=alternate]").attr("href"))
+                .isEqualTo("https://elysium.example/users/wanda");
+        assertThat(feed.expectFirst("feed > updated").text()).isEqualTo(status.publishedAt().toString());
+        var entry = feed.expectFirst("entry");
+        assertThat(entry.expectFirst("id").text()).isEqualTo(status.uri().toString());
+        assertThat(entry.expectFirst("link[rel=alternate]").attr("href")).isEqualTo(status.uri().toString());
+        assertThat(entry.expectFirst("title").text()).isEqualTo("spoilers & such");
+        assertThat(entry.expectFirst("published").text()).isEqualTo(status.publishedAt().toString());
+        assertThat(entry.expectFirst("updated").text()).isEqualTo(status.publishedAt().toString());
+        assertThat(entry.expectFirst("author > name").text()).isEqualTo("Wanda <& \"W\">");
+        assertThat(entry.select("category").eachAttr("term")).containsExactly("cats");
+        var content = entry.expectFirst("content[type=html]").text();
+        assertThat(content).startsWith("<p>spoilers &amp; such</p><hr />");
+        assertThat(Jsoup.parse(content).text()).contains("text with #Cats & <b>");
+    }
+
+    @Test
+    void atomFeedListsOnlyPublicAndUnlistedPostsThatArentReplies() throws Exception {
+        var parent = post(walt, "parent text", Visibility.PUBLIC);
+        post(wanda, "public text", Visibility.PUBLIC);
+        post(wanda, "private text", Visibility.PRIVATE);
+        reply(wanda, "reply text", parent);
+        boosts.reblog(parent.id(), wanda.id(), Visibility.PUBLIC).orElseThrow();
+
+        assertThat(feed("/users/wanda.atom").select("entry > title").eachText()).containsExactly("public text");
+    }
+
+    @Test
+    void atomEntryWithoutAWarningIsTitledByTheStartOfItsText() throws Exception {
+        var words = "word ".repeat(30).strip();
+        post(wanda, words, Visibility.PUBLIC);
+        post(wanda, "a short post", Visibility.PUBLIC);
+
+        var titles = feed("/users/wanda.atom").select("entry > title").eachText();
+        assertThat(titles.getFirst()).isEqualTo("a short post");
+        assertThat(titles.getLast()).endsWith("word…").hasSizeLessThanOrEqualTo(80);
+        assertThat(words).startsWith(titles.getLast().replace("…", ""));
+    }
+
+    @Test
+    void atomEntryIsUpdatedWhenItsPostIsEdited() throws Exception {
+        var status = post(wanda, "first draft", Visibility.PUBLIC);
+        post(wanda, "a newer post", Visibility.PUBLIC);
+        var edited = statuses.edit(status.id(), wanda.id(), new StatusEdit("second draft", null, null, null))
+                .orElseThrow();
+        var editedAt = Objects.requireNonNull(edited.editedAt()).toString();
+
+        var feed = feed("/users/wanda.atom");
+        // The feed changed when the older post was edited, after the newest was published.
+        assertThat(feed.expectFirst("feed > updated").text()).isEqualTo(editedAt);
+        var entry = feed.select("entry").getLast();
+        assertThat(entry.expectFirst("published").text()).isEqualTo(status.publishedAt().toString());
+        assertThat(entry.expectFirst("updated").text()).isEqualTo(editedAt);
+    }
+
+    @Test
+    void atomFeedListsAttachmentsAsEnclosures() throws Exception {
+        var upload = attachments.upload(wanda.id(), new MediaUpload(
+                new ByteArrayInputStream(TestImages.png(8, 8)), null, "a tiny square", null));
+        statuses.create(wanda.id(), new NewStatus(
+                "", null, null, Visibility.PUBLIC, false, null, List.of(upload.id()), null, null, null, false));
+
+        var entry = feed("/users/wanda.atom").expectFirst("entry");
+        assertThat(entry.expectFirst("title").text()).isEmpty();
+        var enclosure = entry.expectFirst("link[rel=enclosure]");
+        assertThat(enclosure.attr("href")).startsWith("https://elysium.example/");
+        assertThat(enclosure.attr("type")).startsWith("image/");
+        assertThat(enclosure.attr("length")).isNotEmpty();
+        assertThat(enclosure.attr("title")).isEqualTo("a tiny square");
+    }
+
+    @Test
+    void profilePagesLinkTheirFeeds() throws Exception {
         for (var path : new String[]{"/users/wanda", "/users/wanda/with_replies", "/users/wanda/media"}) {
-            var link = Jsoup.parse(mockMvc.perform(get(path)).andReturn().getResponse().getContentAsString())
-                    .expectFirst("head link[rel=alternate][type=application/rss+xml]");
-            assertThat(link.attr("href")).isEqualTo("/users/wanda.rss");
+            var page = Jsoup.parse(mockMvc.perform(get(path)).andReturn().getResponse().getContentAsString());
+            assertThat(page.expectFirst("head link[rel=alternate][type=application/rss+xml]").attr("href"))
+                    .isEqualTo("/users/wanda.rss");
+            assertThat(page.expectFirst("head link[rel=alternate][type=application/atom+xml]").attr("href"))
+                    .isEqualTo("/users/wanda.atom");
         }
         assertThat(Jsoup.parse(mockMvc.perform(get("/")).andReturn().getResponse().getContentAsString())
                 .select("link[rel=alternate]")).isEmpty();
