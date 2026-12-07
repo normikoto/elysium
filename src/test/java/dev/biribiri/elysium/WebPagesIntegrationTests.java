@@ -400,6 +400,15 @@ class WebPagesIntegrationTests {
     }
 
     @Test
+    void feedListsOnlyAMarkdownPostsRealHashtags() throws Exception {
+        statuses.create(wanda.id(), new NewStatus(
+                "`#include` and [a section](https://elysium.example/page#section) of #real", null, null,
+                Visibility.PUBLIC, false, null, List.of(), null, null, null, false, ContentType.MARKDOWN));
+
+        assertThat(feed("/users/wanda.rss").select("item > category").eachText()).containsExactly("real");
+    }
+
+    @Test
     void feedListsAttachmentsWithTheirAltText() throws Exception {
         var upload = attachments.upload(wanda.id(), new MediaUpload(
                 new ByteArrayInputStream(TestImages.png(8, 8)), null, "a tiny square", null));
