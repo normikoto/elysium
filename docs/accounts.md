@@ -239,11 +239,12 @@ Other servers are told about the choice, and Mastodon lists the account in its o
 turn the directory off with [`elysium.profiles.directory`](configuration.md), which keeps everyone's choice, and other
 servers still see it.
 
-Each account has a feed of its 20 newest posts, in RSS at `/users/alice.rss` and in Atom at `/users/alice.atom`. It
-lists only public and unlisted posts, without boosts or replies to other people, and anyone can read it without logging
-in. Readers list a post with a content warning by its warning, and show the post once it's opened. In Atom, other posts
-are listed by the start of their text, and an edited post shows when it was edited. Profile pages link to both feeds,
-so feed readers find them from a profile's address. A suspended or deleted account's feeds are gone.
+Each account has a feed of its 20 newest posts, in RSS at `/users/alice.rss`, in Atom at `/users/alice.atom`, and in
+[JSON Feed](https://www.jsonfeed.org/) at `/users/alice.feed.json`. It lists only public and unlisted posts, without
+boosts or replies to other people, and anyone can read it without logging in. Readers list a post with a content warning
+by its warning, and show the post once it's opened. In Atom, other posts are listed by the start of their text, and in
+Atom and JSON Feed an edited post shows when it was edited. Profile pages link to all three feeds, so feed readers find
+them from a profile's address. A suspended or deleted account's feeds are gone.
 
 Signed-in users can follow an account from its profile page. A visitor from another server can enter their address,
 such as `@alice@mastodon.social`, to follow from their own server if it supports remote follow, as Mastodon, Akkoma,

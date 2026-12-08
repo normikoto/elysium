@@ -9,6 +9,7 @@
     <th:block th:if="${feedPath != null}">
         <link rel="alternate" type="application/rss+xml" th:href="|${feedPath}.rss|" th:title="${title}">
         <link rel="alternate" type="application/atom+xml" th:href="|${feedPath}.atom|" th:title="${title}">
+        <link rel="alternate" type="application/feed+json" th:href="|${feedPath}.feed.json|" th:title="${title}">
     </th:block>
 </head>
 <body>
