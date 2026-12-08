@@ -12,7 +12,8 @@ import java.util.UUID;
 
 /**
  * The remote followers that a local followers-only status or boost was sent to, so that its {@code Delete} or {@code
- * Undo} still reaches them after they unfollow. Those sent before this was recorded have none.
+ * Undo} still reaches them after they unfollow, and so that anyone on their servers can vote in a followers-only poll.
+ * Those sent before this was recorded have none.
  */
 @Repository
 public class FollowersOnlyRecipientRepository {

@@ -1078,24 +1078,7 @@ public class StatusService {
      * @param fetcher an active actor, or empty for a fetch that nobody is known to be behind
      */
     public Optional<Status> findFetchable(UUID id, Optional<UUID> fetcher) {
-        return statuses.findById(id).filter(status -> {
-            if (refusesFetch(status, fetcher)) {
-                return false;
-            }
-            if (status.isVisibleTo(fetcher)) {
-                return true;
-            }
-            if (fetcher.isEmpty()) {
-                return false;
-            }
-            // Silent mentions too, which an edit leaves the accounts it no longer mentions, so they keep what they were sent.
-            var mentioned = statuses.findAllMentioned(id).contains(fetcher.get());
-            if (mentioned || status.visibility() != Visibility.PRIVATE) {
-                return mentioned;
-            }
-            return follows.wasFollowingAsOf(fetcher.get(), status.actorId(), status.publishedAt())
-                    || (follows.isFollowing(fetcher.get(), status.actorId()) && followersOnly.wasSent(id, fetcher.get()));
-        });
+        return statuses.findById(id).filter(status -> !refusesFetch(status, fetcher) && isSentTo(status, fetcher));
     }
 
     /**
@@ -1104,19 +1087,47 @@ public class StatusService {
      * follow its author, such as through a boost. A direct poll is still only for the accounts it mentions.
      */
     public boolean canVote(UUID id, Actor voter) {
-        if (findFetchable(id, Optional.of(voter.id())).isPresent()) {
+        var status = statuses.findById(id);
+        var fetcher = Optional.of(voter.id());
+        if (status.isEmpty() || refusesFetch(status.get(), fetcher)) {
+            return false;
+        }
+        if (isSentTo(status.get(), fetcher)) {
             return true;
         }
-        var status = statuses.findById(id);
-        if (status.isEmpty() || status.get().visibility() != Visibility.PRIVATE
-                || refusesFetch(status.get(), Optional.of(voter.id()))) {
+        if (status.get().visibility() != Visibility.PRIVATE) {
             return false;
         }
         var domain = voter.domain();
-        return followersOnly.wasSentToDomain(id, domain)
-                || follows.anyFollowerOnDomainAsOf(domain, status.get().actorId(), status.get().publishedAt())
-                || actors.findByIds(statuses.findAllMentioned(id)).stream()
-                        .anyMatch(mentioned -> mentioned.domain().equals(domain));
+        if (followersOnly.wasSentToDomain(id, domain)
+                || follows.anyFollowerOnDomainAsOf(domain, status.get().actorId(), status.get().publishedAt())) {
+            return true;
+        }
+        // A mentioned account in a block with the author isn't sent the Create, so its server doesn't have the poll.
+        var mentioned = statuses.findAllMentioned(id);
+        var blocked = blocks.inBlockWith(status.get().actorId(), mentioned);
+        return actors.findByIds(mentioned).stream()
+                .anyMatch(actor -> !blocked.contains(actor.id()) && actor.domain().equals(domain));
+    }
+
+    /**
+     * The rest of {@link #findFetchable}, for a status that {@link #refusesFetch} doesn't refuse.
+     */
+    private boolean isSentTo(Status status, Optional<UUID> fetcher) {
+        if (status.isVisibleTo(fetcher)) {
+            return true;
+        }
+        if (fetcher.isEmpty()) {
+            return false;
+        }
+        // Silent mentions too, which an edit leaves the accounts it no longer mentions, so they keep what they were sent.
+        var mentioned = statuses.findAllMentioned(status.id()).contains(fetcher.get());
+        if (mentioned || status.visibility() != Visibility.PRIVATE) {
+            return mentioned;
+        }
+        return follows.wasFollowingAsOf(fetcher.get(), status.actorId(), status.publishedAt())
+                || (follows.isFollowing(fetcher.get(), status.actorId())
+                        && followersOnly.wasSent(status.id(), fetcher.get()));
     }
 
     /**

@@ -217,7 +217,8 @@ class PollIntegrationTests {
     void refusesAVoteInAFollowersOnlyPollFromAServerItWasNotSentTo() {
         follow(remote("h" + UUID.randomUUID() + ".test"), follower);
         var poll = localPoll(Visibility.PRIVATE, false);
-        follow(remote(host), follower);
+        // Set apart from the poll's time, which comes from the JVM's clock rather than the database's.
+        follow(remote(host), follower, poll.publishedAt().plusSeconds(60));
 
         create.handle(vote(poll, "Tea"));
 
@@ -310,14 +311,20 @@ class PollIntegrationTests {
     }
 
     private void follow(Actor from, Actor to) {
+        // An hour back, so that it's before a poll made next, whatever the database's clock says.
+        follow(from, to, Instant.now().minusSeconds(3600));
+    }
+
+    private void follow(Actor from, Actor to, Instant since) {
         jdbc.sql("""
-                        INSERT INTO follow (id, follower_id, followed_id, state, activity_uri)
-                        VALUES (:id, :follower, :followed, 'accepted', :activity)
+                        INSERT INTO follow (id, follower_id, followed_id, state, activity_uri, created_at)
+                        VALUES (:id, :follower, :followed, 'accepted', :activity, :since)
                         """)
                 .param("id", UUID.randomUUID())
                 .param("follower", from.id())
                 .param("followed", to.id())
                 .param("activity", from.uri() + "#follows/" + UUID.randomUUID())
+                .param("since", java.sql.Timestamp.from(since))
                 .update();
     }
 }
