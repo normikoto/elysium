@@ -9,13 +9,12 @@ import org.springframework.stereotype.Component;
 
 import java.net.URI;
 import java.util.Objects;
-import java.util.Optional;
 
 /**
  * Counts votes in local polls, which Mastodon sends as a {@code Create} of a {@code Note} whose {@code name} is the option
  * chosen, in reply to the poll, with no content. {@link ActorNotes} has checked that the note is its actor's, as for any
- * other {@code Note}. The voter has to be able to see the poll, as for a fetch, and the rest is up to
- * {@link PollService#receiveVote}. A vote that's refused is dropped, rather than stored as a reply.
+ * other {@code Note}. The voter has to be able to vote in the poll, as {@link StatusService#canVote} decides, and the
+ * rest is up to {@link PollService#receiveVote}. A vote that's refused is dropped, rather than stored as a reply.
  */
 @Component
 class PollVotes {
@@ -48,8 +47,8 @@ class PollVotes {
             return false;
         }
         var voter = remoteActors.fetchOrRefresh(URI.create(activity.actorUri()));
-        if (statuses.findFetchable(statusId.get(), Optional.of(voter.id())).isEmpty()) {
-            log.debug("Dropping vote {}, whose voter can't see the poll", activity.id());
+        if (!statuses.canVote(statusId.get(), voter)) {
+            log.debug("Dropping vote {}, whose voter can't vote in the poll", activity.id());
             return true;
         }
         var choice = Objects.requireNonNull(note.name(), "isVoteShaped checked it");

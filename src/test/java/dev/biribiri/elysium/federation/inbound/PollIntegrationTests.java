@@ -187,6 +187,44 @@ class PollIntegrationTests {
     }
 
     @Test
+    void countsAVoteInAFollowersOnlyPollFromAServerThatAFollowerIsOn() {
+        follow(remote(host), follower);
+        var poll = localPoll(Visibility.PRIVATE, false);
+
+        create.handle(vote(poll, "Tea"));
+
+        assertThat(votes(poll)).containsExactly(0);
+    }
+
+    @Test
+    void countsAVoteInAFollowersOnlyPollFromAServerItWasRecordedAsSentTo() {
+        var poll = localPoll(Visibility.PRIVATE, false);
+        jdbc.sql("""
+                        INSERT INTO followers_only_recipient (status_id, author_id, actor_id)
+                        VALUES (:status, :author, :actor)
+                        """)
+                .param("status", poll.id())
+                .param("author", follower.id())
+                .param("actor", remote(host).id())
+                .update();
+
+        create.handle(vote(poll, "Tea"));
+
+        assertThat(votes(poll)).containsExactly(0);
+    }
+
+    @Test
+    void refusesAVoteInAFollowersOnlyPollFromAServerItWasNotSentTo() {
+        follow(remote("h" + UUID.randomUUID() + ".test"), follower);
+        var poll = localPoll(Visibility.PRIVATE, false);
+        follow(remote(host), follower);
+
+        create.handle(vote(poll, "Tea"));
+
+        assertThat(votes(poll)).isEmpty();
+    }
+
+    @Test
     void refusesAVoteAttributedToSomeoneElse() {
         var poll = localPoll(Visibility.PUBLIC, false);
         var vote = voteNote(poll, "Tea");
@@ -263,6 +301,12 @@ class PollIntegrationTests {
         var name = "u" + UUID.randomUUID().toString().replace("-", "").substring(0, 20);
         return actors.createLocalIfAbsent(name, actor -> {
         }).orElseThrow();
+    }
+
+    private Actor remote(String domain) {
+        var uri = URI.create("https://" + domain + "/users/" + UUID.randomUUID());
+        return actors.upsertRemote(new RemoteActorProfile(
+                uri, "r", domain, URI.create(uri + "/inbox"), null, null, null, URI.create(uri + "/followers")));
     }
 
     private void follow(Actor from, Actor to) {

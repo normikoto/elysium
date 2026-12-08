@@ -73,6 +73,19 @@ public class FollowersOnlyRecipientRepository {
                 .single();
     }
 
+    public boolean wasSentToDomain(UUID statusId, String domain) {
+        return jdbc.sql("""
+                        SELECT EXISTS (
+                            SELECT 1 FROM followers_only_recipient r JOIN actor a ON a.id = r.actor_id
+                            WHERE r.status_id = :statusId AND a.domain = :domain
+                        )
+                        """)
+                .param("statusId", statusId)
+                .param("domain", domain)
+                .query(Boolean.class)
+                .single();
+    }
+
     public void forget(UUID statusId) {
         jdbc.sql("DELETE FROM followers_only_recipient WHERE status_id = :statusId").param("statusId", statusId).update();
     }

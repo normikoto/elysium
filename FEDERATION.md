@@ -1616,11 +1616,12 @@ A vote is a `Create` of a `Note` whose `name` is the option chosen, exactly, and
 }
 ```
 
-It has [the same checks as any `Create`](#receiving-statuses): the `Note` has to be attributed to the `actor` alone, with an
-`id` on the same host and port. The voter has to be an actor that would be [served](#objects) the poll, and the poll has
-to be open. A vote is counted once for each option, and once in all for a poll that allows one choice, so later votes, and
-a repeat of the same `id`, are ignored. A vote that isn't counted is dropped, rather than stored as a reply, and nothing is
-sent back.
+It has [the same checks as any `Create`](#receiving-statuses): the `Note` has to be attributed to the `actor` alone,
+with an `id` on the same host and port. The voter has to be an actor that would be [served](#objects) the poll. A
+followers-only poll also takes votes from anyone on a server it was sent to, since that server can show it to accounts
+that don't follow its author. The poll has to be open. A vote is counted once for each option, and once in all for a
+poll that allows one choice, so later votes, and a repeat of the same `id`, are ignored. A vote that isn't counted is
+dropped, rather than stored as a reply, and nothing is sent back.
 
 About 3 minutes after a vote, an `Update` of the `Question` with its new counts goes to everyone its
 [`Create`](#statuses) went to, and to the servers of the actors that voted in it. Votes in those 3 minutes share one

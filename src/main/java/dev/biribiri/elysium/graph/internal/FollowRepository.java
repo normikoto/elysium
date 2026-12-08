@@ -457,6 +457,24 @@ public class FollowRepository {
     }
 
     /**
+     * Like {@link #wasFollowingAsOf}, for any follower whose own domain is this one.
+     */
+    public boolean anyFollowerOnDomainAsOf(String domain, UUID followedId, Instant time) {
+        return jdbc.sql("""
+                        SELECT EXISTS (
+                            SELECT 1 FROM follow f JOIN actor a ON a.id = f.follower_id
+                            WHERE a.domain = :domain AND f.followed_id = :followedId AND f.state = 'accepted'
+                              AND f.created_at <= :time
+                        )
+                        """)
+                .param("domain", domain)
+                .param("followedId", followedId)
+                .param("time", time(time))
+                .query(Boolean.class)
+                .single();
+    }
+
+    /**
      * Lists an account's accepted followers, or the accounts it follows, leaving out suspended and deleted ones.
      *
      * @param followers true for its followers, and false for the accounts it follows

@@ -60,6 +60,12 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 - The container image and `elysium.service` turn on Java's compact object headers, which lowers memory use. If you run
   Elysium as a service, install the new `elysium.service` and run `systemctl daemon-reload`, then restart it.
 
+### Fixed
+
+- Votes in a followers-only poll count from anyone on a server it was sent to. Before, only the author's followers
+  could vote, so people who saw it on their server another way, such as through a boost, couldn't. See
+  [Federation](FEDERATION.md#voting-in-a-local-poll).
+
 ## [0.5.0] - 2026-11-30
 
 ### Added

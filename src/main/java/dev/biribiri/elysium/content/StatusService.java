@@ -1079,10 +1079,7 @@ public class StatusService {
      */
     public Optional<Status> findFetchable(UUID id, Optional<UUID> fetcher) {
         return statuses.findById(id).filter(status -> {
-            if (status.localOnly()) {
-                return false;
-            }
-            if (fetcher.isPresent() && !blocks.refusing(fetcher.get(), List.of(status.actorId())).isEmpty()) {
+            if (refusesFetch(status, fetcher)) {
                 return false;
             }
             if (status.isVisibleTo(fetcher)) {
@@ -1099,6 +1096,35 @@ public class StatusService {
             return follows.wasFollowingAsOf(fetcher.get(), status.actorId(), status.publishedAt())
                     || (follows.isFollowing(fetcher.get(), status.actorId()) && followersOnly.wasSent(id, fetcher.get()));
         });
+    }
+
+    /**
+     * Whether a remote actor can vote in a local poll. As for {@link #findFetchable}, except that a followers-only poll
+     * counts as seen by everyone on a server it was sent to, since that server can show it to accounts there that don't
+     * follow its author, such as through a boost. A direct poll is still only for the accounts it mentions.
+     */
+    public boolean canVote(UUID id, Actor voter) {
+        if (findFetchable(id, Optional.of(voter.id())).isPresent()) {
+            return true;
+        }
+        var status = statuses.findById(id);
+        if (status.isEmpty() || status.get().visibility() != Visibility.PRIVATE
+                || refusesFetch(status.get(), Optional.of(voter.id()))) {
+            return false;
+        }
+        var domain = voter.domain();
+        return followersOnly.wasSentToDomain(id, domain)
+                || follows.anyFollowerOnDomainAsOf(domain, status.get().actorId(), status.get().publishedAt())
+                || actors.findByIds(statuses.findAllMentioned(id)).stream()
+                        .anyMatch(mentioned -> mentioned.domain().equals(domain));
+    }
+
+    /**
+     * Whether a status is kept from every other server, or its author blocks the fetcher or the fetcher's server.
+     */
+    private boolean refusesFetch(Status status, Optional<UUID> fetcher) {
+        return status.localOnly()
+                || (fetcher.isPresent() && !blocks.refusing(fetcher.get(), List.of(status.actorId())).isEmpty());
     }
 
     /**
