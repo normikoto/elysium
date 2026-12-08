@@ -197,6 +197,23 @@ class MoveIntegrationTests {
     }
 
     @Test
+    void acceptsFollowersAtALocalAccountThatApprovesThemByHand() {
+        var target = lockedLocalListing(oldUri);
+        // Asked to follow the new account before the move, and was following the old one.
+        var asked = newLocal();
+        followAccepted(asked, old);
+        follows.follow(asked, target);
+        assertThat(follows(asked.id(), target.uri().toString())).contains("pending");
+
+        handler.handle(move(newId(), oldUri, target.uri().toString()));
+
+        await().atMost(WAIT).until(() -> follows(follower.id(), oldUri).isEmpty()
+                && follows(asked.id(), oldUri).isEmpty());
+        assertThat(follows(follower.id(), target.uri().toString())).contains("accepted");
+        assertThat(follows(asked.id(), target.uri().toString())).contains("accepted");
+    }
+
+    @Test
     void keepsTheOldFollowOfAFollowerTheNewAccountBlocks() {
         var target = remoteActors.fetchOrRefresh(URI.create(newUri));
         blocks.receive(target, follower, newId(), Instant.now());
@@ -233,6 +250,18 @@ class MoveIntegrationTests {
         actors.createLocalIfAbsent(name, actor -> {
         });
         return actors.findLocalByUsername(name).orElseThrow();
+    }
+
+    private Actor lockedLocalListing(String alias) {
+        var target = newLocal();
+        jdbc.sql("""
+                        INSERT INTO profile (actor_id, also_known_as, manually_approves_followers)
+                        VALUES (:id, ARRAY[:alias], true)
+                        ON CONFLICT (actor_id) DO UPDATE
+                        SET also_known_as = EXCLUDED.also_known_as, manually_approves_followers = true
+                        """)
+                .param("alias", alias).param("id", target.id()).update();
+        return target;
     }
 
     private void stub(String uri, List<String> alsoKnownAs) {

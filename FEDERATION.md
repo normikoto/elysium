@@ -1779,7 +1779,8 @@ another actor. Anything else is ignored, as Mastodon ignores it. Then:
 - Local users who block the old account, and don't follow the new one, block it too, and a [`Block`](#blocks) is sent. Mutes
   are copied the same way, and aren't sent.
 
-A `target` on this server is checked the same way, against the aliases its user has added.
+A `target` on this server is checked the same way, against the aliases its user has added. Local users who followed the
+old account then follow it straight away, even if its user approves followers by hand, as on Mastodon.
 
 **Moving to a local account:** the user adds their old account as an alias first, which sends an `Update` of their actor
 with it in `alsoKnownAs`, and the old account's server then sends its `Move`.
