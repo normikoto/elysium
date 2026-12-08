@@ -87,13 +87,22 @@ public class FollowService {
     }
 
     /**
-     * Like {@link #follow(Actor, Actor, FollowOptions)}, for a follower that was accepted by the account that moved to
-     * {@code followed}. A local account is then followed straight away, and a request already waiting for it is
-     * approved, since it chose to take on the old account's followers, as on Mastodon.
+     * Like {@link #follow(Actor, Actor, FollowOptions)}, for a follower that was accepted by {@code fromId}, the account
+     * that moved to {@code followed}. A local account is then followed straight away, and a request already waiting for
+     * it is approved, since it chose to take on the old account's followers, as on Mastodon.
+     *
+     * @return false if the follower no longer follows {@code fromId}, and nothing was changed
      */
     @Transactional
-    void followAfterMove(Actor follower, Actor followed, FollowOptions options) {
+    boolean followAfterMove(Actor follower, UUID fromId, Actor followed, FollowOptions options) {
+        // The follower can unfollow the old account after the move's job listed it, and mustn't then be let past the
+        // new account's approval. The old pair's lock holds off that unfollow until this transaction ends.
+        follows.lock(pairKey(follower.uri().toString(), fromId));
+        if (!follows.isFollowing(follower.id(), fromId)) {
+            return false;
+        }
         follow(follower, followed, options, true);
+        return true;
     }
 
     private void follow(Actor follower, Actor followed, FollowOptions options, boolean moved) {

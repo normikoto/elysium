@@ -10,6 +10,7 @@ import dev.biribiri.elysium.actor.ProfileService;
 import dev.biribiri.elysium.graph.AccountList;
 import dev.biribiri.elysium.graph.AccountLists;
 import dev.biribiri.elysium.graph.BlockService;
+import dev.biribiri.elysium.graph.FollowMoves;
 import dev.biribiri.elysium.graph.FollowService;
 import dev.biribiri.elysium.graph.MuteService;
 import org.jspecify.annotations.Nullable;
@@ -62,6 +63,8 @@ class MoveIntegrationTests {
     private ProfileService profiles;
     @Autowired
     private FollowService follows;
+    @Autowired
+    private FollowMoves followMoves;
     @Autowired
     private BlockService blocks;
     @Autowired
@@ -211,6 +214,16 @@ class MoveIntegrationTests {
                 && follows(asked.id(), oldUri).isEmpty());
         assertThat(follows(follower.id(), target.uri().toString())).contains("accepted");
         assertThat(follows(asked.id(), target.uri().toString())).contains("accepted");
+    }
+
+    @Test
+    void skipsAFollowerWhoUnfollowedAfterTheMoveListedThem() {
+        var target = lockedLocalListing(oldUri);
+        follows.unfollow(follower, old.id());
+
+        assertThat(followMoves.moveFollower(UUID.randomUUID(), follower, old, target))
+                .isEqualTo(FollowMoves.Outcome.SKIPPED);
+        assertThat(follows(follower.id(), target.uri().toString())).isEmpty();
     }
 
     @Test

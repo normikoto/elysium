@@ -23,7 +23,8 @@ public class FollowMoves {
     public enum Outcome {
         MOVED,
         /**
-         * The follow stays where it is, because the new account can't be followed.
+         * The follow stays where it is, because the new account can't be followed, or the follower no longer follows the
+         * old one.
          */
         SKIPPED
     }
@@ -69,16 +70,19 @@ public class FollowMoves {
             return Outcome.SKIPPED;
         }
         try {
-            transaction.executeWithoutResult(status -> {
-                follows.followAfterMove(follower, to,
-                        follows.options(follower.id(), from.id()).orElse(FollowOptions.NONE));
+            var moved = transaction.execute(status -> {
+                if (!follows.followAfterMove(follower, from.id(), to,
+                        follows.options(follower.id(), from.id()).orElse(FollowOptions.NONE))) {
+                    return false;
+                }
                 // Before the old follow is removed, which takes its list memberships with it.
                 lists.copyMembers(follower.id(), from.id(), to.id());
                 if (follows.unfollow(follower, from.id())) {
                     events.publishEvent(new FollowMoved(moveId, follower.id(), from.id(), to.id()));
                 }
+                return true;
             });
-            return Outcome.MOVED;
+            return Boolean.TRUE.equals(moved) ? Outcome.MOVED : Outcome.SKIPPED;
         } catch (FollowNotAllowedException e) {
             // Thrown from inside the transaction, which can only be rolled back then.
             return Outcome.SKIPPED;
