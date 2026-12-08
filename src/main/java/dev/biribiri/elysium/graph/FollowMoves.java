@@ -23,7 +23,8 @@ public class FollowMoves {
     public enum Outcome {
         MOVED,
         /**
-         * The follow stays where it is, because the new account can't be followed.
+         * The follow stays where it is, because the new account can't be followed, or the follower no longer follows the
+         * old one.
          */
         SKIPPED
     }
@@ -58,25 +59,30 @@ public class FollowMoves {
 
     /**
      * Makes a local account follow {@code to} instead of {@code from}, keeping {@code to} in the lists that had
-     * {@code from}, and the follow's options. Following an account on another server, or one that approves its followers by hand, waits for it to
-     * accept, while the old follow is undone straight away, as on Mastodon.
+     * {@code from}, and the follow's options. Following an account on another server waits for it to accept, while the
+     * old follow is undone straight away, as on Mastodon. A local account is followed straight away, even if it
+     * approves its followers by hand.
      *
-     * @param follower a local account that follows {@code from}, or has asked to
+     * @param follower a local account that follows {@code from}, and was accepted
      */
     public Outcome moveFollower(UUID moveId, Actor follower, Actor from, Actor to) {
         if (follower.id().equals(to.id())) {
             return Outcome.SKIPPED;
         }
         try {
-            transaction.executeWithoutResult(status -> {
-                follows.follow(follower, to, follows.options(follower.id(), from.id()).orElse(FollowOptions.NONE));
+            var moved = transaction.execute(status -> {
+                if (!follows.followAfterMove(follower, from.id(), to,
+                        follows.options(follower.id(), from.id()).orElse(FollowOptions.NONE))) {
+                    return false;
+                }
                 // Before the old follow is removed, which takes its list memberships with it.
                 lists.copyMembers(follower.id(), from.id(), to.id());
                 if (follows.unfollow(follower, from.id())) {
                     events.publishEvent(new FollowMoved(moveId, follower.id(), from.id(), to.id()));
                 }
+                return true;
             });
-            return Outcome.MOVED;
+            return Boolean.TRUE.equals(moved) ? Outcome.MOVED : Outcome.SKIPPED;
         } catch (FollowNotAllowedException e) {
             // Thrown from inside the transaction, which can only be rolled back then.
             return Outcome.SKIPPED;

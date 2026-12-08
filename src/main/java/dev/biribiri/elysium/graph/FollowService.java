@@ -83,6 +83,29 @@ public class FollowService {
      */
     @Transactional
     public void follow(Actor follower, Actor followed, FollowOptions options) {
+        follow(follower, followed, options, false);
+    }
+
+    /**
+     * Like {@link #follow(Actor, Actor, FollowOptions)}, for a follower that was accepted by {@code fromId}, the account
+     * that moved to {@code followed}. A local account is then followed straight away, and a request already waiting for
+     * it is approved, since it chose to take on the old account's followers, as on Mastodon.
+     *
+     * @return false if the follower no longer follows {@code fromId}, and nothing was changed
+     */
+    @Transactional
+    boolean followAfterMove(Actor follower, UUID fromId, Actor followed, FollowOptions options) {
+        // The follower can unfollow the old account after the move's job listed it, and mustn't then be let past the
+        // new account's approval. The old pair's lock holds off that unfollow until this transaction ends.
+        follows.lock(pairKey(follower.uri().toString(), fromId));
+        if (!follows.isFollowing(follower.id(), fromId)) {
+            return false;
+        }
+        follow(follower, followed, options, true);
+        return true;
+    }
+
+    private void follow(Actor follower, Actor followed, FollowOptions options, boolean moved) {
         if (follower.id().equals(followed.id())) {
             throw new IllegalArgumentException("An account can't follow itself");
         }
@@ -95,6 +118,9 @@ public class FollowService {
         var local = actors.isLocal(followed);
         if (existing.isPresent()) {
             follows.updateOptions(follower.id(), followed.id(), options);
+            if (moved && local && !existing.get().accepted()) {
+                authorizeLocked(follower, followed.id());
+            }
             if (!existing.get().accepted() && !local && options.equals(FollowOptions.NONE)) {
                 var activityUri = Objects.requireNonNull(existing.get().activityUri(),
                         "A local account's follow of a remote one has a Follow behind it");
@@ -104,7 +130,7 @@ public class FollowService {
         }
         var id = UUID.randomUUID();
         if (local) {
-            var approved = !waitsForApproval(follower.id(), followed.id());
+            var approved = moved || !waitsForApproval(follower.id(), followed.id());
             if (follows.insertOutgoing(id, follower.id(), followed.id(), null, approved, options)) {
                 events.publishEvent(approved
                         ? new FollowEstablished(id, follower.id(), followed.id())

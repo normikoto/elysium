@@ -65,6 +65,9 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 - Votes in a followers-only poll count from anyone on a server it was sent to. Before, only the author's followers
   could vote, so people who saw it on their server another way, such as through a boost, couldn't. See
   [Federation](FEDERATION.md#voting-in-a-local-poll).
+- When an account on another server moves to an account here that approves followers by hand, people here who followed
+  the old account follow the new one straight away, as on Mastodon. Before, each of them had to be approved again. See
+  [Federation](FEDERATION.md#moving-accounts).
 
 ## [0.5.0] - 2026-11-30
 
