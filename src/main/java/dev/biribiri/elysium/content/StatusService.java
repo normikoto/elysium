@@ -1078,27 +1078,64 @@ public class StatusService {
      * @param fetcher an active actor, or empty for a fetch that nobody is known to be behind
      */
     public Optional<Status> findFetchable(UUID id, Optional<UUID> fetcher) {
-        return statuses.findById(id).filter(status -> {
-            if (status.localOnly()) {
-                return false;
-            }
-            if (fetcher.isPresent() && !blocks.refusing(fetcher.get(), List.of(status.actorId())).isEmpty()) {
-                return false;
-            }
-            if (status.isVisibleTo(fetcher)) {
-                return true;
-            }
-            if (fetcher.isEmpty()) {
-                return false;
-            }
-            // Silent mentions too, which an edit leaves the accounts it no longer mentions, so they keep what they were sent.
-            var mentioned = statuses.findAllMentioned(id).contains(fetcher.get());
-            if (mentioned || status.visibility() != Visibility.PRIVATE) {
-                return mentioned;
-            }
-            return follows.wasFollowingAsOf(fetcher.get(), status.actorId(), status.publishedAt())
-                    || (follows.isFollowing(fetcher.get(), status.actorId()) && followersOnly.wasSent(id, fetcher.get()));
-        });
+        return statuses.findById(id).filter(status -> !refusesFetch(status, fetcher) && isSentTo(status, fetcher));
+    }
+
+    /**
+     * Whether a remote actor can vote in a local poll. As for {@link #findFetchable}, except that a followers-only poll
+     * counts as seen by everyone on a server it was sent to, since that server can show it to accounts there that don't
+     * follow its author, such as through a boost. A direct poll is still only for the accounts it mentions.
+     */
+    public boolean canVote(UUID id, Actor voter) {
+        var status = statuses.findById(id);
+        var fetcher = Optional.of(voter.id());
+        if (status.isEmpty() || refusesFetch(status.get(), fetcher)) {
+            return false;
+        }
+        if (isSentTo(status.get(), fetcher)) {
+            return true;
+        }
+        if (status.get().visibility() != Visibility.PRIVATE) {
+            return false;
+        }
+        var domain = voter.domain();
+        if (followersOnly.wasSentToDomain(id, domain)
+                || follows.anyFollowerOnDomainAsOf(domain, status.get().actorId(), status.get().publishedAt())) {
+            return true;
+        }
+        // A mentioned account in a block with the author isn't sent the Create, so its server doesn't have the poll.
+        var mentioned = statuses.findAllMentioned(id);
+        var blocked = blocks.inBlockWith(status.get().actorId(), mentioned);
+        return actors.findByIds(mentioned).stream()
+                .anyMatch(actor -> !blocked.contains(actor.id()) && actor.domain().equals(domain));
+    }
+
+    /**
+     * The rest of {@link #findFetchable}, for a status that {@link #refusesFetch} doesn't refuse.
+     */
+    private boolean isSentTo(Status status, Optional<UUID> fetcher) {
+        if (status.isVisibleTo(fetcher)) {
+            return true;
+        }
+        if (fetcher.isEmpty()) {
+            return false;
+        }
+        // Silent mentions too, which an edit leaves the accounts it no longer mentions, so they keep what they were sent.
+        var mentioned = statuses.findAllMentioned(status.id()).contains(fetcher.get());
+        if (mentioned || status.visibility() != Visibility.PRIVATE) {
+            return mentioned;
+        }
+        return follows.wasFollowingAsOf(fetcher.get(), status.actorId(), status.publishedAt())
+                || (follows.isFollowing(fetcher.get(), status.actorId())
+                        && followersOnly.wasSent(status.id(), fetcher.get()));
+    }
+
+    /**
+     * Whether a status is kept from every other server, or its author blocks the fetcher or the fetcher's server.
+     */
+    private boolean refusesFetch(Status status, Optional<UUID> fetcher) {
+        return status.localOnly()
+                || (fetcher.isPresent() && !blocks.refusing(fetcher.get(), List.of(status.actorId())).isEmpty());
     }
 
     /**

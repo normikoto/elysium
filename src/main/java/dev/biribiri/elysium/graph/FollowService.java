@@ -309,6 +309,16 @@ public class FollowService {
     }
 
     /**
+     * Whether any account on this server followed another, and did already at this time, so that a followers-only status
+     * posted then was sent to that server.
+     *
+     * @param domain an actor's own domain, as {@code actor.domain} has it
+     */
+    public boolean anyFollowerOnDomainAsOf(String domain, UUID followedId, Instant time) {
+        return follows.anyFollowerOnDomainAsOf(domain, followedId, time);
+    }
+
+    /**
      * @return how the viewer is related to each of these accounts, in the same order
      */
     public List<Relationship> relationships(UUID viewerId, List<UUID> otherIds) {

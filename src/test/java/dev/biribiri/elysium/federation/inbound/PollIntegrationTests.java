@@ -187,6 +187,45 @@ class PollIntegrationTests {
     }
 
     @Test
+    void countsAVoteInAFollowersOnlyPollFromAServerThatAFollowerIsOn() {
+        follow(remote(host), follower);
+        var poll = localPoll(Visibility.PRIVATE, false);
+
+        create.handle(vote(poll, "Tea"));
+
+        assertThat(votes(poll)).containsExactly(0);
+    }
+
+    @Test
+    void countsAVoteInAFollowersOnlyPollFromAServerItWasRecordedAsSentTo() {
+        var poll = localPoll(Visibility.PRIVATE, false);
+        jdbc.sql("""
+                        INSERT INTO followers_only_recipient (status_id, author_id, actor_id)
+                        VALUES (:status, :author, :actor)
+                        """)
+                .param("status", poll.id())
+                .param("author", follower.id())
+                .param("actor", remote(host).id())
+                .update();
+
+        create.handle(vote(poll, "Tea"));
+
+        assertThat(votes(poll)).containsExactly(0);
+    }
+
+    @Test
+    void refusesAVoteInAFollowersOnlyPollFromAServerItWasNotSentTo() {
+        follow(remote("h" + UUID.randomUUID() + ".test"), follower);
+        var poll = localPoll(Visibility.PRIVATE, false);
+        // Set apart from the poll's time, which comes from the JVM's clock rather than the database's.
+        follow(remote(host), follower, poll.publishedAt().plusSeconds(60));
+
+        create.handle(vote(poll, "Tea"));
+
+        assertThat(votes(poll)).isEmpty();
+    }
+
+    @Test
     void refusesAVoteAttributedToSomeoneElse() {
         var poll = localPoll(Visibility.PUBLIC, false);
         var vote = voteNote(poll, "Tea");
@@ -265,15 +304,27 @@ class PollIntegrationTests {
         }).orElseThrow();
     }
 
+    private Actor remote(String domain) {
+        var uri = URI.create("https://" + domain + "/users/" + UUID.randomUUID());
+        return actors.upsertRemote(new RemoteActorProfile(
+                uri, "r", domain, URI.create(uri + "/inbox"), null, null, null, URI.create(uri + "/followers")));
+    }
+
     private void follow(Actor from, Actor to) {
+        // An hour back, so that it's before a poll made next, whatever the database's clock says.
+        follow(from, to, Instant.now().minusSeconds(3600));
+    }
+
+    private void follow(Actor from, Actor to, Instant since) {
         jdbc.sql("""
-                        INSERT INTO follow (id, follower_id, followed_id, state, activity_uri)
-                        VALUES (:id, :follower, :followed, 'accepted', :activity)
+                        INSERT INTO follow (id, follower_id, followed_id, state, activity_uri, created_at)
+                        VALUES (:id, :follower, :followed, 'accepted', :activity, :since)
                         """)
                 .param("id", UUID.randomUUID())
                 .param("follower", from.id())
                 .param("followed", to.id())
                 .param("activity", from.uri() + "#follows/" + UUID.randomUUID())
+                .param("since", java.sql.Timestamp.from(since))
                 .update();
     }
 }

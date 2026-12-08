@@ -12,7 +12,8 @@ import java.util.UUID;
 
 /**
  * The remote followers that a local followers-only status or boost was sent to, so that its {@code Delete} or {@code
- * Undo} still reaches them after they unfollow. Those sent before this was recorded have none.
+ * Undo} still reaches them after they unfollow, and so that anyone on their servers can vote in a followers-only poll.
+ * Those sent before this was recorded have none.
  */
 @Repository
 public class FollowersOnlyRecipientRepository {
@@ -69,6 +70,19 @@ public class FollowersOnlyRecipientRepository {
                         """)
                 .param("statusId", statusId)
                 .param("actorId", actorId)
+                .query(Boolean.class)
+                .single();
+    }
+
+    public boolean wasSentToDomain(UUID statusId, String domain) {
+        return jdbc.sql("""
+                        SELECT EXISTS (
+                            SELECT 1 FROM followers_only_recipient r JOIN actor a ON a.id = r.actor_id
+                            WHERE r.status_id = :statusId AND a.domain = :domain
+                        )
+                        """)
+                .param("statusId", statusId)
+                .param("domain", domain)
                 .query(Boolean.class)
                 .single();
     }
