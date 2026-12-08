@@ -43,9 +43,11 @@ import java.util.stream.IntStream;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.allOf;
+import static org.hamcrest.Matchers.contains;
 import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.hasItem;
 import static org.hamcrest.Matchers.not;
+import static org.hamcrest.Matchers.startsWith;
 import static org.hamcrest.Matchers.stringContainsInOrder;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -434,6 +436,7 @@ class WebPagesIntegrationTests {
         for (var username : new String[]{"nobody", "sadie", "dora"}) {
             mockMvc.perform(get("/users/" + username + ".rss")).andExpect(status().isNotFound());
             mockMvc.perform(get("/users/" + username + ".atom")).andExpect(status().isNotFound());
+            mockMvc.perform(get("/users/" + username + ".feed.json")).andExpect(status().isNotFound());
         }
     }
 
@@ -532,6 +535,84 @@ class WebPagesIntegrationTests {
     }
 
     @Test
+    void servesTheJsonFeedToReadersWhateverTheyAccept() throws Exception {
+        for (var accept : new String[]{"*/*", "application/feed+json", "application/json", "text/html"}) {
+            mockMvc.perform(get("/users/wanda.feed.json").header("Accept", accept))
+                    .andExpect(status().isOk())
+                    .andExpect(content().contentTypeCompatibleWith("application/feed+json"))
+                    .andExpect(header().string("Content-Type", containsString("charset=UTF-8")))
+                    .andExpect(header().string("Cache-Control", "max-age=60, public"));
+        }
+        mockMvc.perform(get("/users/wanda.feed.json")).andExpect(status().isOk());
+        mockMvc.perform(head("/users/wanda.feed.json")).andExpect(status().isOk());
+    }
+
+    @Test
+    void jsonFeedDescribesTheAccountAndEachPost() throws Exception {
+        profiles.update(wanda.id(), ProfileChange.NONE.withDisplayName("Wanda <& \"W\">"));
+        var status = statuses.create(wanda.id(), new NewStatus(
+                "text with #Cats & <b>", "spoilers & such", null, Visibility.PUBLIC, false, null));
+
+        mockMvc.perform(get("/users/wanda.feed.json"))
+                .andExpect(jsonPath("$.version").value("https://jsonfeed.org/version/1.1"))
+                .andExpect(jsonPath("$.title").value("Wanda <& \"W\">"))
+                .andExpect(jsonPath("$.home_page_url").value("https://elysium.example/users/wanda"))
+                .andExpect(jsonPath("$.feed_url").value("https://elysium.example/users/wanda.feed.json"))
+                .andExpect(jsonPath("$.authors[0].name").value("Wanda <& \"W\">"))
+                .andExpect(jsonPath("$.items[0].id").value(status.uri().toString()))
+                .andExpect(jsonPath("$.items[0].url").value(status.uri().toString()))
+                .andExpect(jsonPath("$.items[0].title").value("spoilers & such"))
+                .andExpect(jsonPath("$.items[0].content_html", startsWith("<p>spoilers &amp; such</p><hr />")))
+                .andExpect(jsonPath("$.items[0].content_html", containsString("text with")))
+                .andExpect(jsonPath("$.items[0].date_published").value(status.publishedAt().toString()))
+                .andExpect(jsonPath("$.items[0].date_modified").value(status.publishedAt().toString()))
+                .andExpect(jsonPath("$.items[0].authors[0].name").value("Wanda <& \"W\">"))
+                .andExpect(jsonPath("$.items[0].tags", contains("cats")))
+                .andExpect(jsonPath("$.items[0].attachments").doesNotExist());
+    }
+
+    @Test
+    void jsonFeedListsOnlyPublicAndUnlistedPostsThatArentReplies() throws Exception {
+        var parent = post(walt, "parent text", Visibility.PUBLIC);
+        post(wanda, "public text", Visibility.PUBLIC);
+        post(wanda, "unlisted text", Visibility.UNLISTED);
+        post(wanda, "private text", Visibility.PRIVATE);
+        reply(wanda, "reply text", parent);
+        boosts.reblog(parent.id(), wanda.id(), Visibility.PUBLIC).orElseThrow();
+
+        mockMvc.perform(get("/users/wanda.feed.json"))
+                .andExpect(jsonPath("$.items[*].content_html", contains("<p>unlisted text</p>", "<p>public text</p>")))
+                .andExpect(jsonPath("$.items[*].title").isEmpty())
+                .andExpect(jsonPath("$.items[*].tags").isEmpty());
+    }
+
+    @Test
+    void jsonFeedItemIsModifiedWhenItsPostIsEdited() throws Exception {
+        var status = post(wanda, "first draft", Visibility.PUBLIC);
+        var edited = statuses.edit(status.id(), wanda.id(), new StatusEdit("second draft", null, null, null))
+                .orElseThrow();
+
+        mockMvc.perform(get("/users/wanda.feed.json"))
+                .andExpect(jsonPath("$.items[0].date_published").value(status.publishedAt().toString()))
+                .andExpect(jsonPath("$.items[0].date_modified")
+                        .value(Objects.requireNonNull(edited.editedAt()).toString()));
+    }
+
+    @Test
+    void jsonFeedListsAttachments() throws Exception {
+        var upload = attachments.upload(wanda.id(), new MediaUpload(
+                new ByteArrayInputStream(TestImages.png(8, 8)), null, "a tiny square", null));
+        statuses.create(wanda.id(), new NewStatus(
+                "", null, null, Visibility.PUBLIC, false, null, List.of(upload.id()), null, null, null, false));
+
+        mockMvc.perform(get("/users/wanda.feed.json"))
+                .andExpect(jsonPath("$.items[0].attachments[0].url", startsWith("https://elysium.example/")))
+                .andExpect(jsonPath("$.items[0].attachments[0].mime_type", startsWith("image/")))
+                .andExpect(jsonPath("$.items[0].attachments[0].size_in_bytes").isNumber())
+                .andExpect(jsonPath("$.items[0].attachments[0].title").value("a tiny square"));
+    }
+
+    @Test
     void profilePagesLinkTheirFeeds() throws Exception {
         for (var path : new String[]{"/users/wanda", "/users/wanda/with_replies", "/users/wanda/media"}) {
             var page = Jsoup.parse(mockMvc.perform(get(path)).andReturn().getResponse().getContentAsString());
@@ -539,6 +620,8 @@ class WebPagesIntegrationTests {
                     .isEqualTo("/users/wanda.rss");
             assertThat(page.expectFirst("head link[rel=alternate][type=application/atom+xml]").attr("href"))
                     .isEqualTo("/users/wanda.atom");
+            assertThat(page.expectFirst("head link[rel=alternate][type=application/feed+json]").attr("href"))
+                    .isEqualTo("/users/wanda.feed.json");
         }
         assertThat(Jsoup.parse(mockMvc.perform(get("/")).andReturn().getResponse().getContentAsString())
                 .select("link[rel=alternate]")).isEmpty();

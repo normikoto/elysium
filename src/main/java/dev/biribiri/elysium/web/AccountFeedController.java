@@ -99,8 +99,8 @@ class AccountFeedController {
     }
 
     /**
-     * Readers ask for any of several XML types, or for none, so these don't declare what they produce: the type each sets
-     * is sent whatever they accept.
+     * Readers ask for any of several types, or for none, so these don't declare what they produce: the type each sets is
+     * sent whatever they accept.
      */
     @GetMapping("/users/{username}.rss")
     ResponseEntity<byte[]> rss(@PathVariable String username, HttpServletRequest request) {
@@ -110,6 +110,14 @@ class AccountFeedController {
     @GetMapping("/users/{username}.atom")
     ResponseEntity<byte[]> atom(@PathVariable String username, HttpServletRequest request) {
         return serve(username, request, "atom", AtomFeed.MEDIA_TYPE, AtomFeed::write);
+    }
+
+    /**
+     * Not at {@code .json}, which Mastodon serves an account's actor at.
+     */
+    @GetMapping("/users/{username}.feed.json")
+    ResponseEntity<byte[]> json(@PathVariable String username, HttpServletRequest request) {
+        return serve(username, request, "feed.json", JsonFeed.MEDIA_TYPE, JsonFeed::write);
     }
 
     private ResponseEntity<byte[]> serve(String username, HttpServletRequest request, String extension,
