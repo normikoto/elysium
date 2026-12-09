@@ -16,6 +16,7 @@ import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.mock.web.MockHttpSession;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
+import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 import picocli.CommandLine;
 
 import java.io.PrintWriter;
@@ -24,7 +25,11 @@ import java.util.UUID;
 import java.util.concurrent.Callable;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.hamcrest.Matchers.contains;
 import static org.hamcrest.Matchers.containsString;
+import static org.hamcrest.Matchers.hasItem;
+import static org.hamcrest.Matchers.not;
+import static org.hamcrest.Matchers.nullValue;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -45,6 +50,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 class SignUpApprovalIntegrationTests {
 
     private static final String PASSWORD = "a long enough password";
+    private static final String ADMIN_ACCOUNTS = "/api/v1/admin/accounts";
+    private static final String ADMIN_ACCOUNTS_V2 = "/api/v2/admin/accounts";
 
     private final StringWriter out = new StringWriter();
     private final StringWriter err = new StringWriter();
@@ -140,6 +147,60 @@ class SignUpApprovalIntegrationTests {
         assertThat(mailer.sentTo("rejectable@mail.example").getLast().body()).contains("wasn't approved");
         // The username and address are free again.
         signUp("rejectable", "").andExpect(status().isOk());
+    }
+
+    @Test
+    void theAdminApiListsAndApprovesASignUp() throws Exception {
+        confirmedSignUp("apiapproved", "Let me in");
+        signUp("apiunconfirmed", "").andExpect(status().isOk());
+        var token = adminToken();
+        var id = pendingId("apiapproved").toString();
+
+        api(get(ADMIN_ACCOUNTS_V2 + "?status=pending"), token)
+                .andExpect(jsonPath("$[*].username", hasItem("apiapproved")))
+                .andExpect(jsonPath("$[*].username", not(hasItem("apiunconfirmed"))))
+                .andExpect(jsonPath("$[?(@.id == '" + id + "')].approved").value(contains(false)))
+                .andExpect(jsonPath("$[?(@.id == '" + id + "')].confirmed").value(contains(true)))
+                .andExpect(jsonPath("$[?(@.id == '" + id + "')].invite_request").value(contains("Let me in")))
+                .andExpect(jsonPath("$[?(@.id == '" + id + "')].email").value(contains("apiapproved@mail.example")))
+                .andExpect(jsonPath("$[?(@.id == '" + id + "')].account.acct").value(contains("apiapproved")));
+        api(get(ADMIN_ACCOUNTS + "?pending=true&username=APIAPP"), token)
+                .andExpect(jsonPath("$[*].id").value(contains(id)));
+        // Other lists leave sign-ups out, as do filters that can't match one.
+        api(get(ADMIN_ACCOUNTS_V2 + "?origin=local"), token)
+                .andExpect(jsonPath("$[*].id", not(hasItem(id))));
+        api(get(ADMIN_ACCOUNTS_V2 + "?status=pending&origin=remote"), token)
+                .andExpect(jsonPath("$.length()").value(0));
+        api(get(ADMIN_ACCOUNTS + "/" + id), token)
+                .andExpect(jsonPath("$.approved").value(false));
+
+        api(post(ADMIN_ACCOUNTS + "/" + id + "/approve"), token)
+                .andExpect(jsonPath("$.id").value(id))
+                .andExpect(jsonPath("$.approved").value(true))
+                .andExpect(jsonPath("$.invite_request").value(nullValue()));
+        assertThat(actors.findLocalByUsername("apiapproved").orElseThrow().id().toString()).isEqualTo(id);
+        assertThat(mailer.sentTo("apiapproved@mail.example").getLast().body()).contains("has been approved");
+
+        mockMvc.perform(post(ADMIN_ACCOUNTS + "/" + id + "/approve").header("Authorization", "Bearer " + token))
+                .andExpect(status().isNotFound());
+        mockMvc.perform(post(ADMIN_ACCOUNTS + "/" + id + "/reject").header("Authorization", "Bearer " + token))
+                .andExpect(status().isNotFound());
+    }
+
+    @Test
+    void theAdminApiRejectsASignUp() throws Exception {
+        confirmedSignUp("apirejected", "");
+        var token = adminToken();
+        var id = pendingId("apirejected").toString();
+
+        api(post(ADMIN_ACCOUNTS + "/" + id + "/reject"), token)
+                .andExpect(jsonPath("$.id").value(id))
+                .andExpect(jsonPath("$.approved").value(false));
+
+        assertThat(signUps.findAwaitingApproval("apirejected")).isEmpty();
+        assertThat(mailer.sentTo("apirejected@mail.example").getLast().body()).contains("wasn't approved");
+        mockMvc.perform(get(ADMIN_ACCOUNTS + "/" + id).header("Authorization", "Bearer " + token))
+                .andExpect(status().isNotFound());
     }
 
     @Test
@@ -253,6 +314,17 @@ class SignUpApprovalIntegrationTests {
         assertThat(accounts.signUp(username, PASSWORD)).isTrue();
         accounts.setRole(actors.findLocalByUsername(username).orElseThrow().id(), AccountRole.ADMIN);
         return TestOAuth.logIn(mockMvc, username, PASSWORD);
+    }
+
+    private String adminToken() throws Exception {
+        var username = "admin" + UUID.randomUUID().toString().substring(0, 8);
+        assertThat(accounts.signUp(username, PASSWORD)).isTrue();
+        accounts.setRole(actors.findLocalByUsername(username).orElseThrow().id(), AccountRole.ADMIN);
+        return TestOAuth.userToken(mockMvc, username, PASSWORD, "admin:read:accounts admin:write:accounts");
+    }
+
+    private ResultActions api(MockHttpServletRequestBuilder request, String token) throws Exception {
+        return mockMvc.perform(request.header("Authorization", "Bearer " + token)).andExpect(status().isOk());
     }
 
     private int run(Callable<Integer> command, String... args) {

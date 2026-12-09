@@ -22,15 +22,15 @@ import java.util.Optional;
 import static org.springframework.security.web.servlet.util.matcher.PathPatternRequestMatcher.pathPattern;
 
 /**
- * Notes which generation of an account's sessions a login belongs to, so that ending its sessions, by replacing the password or
- * suspending the account, ends this one too. That deletes the account's sessions, but a login that's already checking the password
- * only saves its session afterward, and successful logins have no limit, so someone with a stolen password could keep trying until
- * one of them lands there.
+ * Notes which generation of an account's sessions a login belongs to, so that ending its sessions, by replacing the password, or
+ * suspending the account or disabling its logins, ends this one too. That deletes the account's sessions, but a login that's
+ * already checking the password only saves its session afterward, and successful logins have no limit, so someone with a stolen
+ * password could keep trying until one of them lands there.
  *
  * <p>The account's generation is read before the password is checked. If that's the generation from before the sessions ended, it
  * won't match on the next request, and {@link ActiveAccountFilter} ends the session. If it's the one from after, then the check also
- * reads the new password and whether the account is suspended. This doesn't compare times, because a transaction's time is from
- * before it commits, which would leave a gap.
+ * reads the new password and whether the account is suspended or disabled. This doesn't compare times, because a transaction's time
+ * is from before it commits, which would leave a gap.
  *
  * <p>This also notes the session's ID after logging in. Spring Session writes back the ID that each request read a session with, so
  * a request that overlaps a login can put back the ID from before it, with the login still in the session. Whoever planted that ID

@@ -54,6 +54,7 @@ class AccountPagesController {
             @RequestParam(required = false) @Nullable String registered,
             @RequestParam(required = false) @Nullable String busy,
             @RequestParam(required = false) @Nullable String deleted,
+            @RequestParam(required = false) @Nullable String disabled,
             CsrfToken csrf,
             Model model) {
         addCsrf(model, csrf);
@@ -62,6 +63,7 @@ class AccountPagesController {
         model.addAttribute("loggedOut", logout != null);
         model.addAttribute("registered", registered != null);
         model.addAttribute("deleted", deleted != null);
+        model.addAttribute("disabled", disabled != null);
         model.addAttribute("registrationEnabled", registration.acceptsUninvited());
         return "login";
     }

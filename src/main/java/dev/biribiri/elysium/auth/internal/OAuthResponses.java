@@ -172,7 +172,7 @@ class OAuthResponses {
         writeJson(response, HttpStatus.UNAUTHORIZED, Map.of("error", "The access token is invalid"));
     }
 
-    void pendingSignUp(HttpServletResponse response, String message) throws IOException {
+    void unusableLogin(HttpServletResponse response, String message) throws IOException {
         writeJson(response, HttpStatus.FORBIDDEN, Map.of("error", message));
     }
 

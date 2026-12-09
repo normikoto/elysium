@@ -1,11 +1,15 @@
 package dev.biribiri.elysium.api.web;
 
-import dev.biribiri.elysium.actor.AccountFilter;
 import dev.biribiri.elysium.actor.Actor;
 import dev.biribiri.elysium.actor.ActorService;
+import dev.biribiri.elysium.actor.IdPage;
 import dev.biribiri.elysium.actor.InstanceProperties;
 import dev.biribiri.elysium.auth.AccountActionRefusedException;
 import dev.biribiri.elysium.auth.AccountActions;
+import dev.biribiri.elysium.auth.AdminAccountFilter;
+import dev.biribiri.elysium.auth.AdminAccountFilter.Status;
+import dev.biribiri.elysium.auth.AdminAccountSearch;
+import dev.biribiri.elysium.auth.PendingAccount;
 import dev.biribiri.elysium.auth.TokenPrincipal;
 import io.swagger.v3.oas.annotations.ExternalDocumentation;
 import io.swagger.v3.oas.annotations.Operation;
@@ -27,32 +31,47 @@ import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
-import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 import java.io.IOException;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
+import java.util.Optional;
+import java.util.UUID;
+import java.util.stream.Collectors;
 
 /**
- * Follows Mastodon's admin API for accounts, as far as what's here can. Suspending is the only action, and an account doesn't
- * have to be suspended before it's deleted.
+ * Follows Mastodon's admin API for accounts, as far as what's here can. An account can be suspended, limited, or have its
+ * logins disabled, and doesn't have to be suspended before it's deleted. Sign-ups waiting for approval are shown as the
+ * accounts they'd become.
  */
 @RestController
-@RequestMapping(AdminAccountsController.PATH)
 @Tag(name = "Admin: accounts", description = """
-        Suspending and deleting accounts. Needs an admin's token. There's no `/api/v2/admin/accounts`.""",
+        Listing, suspending, limiting, disabling, and deleting accounts, and approving sign-ups. Needs an admin's token.""",
         externalDocs = @ExternalDocumentation(url = ApiDocs.MASTODON_DOCS + "admin/accounts/"))
 public class AdminAccountsController {
 
     static final String PATH = "/api/v1/admin/accounts";
+    static final String V2_PATH = "/api/v2/admin/accounts";
 
     private static final long MAX_BODY_BYTES = 4 * 1024;
 
+    /**
+     * Mastodon's v1 flags for each status. When more than one is given, the last of these wins, as on Mastodon.
+     */
+    private static final Map<String, Status> V1_STATUSES = statuses("active", "pending", "disabled", "silenced", "suspended");
+
+    private static final String ANSWERED = "That sign-up isn't waiting any more.";
+
+    private static final String LIMIT_DESCRIPTION = "Maximum number of results. Values outside 1 to "
+            + PageLimits.MAX_ADMIN_ACCOUNTS + " are clamped to them.";
+
     private final ActorService actors;
     private final AccountActions accounts;
+    private final AdminAccountSearch search;
     private final InstanceProperties instance;
     private final JsonBodies json;
     private final AdminAccountResponses adminResponses;
@@ -60,39 +79,50 @@ public class AdminAccountsController {
     AdminAccountsController(
             ActorService actors,
             AccountActions accounts,
+            AdminAccountSearch search,
             InstanceProperties instance,
             JsonBodies json,
             AdminAccountResponses adminResponses) {
-        this.adminResponses = adminResponses;
         this.actors = actors;
         this.accounts = accounts;
+        this.search = search;
         this.instance = instance;
         this.json = json;
+        this.adminResponses = adminResponses;
     }
 
-    @GetMapping
+    @GetMapping(PATH)
     @PreAuthorize("hasAuthority('SCOPE_admin:read:accounts')")
     @Operation(
             operationId = "listAdminAccounts",
             summary = "List accounts",
             description = """
-                    Differences from Mastodon: only `local`, `remote`, `suspended`, `username`, and `by_domain` filter \
-                    the list, and other filters are ignored. Accounts are ordered by their IDs, which are random, \
-                    rather than by age, from highest to lowest, and the cursors follow that order. Deleted accounts \
-                    aren't listed.""",
+                    Differences from Mastodon: with no filters, this lists every account, local and remote, whatever \
+                    its status. `pending` lists sign-ups waiting for approval instead of accounts. `sensitized` and \
+                    `ip` are ignored. Accounts are ordered by their IDs, which are random, rather than by age, from \
+                    highest to lowest, and the cursors follow that order. Deleted accounts aren't listed.""",
             externalDocs = @ExternalDocumentation(url = ApiDocs.MASTODON_DOCS + "admin/accounts/#v1"),
             parameters = {
                     @Parameter(name = "local", description = "Only accounts on this server. " + ApiDocs.FLAG),
                     @Parameter(name = "remote", description = """
                             Only accounts on other servers. Asking for both `local` and `remote` lists both. \
                             """ + ApiDocs.FLAG),
+                    @Parameter(name = "active", description = "Only accounts that aren't suspended, limited, or disabled. "
+                            + ApiDocs.FLAG),
+                    @Parameter(name = "pending", description = "Only sign-ups waiting for approval, which aren't accounts yet. "
+                            + ApiDocs.FLAG),
+                    @Parameter(name = "disabled", description = "Only accounts whose logins are disabled. " + ApiDocs.FLAG),
+                    @Parameter(name = "silenced", description = "Only accounts that an admin has limited, or whose server is limited. "
+                            + ApiDocs.FLAG),
                     @Parameter(name = "suspended", description = "Only suspended accounts. " + ApiDocs.FLAG),
+                    @Parameter(name = "staff", description = "Only admins. " + ApiDocs.FLAG),
                     @Parameter(name = "username", description = "Only accounts whose username starts with this."),
+                    @Parameter(name = "display_name", description = "Only accounts whose display name contains this."),
                     @Parameter(name = "by_domain", description = """
                             Only accounts whose actor URL is on this domain, which can differ from the one in `acct`."""),
-                    @Parameter(name = "limit", description = "Maximum number of results. Values outside 1 to "
-                            + AccountFilter.MAX_LIMIT + " are clamped to them.",
-                            schema = @Schema(type = "integer", defaultValue = "" + AccountFilter.DEFAULT_LIMIT)),
+                    @Parameter(name = "email", description = "Only the account with this email address."),
+                    @Parameter(name = "limit", description = LIMIT_DESCRIPTION,
+                            schema = @Schema(type = "integer", defaultValue = "" + PageLimits.ADMIN_ACCOUNTS)),
                     // The generic cursor descriptions say older and newer, which these IDs don't mean.
                     @Parameter(name = "max_id", description = "Only accounts with an ID lower than this."),
                     @Parameter(name = "since_id", description = "Only accounts with an ID higher than this."),
@@ -103,63 +133,153 @@ public class AdminAccountsController {
                     @ApiResponse(responseCode = "200", description = "The accounts.")
             })
     public ResponseEntity<List<AdminAccountResponse>> list(
-            @RequestParam(required = false) String local,
-            @RequestParam(required = false) String remote,
-            @RequestParam(required = false) String suspended,
-            @RequestParam(required = false) String username,
-            @RequestParam(name = "by_domain", required = false) String byDomain,
+            // The status flags are read by name, in Mastodon's order.
+            @Parameter(hidden = true) @RequestParam Map<String, String> parameters,
             @RequestParam(required = false) String limit,
             @RequestParam(name = "max_id", required = false) String maxId,
             @RequestParam(name = "since_id", required = false) String sinceId,
             @RequestParam(name = "min_id", required = false) String minId) {
-        var filter = RequestParameters.accountFilter(
-                RequestParameters.flag(local),
-                RequestParameters.flag(remote),
-                RequestParameters.flag(suspended),
-                username,
-                byDomain,
-                limit,
-                maxId,
-                sinceId,
-                minId);
-        var found = actors.list(filter);
-        var filters = new LinkedHashMap<String, String>();
-        if (RequestParameters.flag(local)) {
-            filters.put("local", "true");
+        var local = RequestParameters.flag(parameters.get("local"));
+        var remote = RequestParameters.flag(parameters.get("remote"));
+        var status = Status.ANY;
+        String statusFlag = null;
+        for (var entry : V1_STATUSES.entrySet()) {
+            if (RequestParameters.flag(parameters.get(entry.getKey()))) {
+                status = entry.getValue();
+                statusFlag = entry.getKey();
+            }
         }
-        if (RequestParameters.flag(remote)) {
-            filters.put("remote", "true");
+        var staff = RequestParameters.flag(parameters.get("staff"));
+        var filter = new AdminAccountFilter(
+                local == remote ? null : local,
+                status,
+                staff,
+                RequestParameters.filter(parameters.get("username")),
+                RequestParameters.filter(parameters.get("display_name")),
+                RequestParameters.filter(parameters.get("by_domain")),
+                RequestParameters.filter(parameters.get("email")));
+        var links = new LinkedHashMap<String, String>();
+        if (local) {
+            links.put("local", "true");
         }
-        if (filter.suspendedOnly()) {
-            filters.put("suspended", "true");
+        if (remote) {
+            links.put("remote", "true");
         }
-        if (filter.usernamePrefix() != null) {
-            filters.put("username", filter.usernamePrefix());
+        if (statusFlag != null) {
+            links.put(statusFlag, "true");
         }
-        if (filter.domain() != null) {
-            filters.put("by_domain", filter.domain());
+        if (staff) {
+            links.put("staff", "true");
         }
-        var response = ResponseEntity.ok();
-        PageLinks.addTo(response, instance, PATH, filters, filter.limit(), found.stream().map(Actor::id).toList());
-        return response.body(adminResponses.list(found));
+        putTextFilters(links, filter);
+        return list(filter, RequestParameters.adminAccountPage(limit, maxId, sinceId, minId), PATH, links);
     }
 
-    @GetMapping("/{id}")
+    @GetMapping(V2_PATH)
+    @PreAuthorize("hasAuthority('SCOPE_admin:read:accounts')")
+    @Operation(
+            operationId = "listAdminAccountsV2",
+            summary = "List accounts",
+            description = """
+                    Differences from Mastodon: `status=pending` lists sign-ups waiting for approval, and other lists \
+                    leave them out. `role_ids[]`, `invited_by`, and `ip` are ignored. Accounts are ordered by their \
+                    IDs, which are random, rather than by age, from highest to lowest, and the cursors follow that \
+                    order. Deleted accounts aren't listed.""",
+            externalDocs = @ExternalDocumentation(url = ApiDocs.MASTODON_DOCS + "admin/accounts/#v2"),
+            parameters = {
+                    @Parameter(name = "origin", description = "Only accounts on this server, or only those on others.",
+                            schema = @Schema(allowableValues = {"local", "remote"})),
+                    @Parameter(name = "status", description = """
+                            Only accounts in this state. `active` is neither suspended, limited, nor disabled, and \
+                            `silenced` is limited by an admin or by a limit on its server.""",
+                            schema = @Schema(allowableValues = {"active", "pending", "disabled", "silenced", "suspended"})),
+                    @Parameter(name = "permissions", description = "`staff` lists only admins.",
+                            schema = @Schema(allowableValues = {"staff"})),
+                    @Parameter(name = "username", description = "Only accounts whose username starts with this."),
+                    @Parameter(name = "display_name", description = "Only accounts whose display name contains this."),
+                    @Parameter(name = "by_domain", description = """
+                            Only accounts whose actor URL is on this domain, which can differ from the one in `acct`."""),
+                    @Parameter(name = "email", description = "Only the account with this email address."),
+                    @Parameter(name = "limit", description = LIMIT_DESCRIPTION,
+                            schema = @Schema(type = "integer", defaultValue = "" + PageLimits.ADMIN_ACCOUNTS)),
+                    @Parameter(name = "max_id", description = "Only accounts with an ID lower than this."),
+                    @Parameter(name = "since_id", description = "Only accounts with an ID higher than this."),
+                    @Parameter(name = "min_id", description = """
+                            Only accounts with an ID higher than this, starting with the closest to it.""")
+            },
+            responses = {
+                    @ApiResponse(responseCode = "200", description = "The accounts."),
+                    @ApiResponse(responseCode = "400", description = """
+                            `origin`, `status`, or `permissions` has a value that isn't listed.""")
+            })
+    public ResponseEntity<List<AdminAccountResponse>> listV2(
+            @RequestParam(required = false) String origin,
+            @RequestParam(required = false) String status,
+            @RequestParam(required = false) String permissions,
+            @RequestParam(required = false) String username,
+            @RequestParam(name = "display_name", required = false) String displayName,
+            @RequestParam(name = "by_domain", required = false) String byDomain,
+            @RequestParam(required = false) String email,
+            @RequestParam(required = false) String limit,
+            @RequestParam(name = "max_id", required = false) String maxId,
+            @RequestParam(name = "since_id", required = false) String sinceId,
+            @RequestParam(name = "min_id", required = false) String minId) {
+        var filter = new AdminAccountFilter(
+                switch (Optional.ofNullable(RequestParameters.filter(origin)).orElse("")) {
+                    case "" -> null;
+                    case "local" -> true;
+                    case "remote" -> false;
+                    default -> throw new UnknownFilterException("origin");
+                },
+                switch (Optional.ofNullable(RequestParameters.filter(status)).orElse("")) {
+                    case "" -> Status.ANY;
+                    case String value when V1_STATUSES.containsKey(value) -> V1_STATUSES.get(value);
+                    default -> throw new UnknownFilterException("status");
+                },
+                switch (Optional.ofNullable(RequestParameters.filter(permissions)).orElse("")) {
+                    case "" -> false;
+                    case "staff" -> true;
+                    default -> throw new UnknownFilterException("permissions");
+                },
+                RequestParameters.filter(username),
+                RequestParameters.filter(displayName),
+                RequestParameters.filter(byDomain),
+                RequestParameters.filter(email));
+        var links = new LinkedHashMap<String, String>();
+        if (filter.local() != null) {
+            links.put("origin", filter.local() ? "local" : "remote");
+        }
+        if (filter.status() != Status.ANY) {
+            links.put("status", filter.status().name().toLowerCase(Locale.ROOT));
+        }
+        if (filter.staffOnly()) {
+            links.put("permissions", "staff");
+        }
+        putTextFilters(links, filter);
+        return list(filter, RequestParameters.adminAccountPage(limit, maxId, sinceId, minId), V2_PATH, links);
+    }
+
+    @GetMapping(PATH + "/{id}")
     @PreAuthorize("hasAuthority('SCOPE_admin:read:accounts')")
     @Operation(
             operationId = "getAdminAccount",
             summary = "View an account",
-            description = "A deleted account gets 404.",
+            description = "A sign-up waiting for approval is found by its ID too. A deleted account gets 404.",
             externalDocs = @ExternalDocumentation(url = ApiDocs.MASTODON_DOCS + "admin/accounts/#get-one"),
             responses = {
                     @ApiResponse(responseCode = "200", description = "The account."),
                     @ApiResponse(responseCode = "404", description = ApiDocs.NOT_FOUND)
             })
     public AdminAccountResponse get(@Parameter(description = ApiDocs.ID) @PathVariable String id) {
-        return adminResponses.one(find(id));
+        var account = RequestParameters.uuid(id).flatMap(this::findAccount);
+        if (account.isPresent()) {
+            return adminResponses.one(account.get());
+        }
+        return adminResponses.pending(findPending(id));
     }
 
-    @PostMapping(path = "/{id}/action", consumes = {MediaType.APPLICATION_FORM_URLENCODED_VALUE, MediaType.MULTIPART_FORM_DATA_VALUE})
+    @PostMapping(path = PATH + "/{id}/action",
+            consumes = {MediaType.APPLICATION_FORM_URLENCODED_VALUE, MediaType.MULTIPART_FORM_DATA_VALUE})
     @PreAuthorize("hasAuthority('SCOPE_admin:write:accounts')")
     public Map<String, Object> actionFromForm(
             @AuthenticationPrincipal TokenPrincipal token,
@@ -168,28 +288,30 @@ public class AdminAccountsController {
         return action(token, id, form.toSingleValueMap());
     }
 
-    @PostMapping(path = "/{id}/action", consumes = MediaType.APPLICATION_JSON_VALUE)
+    @PostMapping(path = PATH + "/{id}/action", consumes = MediaType.APPLICATION_JSON_VALUE)
     @PreAuthorize("hasAuthority('SCOPE_admin:write:accounts')")
     // The API docs combine both mappings into one operation, and this replaces what the other one documents.
     @Operation(
             operationId = "actOnAccount",
-            summary = "Suspend or limit an account",
+            summary = "Suspend, limit, or disable an account",
             description = """
                     `silence` limits the account: it's hidden from people who don't follow it, and its follows wait \
-                    for approval.
+                    for approval. `disable` stops the account logging in, ends its sessions, and refuses its tokens \
+                    until it's enabled, but leaves it public. Only local accounts can be disabled.
 
-                    Differences from Mastodon: `type` must be `suspend` or `silence`, and other values get 422, \
-                    rather than doing more or less than an admin meant to. Other parameters are ignored. Suspending \
-                    yourself, or the server's last admin, gets 403, with the reason in `error`.""",
+                    Differences from Mastodon: `type` must be `suspend`, `silence`, or `disable`, and other values get \
+                    422, rather than doing more or less than an admin meant to. Other parameters are ignored. \
+                    Suspending or disabling yourself, or the server's last admin, gets 403, with the reason in \
+                    `error`.""",
             externalDocs = @ExternalDocumentation(url = ApiDocs.MASTODON_DOCS + "admin/accounts/#action"),
             responses = {
                     @ApiResponse(responseCode = "200", description = "An empty object."),
                     @ApiResponse(responseCode = "403", description = """
                             The token has none of the scopes listed, or the account is the admin's own or the last \
-                            admin's."""),
+                            admin's, or one on another server is being disabled."""),
                     @ApiResponse(responseCode = "404", description = "Not found, or the account is deleted."),
                     @ApiResponse(responseCode = "413", description = "The body is too large."),
-                    @ApiResponse(responseCode = "422", description = "`type` isn't `suspend` or `silence`.")
+                    @ApiResponse(responseCode = "422", description = "`type` isn't `suspend`, `silence`, or `disable`.")
             })
     @RequestBody(required = true, content = @Content(
             mediaType = MediaType.APPLICATION_JSON_VALUE, schema = @Schema(implementation = AccountActionBody.class)))
@@ -201,7 +323,78 @@ public class AdminAccountsController {
         return action(token, id, json.read(request, MAX_BODY_BYTES));
     }
 
-    @PostMapping("/{id}/unsuspend")
+    @PostMapping(PATH + "/{id}/enable")
+    @PreAuthorize("hasAuthority('SCOPE_admin:write:accounts')")
+    @Operation(
+            operationId = "enableAccount",
+            summary = "Allow an account to log in again",
+            description = "Its tokens from before it was disabled work again.",
+            externalDocs = @ExternalDocumentation(url = ApiDocs.MASTODON_DOCS + "admin/accounts/#enable"),
+            responses = {
+                    @ApiResponse(responseCode = "200", description = "The account."),
+                    @ApiResponse(responseCode = "403", description = """
+                            The token has none of the scopes listed, or the account is on another server."""),
+                    @ApiResponse(responseCode = "404", description = "Not found, or the account is deleted.")
+            })
+    public AdminAccountResponse enable(
+            @AuthenticationPrincipal TokenPrincipal token,
+            @Parameter(description = ApiDocs.ID) @PathVariable String id) {
+        var account = find(id);
+        accounts.setDisabled(account.id(), false, token.actorId());
+        return adminResponses.one(find(id));
+    }
+
+    @PostMapping(PATH + "/{id}/approve")
+    @PreAuthorize("hasAuthority('SCOPE_admin:write:accounts')")
+    @Operation(
+            operationId = "approveAccount",
+            summary = "Approve a sign-up",
+            description = """
+                    Makes the account, with the sign-up's ID, and emails them that it's ready.
+
+                    Differences from Mastodon: a sign-up that another admin approved or rejected first gets 403, \
+                    with the reason in `error`.""",
+            externalDocs = @ExternalDocumentation(url = ApiDocs.MASTODON_DOCS + "admin/accounts/#approve"),
+            responses = {
+                    @ApiResponse(responseCode = "200", description = "The new account."),
+                    @ApiResponse(responseCode = "403", description = """
+                            The token has none of the scopes listed, or another admin answered the sign-up first."""),
+                    @ApiResponse(responseCode = "404", description = "No sign-up with this ID is waiting for approval.")
+            })
+    public AdminAccountResponse approve(@Parameter(description = ApiDocs.ID) @PathVariable String id) {
+        var signUp = findPending(id);
+        if (!accounts.approve(signUp.id())) {
+            throw new AccountActionRefusedException(ANSWERED);
+        }
+        return adminResponses.one(find(id));
+    }
+
+    @PostMapping(PATH + "/{id}/reject")
+    @PreAuthorize("hasAuthority('SCOPE_admin:write:accounts')")
+    @Operation(
+            operationId = "rejectAccount",
+            summary = "Reject a sign-up",
+            description = """
+                    Removes the sign-up, and emails them that it wasn't approved.
+
+                    Differences from Mastodon: a sign-up that another admin approved or rejected first gets 403, \
+                    with the reason in `error`.""",
+            externalDocs = @ExternalDocumentation(url = ApiDocs.MASTODON_DOCS + "admin/accounts/#reject"),
+            responses = {
+                    @ApiResponse(responseCode = "200", description = "The sign-up, as it was rejected."),
+                    @ApiResponse(responseCode = "403", description = """
+                            The token has none of the scopes listed, or another admin answered the sign-up first."""),
+                    @ApiResponse(responseCode = "404", description = "No sign-up with this ID is waiting for approval.")
+            })
+    public AdminAccountResponse reject(@Parameter(description = ApiDocs.ID) @PathVariable String id) {
+        var signUp = findPending(id);
+        if (!accounts.reject(signUp.id())) {
+            throw new AccountActionRefusedException(ANSWERED);
+        }
+        return adminResponses.pending(signUp);
+    }
+
+    @PostMapping(PATH + "/{id}/unsuspend")
     @PreAuthorize("hasAuthority('SCOPE_admin:write:accounts')")
     @Operation(
             operationId = "unsuspendAccount",
@@ -217,7 +410,7 @@ public class AdminAccountsController {
         return adminResponses.one(find(id));
     }
 
-    @PostMapping("/{id}/unsilence")
+    @PostMapping(PATH + "/{id}/unsilence")
     @PreAuthorize("hasAuthority('SCOPE_admin:write:accounts')")
     @Operation(
             operationId = "unsilenceAccount",
@@ -236,13 +429,13 @@ public class AdminAccountsController {
         return adminResponses.one(find(id));
     }
 
-    @DeleteMapping("/{id}")
+    @DeleteMapping(PATH + "/{id}")
     @PreAuthorize("hasAuthority('SCOPE_admin:write:accounts')")
     @Operation(
             operationId = "deleteAccount",
             summary = "Delete an account",
             description = """
-                    Differences from Mastodon: the account doesn't must be suspended first. Only accounts on this \
+                    Differences from Mastodon: the account doesn't have to be suspended first. Only accounts on this \
                     server can be deleted, and one on another server gets 403. Deleting yourself, or the server's \
                     last admin, gets 403, with the reason in `error`.""",
             externalDocs = @ExternalDocumentation(url = ApiDocs.MASTODON_DOCS + "admin/accounts/#delete"),
@@ -267,6 +460,58 @@ public class AdminAccountsController {
     }
 
     /**
+     * Mastodon's answer to a filter value it doesn't know.
+     */
+    @ExceptionHandler
+    ResponseEntity<Map<String, String>> unknownFilter(UnknownFilterException e) {
+        return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(Map.of("error", e.getMessage()));
+    }
+
+    private ResponseEntity<List<AdminAccountResponse>> list(
+            AdminAccountFilter filter, IdPage page, String path, Map<String, String> links) {
+        List<UUID> ids;
+        List<AdminAccountResponse> body;
+        if (filter.status() == Status.PENDING) {
+            var found = search.pending(filter, page);
+            ids = found.stream().map(PendingAccount::id).toList();
+            body = found.stream().map(adminResponses::pending).toList();
+        } else {
+            ids = search.accounts(filter, page);
+            var byId = actors.findByIds(ids).stream()
+                    .filter(actor -> !actor.isDeleted())
+                    .collect(Collectors.toMap(Actor::id, actor -> actor));
+            // An account deleted since the IDs were read is left out.
+            body = adminResponses.list(ids.stream().filter(byId::containsKey).map(byId::get).toList());
+        }
+        var response = ResponseEntity.ok();
+        PageLinks.addTo(response, instance, path, links, page.limit(), ids);
+        return response.body(body);
+    }
+
+    private static void putTextFilters(Map<String, String> links, AdminAccountFilter filter) {
+        if (filter.usernamePrefix() != null) {
+            links.put("username", filter.usernamePrefix());
+        }
+        if (filter.displayName() != null) {
+            links.put("display_name", filter.displayName());
+        }
+        if (filter.domain() != null) {
+            links.put("by_domain", filter.domain());
+        }
+        if (filter.email() != null) {
+            links.put("email", filter.email());
+        }
+    }
+
+    private static Map<String, Status> statuses(String... names) {
+        var statuses = new LinkedHashMap<String, Status>();
+        for (var name : names) {
+            statuses.put(name, Status.valueOf(name.toUpperCase(Locale.ROOT)));
+        }
+        return statuses;
+    }
+
+    /**
      * Mastodon's other actions aren't implemented. Doing one of these instead would do more or less than an admin meant to.
      */
     private Map<String, Object> action(TokenPrincipal token, String id, Map<String, ?> parameters) {
@@ -274,20 +519,26 @@ public class AdminAccountsController {
         switch (RequestParameters.string(parameters, "type")) {
             case "suspend" -> accounts.suspend(account.id(), token.actorId());
             case "silence" -> accounts.setLimited(account.id(), true);
+            case "disable" -> accounts.setDisabled(account.id(), true, token.actorId());
             case null, default -> throw new InvalidRequestException(
-                    "Validation failed: type has to be suspend or silence, the only ones supported");
+                    "Validation failed: type has to be suspend, silence, or disable, the only ones supported");
         }
         return Map.of();
+    }
+
+    private Actor find(String id) {
+        return RequestParameters.uuid(id).flatMap(this::findAccount).orElseThrow(RecordNotFoundException::new);
     }
 
     /**
      * A deleted account can't be managed any more, so it's treated as gone.
      */
-    private Actor find(String id) {
-        return RequestParameters.uuid(id)
-                .flatMap(actors::findById)
-                .filter(account -> !account.isDeleted())
-                .orElseThrow(RecordNotFoundException::new);
+    private Optional<Actor> findAccount(UUID id) {
+        return actors.findById(id).filter(account -> !account.isDeleted());
+    }
+
+    private PendingAccount findPending(String id) {
+        return RequestParameters.uuid(id).flatMap(search::pending).orElseThrow(RecordNotFoundException::new);
     }
 
     /**
@@ -295,7 +546,17 @@ public class AdminAccountsController {
      */
     @Schema(name = "AccountAction")
     private record AccountActionBody(
-            @Schema(requiredMode = Schema.RequiredMode.REQUIRED, allowableValues = {"suspend", "silence"})
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED, allowableValues = {"suspend", "silence", "disable"})
             String type) {
+    }
+
+    /**
+     * A filter's value that Mastodon would refuse as unknown.
+     */
+    static final class UnknownFilterException extends RuntimeException {
+
+        UnknownFilterException(String name) {
+            super("Unknown " + name + " filter");
+        }
     }
 }

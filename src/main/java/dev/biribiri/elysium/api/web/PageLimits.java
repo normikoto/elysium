@@ -36,6 +36,9 @@ final class PageLimits {
     static final int REPORTS = 100;
     static final int MAX_REPORTS = 200;
 
+    static final int ADMIN_ACCOUNTS = 100;
+    static final int MAX_ADMIN_ACCOUNTS = 200;
+
     private PageLimits() {
     }
 }

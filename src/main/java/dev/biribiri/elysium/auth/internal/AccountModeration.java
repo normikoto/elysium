@@ -25,11 +25,14 @@ class AccountModeration implements AccountActions {
 
     private final ActorService actors;
     private final LocalAccounts accounts;
+    private final SignUps signUps;
     private final TransactionTemplate transaction;
 
-    AccountModeration(ActorService actors, LocalAccounts accounts, PlatformTransactionManager transactionManager) {
+    AccountModeration(
+            ActorService actors, LocalAccounts accounts, SignUps signUps, PlatformTransactionManager transactionManager) {
         this.actors = actors;
         this.accounts = accounts;
+        this.signUps = signUps;
         this.transaction = new TransactionTemplate(transactionManager);
         // Whatever the database's default is, counting admins has to see what's been committed while waiting for the lock.
         this.transaction.setIsolationLevel(TransactionDefinition.ISOLATION_READ_COMMITTED);
@@ -104,6 +107,46 @@ class AccountModeration implements AccountActions {
             throw new AccountActionRefusedException("That account isn't suspended.");
         }
         return true;
+    }
+
+    @Override
+    public boolean setDisabled(UUID accountId, boolean disabled, Optional<UUID> actingAdmin) {
+        var account = find(accountId);
+        if (account.isEmpty()) {
+            return false;
+        }
+        if (!actors.isLocal(account.get())) {
+            throw new AccountActionRefusedException(
+                    "Only local accounts log in here, so only theirs can be disabled. Suspend it instead.");
+        }
+        if (!disabled) {
+            accounts.setDisabled(accountId, false);
+            return true;
+        }
+        refuseIfSelf(accountId, actingAdmin, "You can't disable your own account.");
+        transaction.executeWithoutResult(status -> {
+            refuseIfLastAdmin(accountId, "This server's last admin can't be disabled. Choose another admin first.");
+            accounts.setDisabled(accountId, true);
+        });
+        return true;
+    }
+
+    @Override
+    public Set<UUID> disabledAmong(Collection<UUID> accountIds) {
+        return accounts.disabledAmong(accountIds);
+    }
+
+    /**
+     * An admin is asking, so there's already an account, and {@link FirstAccountRefusedException} can't happen.
+     */
+    @Override
+    public boolean approve(UUID signUpId) {
+        return signUps.approve(signUpId);
+    }
+
+    @Override
+    public boolean reject(UUID signUpId) {
+        return signUps.reject(signUpId);
     }
 
     @Override

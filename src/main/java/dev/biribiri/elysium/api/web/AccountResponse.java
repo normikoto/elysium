@@ -6,6 +6,7 @@ import dev.biribiri.elysium.actor.InstanceProperties;
 import dev.biribiri.elysium.actor.Profile;
 import dev.biribiri.elysium.actor.ProfileField;
 import dev.biribiri.elysium.actor.ProfileImage;
+import dev.biribiri.elysium.auth.PendingAccount;
 import dev.biribiri.elysium.content.AccountStats;
 import dev.biribiri.elysium.graph.FollowCounts;
 import io.swagger.v3.oas.annotations.media.Schema;
@@ -181,6 +182,18 @@ record AccountResponse(
                 null,
                 limited ? Boolean.TRUE : null,
                 new Pleroma(profile.background() == null ? null : profile.background().url(instance, false).toString()));
+    }
+
+    /**
+     * The account that a sign-up waiting for approval would become, for admins, as Mastodon shows one that hasn't been
+     * approved. It has no actor yet, so it has the URLs that it will have, and nothing in its profile.
+     */
+    static AccountResponse forSignUp(PendingAccount signUp, InstanceProperties instance) {
+        var placeholder = instance.resolve(PLACEHOLDER_IMAGE_PATH).toString();
+        var uri = instance.resolve("/users/" + signUp.username()).toString();
+        return new AccountResponse(signUp.id().toString(), signUp.username(), signUp.username(), "", false, false, false,
+                false, false, false, signUp.createdAt().toString(), "", uri, uri, placeholder, placeholder, placeholder,
+                placeholder, 0, 0, 0, null, List.of(), List.of(), false, null, null, new Pleroma(null));
     }
 
     AccountResponse withMoved(AccountResponse moved) {

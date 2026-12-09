@@ -14,6 +14,7 @@ import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpMethod;
 import org.springframework.http.MediaType;
 import org.springframework.security.authentication.BadCredentialsException;
+import org.springframework.security.authentication.DisabledException;
 import org.springframework.security.authentication.dao.DaoAuthenticationProvider;
 import org.springframework.security.config.annotation.method.configuration.EnableMethodSecurity;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
@@ -170,8 +171,15 @@ class SecurityConfig {
             LocalAccounts accounts, PasswordEncoder passwordEncoder, TwoFactorAccounts twoFactor) {
         var provider = new DaoAuthenticationProvider(accounts);
         provider.setPasswordEncoder(passwordEncoder);
+        // Replaces the default checks, which would say an account is disabled before its password is checked, to anyone who
+        // guesses its username. Accounts here are never locked or expired.
+        provider.setPreAuthenticationChecks(user -> {
+        });
         // Replaces the default check, which is only that the password hasn't expired, and passwords here never do.
         provider.setPostAuthenticationChecks(user -> {
+            if (!user.isEnabled()) {
+                throw new DisabledException("Your login is currently disabled");
+            }
             // A logged in user's name is their actor ID: see LocalAccounts.loadUserByUsername.
             var actorId = UUID.fromString(user.getUsername());
             if (twoFactor.isEnabled(actorId)) {
@@ -266,11 +274,11 @@ class SecurityConfig {
                         .opaqueToken(token -> token.introspector(introspector))
                         .bearerTokenResolver(new StreamingTokenResolver())
                         .authenticationEntryPoint((request, response, failure) -> {
-                            var pending = pendingSignUp(failure);
+                            var unusable = unusableLogin(failure);
                             if (unmapped.matches(request)) {
                                 response.sendError(HttpServletResponse.SC_NOT_FOUND);
-                            } else if (pending != null) {
-                                responses.pendingSignUp(response, Objects.requireNonNull(pending.getMessage()));
+                            } else if (unusable != null) {
+                                responses.unusableLogin(response, Objects.requireNonNull(unusable.getMessage()));
                             } else {
                                 responses.invalidToken(response);
                             }
@@ -288,10 +296,10 @@ class SecurityConfig {
     /**
      * Spring wraps what the introspector throws in its own exception, so the reason has to be found among the causes.
      */
-    private static @Nullable PendingSignUpTokenException pendingSignUp(Throwable failure) {
+    private static @Nullable UnusableLoginTokenException unusableLogin(Throwable failure) {
         for (var cause = failure; cause != null; cause = cause.getCause()) {
-            if (cause instanceof PendingSignUpTokenException pending) {
-                return pending;
+            if (cause instanceof UnusableLoginTokenException unusable) {
+                return unusable;
             }
         }
         return null;
@@ -446,7 +454,11 @@ class SecurityConfig {
                             // Not one of Spring's failure handlers, which keep the exception in the session. It has the
                             // submitted password in it, and sessions are stored in the database.
                             redirects.sendRedirect(request, response, LOGIN_PATH
-                                    + (failure instanceof PasswordHashingBusyException ? "?busy" : "?error"));
+                                    + switch (failure) {
+                                        case PasswordHashingBusyException _ -> "?busy";
+                                        case DisabledException _ -> "?disabled";
+                                        default -> "?error";
+                                    });
                         })
                         .permitAll())
                 // A saved page was dropped with the session before it moved to a cookie. Without this, the next person to log in

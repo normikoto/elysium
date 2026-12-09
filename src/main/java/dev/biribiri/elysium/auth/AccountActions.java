@@ -7,7 +7,7 @@ import java.util.Set;
 import java.util.UUID;
 
 /**
- * Suspends, limits, and deletes accounts, for admins and commands. This decides who's allowed, apart from checking that
+ * Suspends, limits, disables, and deletes accounts, and approves sign-ups, for admins and commands. This decides who's allowed, apart from checking that
  * whoever asked is an admin, which is up to the caller.
  */
 public interface AccountActions {
@@ -43,6 +43,37 @@ public interface AccountActions {
      * @return those of these accounts that are limited, by an admin or by a limit on their server
      */
     Set<UUID> limitedAmong(Collection<UUID> accountIds);
+
+    /**
+     * Stops or allows logins to a local account, which otherwise stays as it is: public, and on other servers. Disabling it
+     * ends its sessions, and its tokens are refused until it's enabled again. Doing this to an account that's already set
+     * this way changes nothing.
+     *
+     * @param actingAdmin who's asking, or empty for a command, which has nobody to protect from themselves
+     * @return whether the account exists
+     * @throws AccountActionRefusedException if the account is remote, or disabling it would lock out who's asking, or the
+     *                                       server's last admin
+     */
+    boolean setDisabled(UUID accountId, boolean disabled, Optional<UUID> actingAdmin);
+
+    /**
+     * @return those of these accounts whose logins an admin has disabled
+     */
+    Set<UUID> disabledAmong(Collection<UUID> accountIds);
+
+    /**
+     * Turns a sign-up that waits for approval into an account with the same ID, and tells them by email.
+     *
+     * @return whether it was waiting, which it isn't if another admin answered it first
+     */
+    boolean approve(UUID signUpId);
+
+    /**
+     * Removes a sign-up that waits for approval, and tells them by email.
+     *
+     * @return whether it was waiting, which it isn't if another admin answered it first
+     */
+    boolean reject(UUID signUpId);
 
     /**
      * Permanently deletes a local account. Its username stays taken, because other servers can still know its URI.

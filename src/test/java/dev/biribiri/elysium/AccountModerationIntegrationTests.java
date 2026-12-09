@@ -36,6 +36,7 @@ import java.util.concurrent.Executors;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.hamcrest.Matchers.contains;
 import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.equalTo;
 import static org.hamcrest.Matchers.hasItem;
@@ -64,6 +65,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 class AccountModerationIntegrationTests {
 
     private static final String PATH = "/api/v1/admin/accounts";
+    private static final String V2_PATH = "/api/v2/admin/accounts";
     private static final String PASSWORD = "correct horse battery staple";
     private static final String ADMIN = "moderationadmin";
     private static final String ACTIVITY_JSON = "application/activity+json";
@@ -126,6 +128,67 @@ class AccountModerationIntegrationTests {
                 .andExpect(jsonPath("$[*].id", hasItem(user.id().toString())));
         list("by_domain=" + remote.domain()).andExpect(jsonPath("$[*].id", hasItem(remote.id().toString())))
                 .andExpect(jsonPath("$.length()").value(1));
+    }
+
+    @Test
+    void listsWithMastodonsV2Filters() throws Exception {
+        var user = newAccount();
+        var other = newAccount();
+        var remote = newRemote();
+        accounts.setLimited(other.id(), true);
+        jdbc.sql("UPDATE account_credential SET email = :email WHERE actor_id = :id")
+                .param("email", user.username() + "@mail.example")
+                .param("id", user.id())
+                .update();
+        jdbc.sql("""
+                        INSERT INTO profile (actor_id, display_name) VALUES (:id, :name)
+                        ON CONFLICT (actor_id) DO UPDATE SET display_name = :name
+                        """)
+                .param("id", user.id())
+                .param("name", "Someone " + user.username())
+                .update();
+
+        listV2("origin=local").andExpect(jsonPath("$[*].id", hasItem(user.id().toString())))
+                .andExpect(jsonPath("$[*].id", not(hasItem(remote.id().toString()))));
+        listV2("origin=remote").andExpect(jsonPath("$[*].id", hasItem(remote.id().toString())))
+                .andExpect(jsonPath("$[*].id", not(hasItem(user.id().toString()))));
+        listV2("status=silenced").andExpect(jsonPath("$[*].id", hasItem(other.id().toString())))
+                .andExpect(jsonPath("$[*].id", not(hasItem(user.id().toString()))));
+        listV2("status=active").andExpect(jsonPath("$[*].id", hasItem(user.id().toString())))
+                .andExpect(jsonPath("$[*].id", not(hasItem(other.id().toString()))));
+        listV2("permissions=staff").andExpect(jsonPath("$[*].id", hasItem(admin.id().toString())))
+                .andExpect(jsonPath("$[*].id", not(hasItem(user.id().toString()))));
+        listV2("email=" + user.username().toUpperCase() + "@mail.example")
+                .andExpect(jsonPath("$[*].id").value(contains(user.id().toString())));
+        listV2("display_name=SOMEONE " + user.username().substring(0, 10).toUpperCase())
+                .andExpect(jsonPath("$[*].id").value(contains(user.id().toString())));
+        list("silenced=true").andExpect(jsonPath("$[*].id", hasItem(other.id().toString())))
+                .andExpect(jsonPath("$[*].id", not(hasItem(user.id().toString()))));
+        list("staff=true").andExpect(jsonPath("$[*].id", hasItem(admin.id().toString())))
+                .andExpect(jsonPath("$[*].id", not(hasItem(user.id().toString()))));
+        // As on Mastodon, the last flag in its order of statuses wins, whatever order they're given in.
+        list("silenced=true&active=true").andExpect(jsonPath("$[*].id", hasItem(other.id().toString())))
+                .andExpect(jsonPath("$[*].id", not(hasItem(user.id().toString()))));
+    }
+
+    @Test
+    void refusesUnknownV2Filters() throws Exception {
+        for (var query : List.of("origin=elsewhere", "status=sensitized", "permissions=all")) {
+            mockMvc.perform(withToken(get(V2_PATH + "?" + query), read()))
+                    .andExpect(status().isBadRequest())
+                    .andExpect(jsonPath("$.error").exists());
+        }
+    }
+
+    @Test
+    void pagesThroughTheV2ListKeepingItsFilters() throws Exception {
+        newAccount();
+        newAccount();
+
+        listV2("origin=local&status=active&limit=1")
+                .andExpect(header().string("Link", containsString("origin=local")))
+                .andExpect(header().string("Link", containsString("status=active")))
+                .andExpect(header().string("Link", containsString(V2_PATH)));
     }
 
     @Test
@@ -242,7 +305,7 @@ class AccountModerationIntegrationTests {
     void refusesOtherActions() throws Exception {
         var user = newAccount();
 
-        for (var type : List.of("disable", "sensitive", "none")) {
+        for (var type : List.of("sensitive", "none")) {
             mockMvc.perform(withToken(post(PATH + "/" + user.id() + "/action"), write())
                             .contentType(MediaType.APPLICATION_FORM_URLENCODED)
                             .param("type", type))
@@ -281,6 +344,100 @@ class AccountModerationIntegrationTests {
                 .andExpect(redirectedUrl("/login"));
         mockMvc.perform(get("/admin/accounts").session(adminSession).accept(MediaType.TEXT_HTML))
                 .andExpect(redirectedUrl("/login"));
+    }
+
+    // Disabling
+
+    @Test
+    void disablingRefusesLoginsAndTokensUntilEnabled() throws Exception {
+        var user = newAccount();
+        var token = TestOAuth.userToken(mockMvc, user.username(), PASSWORD, "read");
+        var session = TestOAuth.logIn(mockMvc, user.username(), PASSWORD);
+
+        mockMvc.perform(withToken(post(PATH + "/" + user.id() + "/action"), write())
+                        .contentType(MediaType.APPLICATION_FORM_URLENCODED)
+                        .param("type", "disable"))
+                .andExpect(status().isOk())
+                .andExpect(content().json("{}"));
+
+        verifyCredentials(token).andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.error").value("Your login is currently disabled"));
+        logIn(user.username()).andExpect(redirectedUrl("/login?disabled"));
+        // Only someone with the password learns that the account is disabled.
+        mockMvc.perform(post("/login").with(csrf()).param("username", user.username()).param("password", "wrong password"))
+                .andExpect(redirectedUrl("/login?error"));
+        mockMvc.perform(get("/settings/delete-account").session(session)).andExpect(redirectedUrl("/login"));
+        getAccount(user).andExpect(jsonPath("$.disabled").value(true))
+                .andExpect(jsonPath("$.suspended").value(false));
+        listV2("status=disabled").andExpect(jsonPath("$[*].id", hasItem(user.id().toString())));
+        list("disabled=true").andExpect(jsonPath("$[*].id", hasItem(user.id().toString())));
+        // The account stays public.
+        mockMvc.perform(get("/api/v1/accounts/" + user.id())).andExpect(status().isOk());
+
+        mockMvc.perform(withToken(post(PATH + "/" + user.id() + "/enable"), write()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.disabled").value(false));
+        verifyCredentials(token).andExpect(status().isOk());
+        logIn(user.username()).andExpect(redirectedUrl("/"));
+    }
+
+    @Test
+    void onlyLocalAccountsOtherThanYourOwnOrTheLastAdminsCanBeDisabled() throws Exception {
+        var remote = newRemote();
+        mockMvc.perform(withToken(post(PATH + "/" + remote.id() + "/action"), write())
+                        .contentType(MediaType.APPLICATION_FORM_URLENCODED)
+                        .param("type", "disable"))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.error", containsString("Suspend it instead")));
+        mockMvc.perform(withToken(post(PATH + "/" + remote.id() + "/enable"), write())).andExpect(status().isForbidden());
+        mockMvc.perform(withToken(post(PATH + "/" + admin.id() + "/action"), write())
+                        .contentType(MediaType.APPLICATION_FORM_URLENCODED)
+                        .param("type", "disable"))
+                .andExpect(status().isForbidden());
+
+        onlyAdmin(admin);
+        assertThatThrownBy(() -> accounts.setDisabled(admin.id(), true, Optional.empty()))
+                .isInstanceOf(AccountActionRefusedException.class);
+        assertThat(accounts.disabledAmong(List.of(admin.id()))).isEmpty();
+    }
+
+    @Test
+    void aDisabledAdminDoesNotCountAsAnotherAdmin() {
+        var other = newAccountAsAdmin();
+        onlyAdmin(admin, other);
+        accounts.setDisabled(other.id(), true, Optional.empty());
+
+        assertThat(accounts.activeAdmins()).doesNotContain(other.id());
+        assertThatThrownBy(() -> accounts.suspend(admin.id(), Optional.empty()))
+                .isInstanceOf(AccountActionRefusedException.class);
+    }
+
+    @Test
+    void aDisabledAdminsTokenLosesItsAdminAccessToo() throws Exception {
+        var other = newAccountAsAdmin();
+        var token = TestOAuth.userToken(mockMvc, other.username(), PASSWORD, "admin:read:accounts");
+        mockMvc.perform(withToken(get(PATH), token)).andExpect(status().isOk());
+
+        accounts.setDisabled(other.id(), true, Optional.empty());
+
+        mockMvc.perform(withToken(get(PATH), token)).andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.error").value("Your login is currently disabled"));
+    }
+
+    @Test
+    void anAdminCanDisableAndEnableFromThePage() throws Exception {
+        var user = newAccount();
+        var session = TestOAuth.logIn(mockMvc, ADMIN, PASSWORD);
+
+        mockMvc.perform(post("/admin/accounts/" + user.id() + "/disable").session(session).with(csrf()))
+                .andExpect(redirectedUrl("/admin/accounts"));
+        assertThat(accounts.disabledAmong(List.of(user.id()))).containsExactly(user.id());
+        mockMvc.perform(get("/admin/accounts").session(session).param("username", user.username()))
+                .andExpect(content().string(containsString("Login disabled")))
+                .andExpect(content().string(containsString("Enable login")));
+        mockMvc.perform(post("/admin/accounts/" + user.id() + "/enable").session(session).with(csrf()))
+                .andExpect(redirectedUrl("/admin/accounts"));
+        assertThat(accounts.disabledAmong(List.of(user.id()))).isEmpty();
     }
 
     // Who can do what
@@ -642,6 +799,10 @@ class AccountModerationIntegrationTests {
 
     private ResultActions list(String query) throws Exception {
         return mockMvc.perform(withToken(get(PATH + "?" + query), read())).andExpect(status().isOk());
+    }
+
+    private ResultActions listV2(String query) throws Exception {
+        return mockMvc.perform(withToken(get(V2_PATH + "?" + query), read())).andExpect(status().isOk());
     }
 
     private ResultActions verifyCredentials(String token) throws Exception {

@@ -2,6 +2,7 @@
 <html xmlns:th="http://www.thymeleaf.org" th:replace="~{layout :: page('Log in', ~{::content})}">
 <th:block th:fragment="content">
     <p class="notice" role="alert" th:if="${failed}">Incorrect username or password.</p>
+    <p class="notice" role="alert" th:if="${disabled}">Your login is currently disabled. Contact the server's admins.</p>
     <p class="notice" role="alert" th:if="${busy}">The server is busy. Try again in a moment.</p>
     <p class="notice" th:if="${loggedOut}">You've logged out.</p>
     <p class="notice" th:if="${registered}">Your account is ready. Log in to continue.</p>

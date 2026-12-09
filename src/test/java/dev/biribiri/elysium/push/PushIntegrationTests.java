@@ -7,6 +7,7 @@ import dev.biribiri.elysium.TestAccounts;
 import dev.biribiri.elysium.TestOAuth;
 import dev.biribiri.elysium.TestcontainersConfiguration;
 import dev.biribiri.elysium.actor.ActorService;
+import dev.biribiri.elysium.auth.AccountActions;
 import dev.biribiri.elysium.http.BlockedTargetException;
 import dev.biribiri.elysium.push.internal.P256;
 import dev.biribiri.elysium.push.internal.PushHttpClient;
@@ -43,6 +44,7 @@ import java.util.Base64;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CopyOnWriteArrayList;
@@ -87,6 +89,8 @@ class PushIntegrationTests {
     private JdbcClient jdbc;
     @Autowired
     private ActorService actors;
+    @Autowired
+    private AccountActions accounts;
 
     private HttpServer server;
     private final List<Received> received = new CopyOnWriteArrayList<>();
@@ -407,6 +411,28 @@ class PushIntegrationTests {
 
         await().atMost(WAIT).until(() -> subscriptionCount(id) == 0);
         assertThat(receivedAt(subscriber)).isEmpty();
+    }
+
+    @Test
+    void aDisabledAccountIsNotPushedToButKeepsItsSubscription() throws Exception {
+        var carol = token("pushcarol", "read write push");
+        var subscriber = subscriber();
+        var id = subscribe(carol, subscriber, true, Map.of("mention", true), null);
+        var carolId = actors.findLocalByUsername("pushcarol").orElseThrow().id();
+        var bob = token("pushbob", "read write");
+        accounts.setDisabled(carolId, true, Optional.empty());
+
+        try {
+            postStatus(bob, "@pushcarol you can't see this");
+            settle();
+            assertThat(receivedAt(subscriber)).isEmpty();
+            assertThat(subscriptionCount(id)).isOne();
+        } finally {
+            accounts.setDisabled(carolId, false, Optional.empty());
+        }
+
+        postStatus(bob, "@pushcarol welcome back");
+        await().atMost(WAIT).until(() -> receivedAt(subscriber).size() == 1);
     }
 
     @Test

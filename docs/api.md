@@ -1126,14 +1126,22 @@ Follow [Mastodon's admin API](https://docs.joinmastodon.org/methods/admin/domain
 Follow [Mastodon's admin API](https://docs.joinmastodon.org/methods/admin/accounts/), under `/api/v1/admin/accounts`,
 with the `admin:read:accounts` and `admin:write:accounts` scopes.
 
-- Only `GET /api/v1/admin/accounts` and `/:id`, `POST /:id/action`, `POST /:id/unsuspend`, `POST /:id/unsilence`, and
-  `DELETE /:id` exist.
-  There's no `/api/v2/admin/accounts`.
-- `GET /api/v1/admin/accounts` only filters by `local`, `remote`, `suspended`, `username`, which matches the start of
-  the username, and `by_domain`. Accounts are ordered by their random IDs, not by age, and deleted accounts aren't
-  listed.
-- An account only has `id`, `username`, `domain`, `email`, `created_at`, `role`, `suspended`, `silenced`, and
-  `account`.
+- There's no `/sensitive` action, nor `/unsensitive`.
+- `GET /api/v1/admin/accounts` and `GET /api/v2/admin/accounts` ignore `sensitized`, `ip`, `role_ids[]`, and
+  `invited_by`. Accounts are ordered by their random IDs, not by age, and deleted accounts aren't listed.
+  - With no filters, v1 lists every account, local and remote, whatever its status, rather than only active local ones.
+    Asking for both `local` and `remote` lists both.
+  - `username` matches the start of the username, and `display_name` matches part of the display name.
+  - v2 answers an unknown `origin`, `status`, or `permissions` with a 400.
+- Sign-ups waiting for approval aren't accounts yet.
+  - They're only listed by v1's `pending` and v2's `status=pending`, and other lists leave them out.
+  - `GET /:id`, `/approve`, and `/reject` find them by ID, and the account they become keeps that ID.
+  - They're shown as the account they'd become, with `approved` false, the reason they gave in `invite_request`, and an
+    `account` with no profile.
+  - Approving or rejecting one that another admin answered first gets a 403, with the reason in `error`.
+- An account only has `id`, `username`, `domain`, `email`, `created_at`, `role`, `confirmed`, `approved`, `disabled`,
+  `suspended`, `silenced`, `invite_request`, and `account`.
+  - `confirmed` is always true, since sign-ups are only shown once they confirm their address.
   - `silenced` is true when an admin limited the account or its server. `unsilence` only ends the account's own limit,
     so it stays true while its server is limited.
   - `role` only has a `name`, of `Admin` or `User`, or is null for a remote account.
@@ -1142,13 +1150,13 @@ with the `admin:read:accounts` and `admin:write:accounts` scopes.
     matches `domain`.
   - `email` is null for a remote account, and for a local one that signed up with an invite or was made from the command
     line.
-- Sign-ups waiting for approval aren't accounts yet, so they aren't listed, and the `pending` filter and the `approve`
-  and `reject` endpoints don't exist. Admins approve them on the `/admin/sign-ups` page.
-- `type` has to be `suspend` or `silence`, and other values get a 422, rather than doing more or less than an admin
-  meant. Other parameters are ignored.
+- `type` has to be `suspend`, `silence`, or `disable`, and other values, including `none` and `sensitive`, get a 422,
+  rather than doing more or less than an admin meant. Other parameters are ignored, so no warning is sent or recorded.
+- `disable` and `enable` are only for local accounts, and get a 403 for a remote one. A disabled account's tokens get a
+  403 with `Your login is currently disabled` in `error`, as on Mastodon, and work again once it's enabled.
 - `DELETE` doesn't need the account to be suspended first. It's only for local accounts, and gets a 403 for a remote
   one.
-- Suspending or deleting yourself, or the server's last admin, gets a 403, with the reason in `error`.
+- Suspending, disabling, or deleting yourself, or the server's last admin, gets a 403, with the reason in `error`.
 
 ## Deleting your own account
 
