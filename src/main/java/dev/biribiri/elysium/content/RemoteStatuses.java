@@ -292,7 +292,18 @@ public class RemoteStatuses {
     }
 
     /**
-     * @param poll the edit's poll, as {@link PollService#clean} keeps it
+     * An admin marking the author's media after a status arrived isn't an edit by the author, so an Update that differs
+     * only by it, such as one sent when a quote is approved, doesn't show the status as edited. A status marked only by
+     * the admin can't be told from one its author marked, so an Update that unmarks it still counts.
+     */
+    private static boolean sensitivityMatches(Status status, boolean sensitive, RemoteEdit edit, RemoteText html) {
+        var declared = edit.sensitive() || !html.spoilerText().isEmpty();
+        return status.sensitive() == sensitive || status.sensitive() == declared;
+    }
+
+    /**
+     * @param sensitive what the edit would store, including an admin's marking of the author's media
+     * @param poll      the edit's poll, as {@link PollService#clean} keeps it
      */
     private boolean isSameVersion(
             Status status, RemoteText html, boolean sensitive, RemoteEdit edit, Collection<String> tags,
@@ -304,7 +315,7 @@ public class RemoteStatuses {
         }
         if (!html.content().equals(status.content()) || !html.spoilerText().equals(status.spoilerText())
                 || !Objects.equals(html.language(), status.language())
-                || sensitive != status.sensitive()) {
+                || !sensitivityMatches(status, sensitive, edit, html)) {
             return false;
         }
         if (!Set.copyOf(tags).equals(Set.copyOf(statuses.findTags(List.of(status.id())).getOrDefault(status.id(), List.of())))) {
