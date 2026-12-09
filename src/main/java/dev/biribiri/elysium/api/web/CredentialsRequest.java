@@ -3,6 +3,7 @@ package dev.biribiri.elysium.api.web;
 import dev.biribiri.elysium.actor.ProfileChange;
 import dev.biribiri.elysium.content.OtherQuotes;
 import dev.biribiri.elysium.content.QuotePolicy;
+import dev.biribiri.elysium.content.Visibility;
 import org.jspecify.annotations.Nullable;
 import org.springframework.util.MultiValueMap;
 import org.springframework.web.multipart.MultipartFile;
@@ -13,7 +14,6 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.Objects;
 import java.util.TreeMap;
 import java.util.regex.Pattern;
 
@@ -31,9 +31,11 @@ import java.util.regex.Pattern;
  * @param quoteOthers        what happens to the quotes of new statuses that aren't approved automatically, or null to
  *                           leave it as it is
  * @param sensitive          whether the media in new statuses is always marked sensitive, or null to leave it as it is
+ * @param privacy            the visibility of new statuses and boosts when the client doesn't say, never
+ *                           {@link Visibility#DIRECT}, or null to leave it as it is
  */
 record CredentialsRequest(ProfileChange profile, @Nullable Boolean hideCollections, @Nullable QuotePolicy quotePolicy,
-                          @Nullable OtherQuotes quoteOthers, @Nullable Boolean sensitive) {
+                          @Nullable OtherQuotes quoteOthers, @Nullable Boolean sensitive, @Nullable Visibility privacy) {
 
     /**
      * @param discoverable null to leave it as it is. It's read here too, since {@code source} returns it, and a client
@@ -41,15 +43,10 @@ record CredentialsRequest(ProfileChange profile, @Nullable Boolean hideCollectio
      */
     private record Source(
             @Nullable QuotePolicy quotePolicy, @Nullable OtherQuotes quoteOthers, @Nullable Boolean discoverable,
-            @Nullable Boolean sensitive) {
+            @Nullable Boolean sensitive, @Nullable Visibility privacy) {
 
-        static final Source NONE = new Source(null, null, null, null);
+        static final Source NONE = new Source(null, null, null, null, null);
     }
-
-    /**
-     * Settings in {@code source} that don't exist here, with the value that's reported for them.
-     */
-    private static final Map<String, String> FIXED_SOURCE = Map.of("privacy", "public");
 
     private static final String FIELDS = "fields_attributes";
 
@@ -171,7 +168,8 @@ record CredentialsRequest(ProfileChange profile, @Nullable Boolean hideCollectio
         if (source.discoverable() != null && change.discoverable().isEmpty()) {
             change = change.withDiscoverable(source.discoverable());
         }
-        return new CredentialsRequest(change, hide, source.quotePolicy(), source.quoteOthers(), source.sensitive());
+        return new CredentialsRequest(change, hide, source.quotePolicy(), source.quoteOthers(), source.sensitive(),
+                source.privacy());
     }
 
     private static InvalidRequestException notFile(String key) {
@@ -239,6 +237,7 @@ record CredentialsRequest(ProfileChange profile, @Nullable Boolean hideCollectio
         OtherQuotes quoteOthers = null;
         Boolean discoverable = null;
         Boolean sensitive = null;
+        Visibility privacy = null;
         for (var entry : source.entrySet()) {
             var key = String.valueOf(entry.getKey());
             if (key.equals("quote_others")) {
@@ -266,20 +265,28 @@ record CredentialsRequest(ProfileChange profile, @Nullable Boolean hideCollectio
                 if (!isEmpty(entry.getValue())) {
                     sensitive = RequestParameters.flag(Map.of("source[sensitive]", entry.getValue()), "source[sensitive]");
                 }
-            } else {
-                checkFixedSource(key, entry.getValue());
+            } else if (key.equals("privacy")) {
+                if (!isEmpty(entry.getValue())) {
+                    privacy = privacy(entry.getValue());
+                }
+            } else if (!isEmpty(entry.getValue())) {
+                throw new InvalidRequestException("Validation failed: source[" + key + "] can't be changed yet");
             }
         }
-        return new Source(quotePolicy, quoteOthers, discoverable, sensitive);
+        return new Source(quotePolicy, quoteOthers, discoverable, sensitive, privacy);
     }
 
-    private static void checkFixedSource(String key, @Nullable Object value) {
-        if (isEmpty(value)) {
-            return;
-        }
-        if (!Objects.equals(FIXED_SOURCE.get(key), value)) {
-            throw new InvalidRequestException("Validation failed: source[" + key + "] can't be changed yet");
-        }
+    /**
+     * Direct isn't a default, as on Mastodon, since a boost can't be direct.
+     */
+    private static Visibility privacy(@Nullable Object value) {
+        return switch (value instanceof String text ? text : "") {
+            case "public" -> Visibility.PUBLIC;
+            case "unlisted" -> Visibility.UNLISTED;
+            case "private" -> Visibility.PRIVATE;
+            default -> throw new InvalidRequestException(
+                    "Validation failed: source[privacy] must be public, unlisted, or private");
+        };
     }
 
     private static boolean isEmpty(@Nullable Object value) {

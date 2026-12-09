@@ -51,6 +51,25 @@ public class PostingDefaults {
         repository.setSensitive(actorId, sensitive);
     }
 
+    /**
+     * The visibility of the account's new statuses and boosts when its client doesn't say. {@link Visibility#PUBLIC}
+     * until it chooses, as on Mastodon.
+     */
+    public Visibility visibility(UUID actorId) {
+        return repository.findVisibility(actorId).map(Visibility::fromValue).orElse(Visibility.PUBLIC);
+    }
+
+    /**
+     * @throws InvalidStatusException for {@link Visibility#DIRECT}, which can't be a default, as on Mastodon, since a
+     *                                boost can't be direct
+     */
+    public void setVisibility(UUID actorId, Visibility visibility) {
+        if (visibility == Visibility.DIRECT) {
+            throw new InvalidStatusException("Direct can't be the default visibility");
+        }
+        repository.setVisibility(actorId, visibility.value());
+    }
+
     public void removeFor(UUID actorId) {
         repository.removeFor(actorId);
     }

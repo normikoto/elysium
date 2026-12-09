@@ -16,6 +16,7 @@ import dev.biribiri.elysium.content.OtherQuotes;
 import dev.biribiri.elysium.content.Poll;
 import dev.biribiri.elysium.content.PollChange;
 import dev.biribiri.elysium.content.PostFilter;
+import dev.biribiri.elysium.content.PostingDefaults;
 import dev.biribiri.elysium.content.QuoteChange;
 import dev.biribiri.elysium.content.QuotePolicy;
 import dev.biribiri.elysium.content.QuoteService;
@@ -125,13 +126,15 @@ public class StatusesController {
     private final ThreadMuteService threadMutes;
     private final ActorService actors;
     private final AccountResponses accounts;
+    private final PostingDefaults postingDefaults;
 
     StatusesController(StatusService statuses, StatusResponses responses, JsonBodies json, LikeService likes,
                        BoostService boosts, QuoteService quotes, StatusPinService pins, RemoteThreadFetcher threads,
                        ScheduledStatusService scheduled, InstanceProperties instance, BookmarkService bookmarks,
                        ThreadMuteService threadMutes,
-                       ActorService actors, AccountResponses accounts) {
+                       ActorService actors, AccountResponses accounts, PostingDefaults postingDefaults) {
         this.actors = actors;
+        this.postingDefaults = postingDefaults;
         this.accounts = accounts;
         this.bookmarks = bookmarks;
         this.threadMutes = threadMutes;
@@ -231,8 +234,8 @@ public class StatusesController {
                     - A mention of an account on another server is looked up first, and counts toward the user's \
                     limit of 30 lookups a minute. A mention that can't be found, or one past that limit that isn't \
                     stored here, stays as text rather than failing the request.
-                    - `visibility` defaults to `public` only when omitted. An empty value gets 422, as do a \
-                    repeated value and `visibility[]`.
+                    - When `visibility` is omitted, it's the user's `source[privacy]`, which is `public` until \
+                    they change it. An empty value gets 422, as do a repeated value and `visibility[]`.
                     - `quoted_status_id` can be a status on a server that doesn't say who can quote its statuses, \
                     which is quoted as such servers quote each other, without asking. A status from before this \
                     server supported quotes can only be quoted by its author. A status that can't be quoted gets \
@@ -590,7 +593,8 @@ public class StatusesController {
                     Boosts a public or unlisted status the user can see, or one of their own followers-only statuses, \
                     whose boost is followers-only too. A boost's ID boosts the status it boosts. Boosting a status \
                     again returns the boost that's there, whatever `visibility` says. `visibility` can be sent as a \
-                    form, a query parameter, or JSON.
+                    form, a query parameter, or JSON, and is the user's `source[privacy]` when omitted, as on \
+                    Mastodon.
 
                     """ + ApiDocs.NEEDS_USER,
             externalDocs = @ExternalDocumentation(url = ApiDocs.MASTODON_DOCS + "statuses/#boost"),
@@ -607,7 +611,7 @@ public class StatusesController {
             @AuthenticationPrincipal TokenPrincipal token, @Parameter(description = ApiDocs.ID) @PathVariable String id,
             HttpServletRequest request) throws IOException {
         var viewer = requireUser(token);
-        var visibility = reblogVisibility(request);
+        var visibility = reblogVisibility(request, viewer);
         return RequestParameters.uuid(id).flatMap(statusId -> boosts.reblog(statusId, viewer, visibility))
                 .map(found -> responses.one(found, Optional.of(viewer)))
                 .orElseThrow(RecordNotFoundException::new);
@@ -637,9 +641,9 @@ public class StatusesController {
      * Read from a form, the query, or a JSON body, since clients send each, and most send no body at all. A visibility that
      * can't be read as one value is rejected, as it is for a new status, rather than boosting publicly.
      */
-    private Visibility reblogVisibility(HttpServletRequest request) throws IOException {
+    private Visibility reblogVisibility(HttpServletRequest request, UUID viewer) throws IOException {
         var visibility = switch (json.readAny(request, REBLOG_BODY_BYTES).get("visibility")) {
-            case null -> Visibility.PUBLIC;
+            case null -> postingDefaults.visibility(viewer);
             case String text -> Visibility.fromValue(text);
             default -> throw new InvalidRequestException("Validation failed: visibility must be a single value");
         };
@@ -1017,7 +1021,7 @@ public class StatusesController {
                 RequestParameters.string(parameters, "status"),
                 RequestParameters.string(parameters, "spoiler_text"),
                 RequestParameters.string(parameters, "language"),
-                visibility(parameters),
+                visibility(parameters, author),
                 RequestParameters.flag(parameters, "sensitive"),
                 replyParent(RequestParameters.string(parameters, "in_reply_to_id")),
                 mediaIds(parameters.get("media_ids")),
@@ -1185,12 +1189,12 @@ public class StatusesController {
     }
 
     /**
-     * Only a missing visibility means public. An empty one is rejected, so that a client's mistake can't publish a status
-     * that was meant to be private.
+     * Only a missing visibility means the author's default. An empty one is rejected, so that a client's mistake can't
+     * publish a status that was meant to be private.
      */
-    private static Visibility visibility(Map<String, ?> parameters) {
+    private Visibility visibility(Map<String, ?> parameters, UUID author) {
         return switch (parameters.get("visibility")) {
-            case null -> Visibility.PUBLIC;
+            case null -> postingDefaults.visibility(author);
             case String value -> Visibility.fromValue(value);
             default -> throw new InvalidRequestException("Validation failed: visibility must be a string");
         };
@@ -1201,8 +1205,9 @@ public class StatusesController {
      */
     @Schema(name = "Reblog")
     private record ReblogBody(
-            @Schema(allowableValues = {"public", "unlisted", "private"}, defaultValue = "public",
-                    description = "Who can see the boost. A boost of a followers-only status is always followers-only.")
+            @Schema(allowableValues = {"public", "unlisted", "private"}, description = """
+                    Who can see the boost, or the user's `source[privacy]` when omitted. A boost of a followers-only \
+                    status is always followers-only.""")
             String visibility) {
     }
 
@@ -1296,10 +1301,9 @@ public class StatusesController {
             String spoiler_text,
             @Schema(description = "An ISO 639 language code.")
             String language,
-            @Schema(allowableValues = {"public", "unlisted", "private", "direct"}, defaultValue = "public",
-                    description = """
-                            Who can see the status. A direct status is only sent to the accounts it mentions. An \
-                            empty value gets 422.""")
+            @Schema(allowableValues = {"public", "unlisted", "private", "direct"}, description = """
+                    Who can see the status. A direct status is only sent to the accounts it mentions. The user's \
+                    `source[privacy]` when omitted, and an empty value gets 422.""")
             String visibility,
             @Schema(description = "Whether the content is sensitive.", defaultValue = "false")
             Boolean sensitive,

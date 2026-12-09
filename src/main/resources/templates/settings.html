@@ -74,6 +74,43 @@
                 as they are tall. Backgrounds aren't cropped, and are shown behind your profile here, in apps that support
                 them, and on other servers that do, such as Sharkey and Akkoma.
             </p>
+            <h2>Posting</h2>
+            <label>
+                Who can see your posts
+                <select name="visibility">
+                    <option th:each="choice : ${visibilities}" th:value="${choice.value()}" th:text="${choice.label()}"
+                            th:selected="${choice.value() == posting.visibility().value()}"></option>
+                </select>
+            </label>
+            <p class="hint">
+                Used for your posts and boosts whenever your app doesn't say. Unlisted posts are public, but left out of
+                public timelines. Your earlier posts stay as they are.
+            </p>
+            <label>
+                <input type="checkbox" name="sensitive" value="true" th:checked="${posting.sensitive()}">
+                Always mark media as sensitive
+            </label>
+            <p class="hint">
+                Pictures and videos in every post you make or edit are hidden behind a warning, whatever your app asks.
+            </p>
+            <label>
+                Who can quote your posts
+                <select name="quotePolicy">
+                    <option th:each="choice : ${quotePolicies}" th:value="${choice.value()}" th:text="${choice.label()}"
+                            th:selected="${choice.value() == posting.quotePolicy().value()}"></option>
+                </select>
+            </label>
+            <label>
+                Quotes from anyone else
+                <select name="quoteOthers">
+                    <option th:each="choice : ${otherQuotes}" th:value="${choice.value()}" th:text="${choice.label()}"
+                            th:selected="${choice.value() == posting.quoteOthers().value()}"></option>
+                </select>
+            </label>
+            <p class="hint">
+                Used for new posts whenever your app doesn't say. Followers-only posts can only be quoted by you, and
+                direct posts can't be quoted.
+            </p>
             <h2>Privacy</h2>
             <label>
                 <input type="checkbox" name="hideCollections" value="true" th:checked="${hideCollections}">

@@ -75,6 +75,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.options;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
@@ -217,6 +218,36 @@ class StatusesIntegrationTests {
                     .andExpect(jsonPath("$.error").value(containsString("Validation failed")));
         }
         assertThat(jdbc.sql("SELECT count(*) FROM status").query(Long.class).single()).isZero();
+    }
+
+    /**
+     * Its own account, since its default isn't reset between tests.
+     */
+    @Test
+    void aMissingVisibilityIsTheAccountsDefault() throws Exception {
+        var token = token("dana", "read write");
+        mockMvc.perform(withToken(patch("/api/v1/accounts/update_credentials"), token)
+                        .contentType(MediaType.APPLICATION_FORM_URLENCODED)
+                        .param("source[privacy]", "private"))
+                .andExpect(status().isOk());
+
+        mockMvc.perform(createRequest(token, "Form"))
+                .andExpect(jsonPath("$.visibility").value("private"));
+        mockMvc.perform(jsonCreateRequest(token, "{\"status\": \"JSON\", \"visibility\": null}"))
+                .andExpect(jsonPath("$.visibility").value("private"));
+        mockMvc.perform(createRequest(token, "Chosen").param("visibility", "public"))
+                .andExpect(jsonPath("$.visibility").value("public"));
+        mockMvc.perform(createRequest(token, "Later").param("scheduled_at", "2099-06-01T09:00:00Z"))
+                .andExpect(jsonPath("$.params.visibility").value("private"));
+
+        var original = create(alice(), "Boost me");
+        mockMvc.perform(withToken(post("/api/v1/statuses/" + original + "/reblog"), token))
+                .andExpect(jsonPath("$.visibility").value("private"));
+        var other = create(alice(), "Boost me publicly");
+        mockMvc.perform(withToken(post("/api/v1/statuses/" + other + "/reblog"), token)
+                        .contentType(MediaType.APPLICATION_FORM_URLENCODED)
+                        .param("visibility", "public"))
+                .andExpect(jsonPath("$.visibility").value("public"));
     }
 
     @Test

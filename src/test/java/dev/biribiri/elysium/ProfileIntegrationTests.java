@@ -266,14 +266,53 @@ class ProfileIntegrationTests {
 
         mockMvc.perform(withToken(patch(UPDATE)).contentType(MediaType.APPLICATION_FORM_URLENCODED)
                         .param("display_name", "Changed")
-                        .param("source[privacy]", "unlisted"))
+                        .param("source[language]", "fr"))
                 .andExpect(status().isUnprocessableContent())
-                .andExpect(jsonPath("$.error").value(containsString("source[privacy]")));
+                .andExpect(jsonPath("$.error").value(containsString("source[language]")));
         mockMvc.perform(withToken(patch(UPDATE)).contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"source\":{\"language\":\"fr\"}}"))
+                .andExpect(status().isUnprocessableContent())
+                .andExpect(jsonPath("$.error").value(containsString("source[language]")));
+        assertThat(profiles.find(account("alice").id()).displayName()).isEqualTo("Alice");
+    }
+
+    /**
+     * Its own account, since the settings it changes aren't reset between tests.
+     */
+    @Test
+    void savesTheDefaultVisibility() throws Exception {
+        var bearer = "Bearer " + token("privacy");
+        mockMvc.perform(patch(UPDATE).header("Authorization", bearer)
+                        .contentType(MediaType.APPLICATION_FORM_URLENCODED)
+                        .param("source[privacy]", "unlisted"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.source.privacy").value("unlisted"));
+        mockMvc.perform(patch(UPDATE).header("Authorization", bearer)
+                        .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"source\":{\"privacy\":\"private\"}}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.source.privacy").value("private"));
+        mockMvc.perform(get("/api/v1/preferences").header("Authorization", bearer))
+                .andExpect(jsonPath("$['posting:default:visibility']").value("private"));
+        mockMvc.perform(get("/api/v1/accounts/verify_credentials").header("Authorization", bearer))
+                .andExpect(jsonPath("$.source.privacy").value("private"));
+
+        for (var refused : List.of("direct", "everyone")) {
+            mockMvc.perform(patch(UPDATE).header("Authorization", bearer)
+                            .contentType(MediaType.APPLICATION_FORM_URLENCODED)
+                            .param("display_name", "Changed")
+                            .param("source[privacy]", refused))
+                    .andExpect(status().isUnprocessableContent())
+                    .andExpect(jsonPath("$.error").value(containsString("source[privacy]")));
+        }
+        mockMvc.perform(patch(UPDATE).header("Authorization", bearer)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"source\":{\"privacy\":true}}"))
                 .andExpect(status().isUnprocessableContent())
                 .andExpect(jsonPath("$.error").value(containsString("source[privacy]")));
-        assertThat(profiles.find(account("alice").id()).displayName()).isEqualTo("Alice");
+        mockMvc.perform(get("/api/v1/accounts/verify_credentials").header("Authorization", bearer))
+                .andExpect(jsonPath("$.display_name").value(not("Changed")))
+                .andExpect(jsonPath("$.source.privacy").value("private"));
     }
 
     @Test
@@ -385,6 +424,50 @@ class ProfileIntegrationTests {
                     .andExpect(redirectedUrl("/settings?saved"));
             assertThat(entry.getValue().apply(profiles.find(account("alice").id()))).as(entry.getKey()).isFalse();
         }
+    }
+
+    /**
+     * Its own account, since the settings it changes aren't reset between tests.
+     */
+    @Test
+    void theSettingsPageChangesThePostingDefaults() throws Exception {
+        var bearer = "Bearer " + token("poster");
+        var session = TestOAuth.logIn(mockMvc, "poster", PASSWORD);
+        mockMvc.perform(get("/settings").session(session))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString("name=\"visibility\"")))
+                .andExpect(content().string(not(containsString("value=\"direct\""))));
+
+        mockMvc.perform(post("/settings").session(session).with(csrf())
+                        .param("visibility", "private")
+                        .param("sensitive", "true")
+                        .param("quotePolicy", "followers")
+                        .param("quoteOthers", "review"))
+                .andExpect(redirectedUrl("/settings?saved"));
+        mockMvc.perform(get("/api/v1/accounts/verify_credentials").header("Authorization", bearer))
+                .andExpect(jsonPath("$.source.privacy").value("private"))
+                .andExpect(jsonPath("$.source.sensitive").value(true))
+                .andExpect(jsonPath("$.source.quote_policy").value("followers"))
+                .andExpect(jsonPath("$.source.quote_others").value("review"));
+        mockMvc.perform(get("/settings").session(session))
+                .andExpect(content().string(containsString("<option value=\"private\" selected=\"selected\">")));
+
+        // A form without the menus leaves them as they are, and the unticked box turns sensitive media off.
+        mockMvc.perform(post("/settings").session(session).with(csrf()))
+                .andExpect(redirectedUrl("/settings?saved"));
+        mockMvc.perform(get("/api/v1/accounts/verify_credentials").header("Authorization", bearer))
+                .andExpect(jsonPath("$.source.privacy").value("private"))
+                .andExpect(jsonPath("$.source.sensitive").value(false))
+                .andExpect(jsonPath("$.source.quote_policy").value("followers"));
+
+        for (var refused : Map.of("visibility", "direct", "quotePolicy", "everyone", "quoteOthers", "")
+                .entrySet()) {
+            mockMvc.perform(post("/settings").session(session).with(csrf())
+                            .param(refused.getKey(), refused.getValue()))
+                    .andExpect(status().isBadRequest());
+        }
+        mockMvc.perform(get("/api/v1/accounts/verify_credentials").header("Authorization", bearer))
+                .andExpect(jsonPath("$.source.privacy").value("private"));
     }
 
     @Test

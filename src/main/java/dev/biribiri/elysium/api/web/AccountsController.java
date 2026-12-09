@@ -228,10 +228,10 @@ public class AccountsController {
             description = """
                     Differences from Mastodon: `display_name`, `note`, `fields_attributes`, `avatar`, `header`, \
                     Pleroma's `pleroma_background_image`, `locked`, `bot`, `discoverable`, `indexable`, \
-                    `hide_collections`, Elysium's `is_cat`, `source[quote_policy]`, `source[quote_others]`, and \
-                    `source[sensitive]` can be changed. `source[privacy]` is accepted only as `public`, and any \
-                    other value for it, or any other field with a value, gets 422 naming it. Then nothing is changed. Empty \
-                    values are ignored, except that an empty `display_name` or `note` clears it.
+                    `hide_collections`, Elysium's `is_cat`, `source[privacy]`, `source[quote_policy]`, \
+                    `source[quote_others]`, and `source[sensitive]` can be changed. Any other field with a value, or \
+                    an invalid value, gets 422 naming it. Then nothing is changed. Empty values are ignored, except \
+                    that an empty `display_name` or `note` clears it.
 
                     `fields_attributes` can be a list, or an object keyed by position, as can a form's \
                     `fields_attributes[0][name]` or `fields_attributes[][name]`. It replaces all of the fields, and \
@@ -251,6 +251,9 @@ public class AccountsController {
                     A `bot` is sent to other servers as a `Service` actor, and `is_cat` as Misskey's `isCat`. \
                     `discoverable` lists the user in the directory, and is sent to other servers as it is. \
                     `source[discoverable]` changes it too, so that `source` can be sent back as it was returned.
+
+                    `source[privacy]` can be `public`, `unlisted`, or `private`, but not `direct`, as on Mastodon. \
+                    It's the visibility of the user's new statuses and boosts when the client doesn't send one.
 
                     `source[sensitive]` marks the media in every new or edited status the user posts as sensitive, \
                     whatever the client asks for, rather than only being a default for clients to offer.
@@ -294,6 +297,9 @@ public class AccountsController {
         }
         if (request.sensitive() != null) {
             postingDefaults.setSensitive(actorId, request.sensitive());
+        }
+        if (request.privacy() != null) {
+            postingDefaults.setVisibility(actorId, request.privacy());
         }
         return actors.findLocalById(actorId)
                 .map(accounts::credential)
@@ -1181,13 +1187,16 @@ public class AccountsController {
                     still shown.""")
             Boolean hide_collections,
             @Schema(description = """
-                    Posting settings. Only `quote_policy`, `quote_others`, `sensitive`, and `discoverable` can be \
-                    changed.""")
+                    Posting settings. Only `privacy`, `quote_policy`, `quote_others`, `sensitive`, and \
+                    `discoverable` can be changed.""")
             SourceBody source) {
     }
 
     @Schema(name = "AccountCredentialsSource")
     private record SourceBody(
+            @Schema(allowableValues = {"public", "unlisted", "private"}, description = """
+                    The visibility of the user's new statuses and boosts when the client doesn't say.""")
+            String privacy,
             @Schema(allowableValues = {"public", "followers", "nobody"}, description = """
                     Whose quotes of the user's new statuses are approved automatically when the client doesn't say.""")
             String quote_policy,

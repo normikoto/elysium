@@ -35,9 +35,9 @@ public class PreferencesController {
             operationId = "getPreferences",
             summary = "View the user's preferences",
             description = """
-                    Differences from Mastodon: only `posting:default:quote_policy` and `posting:default:sensitive` \
-                    can be changed, through `source[quote_policy]` and `source[sensitive]` in \
-                    `update_credentials`. `posting:default:sensitive` marks media sensitive whatever the client asks \
+                    Differences from Mastodon: only `posting:default:visibility`, `posting:default:quote_policy`, \
+                    and `posting:default:sensitive` can be changed, through `source[privacy]`, \
+                    `source[quote_policy]`, and `source[sensitive]` in `update_credentials`. `posting:default:sensitive` marks media sensitive whatever the client asks \
                     for, rather than only being a default. The other preferences have the values a new \
                     account would have on Mastodon, and `posting:default:language` is always null.
 
@@ -50,7 +50,7 @@ public class PreferencesController {
     public ResponseEntity<PreferencesResponse> get(@AuthenticationPrincipal TokenPrincipal token) {
         var actorId = token.actorId().orElseThrow(InvalidRequestException::requiresUser);
         return ResponseEntity.of(actors.findLocalById(actorId)
-                .map(actor -> PreferencesResponse.from(
+                .map(actor -> PreferencesResponse.from(postingDefaults.visibility(actor.id()),
                         postingDefaults.quotePolicy(actor.id()), postingDefaults.sensitive(actor.id()))));
     }
 }

@@ -7,8 +7,8 @@ import java.util.Optional;
 import java.util.UUID;
 
 /**
- * Who an account lets quote its new statuses, and whether their media is sensitive. An account without a row has the
- * defaults.
+ * Who an account lets quote its new statuses, whether their media is sensitive, and who can see them. An account without
+ * a row has the defaults.
  */
 @Repository
 public class PostingDefaultRepository {
@@ -64,6 +64,23 @@ public class PostingDefaultRepository {
                         ON CONFLICT (actor_id) DO UPDATE SET sensitive = excluded.sensitive
                         """)
                 .param("actorId", actorId).param("sensitive", sensitive).update();
+    }
+
+    public Optional<String> findVisibility(UUID actorId) {
+        return jdbc.sql("SELECT visibility FROM posting_default WHERE actor_id = :actorId")
+                .param("actorId", actorId).query(String.class).optional();
+    }
+
+    /**
+     * An account with no row yet gets the default policy, which is what it had.
+     */
+    public void setVisibility(UUID actorId, String visibility) {
+        jdbc.sql("""
+                        INSERT INTO posting_default (actor_id, quote_policy, visibility)
+                        VALUES (:actorId, 'public', :visibility)
+                        ON CONFLICT (actor_id) DO UPDATE SET visibility = excluded.visibility
+                        """)
+                .param("actorId", actorId).param("visibility", visibility).update();
     }
 
     public void removeFor(UUID actorId) {

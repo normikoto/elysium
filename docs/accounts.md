@@ -254,8 +254,15 @@ an avatar, a header, a background, and up to 4 fields, each a name and a value. 
 be with [`elysium.profiles.max-fields`](configuration.md). Lowering it doesn't remove anyone's fields, but they can't save
 their fields again until they've removed enough.
 
-People who turn on their app's setting to always mark media as sensitive have every post with media they make or edit
-marked sensitive, whatever the app asks for when posting. Their earlier posts stay as they are.
+People can also choose how their posts are made, at `/settings` or in an app. Changing these leaves their earlier posts
+as they are.
+
+- **Who can see their posts:** public, unlisted, or followers only. It's used for their posts and boosts whenever their
+  app doesn't say, whichever app they post from.
+- **Always mark media as sensitive:** every post with media they make or edit is marked sensitive, whatever the app
+  asks for.
+- **Who can quote their posts,** and whether quotes from anyone else are refused or wait for their approval. These are
+  used for new posts whenever their app doesn't say.
 
 Profile images can be PNG, JPEG, GIF, or WebP, up to [`elysium.profiles.max-image-size`](configuration.md). Elysium
 converts them to WebP, strips metadata such as location, and preserves animation. It crops avatars and headers and
