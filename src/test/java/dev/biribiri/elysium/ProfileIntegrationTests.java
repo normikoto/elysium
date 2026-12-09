@@ -122,10 +122,10 @@ class ProfileIntegrationTests {
     // The client API
 
     /**
-     * Its own account, since the quote policy it changes isn't reset between tests.
+     * Its own account, since the settings it changes aren't reset between tests.
      */
     @Test
-    void preferencesReportTheDefaultsAndTheQuotePolicy() throws Exception {
+    void preferencesReportTheDefaultsAndTheSettingsThatCanChange() throws Exception {
         var bearer = "Bearer " + token("prefs");
         mockMvc.perform(get("/api/v1/preferences").header("Authorization", bearer))
                 .andExpect(status().isOk())
@@ -140,10 +140,12 @@ class ProfileIntegrationTests {
 
         mockMvc.perform(patch(UPDATE).header("Authorization", bearer)
                         .contentType(MediaType.APPLICATION_FORM_URLENCODED)
-                        .param("source[quote_policy]", "followers"))
+                        .param("source[quote_policy]", "followers")
+                        .param("source[sensitive]", "true"))
                 .andExpect(status().isOk());
         mockMvc.perform(get("/api/v1/preferences").header("Authorization", bearer))
-                .andExpect(jsonPath("$['posting:default:quote_policy']").value("followers"));
+                .andExpect(jsonPath("$['posting:default:quote_policy']").value("followers"))
+                .andExpect(jsonPath("$['posting:default:sensitive']").value(true));
     }
 
     @Test
@@ -256,18 +258,17 @@ class ProfileIntegrationTests {
                         .param("display_name", "Alice")
                         .param("locked", "false")
                         .param("source[privacy]", "public")
-                        .param("source[sensitive]", "false")
                         .param("source[language]", ""))
                 .andExpect(status().isOk());
         mockMvc.perform(withToken(patch(UPDATE)).contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"locked\":false,\"source\":{\"privacy\":\"public\",\"sensitive\":false}}"))
+                        .content("{\"locked\":false,\"source\":{\"privacy\":\"public\"}}"))
                 .andExpect(status().isOk());
 
         mockMvc.perform(withToken(patch(UPDATE)).contentType(MediaType.APPLICATION_FORM_URLENCODED)
                         .param("display_name", "Changed")
-                        .param("source[sensitive]", "true"))
+                        .param("source[privacy]", "unlisted"))
                 .andExpect(status().isUnprocessableContent())
-                .andExpect(jsonPath("$.error").value(containsString("source[sensitive]")));
+                .andExpect(jsonPath("$.error").value(containsString("source[privacy]")));
         mockMvc.perform(withToken(patch(UPDATE)).contentType(MediaType.APPLICATION_JSON)
                         .content("{\"source\":{\"privacy\":\"private\"}}"))
                 .andExpect(status().isUnprocessableContent())

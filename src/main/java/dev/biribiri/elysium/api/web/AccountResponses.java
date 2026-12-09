@@ -68,7 +68,8 @@ class AccountResponses {
         var profile = profiles.find(actor.id());
         var account = Objects.requireNonNull(byId(List.of(actor), Map.of(actor.id(), profile), true).get(actor.id()));
         return CredentialAccountResponse.from(account, profile, follows.countRequests(actor.id()),
-                postingDefaults.quotePolicy(actor.id()), postingDefaults.quoteOthers(actor.id()));
+                postingDefaults.quotePolicy(actor.id()), postingDefaults.quoteOthers(actor.id()),
+                postingDefaults.sensitive(actor.id()));
     }
 
     /**

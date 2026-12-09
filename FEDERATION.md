@@ -886,7 +886,8 @@ applies to each of them. Other object types are ignored.
   Mastodon’s `h-card`, `mention`, `hashtag`, `u-url`, `invisible`, and `ellipsis` classes and removes other
   attributes.
 
-  Elysium displays `summary` as a plain-text content warning and marks the status sensitive.
+  Elysium displays `summary` as a plain-text content warning and marks the status sensitive. It also marks a status with
+  attachments sensitive when an admin has [marked its author's media sensitive](docs/accounts.md#marking-media-sensitive).
 - **Other properties.** Elysium keeps an HTTP or HTTPS `url` or a `Link` to one with `text/html` or no `mediaType`. If
   `published` is absent, it uses the arrival time.
 - **Languages.** The status language is the `contentMap` language whose value equals `content`. If none does, it's the

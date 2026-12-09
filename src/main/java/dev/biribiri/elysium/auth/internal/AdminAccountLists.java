@@ -46,6 +46,7 @@ class AdminAccountLists implements AdminAccountSearch {
             case ANY, PENDING -> "";
             case ACTIVE -> " AND " + ActorSql.active("a") + " AND c.disabled_at IS NULL AND NOT " + ActorSql.limited("a");
             case DISABLED -> " AND c.disabled_at IS NOT NULL";
+            case SENSITIZED -> " AND a.sensitized_at IS NOT NULL";
             case SILENCED -> " AND " + ActorSql.limited("a");
             case SUSPENDED -> " AND a.suspended_at IS NOT NULL";
         });

@@ -176,6 +176,34 @@ public class ActorRepository {
     }
 
     /**
+     * Starts or stops an admin's marking of an actor's media as sensitive.
+     *
+     * @return whether that changed anything, which it doesn't for a deleted actor, or one already set this way
+     */
+    public boolean setSensitized(UUID id, boolean sensitized) {
+        return jdbc.sql("""
+                        UPDATE actor SET sensitized_at = CASE WHEN :sensitized THEN now() END
+                        WHERE id = :id AND deleted_at IS NULL AND (sensitized_at IS NOT NULL) <> :sensitized
+                        """)
+                .param("id", id)
+                .param("sensitized", sensitized)
+                .update() == 1;
+    }
+
+    /**
+     * @return those of these actors whose media an admin has marked sensitive
+     */
+    public Set<UUID> sensitizedAmong(Collection<UUID> ids) {
+        if (ids.isEmpty()) {
+            return Set.of();
+        }
+        return Set.copyOf(jdbc.sql("SELECT id FROM actor WHERE id IN (:ids) AND sensitized_at IS NOT NULL")
+                .param("ids", ids)
+                .query((rs, _) -> rs.getObject(1, UUID.class))
+                .list());
+    }
+
+    /**
      * @param byServer whether a limit on an actor's server counts, rather than only an admin's limit on the actor
      * @return those of these actors that are limited
      */

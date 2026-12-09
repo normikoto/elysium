@@ -294,7 +294,7 @@ public class StatusService {
                     spoilerText,
                     language,
                     visibility,
-                    draft.sensitive() || !spoilerText.isEmpty(),
+                    draft.sensitive() || !spoilerText.isEmpty() || (!mediaIds.isEmpty() && forcesSensitive(authorId)),
                     parent.isPresent(),
                     parent.map(Status::id).orElse(null),
                     parent.map(Status::actorId).orElse(null),
@@ -463,10 +463,11 @@ public class StatusService {
             var newLanguage = language == null ? old.language() : language;
             checkTranslationLanguages(translated, newLanguage);
             var translationsChanged = !renderedTranslations.equals(translations.find(id));
-            var sensitive = (draft.sensitive() == null ? old.sensitive() : draft.sensitive()) || !spoilerText.isEmpty();
             var current = media.findByStatusAndLock(id);
             var currentIds = current.stream().map(MediaAttachment::id).toList();
             var mediaIds = newMediaIds == null ? currentIds : newMediaIds;
+            var sensitive = (draft.sensitive() == null ? old.sensitive() : draft.sensitive()) || !spoilerText.isEmpty()
+                    || (!mediaIds.isEmpty() && forcesSensitive(authorId));
             if (mediaIds.isEmpty()) {
                 requireText(text);
             }
@@ -628,6 +629,13 @@ public class StatusService {
         }
         var automatic = policy != null ? policy : old != null ? old.policy() : QuotePolicy.NOBODY;
         return automatic.approval(rest);
+    }
+
+    /**
+     * Whether the author's media is marked sensitive whatever its client asks, because it chose that or an admin did.
+     */
+    private boolean forcesSensitive(UUID authorId) {
+        return postingDefaults.sensitive(authorId) || actors.isSensitized(authorId);
     }
 
     /**

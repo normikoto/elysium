@@ -149,7 +149,8 @@ public class RemoteStatuses {
                     html.spoilerText(),
                     html.language(),
                     remote.visibility(),
-                    remote.sensitive() || !html.spoilerText().isEmpty(),
+                    remote.sensitive() || !html.spoilerText().isEmpty()
+                            || (!remote.attachments().isEmpty() && actors.isSensitized(author.id())),
                     remote.inReplyToUri() != null,
                     parent.map(StatusRepository.Parent::id).orElse(null),
                     parent.map(StatusRepository.Parent::actorId).orElse(null),
@@ -218,7 +219,9 @@ public class RemoteStatuses {
         // isn't kept as a version, so that the status doesn't show as edited.
         var stored = statuses.findByUriForAuthor(edit.uri(), edit.authorId());
         var domain = actors.findById(edit.authorId()).map(Actor::domain).orElse(null);
-        if (stored.isPresent() && isSameVersion(stored.get(), html, edit, tags, poll)) {
+        var sensitive = edit.sensitive() || !html.spoilerText().isEmpty()
+                || (!edit.attachments().isEmpty() && actors.isSensitized(edit.authorId()));
+        if (stored.isPresent() && isSameVersion(stored.get(), html, sensitive, edit, tags, poll)) {
             // Emoji aren't part of a version, since the same text shows the same shortcodes, and statuses from before the
             // upgrade that added them have none stored. An image can change with nothing else, too. Translations aren't
             // part of a version either, so one can change without the status showing as edited. That's why they're ordered
@@ -243,7 +246,7 @@ public class RemoteStatuses {
                     html.content(),
                     html.spoilerText(),
                     html.language(),
-                    edit.sensitive() || !html.spoilerText().isEmpty(),
+                    sensitive,
                     edit.editedAt().truncatedTo(ChronoUnit.MICROS));
             id.ifPresent(editedId -> {
                 replaceRemotePoll(editedId, poll);
@@ -289,10 +292,22 @@ public class RemoteStatuses {
     }
 
     /**
-     * @param poll the edit's poll, as {@link PollService#clean} keeps it
+     * An admin marking the author's media after a status arrived isn't an edit by the author, so an Update that differs
+     * only by it, such as one sent when a quote is approved, doesn't show the status as edited. A status marked only by
+     * the admin can't be told from one its author marked, so an Update that unmarks it still counts.
+     */
+    private static boolean sensitivityMatches(Status status, boolean sensitive, RemoteEdit edit, RemoteText html) {
+        var declared = edit.sensitive() || !html.spoilerText().isEmpty();
+        return status.sensitive() == sensitive || status.sensitive() == declared;
+    }
+
+    /**
+     * @param sensitive what the edit would store, including an admin's marking of the author's media
+     * @param poll      the edit's poll, as {@link PollService#clean} keeps it
      */
     private boolean isSameVersion(
-            Status status, RemoteText html, RemoteEdit edit, Collection<String> tags, @Nullable RemotePoll poll) {
+            Status status, RemoteText html, boolean sensitive, RemoteEdit edit, Collection<String> tags,
+            @Nullable RemotePoll poll) {
         var stored = polls.find(status.id());
         if (poll == null ? stored.isPresent()
                 : stored.isEmpty() || !stored.get().hasOptions(poll.options(), poll.multiple())) {
@@ -300,7 +315,7 @@ public class RemoteStatuses {
         }
         if (!html.content().equals(status.content()) || !html.spoilerText().equals(status.spoilerText())
                 || !Objects.equals(html.language(), status.language())
-                || (edit.sensitive() || !html.spoilerText().isEmpty()) != status.sensitive()) {
+                || !sensitivityMatches(status, sensitive, edit, html)) {
             return false;
         }
         if (!Set.copyOf(tags).equals(Set.copyOf(statuses.findTags(List.of(status.id())).getOrDefault(status.id(), List.of())))) {

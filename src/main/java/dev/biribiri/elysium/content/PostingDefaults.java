@@ -39,6 +39,18 @@ public class PostingDefaults {
         repository.setQuoteOthers(actorId, others.value());
     }
 
+    /**
+     * Whether the account has every status with media it posts marked sensitive, whatever its client asks. False until
+     * it chooses.
+     */
+    public boolean sensitive(UUID actorId) {
+        return repository.findSensitive(actorId);
+    }
+
+    public void setSensitive(UUID actorId, boolean sensitive) {
+        repository.setSensitive(actorId, sensitive);
+    }
+
     public void removeFor(UUID actorId) {
         repository.removeFor(actorId);
     }

@@ -228,10 +228,9 @@ public class AccountsController {
             description = """
                     Differences from Mastodon: `display_name`, `note`, `fields_attributes`, `avatar`, `header`, \
                     Pleroma's `pleroma_background_image`, `locked`, `bot`, `discoverable`, `indexable`, \
-                    `hide_collections`, Elysium's `is_cat`, `source[quote_policy]`, and `source[quote_others]` can \
-                    be changed. The rest of `source` is accepted only with the values the account already has \
-                    (`public` for `source[privacy]`, and false for `source[sensitive]`), and any other value for \
-                    them, or any other field with a value, gets 422 naming it. Then nothing is changed. Empty \
+                    `hide_collections`, Elysium's `is_cat`, `source[quote_policy]`, `source[quote_others]`, and \
+                    `source[sensitive]` can be changed. `source[privacy]` is accepted only as `public`, and any \
+                    other value for it, or any other field with a value, gets 422 naming it. Then nothing is changed. Empty \
                     values are ignored, except that an empty `display_name` or `note` clears it.
 
                     `fields_attributes` can be a list, or an object keyed by position, as can a form's \
@@ -252,6 +251,9 @@ public class AccountsController {
                     A `bot` is sent to other servers as a `Service` actor, and `is_cat` as Misskey's `isCat`. \
                     `discoverable` lists the user in the directory, and is sent to other servers as it is. \
                     `source[discoverable]` changes it too, so that `source` can be sent back as it was returned.
+
+                    `source[sensitive]` marks the media in every new or edited status the user posts as sensitive, \
+                    whatever the client asks for, rather than only being a default for clients to offer.
 
                     Turning `locked` off approves the requests to follow the user that are still waiting, as on \
                     Mastodon. They're approved in the background, so they can still be waiting just after the \
@@ -289,6 +291,9 @@ public class AccountsController {
         }
         if (request.quoteOthers() != null) {
             postingDefaults.setQuoteOthers(actorId, request.quoteOthers());
+        }
+        if (request.sensitive() != null) {
+            postingDefaults.setSensitive(actorId, request.sensitive());
         }
         return actors.findLocalById(actorId)
                 .map(accounts::credential)
@@ -1176,7 +1181,8 @@ public class AccountsController {
                     still shown.""")
             Boolean hide_collections,
             @Schema(description = """
-                    Posting settings. Only `quote_policy`, `quote_others`, and `discoverable` can be changed.""")
+                    Posting settings. Only `quote_policy`, `quote_others`, `sensitive`, and `discoverable` can be \
+                    changed.""")
             SourceBody source) {
     }
 
@@ -1189,6 +1195,10 @@ public class AccountsController {
                     Not in Mastodon. Whether the quotes of the user's new statuses that aren't approved automatically \
                     are rejected, or wait for the user to review them, when the client doesn't say.""")
             String quote_others,
+            @Schema(description = """
+                    Whether the media in the user's new and edited statuses is always marked sensitive, whatever the \
+                    client asks for.""")
+            Boolean sensitive,
             @Schema(description = "The same as the top-level `discoverable`, which wins when both are given.")
             Boolean discoverable) {
     }

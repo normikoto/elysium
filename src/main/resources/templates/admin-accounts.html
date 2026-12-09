@@ -26,6 +26,7 @@
                 <span th:if="${account.limited()}">Limited</span>
                 <span th:if="${account.disabled()}">Login disabled</span>
                 <span th:if="${account.mediaRejected()}">Media rejected</span>
+                <span th:if="${account.sensitized()}">Media sensitive</span>
             </p>
             <form class="actions" method="post" th:unless="${account.suspended()}"
                   th:action="@{/admin/accounts/{id}/suspend(id=${account.id()})}">
@@ -58,6 +59,14 @@
             <form class="actions" method="post" th:if="${account.mediaRejected()}"
                   th:action="@{/admin/accounts/{id}/allow-media(id=${account.id()})}">
                 <button type="submit">Allow media</button>
+            </form>
+            <form class="actions" method="post" th:unless="${account.sensitized()}"
+                  th:action="@{/admin/accounts/{id}/sensitize(id=${account.id()})}">
+                <button type="submit">Mark media sensitive</button>
+            </form>
+            <form class="actions" method="post" th:if="${account.sensitized()}"
+                  th:action="@{/admin/accounts/{id}/unsensitize(id=${account.id()})}">
+                <button type="submit">Stop marking media sensitive</button>
             </form>
             <a th:if="${account.local()}" th:href="@{/admin/accounts/{id}/delete(id=${account.id()})}">Delete</a>
         </div>

@@ -62,7 +62,13 @@ public class AdminAccountsController {
     /**
      * Mastodon's v1 flags for each status. When more than one is given, the last of these wins, as on Mastodon.
      */
-    private static final Map<String, Status> V1_STATUSES = statuses("active", "pending", "disabled", "silenced", "suspended");
+    private static final Map<String, Status> V1_STATUSES =
+            statuses("active", "pending", "disabled", "sensitized", "silenced", "suspended");
+
+    /**
+     * Mastodon's v2 values for {@code status}, which leave out {@code sensitized}.
+     */
+    private static final Map<String, Status> V2_STATUSES = statuses("active", "pending", "disabled", "silenced", "suspended");
 
     private static final String ANSWERED = "That sign-up isn't waiting any more.";
 
@@ -98,8 +104,8 @@ public class AdminAccountsController {
             summary = "List accounts",
             description = """
                     Differences from Mastodon: with no filters, this lists every account, local and remote, whatever \
-                    its status. `pending` lists sign-ups waiting for approval instead of accounts. `sensitized` and \
-                    `ip` are ignored. Accounts are ordered by their IDs, which are random, rather than by age, from \
+                    its status. `pending` lists sign-ups waiting for approval instead of accounts. `ip` is \
+                    ignored. Accounts are ordered by their IDs, which are random, rather than by age, from \
                     highest to lowest, and the cursors follow that order. Deleted accounts aren't listed.""",
             externalDocs = @ExternalDocumentation(url = ApiDocs.MASTODON_DOCS + "admin/accounts/#v1"),
             parameters = {
@@ -112,6 +118,8 @@ public class AdminAccountsController {
                     @Parameter(name = "pending", description = "Only sign-ups waiting for approval, which aren't accounts yet. "
                             + ApiDocs.FLAG),
                     @Parameter(name = "disabled", description = "Only accounts whose logins are disabled. " + ApiDocs.FLAG),
+                    @Parameter(name = "sensitized", description = "Only accounts whose media an admin has marked sensitive. "
+                            + ApiDocs.FLAG),
                     @Parameter(name = "silenced", description = "Only accounts that an admin has limited, or whose server is limited. "
                             + ApiDocs.FLAG),
                     @Parameter(name = "suspended", description = "Only suspended accounts. " + ApiDocs.FLAG),
@@ -233,7 +241,7 @@ public class AdminAccountsController {
                 },
                 switch (Optional.ofNullable(RequestParameters.filter(status)).orElse("")) {
                     case "" -> Status.ANY;
-                    case String value when V1_STATUSES.containsKey(value) -> V1_STATUSES.get(value);
+                    case String value when V2_STATUSES.containsKey(value) -> V2_STATUSES.get(value);
                     default -> throw new UnknownFilterException("status");
                 },
                 switch (Optional.ofNullable(RequestParameters.filter(permissions)).orElse("")) {
@@ -293,13 +301,16 @@ public class AdminAccountsController {
     // The API docs combine both mappings into one operation, and this replaces what the other one documents.
     @Operation(
             operationId = "actOnAccount",
-            summary = "Suspend, limit, or disable an account",
+            summary = "Suspend, limit, disable, or mark sensitive an account",
             description = """
                     `silence` limits the account: it's hidden from people who don't follow it, and its follows wait \
                     for approval. `disable` stops the account logging in, ends its sessions, and refuses its tokens \
-                    until it's enabled, but leaves it public. Only local accounts can be disabled.
+                    until it's enabled, but leaves it public. Only local accounts can be disabled. `sensitive` marks \
+                    the media in the account's new and edited statuses as sensitive, on this server and, for a local \
+                    account, on others. Statuses it already has stay as they are.
 
-                    Differences from Mastodon: `type` must be `suspend`, `silence`, or `disable`, and other values get \
+                    Differences from Mastodon: `type` must be `suspend`, `silence`, `disable`, or `sensitive`, and \
+                    other values get \
                     422, rather than doing more or less than an admin meant to. Other parameters are ignored. \
                     Suspending or disabling yourself, or the server's last admin, gets 403, with the reason in \
                     `error`.""",
@@ -311,7 +322,8 @@ public class AdminAccountsController {
                             admin's, or one on another server is being disabled."""),
                     @ApiResponse(responseCode = "404", description = "Not found, or the account is deleted."),
                     @ApiResponse(responseCode = "413", description = "The body is too large."),
-                    @ApiResponse(responseCode = "422", description = "`type` isn't `suspend`, `silence`, or `disable`.")
+                    @ApiResponse(responseCode = "422", description = """
+                            `type` isn't `suspend`, `silence`, `disable`, or `sensitive`.""")
             })
     @RequestBody(required = true, content = @Content(
             mediaType = MediaType.APPLICATION_JSON_VALUE, schema = @Schema(implementation = AccountActionBody.class)))
@@ -429,6 +441,25 @@ public class AdminAccountsController {
         return adminResponses.one(find(id));
     }
 
+    @PostMapping(PATH + "/{id}/unsensitive")
+    @PreAuthorize("hasAuthority('SCOPE_admin:write:accounts')")
+    @Operation(
+            operationId = "unsensitiveAccount",
+            summary = "Stop marking an account's media as sensitive",
+            description = """
+                    Statuses already marked stay marked. An account that marks its own media as sensitive keeps \
+                    doing so.""",
+            externalDocs = @ExternalDocumentation(url = ApiDocs.MASTODON_DOCS + "admin/accounts/#unsensitive"),
+            responses = {
+                    @ApiResponse(responseCode = "200", description = "The account."),
+                    @ApiResponse(responseCode = "404", description = "Not found, or the account is deleted.")
+            })
+    public AdminAccountResponse unsensitive(@Parameter(description = ApiDocs.ID) @PathVariable String id) {
+        var account = find(id);
+        accounts.setSensitized(account.id(), false);
+        return adminResponses.one(find(id));
+    }
+
     @DeleteMapping(PATH + "/{id}")
     @PreAuthorize("hasAuthority('SCOPE_admin:write:accounts')")
     @Operation(
@@ -520,8 +551,9 @@ public class AdminAccountsController {
             case "suspend" -> accounts.suspend(account.id(), token.actorId());
             case "silence" -> accounts.setLimited(account.id(), true);
             case "disable" -> accounts.setDisabled(account.id(), true, token.actorId());
+            case "sensitive" -> accounts.setSensitized(account.id(), true);
             case null, default -> throw new InvalidRequestException(
-                    "Validation failed: type has to be suspend, silence, or disable, the only ones supported");
+                    "Validation failed: type has to be suspend, silence, disable, or sensitive, the only ones supported");
         }
         return Map.of();
     }
@@ -546,7 +578,7 @@ public class AdminAccountsController {
      */
     @Schema(name = "AccountAction")
     private record AccountActionBody(
-            @Schema(requiredMode = Schema.RequiredMode.REQUIRED, allowableValues = {"suspend", "silence", "disable"})
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED, allowableValues = {"suspend", "silence", "disable", "sensitive"})
             String type) {
     }
 
