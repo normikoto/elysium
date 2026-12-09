@@ -129,6 +129,22 @@ class AccountCommandsTests {
     }
 
     @Test
+    void marksAnAccountsMediaSensitiveAndStops() {
+        var name = account();
+        var id = actors.findLocalByUsername(name).orElseThrow().id();
+        var sensitize = new SensitizeAccountCommand();
+        sensitize.wire(actors, accounts);
+        var unsensitize = new UnsensitizeAccountCommand();
+        unsensitize.wire(actors, accounts);
+
+        assertThat(new CommandLine(sensitize).setOut(new PrintWriter(out)).execute(name)).isZero();
+        assertThat(accounts.sensitizedAmong(List.of(id))).containsExactly(id);
+        assertThat(new CommandLine(unsensitize).setOut(new PrintWriter(out)).execute(name)).isZero();
+        assertThat(accounts.sensitizedAmong(List.of(id))).isEmpty();
+        assertThat(new CommandLine(sensitize).setErr(new PrintWriter(err)).execute("nobody" + name)).isOne();
+    }
+
+    @Test
     void aDeletedAccountsPasswordCannotBeSet() {
         var name = account();
         accounts.delete(actors.findLocalByUsername(name).orElseThrow().id(), Optional.empty());

@@ -41,6 +41,10 @@ public record AdminAccountFilter(
          */
         DISABLED,
         /**
+         * Accounts whose media an admin has marked sensitive.
+         */
+        SENSITIZED,
+        /**
          * Limited by an admin, or by a limit on their server.
          */
         SILENCED,

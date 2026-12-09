@@ -45,6 +45,20 @@ public interface AccountActions {
     Set<UUID> limitedAmong(Collection<UUID> accountIds);
 
     /**
+     * Starts or stops marking a local or remote account's media as sensitive, as Mastodon's sensitized accounts. Its
+     * statuses with media are marked from then on, and those it already has are left as they are. Doing this to an account
+     * that's already set this way changes nothing.
+     *
+     * @return whether the account exists
+     */
+    boolean setSensitized(UUID accountId, boolean sensitized);
+
+    /**
+     * @return those of these accounts whose media an admin has marked sensitive
+     */
+    Set<UUID> sensitizedAmong(Collection<UUID> accountIds);
+
+    /**
      * Stops or allows logins to a local account, which otherwise stays as it is: public, and on other servers. Disabling it
      * ends its sessions, and its tokens are refused until it's enabled again. Doing this to an account that's already set
      * this way changes nothing.

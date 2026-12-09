@@ -204,6 +204,27 @@ java -jar elysium.jar enable-account alice
 
 To hide the account as well, [suspend it](#suspending-and-deleting-accounts).
 
+## Marking media sensitive
+Admins can have a local or remote account's media marked sensitive at `/admin/accounts`, through the
+[API](api.md#admin-accounts), or from the command line, as Mastodon does. It's for an account whose pictures and videos
+shouldn't show without a click. While an account is marked:
+
+- Its new and edited posts with media are marked sensitive, whatever its app asks for. Apps hide their media behind a
+  warning.
+- A local account's posts are sent to other servers as sensitive too. A remote account's posts are only marked here.
+- Its posts without media aren't changed.
+
+Its earlier posts stay as they are, both when it's marked and when it's unmarked. Nothing is removed, and the account
+isn't told.
+
+```shell
+java -jar elysium.jar sensitize-account alice
+java -jar elysium.jar unsensitize-account https://other.example/users/bob
+```
+
+People can also choose this for their own posts, with their app's setting to always mark media as sensitive. Unmarking
+an account doesn't change that setting.
+
 ## Moving accounts
 
 **Warning:** Moving followers to another account cannot be undone.
@@ -232,6 +253,9 @@ People can change their profile at `/settings`, or from an app: a display name o
 an avatar, a header, a background, and up to 4 fields, each a name and a value. You can change how many fields there can
 be with [`elysium.profiles.max-fields`](configuration.md). Lowering it doesn't remove anyone's fields, but they can't save
 their fields again until they've removed enough.
+
+People who turn on their app's setting to always mark media as sensitive have every post with media they make or edit
+marked sensitive, whatever the app asks for when posting. Their earlier posts stay as they are.
 
 Profile images can be PNG, JPEG, GIF, or WebP, up to [`elysium.profiles.max-image-size`](configuration.md). Elysium
 converts them to WebP, strips metadata such as location, and preserves animation. It crops avatars and headers and

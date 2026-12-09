@@ -44,11 +44,12 @@ class AdminAccountResponses {
         var admins = accounts.adminsAmong(ids);
         var emails = accounts.emailsOf(ids);
         var disabled = accounts.disabledAmong(ids);
+        var sensitized = accounts.sensitizedAmong(ids);
         var built = accountResponses.byId(found);
         return found.stream()
                 .map(account -> from(
                         account, Objects.requireNonNull(built.get(account.id())), admins.contains(account.id()),
-                        disabled.contains(account.id()), emails.get(account.id())))
+                        disabled.contains(account.id()), sensitized.contains(account.id()), emails.get(account.id())))
                 .toList();
     }
 
@@ -64,6 +65,7 @@ class AdminAccountResponses {
                 ApiTimestamps.format(signUp.createdAt()),
                 new AdminAccountResponse.Role("User"),
                 true,
+                false,
                 false,
                 false,
                 false,
@@ -86,7 +88,8 @@ class AdminAccountResponses {
     }
 
     private AdminAccountResponse from(
-            Actor account, AccountResponse response, boolean admin, boolean disabled, @Nullable String email) {
+            Actor account, AccountResponse response, boolean admin, boolean disabled, boolean sensitized,
+            @Nullable String email) {
         var local = actors.isLocal(account);
         return new AdminAccountResponse(
                 account.id().toString(),
@@ -100,6 +103,7 @@ class AdminAccountResponses {
                 disabled,
                 !account.isActive(),
                 Boolean.TRUE.equals(response.limited()),
+                sensitized,
                 null,
                 response);
     }

@@ -288,6 +288,27 @@ public class ActorService {
         return actors.limitedAmong(ids, false);
     }
 
+    /**
+     * Starts or stops an admin's marking of a local or remote actor's media as sensitive. Its statuses with media are
+     * marked from then on, and those it already has are left as they are, as on Mastodon.
+     *
+     * @return whether that changed anything, which it doesn't for a deleted actor, or one already set this way
+     */
+    public boolean setSensitized(UUID id, boolean sensitized) {
+        return actors.setSensitized(id, sensitized);
+    }
+
+    /**
+     * @return those of these actors whose media an admin has marked sensitive
+     */
+    public Set<UUID> sensitizedAmong(Collection<UUID> ids) {
+        return actors.sensitizedAmong(ids);
+    }
+
+    public boolean isSensitized(UUID id) {
+        return !actors.sensitizedAmong(List.of(id)).isEmpty();
+    }
+
     public boolean isMediaRejected(UUID id) {
         return !actors.mediaRejectedAmong(List.of(id)).isEmpty();
     }

@@ -932,19 +932,20 @@ token with `write:accounts`, including one from `client_credentials`. It follows
 ### Profile
 
 - `update_credentials` can change `display_name`, `note`, `fields_attributes`, `avatar`, `header`, `locked`, `bot`,
-  `discoverable`, `indexable`, `hide_collections`, `is_cat`, `source[quote_policy]`, and `source[quote_others]`, which
-  Mastodon doesn't have, and which `source` has too. `source` also has `discoverable`, and `source[discoverable]` changes
-  it as `discoverable` does, so that a client can send back the `source` it was given.
-  - The rest of `source` is accepted only with the values the account already has: `public` for `source[privacy]`, and
-    false for `source[sensitive]`.
-  - Any other value for them, or any other field with a value, gets a 422 naming it, and nothing is changed.
+  `discoverable`, `indexable`, `hide_collections`, `is_cat`, `source[quote_policy]`, `source[sensitive]`, and
+  `source[quote_others]`, which Mastodon doesn't have, and which `source` has too. `source` also has `discoverable`, and
+  `source[discoverable]` changes it as `discoverable` does, so that a client can send back the `source` it was given.
+  - `source[sensitive]` isn't only a default for clients. While it's true, every status with media the user posts or
+    edits is marked sensitive, even when `sensitive` is false. Statuses without media aren't affected.
+  - `source[privacy]` is accepted only as `public`, the value the account already has.
+  - Any other value for it, or any other field with a value, gets a 422 naming it, and nothing is changed.
   - `is_cat` is Elysium's own field, which Mastodon doesn't have. It's true for an account that says it's a cat, as
     Misskey's `isCat` does, and Account entities include it for every account. Other servers see it as `isCat`.
   - Empty values are ignored, except that an empty `display_name` or `note` clears it, as on Mastodon.
 - `GET /api/v1/preferences` needs `read:accounts`, as on Mastodon. `posting:default:quote_policy` is
-  `source[quote_policy]`. The other preferences can't be changed yet, so they have the values a new account would have
-  on Mastodon: `public`, not sensitive, no language (`null`), media hidden only when sensitive, content warnings
-  collapsed, and GIFs not autoplayed.
+  `source[quote_policy]`, and `posting:default:sensitive` is `source[sensitive]`. The other preferences can't be changed
+  yet, so they have the values a new account would have on Mastodon: `public`, no language (`null`), media hidden only
+  when sensitive, content warnings collapsed, and GIFs not autoplayed.
 - `fields_attributes` replaces all profile fields. Send a list or an object keyed by position in JSON. In a form, use
   `fields_attributes[0][name]` or `fields_attributes[][name]`. Fields with both name and value empty are omitted.
 - How many fields there can be is set by the admin, and defaults to 4. `GET /api/v1/instance` reports it in
@@ -1126,9 +1127,7 @@ Follow [Mastodon's admin API](https://docs.joinmastodon.org/methods/admin/domain
 Follow [Mastodon's admin API](https://docs.joinmastodon.org/methods/admin/accounts/), under `/api/v1/admin/accounts`,
 with the `admin:read:accounts` and `admin:write:accounts` scopes.
 
-- There's no `/sensitive` action, nor `/unsensitive`.
-- `GET /api/v1/admin/accounts` and `GET /api/v2/admin/accounts` ignore `sensitized`, `ip`, `role_ids[]`, and
-  `invited_by`. Accounts are ordered by their random IDs, not by age, and deleted accounts aren't listed.
+- `GET /api/v1/admin/accounts` and `GET /api/v2/admin/accounts` ignore `ip`, `role_ids[]`, and `invited_by`. Accounts are ordered by their random IDs, not by age, and deleted accounts aren't listed.
   - With no filters, v1 lists every account, local and remote, whatever its status, rather than only active local ones.
     Asking for both `local` and `remote` lists both.
   - `username` matches the start of the username, and `display_name` matches part of the display name.
@@ -1140,7 +1139,7 @@ with the `admin:read:accounts` and `admin:write:accounts` scopes.
     `account` with no profile.
   - Approving or rejecting one that another admin answered first gets a 403, with the reason in `error`.
 - An account only has `id`, `username`, `domain`, `email`, `created_at`, `role`, `confirmed`, `approved`, `disabled`,
-  `suspended`, `silenced`, `invite_request`, and `account`.
+  `suspended`, `silenced`, `sensitized`, `invite_request`, and `account`.
   - `confirmed` is always true, since sign-ups are only shown once they confirm their address.
   - `silenced` is true when an admin limited the account or its server. `unsilence` only ends the account's own limit,
     so it stays true while its server is limited.
@@ -1150,8 +1149,10 @@ with the `admin:read:accounts` and `admin:write:accounts` scopes.
     matches `domain`.
   - `email` is null for a remote account, and for a local one that signed up with an invite or was made from the command
     line.
-- `type` has to be `suspend`, `silence`, or `disable`, and other values, including `none` and `sensitive`, get a 422,
+- `type` has to be `suspend`, `silence`, `disable`, or `sensitive`, and other values, including `none`, get a 422,
   rather than doing more or less than an admin meant. Other parameters are ignored, so no warning is sent or recorded.
+- `sensitive` marks the media in the account's new and edited statuses sensitive, and `unsensitive` stops it. Statuses
+  it already has keep their flag either way. `sensitized` doesn't show the account's own `source[sensitive]`.
 - `disable` and `enable` are only for local accounts, and get a 403 for a remote one. A disabled account's tokens get a
   403 with `Your login is currently disabled` in `error`, as on Mastodon, and work again once it's enabled.
 - `DELETE` doesn't need the account to be suspended first. It's only for local accounts, and gets a 403 for a remote

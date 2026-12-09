@@ -11,13 +11,13 @@ import tools.jackson.databind.annotation.JsonNaming;
 import java.util.List;
 
 /**
- * Mastodon's CredentialAccount entity: an Account, plus what its owner needs to edit it. The posting settings in
- * {@code source} don't exist yet, so they hold the values a new account would have.
+ * Mastodon's CredentialAccount entity: an Account, plus what its owner needs to edit it. The default visibility and
+ * language in {@code source} don't exist yet, so they hold the values a new account would have.
  */
 @Schema(name = "CredentialAccount", description = """
         Mastodon's CredentialAccount entity: an Account, plus `source`, which has the note and fields as they were \
-        written. The settings in `source` other than `discoverable`, `quote_policy`, and `quote_others` don't exist \
-        yet, so they have the values a new account would have.""")
+        written. `privacy` and `language` in `source` don't exist yet, so they have the values a new account would \
+        have.""")
 record CredentialAccountResponse(@JsonUnwrapped AccountResponse account, Source source) {
 
     /**
@@ -25,10 +25,10 @@ record CredentialAccountResponse(@JsonUnwrapped AccountResponse account, Source 
      */
     static CredentialAccountResponse from(
             AccountResponse account, Profile profile, long followRequests, QuotePolicy quotePolicy,
-            OtherQuotes quoteOthers) {
+            OtherQuotes quoteOthers, boolean sensitive) {
         var fields = profile.fields().stream().map(field -> AccountResponse.Field.of(field, field.value())).toList();
         return new CredentialAccountResponse(
-                account, new Source("public", false, "", profile.note(), fields, followRequests, profile.discoverable(),
+                account, new Source("public", sensitive, "", profile.note(), fields, followRequests, profile.discoverable(),
                 quotePolicy.value(), quoteOthers.value()));
     }
 
@@ -39,6 +39,9 @@ record CredentialAccountResponse(@JsonUnwrapped AccountResponse account, Source 
     @JsonNaming(PropertyNamingStrategies.SnakeCaseStrategy.class)
     record Source(
             String privacy,
+            @Schema(description = """
+                    Whether the media in the account's new and edited statuses is always marked sensitive, whatever \
+                    the client asks for. An admin can also have it marked, which isn't shown here.""")
             boolean sensitive,
             String language,
             String note,

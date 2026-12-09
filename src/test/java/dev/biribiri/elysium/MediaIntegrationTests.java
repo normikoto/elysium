@@ -4,11 +4,13 @@ import dev.biribiri.elysium.actor.RemoteActorProfile;
 import dev.biribiri.elysium.content.AttachmentType;
 import dev.biribiri.elysium.content.Focus;
 import dev.biribiri.elysium.content.RemoteAttachment;
+import dev.biribiri.elysium.content.RemoteEdit;
 import dev.biribiri.elysium.content.RemoteStatus;
 import dev.biribiri.elysium.content.Visibility;
 import java.time.Instant;
 import com.jayway.jsonpath.JsonPath;
 import dev.biribiri.elysium.actor.ActorService;
+import dev.biribiri.elysium.auth.AccountActions;
 import dev.biribiri.elysium.content.MediaAttachments;
 import dev.biribiri.elysium.content.RemoteStatuses;
 import dev.biribiri.elysium.media.MediaProperties;
@@ -45,6 +47,7 @@ import static org.springframework.security.test.web.servlet.request.SecurityMock
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
@@ -87,6 +90,8 @@ class MediaIntegrationTests {
     private MediaProperties media;
     @Autowired
     private RemoteStatuses remoteStatuses;
+    @Autowired
+    private AccountActions accounts;
 
     @BeforeEach
     void setUp() {
@@ -344,6 +349,87 @@ class MediaIntegrationTests {
         mockMvc.perform(withToken(put("/api/v1/statuses/" + status), "mia").contentType(MediaType.APPLICATION_JSON)
                         .content("{\"status\":\"y\"}"))
                 .andExpect(jsonPath("$.media_attachments", hasSize(1)));
+    }
+
+    // Sensitive media
+
+    /**
+     * Its own account, since the setting isn't reset between tests.
+     */
+    @Test
+    void anAccountCanHaveAllItsMediaMarkedSensitive() throws Exception {
+        mockMvc.perform(withToken(patch("/api/v1/accounts/update_credentials"), "sasha")
+                        .contentType(MediaType.APPLICATION_FORM_URLENCODED)
+                        .param("source[sensitive]", "true"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.source.sensitive").value(true));
+
+        var withMedia = postStatus("sasha", "{\"status\":\"x\",\"sensitive\":false,\"media_ids\":[\""
+                + uploadImage("sasha") + "\"]}");
+        mockMvc.perform(get("/api/v1/statuses/" + withMedia)).andExpect(jsonPath("$.sensitive").value(true));
+        // Only media is marked, as on Mastodon.
+        var text = postStatus("sasha", "{\"status\":\"Only words\"}");
+        mockMvc.perform(get("/api/v1/statuses/" + text)).andExpect(jsonPath("$.sensitive").value(false));
+        mockMvc.perform(withToken(put("/api/v1/statuses/" + text), "sasha").contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"status\":\"Now with a picture\",\"media_ids\":[\"" + uploadImage("sasha") + "\"]}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.sensitive").value(true));
+        mockMvc.perform(get("/users/sasha/statuses/" + withMedia).accept("application/activity+json"))
+                .andExpect(jsonPath("$.sensitive").value(true));
+
+        mockMvc.perform(withToken(patch("/api/v1/accounts/update_credentials"), "sasha")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"source\":{\"sensitive\":false}}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.source.sensitive").value(false));
+        var unmarked = postStatus("sasha", "{\"status\":\"x\",\"media_ids\":[\"" + uploadImage("sasha") + "\"]}");
+        mockMvc.perform(get("/api/v1/statuses/" + unmarked)).andExpect(jsonPath("$.sensitive").value(false));
+        // Statuses already marked stay marked.
+        mockMvc.perform(get("/api/v1/statuses/" + withMedia)).andExpect(jsonPath("$.sensitive").value(true));
+    }
+
+    @Test
+    void anAdminCanHaveALocalAccountsMediaMarkedSensitive() throws Exception {
+        var before = postStatus("sid", "{\"status\":\"x\",\"media_ids\":[\"" + uploadImage("sid") + "\"]}");
+        var sid = actors.findLocalByUsername("sid").orElseThrow();
+        accounts.setSensitized(sid.id(), true);
+        try {
+            var after = postStatus("sid", "{\"status\":\"x\",\"sensitive\":false,\"media_ids\":[\""
+                    + uploadImage("sid") + "\"]}");
+            mockMvc.perform(get("/api/v1/statuses/" + after)).andExpect(jsonPath("$.sensitive").value(true));
+            mockMvc.perform(get("/api/v1/statuses/" + before)).andExpect(jsonPath("$.sensitive").value(false));
+            // The account's own setting is separate, and isn't changed.
+            mockMvc.perform(withToken(get("/api/v1/accounts/verify_credentials"), "sid"))
+                    .andExpect(jsonPath("$.source.sensitive").value(false));
+        } finally {
+            accounts.setSensitized(sid.id(), false);
+        }
+        var unmarked = postStatus("sid", "{\"status\":\"x\",\"media_ids\":[\"" + uploadImage("sid") + "\"]}");
+        mockMvc.perform(get("/api/v1/statuses/" + unmarked)).andExpect(jsonPath("$.sensitive").value(false));
+    }
+
+    @Test
+    void aSensitizedRemoteAccountsMediaIsMarkedSensitive() throws Exception {
+        var host = "h" + UUID.randomUUID() + ".test";
+        var uri = URI.create("https://" + host + "/users/s");
+        var author = actors.upsertRemote(new RemoteActorProfile(uri, "s", host, URI.create(uri + "/inbox"), null, null,
+                null, null));
+        accounts.setSensitized(author.id(), true);
+        var image = new RemoteAttachment(URI.create("https://files." + host + "/a.jpg"), AttachmentType.IMAGE,
+                "image/jpeg", null, null, null, null, null);
+        var note = URI.create(uri + "/notes/1");
+        var text = URI.create(uri + "/notes/2");
+
+        var withMedia = remoteStatuses.storeRemote(new RemoteStatus(note, null, author.id(), "<p>Far</p>", null, null,
+                Visibility.PUBLIC, false, null, Instant.now(), null, Map.of(), List.of(), List.of(image))).orElseThrow();
+        var withoutMedia = remoteStatuses.storeRemote(new RemoteStatus(text, null, author.id(), "<p>Far</p>", null, null,
+                Visibility.PUBLIC, false, null, Instant.now(), null, Map.of(), List.of(), List.of())).orElseThrow();
+        mockMvc.perform(get("/api/v1/statuses/" + withMedia)).andExpect(jsonPath("$.sensitive").value(true));
+        mockMvc.perform(get("/api/v1/statuses/" + withoutMedia)).andExpect(jsonPath("$.sensitive").value(false));
+
+        remoteStatuses.updateRemote(new RemoteEdit(text, author.id(), "<p>Now with media</p>", null, null, false,
+                Instant.now(), List.of(), List.of(image)));
+        mockMvc.perform(get("/api/v1/statuses/" + withoutMedia)).andExpect(jsonPath("$.sensitive").value(true));
     }
 
     // Deleting

@@ -30,26 +30,26 @@ import java.util.regex.Pattern;
  * @param quotePolicy        the default for new statuses, or null to leave it as it is
  * @param quoteOthers        what happens to the quotes of new statuses that aren't approved automatically, or null to
  *                           leave it as it is
+ * @param sensitive          whether the media in new statuses is always marked sensitive, or null to leave it as it is
  */
 record CredentialsRequest(ProfileChange profile, @Nullable Boolean hideCollections, @Nullable QuotePolicy quotePolicy,
-                          @Nullable OtherQuotes quoteOthers) {
+                          @Nullable OtherQuotes quoteOthers, @Nullable Boolean sensitive) {
 
     /**
      * @param discoverable null to leave it as it is. It's read here too, since {@code source} returns it, and a client
      *                     that sends back the {@code source} it was given shouldn't be refused
      */
     private record Source(
-            @Nullable QuotePolicy quotePolicy, @Nullable OtherQuotes quoteOthers, @Nullable Boolean discoverable) {
+            @Nullable QuotePolicy quotePolicy, @Nullable OtherQuotes quoteOthers, @Nullable Boolean discoverable,
+            @Nullable Boolean sensitive) {
 
-        static final Source NONE = new Source(null, null, null);
+        static final Source NONE = new Source(null, null, null, null);
     }
 
     /**
      * Settings in {@code source} that don't exist here, with the value that's reported for them.
      */
-    private static final Map<String, Object> FIXED_SOURCE = Map.of(
-            "privacy", "public",
-            "sensitive", false);
+    private static final Map<String, String> FIXED_SOURCE = Map.of("privacy", "public");
 
     private static final String FIELDS = "fields_attributes";
 
@@ -171,7 +171,7 @@ record CredentialsRequest(ProfileChange profile, @Nullable Boolean hideCollectio
         if (source.discoverable() != null && change.discoverable().isEmpty()) {
             change = change.withDiscoverable(source.discoverable());
         }
-        return new CredentialsRequest(change, hide, source.quotePolicy(), source.quoteOthers());
+        return new CredentialsRequest(change, hide, source.quotePolicy(), source.quoteOthers(), source.sensitive());
     }
 
     private static InvalidRequestException notFile(String key) {
@@ -238,6 +238,7 @@ record CredentialsRequest(ProfileChange profile, @Nullable Boolean hideCollectio
         QuotePolicy quotePolicy = null;
         OtherQuotes quoteOthers = null;
         Boolean discoverable = null;
+        Boolean sensitive = null;
         for (var entry : source.entrySet()) {
             var key = String.valueOf(entry.getKey());
             if (key.equals("quote_others")) {
@@ -261,24 +262,22 @@ record CredentialsRequest(ProfileChange profile, @Nullable Boolean hideCollectio
                     discoverable = RequestParameters.flag(Map.of("source[discoverable]", entry.getValue()),
                             "source[discoverable]");
                 }
+            } else if (key.equals("sensitive")) {
+                if (!isEmpty(entry.getValue())) {
+                    sensitive = RequestParameters.flag(Map.of("source[sensitive]", entry.getValue()), "source[sensitive]");
+                }
             } else {
                 checkFixedSource(key, entry.getValue());
             }
         }
-        return new Source(quotePolicy, quoteOthers, discoverable);
+        return new Source(quotePolicy, quoteOthers, discoverable, sensitive);
     }
 
     private static void checkFixedSource(String key, @Nullable Object value) {
         if (isEmpty(value)) {
             return;
         }
-        var expected = FIXED_SOURCE.get(key);
-        var matches = switch (expected) {
-            case null -> false;
-            case Boolean flag -> Objects.equals(flag, value instanceof String string ? RequestParameters.flag(string) : value);
-            default -> expected.equals(value);
-        };
-        if (!matches) {
+        if (!Objects.equals(FIXED_SOURCE.get(key), value)) {
             throw new InvalidRequestException("Validation failed: source[" + key + "] can't be changed yet");
         }
     }

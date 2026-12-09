@@ -7,7 +7,8 @@ import java.util.Optional;
 import java.util.UUID;
 
 /**
- * Who an account lets quote its new statuses. An account without a row has the defaults.
+ * Who an account lets quote its new statuses, and whether their media is sensitive. An account without a row has the
+ * defaults.
  */
 @Repository
 public class PostingDefaultRepository {
@@ -46,6 +47,23 @@ public class PostingDefaultRepository {
                         ON CONFLICT (actor_id) DO UPDATE SET quote_others = excluded.quote_others
                         """)
                 .param("actorId", actorId).param("others", others).update();
+    }
+
+    public boolean findSensitive(UUID actorId) {
+        return jdbc.sql("SELECT sensitive FROM posting_default WHERE actor_id = :actorId")
+                .param("actorId", actorId).query(Boolean.class).optional().orElse(false);
+    }
+
+    /**
+     * An account with no row yet gets the default policy, which is what it had.
+     */
+    public void setSensitive(UUID actorId, boolean sensitive) {
+        jdbc.sql("""
+                        INSERT INTO posting_default (actor_id, quote_policy, sensitive)
+                        VALUES (:actorId, 'public', :sensitive)
+                        ON CONFLICT (actor_id) DO UPDATE SET sensitive = excluded.sensitive
+                        """)
+                .param("actorId", actorId).param("sensitive", sensitive).update();
     }
 
     public void removeFor(UUID actorId) {

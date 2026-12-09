@@ -164,6 +164,9 @@ class AccountModerationIntegrationTests {
                 .andExpect(jsonPath("$[*].id").value(contains(user.id().toString())));
         list("silenced=true").andExpect(jsonPath("$[*].id", hasItem(other.id().toString())))
                 .andExpect(jsonPath("$[*].id", not(hasItem(user.id().toString()))));
+        accounts.setSensitized(remote.id(), true);
+        list("sensitized=true").andExpect(jsonPath("$[*].id", hasItem(remote.id().toString())))
+                .andExpect(jsonPath("$[*].id", not(hasItem(user.id().toString()))));
         list("staff=true").andExpect(jsonPath("$[*].id", hasItem(admin.id().toString())))
                 .andExpect(jsonPath("$[*].id", not(hasItem(user.id().toString()))));
         // As on Mastodon, the last flag in its order of statuses wins, whatever order they're given in.
@@ -289,6 +292,59 @@ class AccountModerationIntegrationTests {
                 .andExpect(status().isOk());
     }
 
+    // Marking media sensitive
+
+    @Test
+    void markingSensitiveShowsAsSensitizedUntilItEnds() throws Exception {
+        var user = newAccount();
+        getAccount(user).andExpect(jsonPath("$.sensitized").value(false));
+
+        mockMvc.perform(withToken(post(PATH + "/" + user.id() + "/action"), write())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"type\":\"sensitive\"}"))
+                .andExpect(status().isOk())
+                .andExpect(content().json("{}"));
+        getAccount(user).andExpect(jsonPath("$.sensitized").value(true))
+                .andExpect(jsonPath("$.silenced").value(false))
+                .andExpect(jsonPath("$.suspended").value(false));
+
+        mockMvc.perform(withToken(post(PATH + "/" + user.id() + "/unsensitive"), write()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.sensitized").value(false));
+        mockMvc.perform(withToken(post(PATH + "/" + user.id() + "/unsensitive"), write()))
+                .andExpect(status().isOk());
+        mockMvc.perform(withToken(post(PATH + "/" + UUID.randomUUID() + "/unsensitive"), write()))
+                .andExpect(status().isNotFound());
+    }
+
+    @Test
+    void aRemoteAccountCanBeMarkedSensitive() throws Exception {
+        var remote = newRemote();
+
+        mockMvc.perform(withToken(post(PATH + "/" + remote.id() + "/action"), write())
+                        .contentType(MediaType.APPLICATION_FORM_URLENCODED)
+                        .param("type", "sensitive"))
+                .andExpect(status().isOk());
+
+        assertThat(accounts.sensitizedAmong(List.of(remote.id()))).containsExactly(remote.id());
+    }
+
+    @Test
+    void anAdminCanMarkAnAccountsMediaSensitiveFromThePage() throws Exception {
+        var user = newAccount();
+        var session = TestOAuth.logIn(mockMvc, ADMIN, PASSWORD);
+
+        mockMvc.perform(post("/admin/accounts/" + user.id() + "/sensitize").session(session).with(csrf()))
+                .andExpect(redirectedUrl("/admin/accounts"));
+        assertThat(accounts.sensitizedAmong(List.of(user.id()))).containsExactly(user.id());
+        mockMvc.perform(get("/admin/accounts").session(session).param("username", user.username()))
+                .andExpect(content().string(containsString("Media sensitive")))
+                .andExpect(content().string(containsString("Stop marking media sensitive")));
+        mockMvc.perform(post("/admin/accounts/" + user.id() + "/unsensitize").session(session).with(csrf()))
+                .andExpect(redirectedUrl("/admin/accounts"));
+        assertThat(accounts.sensitizedAmong(List.of(user.id()))).isEmpty();
+    }
+
     @Test
     void takesTheActionAsJson() throws Exception {
         var user = newAccount();
@@ -305,7 +361,7 @@ class AccountModerationIntegrationTests {
     void refusesOtherActions() throws Exception {
         var user = newAccount();
 
-        for (var type : List.of("sensitive", "none")) {
+        for (var type : List.of("none_of_these", "none")) {
             mockMvc.perform(withToken(post(PATH + "/" + user.id() + "/action"), write())
                             .contentType(MediaType.APPLICATION_FORM_URLENCODED)
                             .param("type", type))

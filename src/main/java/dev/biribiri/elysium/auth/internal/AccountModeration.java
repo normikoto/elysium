@@ -90,6 +90,20 @@ class AccountModeration implements AccountActions {
         return actors.limitedAmong(accountIds);
     }
 
+    @Override
+    public boolean setSensitized(UUID accountId, boolean sensitized) {
+        if (find(accountId).isEmpty()) {
+            return false;
+        }
+        actors.setSensitized(accountId, sensitized);
+        return true;
+    }
+
+    @Override
+    public Set<UUID> sensitizedAmong(Collection<UUID> accountIds) {
+        return actors.sensitizedAmong(accountIds);
+    }
+
     /**
      * @return those of these accounts that an admin has limited, which is what can be undone on the account
      */
