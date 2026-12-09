@@ -24,6 +24,7 @@
                 <span th:if="${account.admin()}">Admin</span>
                 <span th:if="${account.suspended()}">Suspended</span>
                 <span th:if="${account.limited()}">Limited</span>
+                <span th:if="${account.disabled()}">Login disabled</span>
                 <span th:if="${account.mediaRejected()}">Media rejected</span>
             </p>
             <form class="actions" method="post" th:unless="${account.suspended()}"
@@ -41,6 +42,14 @@
             <form class="actions" method="post" th:if="${account.limited()}"
                   th:action="@{/admin/accounts/{id}/unlimit(id=${account.id()})}">
                 <button type="submit">Unlimit</button>
+            </form>
+            <form class="actions" method="post" th:if="${account.local() && !account.disabled()}"
+                  th:action="@{/admin/accounts/{id}/disable(id=${account.id()})}">
+                <button type="submit">Disable login</button>
+            </form>
+            <form class="actions" method="post" th:if="${account.disabled()}"
+                  th:action="@{/admin/accounts/{id}/enable(id=${account.id()})}">
+                <button type="submit">Enable login</button>
             </form>
             <form class="actions" method="post" th:if="${!account.local() && !account.mediaRejected()}"
                   th:action="@{/admin/accounts/{id}/reject-media(id=${account.id()})}">

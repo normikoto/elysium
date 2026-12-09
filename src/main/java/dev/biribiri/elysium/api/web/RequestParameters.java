@@ -1,6 +1,5 @@
 package dev.biribiri.elysium.api.web;
 
-import dev.biribiri.elysium.actor.AccountFilter;
 import dev.biribiri.elysium.actor.IdPage;
 import dev.biribiri.elysium.actor.Ids;
 import dev.biribiri.elysium.auth.TokenPrincipal;
@@ -128,28 +127,16 @@ final class RequestParameters {
         return new ReportFilter(resolved, cursor("account_id", accountId), cursor("target_account_id", targetAccountId));
     }
 
+    static IdPage adminAccountPage(
+            @Nullable String limit, @Nullable String maxId, @Nullable String sinceId, @Nullable String minId) {
+        return page(limit, maxId, sinceId, minId, PageLimits.ADMIN_ACCOUNTS, PageLimits.MAX_ADMIN_ACCOUNTS);
+    }
+
     /**
-     * @param local whether to only list local accounts, if the request also asks for remote ones then both are listed
+     * @return null for a missing or empty value, which Mastodon's filters ignore
      */
-    static AccountFilter accountFilter(
-            boolean local,
-            boolean remote,
-            boolean suspended,
-            @Nullable String username,
-            @Nullable String domain,
-            @Nullable String limit,
-            @Nullable String maxId,
-            @Nullable String sinceId,
-            @Nullable String minId) {
-        return new AccountFilter(
-                local == remote ? null : Boolean.valueOf(local),
-                suspended,
-                username == null || username.isEmpty() ? null : username,
-                domain == null || domain.isEmpty() ? null : domain,
-                limit(limit, AccountFilter.DEFAULT_LIMIT),
-                cursor("max_id", maxId),
-                cursor("since_id", sinceId),
-                cursor("min_id", minId));
+    static @Nullable String filter(@Nullable String value) {
+        return value == null || value.isEmpty() ? null : value;
     }
 
     /**

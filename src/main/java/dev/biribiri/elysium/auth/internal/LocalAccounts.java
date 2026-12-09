@@ -59,7 +59,7 @@ class LocalAccounts implements UserDetailsService, Admins {
     private static final String ACTIVE_ADMINS = """
             account_credential c
             JOIN actor a ON a.id = c.actor_id
-            WHERE c.role = 'ADMIN' AND %s
+            WHERE c.role = 'ADMIN' AND c.disabled_at IS NULL AND %s
             """.formatted(ActorSql.active("a"));
 
     private final ActorService actors;
@@ -94,6 +94,7 @@ class LocalAccounts implements UserDetailsService, Admins {
                         .password(credential.passwordHash())
                         .roles(credential.role() == AccountRole.ADMIN ? new String[]{"USER", "ADMIN"}
                                 : new String[]{"USER"})
+                        .disabled(credential.disabled())
                         .build()))
                 .orElseThrow(() -> new UsernameNotFoundException("No local account with that username"));
     }
@@ -440,10 +441,65 @@ class LocalAccounts implements UserDetailsService, Admins {
     }
 
     /**
-     * @return the admins whose accounts aren't suspended or deleted
+     * @return the admins whose accounts aren't suspended, disabled, or deleted
      */
     Set<UUID> activeAdmins() {
         return Set.copyOf(jdbc.sql("SELECT c.actor_id FROM " + ACTIVE_ADMINS).query(UUID.class).list());
+    }
+
+    /**
+     * Stops or allows logins to an account, in the caller's transaction. Stopping them also ends its sessions, and a login
+     * that's partway through: see {@link LoginGenerationFilter}. Its tokens are refused while it's disabled, rather than
+     * revoked, so that its apps work again once it's enabled, as on Mastodon.
+     *
+     * @return whether that changed anything, which it doesn't for an account that's already set this way or has no password
+     */
+    boolean setDisabled(UUID actorId, boolean disabled) {
+        var changed = jdbc.sql("""
+                        UPDATE account_credential SET disabled_at = CASE WHEN :disabled THEN now() END
+                        WHERE actor_id = :actorId AND (disabled_at IS NOT NULL) <> :disabled
+                        """)
+                .param("actorId", actorId)
+                .param("disabled", disabled)
+                .update() > 0;
+        if (changed && disabled) {
+            endSessions(actorId);
+        }
+        return changed;
+    }
+
+    /**
+     * @return those of these accounts whose logins an admin has disabled
+     */
+    Set<UUID> disabledAmong(Collection<UUID> actorIds) {
+        if (actorIds.isEmpty()) {
+            return Set.of();
+        }
+        return Set.copyOf(jdbc.sql(
+                        "SELECT actor_id FROM account_credential WHERE disabled_at IS NOT NULL AND actor_id IN (:ids)")
+                .param("ids", actorIds)
+                .query(UUID.class)
+                .list());
+    }
+
+    /**
+     * What a token's account may do, read together because every request with a user token needs both.
+     *
+     * @return empty for an account without credentials
+     */
+    Optional<TokenAccess> tokenAccess(UUID actorId) {
+        return jdbc.sql("SELECT role, disabled_at FROM account_credential WHERE actor_id = :actorId")
+                .param("actorId", actorId)
+                .query((rs, rowNum) -> new TokenAccess(
+                        AccountRole.valueOf(rs.getString("role")) == AccountRole.ADMIN, rs.getObject("disabled_at") != null))
+                .optional();
+    }
+
+    /**
+     * @param admin    whether the account has the admin role
+     * @param disabled whether an admin has disabled its logins
+     */
+    record TokenAccess(boolean admin, boolean disabled) {
     }
 
     /**
@@ -498,10 +554,12 @@ class LocalAccounts implements UserDetailsService, Admins {
     }
 
     private Optional<Credential> credential(UUID actorId) {
-        return jdbc.sql("SELECT password_hash, role FROM account_credential WHERE actor_id = :actorId")
+        return jdbc.sql("SELECT password_hash, role, disabled_at FROM account_credential WHERE actor_id = :actorId")
                 .param("actorId", actorId)
                 .query((rs, rowNum) -> new Credential(
-                        rs.getString("password_hash"), AccountRole.valueOf(rs.getString("role"))))
+                        rs.getString("password_hash"),
+                        AccountRole.valueOf(rs.getString("role")),
+                        rs.getObject("disabled_at") != null))
                 .optional();
     }
 
@@ -513,7 +571,7 @@ class LocalAccounts implements UserDetailsService, Admins {
         return password;
     }
 
-    private record Credential(String passwordHash, AccountRole role) {
+    private record Credential(String passwordHash, AccountRole role, boolean disabled) {
     }
 
     /**

@@ -55,11 +55,15 @@ class TokenIntrospector implements OpaqueTokenIntrospector {
         }
 
         var actorId = actorId(authorization);
+        var access = actorId.flatMap(accounts::tokenAccess);
+        if (access.filter(LocalAccounts.TokenAccess::disabled).isPresent()) {
+            throw UnusableLoginTokenException.disabled();
+        }
         actorId.ifPresent(activeAccounts::recordUse);
         return new TokenPrincipal(
                 authorization.getRegisteredClientId(),
                 actorId,
-                effectiveScopes(accessToken.getToken().getScopes(), actorId),
+                effectiveScopes(accessToken.getToken().getScopes(), access),
                 Objects.requireNonNull(accessToken.getToken().getIssuedAt(), "This server's tokens have an issue time"),
                 Objects.requireNonNull(accessToken.getToken().getExpiresAt(), "This server's tokens expire"),
                 authorization.getId());
@@ -69,11 +73,12 @@ class TokenIntrospector implements OpaqueTokenIntrospector {
      * Admin scopes only work while the token's user is an admin, which is checked here so that removing the role applies
      * to tokens straight away. App tokens have no user, and anyone can register an app with any scopes and get one, so
      * they never have admin access.
+     *
+     * @param access what the token's account may do, read once for this and for whether its logins are disabled
      */
-    private Set<String> effectiveScopes(Set<String> granted, Optional<UUID> actorId) {
+    private static Set<String> effectiveScopes(Set<String> granted, Optional<LocalAccounts.TokenAccess> access) {
         var scopes = OAuthScopes.expand(granted);
-        // Most tokens have no admin scopes, and they shouldn't need another query on every request.
-        if (scopes.stream().noneMatch(OAuthScopes::isAdmin) || actorId.filter(accounts::isAdmin).isPresent()) {
+        if (scopes.stream().noneMatch(OAuthScopes::isAdmin) || access.filter(LocalAccounts.TokenAccess::admin).isPresent()) {
             return scopes;
         }
         return OAuthScopes.withoutAdmin(scopes);
@@ -92,7 +97,7 @@ class TokenIntrospector implements OpaqueTokenIntrospector {
         var actorId = UUID.fromString(authorization.getPrincipalName());
         if (actors.findLocalById(actorId).isEmpty()) {
             signUps.waiting(actorId).ifPresent(waiting -> {
-                throw new PendingSignUpTokenException(waiting);
+                throw UnusableLoginTokenException.pending(waiting);
             });
             // The sign-up may have become the account between the two reads, and a 401 would log the app out.
             if (actors.findLocalById(actorId).isEmpty()) {

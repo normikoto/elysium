@@ -7,6 +7,16 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Added
+
+- Admins can disable a local account's logins without suspending it, as Mastodon does. The account stays public and
+  keeps federating, but can't log in, and its apps are refused until it's enabled again. Disable an account at
+  `/admin/accounts`, with `disable-account` and `enable-account`, or with Mastodon's `disable` account action and
+  `enable` endpoint. See [Disabling logins](docs/accounts.md#disabling-logins).
+- Apps that use Mastodon's admin API can list, approve, and reject sign-ups that wait for approval, and use
+  `GET /api/v2/admin/accounts`. Both admin account lists take more of Mastodon's filters, and accounts have `disabled`,
+  `approved`, `confirmed`, and `invite_request`. See [Using the API](docs/api.md#admin-accounts).
+
 ## [0.6.0] - 2026-12-09
 
 ### Added

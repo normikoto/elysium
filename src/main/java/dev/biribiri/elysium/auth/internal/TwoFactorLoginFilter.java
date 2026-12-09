@@ -99,7 +99,8 @@ class TwoFactorLoginFilter extends AbstractAuthenticationProcessingFilter {
     public Authentication attemptAuthentication(HttpServletRequest request, HttpServletResponse response) {
         var challenge = TwoFactorChallenge.current(request).orElseThrow(ChallengeEndedException::new);
         var actor = actors.findLocalById(challenge.actorId());
-        // Ending the account's sessions, by replacing its password or suspending it, ends logins partway through too.
+        // Ending the account's sessions, by replacing its password, or suspending or disabling it, ends logins partway through
+        // too.
         if (actor.isEmpty() || !Objects.equals(
                 accounts.loginGeneration(challenge.actorId()).orElse(null), challenge.loginGeneration())) {
             TwoFactorChallenge.end(request);

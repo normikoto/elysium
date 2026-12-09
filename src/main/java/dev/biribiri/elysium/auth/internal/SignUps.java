@@ -1,8 +1,11 @@
 package dev.biribiri.elysium.auth.internal;
 
 import dev.biribiri.elysium.actor.ActorService;
+import dev.biribiri.elysium.actor.ActorSql;
+import dev.biribiri.elysium.actor.IdPage;
 import dev.biribiri.elysium.actor.InstanceProperties;
 import dev.biribiri.elysium.actor.RegistrationProperties;
+import dev.biribiri.elysium.auth.PendingAccount;
 import dev.biribiri.elysium.mail.MailNotSentException;
 import dev.biribiri.elysium.mail.Mailer;
 import org.jspecify.annotations.Nullable;
@@ -19,7 +22,9 @@ import java.time.Duration;
 import java.time.Instant;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Optional;
 import java.util.UUID;
 import java.util.regex.Pattern;
@@ -233,6 +238,37 @@ class SignUps {
     }
 
     /**
+     * Lists sign-ups waiting for an admin, for the admin API, which pages them by ID.
+     *
+     * @param usernamePrefix only those whose username starts with this, ignoring case, or null
+     * @param email          only the one with this address, ignoring case, or null
+     */
+    List<PendingAccount> awaitingApproval(@Nullable String usernamePrefix, @Nullable String email, IdPage page) {
+        var sql = new StringBuilder("SELECT * FROM pending_sign_up WHERE verified_at IS NOT NULL");
+        var parameters = new HashMap<String, Object>();
+        if (usernamePrefix != null) {
+            sql.append(" AND lower(username) LIKE :prefix ESCAPE '\\'");
+            parameters.put("prefix", ActorSql.usernamePrefixPattern(usernamePrefix));
+        }
+        if (email != null) {
+            sql.append(" AND lower(email) = :email");
+            parameters.put("email", email.toLowerCase(Locale.ROOT));
+        }
+        sql.append(page.cursors("id", parameters)).append(page.orderAndLimit("id", parameters));
+        return page.newestFirst(jdbc.sql(sql.toString())
+                .params(parameters)
+                .query((rs, rowNum) -> pending(rs).forAdmins())
+                .list());
+    }
+
+    /**
+     * Finds a sign-up that's waiting for an admin, by its ID.
+     */
+    Optional<PendingAccount> findAwaitingApproval(UUID id) {
+        return pendingById(id).filter(Pending::confirmed).map(Pending::forAdmins);
+    }
+
+    /**
      * Turns a sign-up that's waiting for an admin into an account, and tells them by email.
      *
      * @return whether it was waiting, and has become an account
@@ -381,6 +417,13 @@ class SignUps {
 
         boolean confirmed() {
             return confirmedAt != null;
+        }
+
+        /**
+         * Leaves out the password's hash, which nothing outside this module needs.
+         */
+        PendingAccount forAdmins() {
+            return new PendingAccount(id, username, email, reason, createdAt);
         }
 
         @Override

@@ -42,6 +42,8 @@ class CommandRunnerTests {
                         "unsuspend-account",
                         "limit-account",
                         "unlimit-account",
+                        "disable-account",
+                        "enable-account",
                         "delete-account",
                         "create-invite",
                         "list-invites",

@@ -7,6 +7,7 @@ import com.github.kagkarlsson.scheduler.task.TaskDescriptor;
 import dev.biribiri.elysium.actor.ActorService;
 import dev.biribiri.elysium.actor.InstanceProperties;
 import dev.biribiri.elysium.auth.AccessTokens;
+import dev.biribiri.elysium.auth.AccountActions;
 import dev.biribiri.elysium.graph.FollowService;
 import dev.biribiri.elysium.http.BlockedTargetException;
 import dev.biribiri.elysium.jobs.Jobs;
@@ -27,6 +28,7 @@ import java.time.Duration;
 import java.time.Instant;
 import java.util.Base64;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.UUID;
 
 /**
@@ -49,6 +51,7 @@ class PushDeliveries {
     private final ActorService actors;
     private final FollowService follows;
     private final AccessTokens tokens;
+    private final AccountActions accounts;
     private final PushMessages messages;
     private final ServerKeys serverKeys;
     private final PushHttpClient client;
@@ -59,13 +62,14 @@ class PushDeliveries {
      * @param scheduler lazy like everywhere else it's used, so that this doesn't affect when the scheduler is created
      */
     PushDeliveries(PushSubscriptionRepository subscriptions, NotificationService notifications, ActorService actors,
-                   FollowService follows, AccessTokens tokens, PushMessages messages, ServerKeys serverKeys,
-                   PushHttpClient client, InstanceProperties instance, @Lazy SchedulerClient scheduler) {
+                   FollowService follows, AccessTokens tokens, AccountActions accounts, PushMessages messages,
+                   ServerKeys serverKeys, PushHttpClient client, InstanceProperties instance, @Lazy SchedulerClient scheduler) {
         this.subscriptions = subscriptions;
         this.notifications = notifications;
         this.actors = actors;
         this.follows = follows;
         this.tokens = tokens;
+        this.accounts = accounts;
         this.messages = messages;
         this.serverKeys = serverKeys;
         this.client = client;
@@ -111,6 +115,10 @@ class PushDeliveries {
             return Jobs.done();
         }
         if (actors.findLocalById(stored.actorId()).isEmpty()) {
+            return Jobs.done();
+        }
+        // A disabled account's tokens are refused but kept, for when it's enabled again, so its subscriptions are kept too.
+        if (!accounts.disabledAmong(List.of(stored.actorId())).isEmpty()) {
             return Jobs.done();
         }
         var notification = notifications.notification(stored.actorId(), job.notificationId());

@@ -88,8 +88,8 @@ java -jar elysium.jar approve-sign-up alice
 java -jar elysium.jar reject-sign-up alice
 ```
 
-Sign-ups waiting for approval never expire, and they aren't accounts yet, so they don't appear at `/admin/accounts` or in
-the API.
+Sign-ups waiting for approval never expire. They aren't accounts yet, so they don't appear at `/admin/accounts`. Apps
+that use Mastodon's admin API can list, approve, and reject them, as described in [Using the API](api.md#admin-accounts).
 
 ## Admins
 The first account is an admin and later accounts start as regular users. To prevent a visitor from claiming the admin
@@ -184,6 +184,25 @@ java -jar elysium.jar unlimit-account https://other.example/users/bob
 
 To limit every account on a server, [limit the server](#domain-blocks). Unlimiting an account doesn't affect a limit on
 its server.
+
+## Disabling logins
+Admins can stop a local account logging in at `/admin/accounts`, through the [API](api.md#admin-accounts), or from the
+command line, as Mastodon does. It's for an account whose owner shouldn't use it for now, but whose posts should stay.
+While an account's logins are disabled:
+
+- It can't log in. Its browser sessions end straight away.
+- Its apps' requests are refused until it's enabled again. Their tokens then work again, so nobody has to log in
+  again.
+- Its profile and posts stay public, and other servers can still follow it.
+
+An admin can't disable their own login, or the last admin who can log in.
+
+```shell
+java -jar elysium.jar disable-account alice
+java -jar elysium.jar enable-account alice
+```
+
+To hide the account as well, [suspend it](#suspending-and-deleting-accounts).
 
 ## Moving accounts
 

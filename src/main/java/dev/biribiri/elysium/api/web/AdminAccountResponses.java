@@ -2,7 +2,9 @@ package dev.biribiri.elysium.api.web;
 
 import dev.biribiri.elysium.actor.Actor;
 import dev.biribiri.elysium.actor.ActorService;
+import dev.biribiri.elysium.actor.InstanceProperties;
 import dev.biribiri.elysium.auth.AccountActions;
+import dev.biribiri.elysium.auth.PendingAccount;
 import org.jspecify.annotations.Nullable;
 import org.springframework.stereotype.Component;
 
@@ -23,11 +25,14 @@ class AdminAccountResponses {
     private final ActorService actors;
     private final AccountActions accounts;
     private final AccountResponses accountResponses;
+    private final InstanceProperties instance;
 
-    AdminAccountResponses(ActorService actors, AccountActions accounts, AccountResponses accountResponses) {
+    AdminAccountResponses(
+            ActorService actors, AccountActions accounts, AccountResponses accountResponses, InstanceProperties instance) {
         this.actors = actors;
         this.accounts = accounts;
         this.accountResponses = accountResponses;
+        this.instance = instance;
     }
 
     AdminAccountResponse one(Actor account) {
@@ -38,12 +43,33 @@ class AdminAccountResponses {
         var ids = found.stream().map(Actor::id).toList();
         var admins = accounts.adminsAmong(ids);
         var emails = accounts.emailsOf(ids);
+        var disabled = accounts.disabledAmong(ids);
         var built = accountResponses.byId(found);
         return found.stream()
                 .map(account -> from(
                         account, Objects.requireNonNull(built.get(account.id())), admins.contains(account.id()),
-                        emails.get(account.id())))
+                        disabled.contains(account.id()), emails.get(account.id())))
                 .toList();
+    }
+
+    /**
+     * Shows a sign-up waiting for approval as the account it would become, which is never an admin.
+     */
+    AdminAccountResponse pending(PendingAccount signUp) {
+        return new AdminAccountResponse(
+                signUp.id().toString(),
+                signUp.username(),
+                null,
+                signUp.email(),
+                ApiTimestamps.format(signUp.createdAt()),
+                new AdminAccountResponse.Role("User"),
+                true,
+                false,
+                false,
+                false,
+                false,
+                signUp.reason(),
+                AccountResponse.forSignUp(signUp, instance));
     }
 
     /**
@@ -59,7 +85,8 @@ class AdminAccountResponses {
         return byId;
     }
 
-    private AdminAccountResponse from(Actor account, AccountResponse response, boolean admin, @Nullable String email) {
+    private AdminAccountResponse from(
+            Actor account, AccountResponse response, boolean admin, boolean disabled, @Nullable String email) {
         var local = actors.isLocal(account);
         return new AdminAccountResponse(
                 account.id().toString(),
@@ -68,8 +95,12 @@ class AdminAccountResponses {
                 email,
                 ApiTimestamps.format(account.createdAt()),
                 local ? new AdminAccountResponse.Role(admin ? "Admin" : "User") : null,
+                true,
+                true,
+                disabled,
                 !account.isActive(),
                 Boolean.TRUE.equals(response.limited()),
+                null,
                 response);
     }
 }

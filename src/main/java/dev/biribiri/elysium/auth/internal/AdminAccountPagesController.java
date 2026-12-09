@@ -65,6 +65,16 @@ class AdminAccountPagesController {
         return act(model, response, () -> moderation.setLimited(parse(id), false));
     }
 
+    @PostMapping(PATH + "/{id}/disable")
+    String disable(@PathVariable String id, Authentication authentication, Model model, HttpServletResponse response) {
+        return act(model, response, () -> moderation.setDisabled(parse(id), true, Optional.of(self(authentication))));
+    }
+
+    @PostMapping(PATH + "/{id}/enable")
+    String enable(@PathVariable String id, Authentication authentication, Model model, HttpServletResponse response) {
+        return act(model, response, () -> moderation.setDisabled(parse(id), false, Optional.of(self(authentication))));
+    }
+
     @PostMapping(PATH + "/{id}/reject-media")
     String rejectMedia(@PathVariable String id, Model model, HttpServletResponse response) {
         return act(model, response, () -> moderation.setMediaRejected(parse(id), true));
@@ -116,7 +126,7 @@ class AdminAccountPagesController {
     }
 
     private String confirmation(Actor account, Model model) {
-        model.addAttribute("account", Row.from(account, false, actors.isLocal(account), false, false));
+        model.addAttribute("account", Row.from(account, false, actors.isLocal(account), false, false, false));
         return "admin-account-delete";
     }
 
@@ -128,9 +138,11 @@ class AdminAccountPagesController {
         var admins = moderation.adminsAmong(ids);
         var mediaRejected = moderation.mediaRejectedAmong(ids);
         var limited = moderation.limitedByAdminAmong(ids);
+        var disabled = moderation.disabledAmong(ids);
         model.addAttribute("accounts", found.stream()
                 .map(account -> Row.from(account, admins.contains(account.id()), actors.isLocal(account),
-                        mediaRejected.contains(account.id()), limited.contains(account.id())))
+                        mediaRejected.contains(account.id()), limited.contains(account.id()),
+                        disabled.contains(account.id())))
                 .toList());
         model.addAttribute("older", found.size() == filter.limit() ? found.getLast().id() : null);
         model.addAttribute("username", prefix == null ? "" : prefix);
@@ -153,11 +165,13 @@ class AdminAccountPagesController {
      *               block has to name
      * @param limited whether an admin has limited the account itself, which is what its buttons undo, whatever its server's
      *                block does
+     * @param disabled whether an admin has disabled the account's logins
      */
     record Row(UUID id, String username, String handle, @Nullable String server, boolean admin, boolean local,
-               boolean suspended, boolean mediaRejected, boolean limited) {
+               boolean suspended, boolean mediaRejected, boolean limited, boolean disabled) {
 
-        static Row from(Actor account, boolean admin, boolean local, boolean mediaRejected, boolean limited) {
+        static Row from(
+                Actor account, boolean admin, boolean local, boolean mediaRejected, boolean limited, boolean disabled) {
             return new Row(
                     account.id(),
                     account.username(),
@@ -167,7 +181,8 @@ class AdminAccountPagesController {
                     local,
                     account.isSuspended(),
                     mediaRejected,
-                    limited);
+                    limited,
+                    disabled);
         }
     }
 }
