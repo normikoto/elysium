@@ -946,9 +946,10 @@ token with `write:accounts`, including one from `client_credentials`. It follows
     Misskey's `isCat` does, and Account entities include it for every account. Other servers see it as `isCat`.
   - Empty values are ignored, except that an empty `display_name` or `note` clears it, as on Mastodon.
 - `GET /api/v1/preferences` needs `read:accounts`, as on Mastodon. `posting:default:visibility` is `source[privacy]`,
-  `posting:default:quote_policy` is `source[quote_policy]`, and `posting:default:sensitive` is `source[sensitive]`. The
-  other preferences can't be changed yet, so they have the values a new account would have on Mastodon: no language
-  (`null`), media hidden only when sensitive, content warnings collapsed, and GIFs not autoplayed.
+  `posting:default:quote_policy` is `source[quote_policy]`, and `posting:default:sensitive` is `source[sensitive]`.
+  `reading:expand:media` and `reading:expand:spoilers` are changed at `/settings`. Apps can't change them, as on
+  Mastodon. The other preferences can't be changed yet, so they have the values a new account would have on Mastodon:
+  no language (`null`), and GIFs not autoplayed.
 - `fields_attributes` replaces all profile fields. Send a list or an object keyed by position in JSON. In a form, use
   `fields_attributes[0][name]` or `fields_attributes[][name]`. Fields with both name and value empty are omitted.
 - How many fields there can be is set by the admin, and defaults to 4. `GET /api/v1/instance` reports it in

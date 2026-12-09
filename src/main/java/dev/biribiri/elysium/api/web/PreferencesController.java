@@ -3,6 +3,7 @@ package dev.biribiri.elysium.api.web;
 import dev.biribiri.elysium.actor.ActorService;
 import dev.biribiri.elysium.auth.TokenPrincipal;
 import dev.biribiri.elysium.content.PostingDefaults;
+import dev.biribiri.elysium.content.ReadingPreferences;
 import io.swagger.v3.oas.annotations.ExternalDocumentation;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
@@ -23,10 +24,13 @@ public class PreferencesController {
 
     private final ActorService actors;
     private final PostingDefaults postingDefaults;
+    private final ReadingPreferences readingPreferences;
 
-    PreferencesController(ActorService actors, PostingDefaults postingDefaults) {
+    PreferencesController(
+            ActorService actors, PostingDefaults postingDefaults, ReadingPreferences readingPreferences) {
         this.actors = actors;
         this.postingDefaults = postingDefaults;
+        this.readingPreferences = readingPreferences;
     }
 
     @GetMapping("/api/v1/preferences")
@@ -35,11 +39,13 @@ public class PreferencesController {
             operationId = "getPreferences",
             summary = "View the user's preferences",
             description = """
-                    Differences from Mastodon: only `posting:default:visibility`, `posting:default:quote_policy`, \
-                    and `posting:default:sensitive` can be changed, through `source[privacy]`, \
-                    `source[quote_policy]`, and `source[sensitive]` in `update_credentials`. `posting:default:sensitive` marks media sensitive whatever the client asks \
-                    for, rather than only being a default. The other preferences have the values a new \
-                    account would have on Mastodon, and `posting:default:language` is always null.
+                    Differences from Mastodon: `posting:default:visibility`, `posting:default:quote_policy`, and \
+                    `posting:default:sensitive` can be changed through `source[privacy]`, `source[quote_policy]`, \
+                    and `source[sensitive]` in `update_credentials`. `posting:default:sensitive` marks media \
+                    sensitive whatever the client asks for, rather than only being a default. \
+                    `reading:expand:media` and `reading:expand:spoilers` are changed on the server's settings page, \
+                    as on Mastodon. `posting:default:language` is always null, and `reading:autoplay:gifs` is always \
+                    false.
 
                     """ + ApiDocs.NEEDS_USER,
             externalDocs = @ExternalDocumentation(url = ApiDocs.MASTODON_DOCS + "preferences/#get"),
@@ -51,6 +57,7 @@ public class PreferencesController {
         var actorId = token.actorId().orElseThrow(InvalidRequestException::requiresUser);
         return ResponseEntity.of(actors.findLocalById(actorId)
                 .map(actor -> PreferencesResponse.from(postingDefaults.visibility(actor.id()),
-                        postingDefaults.quotePolicy(actor.id()), postingDefaults.sensitive(actor.id()))));
+                        postingDefaults.quotePolicy(actor.id()), postingDefaults.sensitive(actor.id()),
+                        readingPreferences.find(actor.id()))));
     }
 }

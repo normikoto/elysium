@@ -264,6 +264,13 @@ as they are.
 - **Who can quote their posts,** and whether quotes from anyone else are refused or wait for their approval. These are
   used for new posts whenever their app doesn't say.
 
+They can choose how other people's posts are shown, too, but only at `/settings`, as on Mastodon. Apps that support
+these settings follow them, and so do this server's pages while they're logged in.
+
+- **Media:** hide only media marked sensitive, which is the default, always show media, or always hide it.
+- **Always expand posts marked with content warnings:** posts with a warning start open, rather than showing only the
+  warning.
+
 Profile images can be PNG, JPEG, GIF, or WebP, up to [`elysium.profiles.max-image-size`](configuration.md). Elysium
 converts them to WebP, strips metadata such as location, and preserves animation. It crops avatars and headers and
 scales down backgrounds as needed.

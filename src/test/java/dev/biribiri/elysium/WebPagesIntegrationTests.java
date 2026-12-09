@@ -7,9 +7,12 @@ import dev.biribiri.elysium.actor.ProfileService;
 import dev.biribiri.elysium.content.BoostService;
 import dev.biribiri.elysium.content.ContentType;
 import dev.biribiri.elysium.content.MediaAttachments;
+import dev.biribiri.elysium.content.MediaDisplay;
 import dev.biribiri.elysium.content.MediaUpload;
 import dev.biribiri.elysium.content.NewStatus;
 import dev.biribiri.elysium.content.NewTranslation;
+import dev.biribiri.elysium.content.ReadingPreferences;
+import dev.biribiri.elysium.content.ReadingPreferences.Reading;
 import dev.biribiri.elysium.content.Status;
 import dev.biribiri.elysium.content.StatusPinService;
 import dev.biribiri.elysium.content.StatusService;
@@ -100,6 +103,9 @@ class WebPagesIntegrationTests {
 
     @Autowired
     private MediaAttachments attachments;
+
+    @Autowired
+    private ReadingPreferences readingPreferences;
 
     private Actor wanda;
     private Actor walt;
@@ -1198,21 +1204,53 @@ class WebPagesIntegrationTests {
     }
 
     @Test
-    void foldsSensitiveStatuses() throws Exception {
+    void foldsContentWarningsAndSensitiveMedia() throws Exception {
         var warned = statuses.create(wanda.id(), new NewStatus(
                 "behind a warning", "Spoilers", null, Visibility.PUBLIC, false, null));
-        var sensitive = statuses.create(wanda.id(), new NewStatus(
+        var sensitiveText = statuses.create(wanda.id(), new NewStatus(
                 "marked sensitive", null, null, Visibility.PUBLIC, true, null));
+        var sensitiveMedia = withImage("a sensitive picture", true);
         var plain = post(wanda, "nothing to hide", Visibility.PUBLIC);
 
-        var warnedPage = mockMvc.perform(get(path(wanda, warned)))
-                .andExpect(content().string(allOf(containsString("<details>"), containsString("behind a warning"))))
-                .andReturn().getResponse().getContentAsString();
-        assertThat(Jsoup.parse(warnedPage).select("details > summary").text()).isEqualTo("Spoilers");
-        var sensitivePage = mockMvc.perform(get(path(wanda, sensitive))).andReturn().getResponse().getContentAsString();
-        assertThat(Jsoup.parse(sensitivePage).select("details > summary").text()).isEqualTo("Sensitive content");
+        var warnedPage = page(get(path(wanda, warned)));
+        assertThat(warnedPage.select(".post-main details:not([open]) > summary").text()).isEqualTo("Spoilers");
+        assertThat(warnedPage.select(".post-main details .post-content").text()).isEqualTo("behind a warning");
+        // Being marked sensitive only hides media, as on Mastodon, so a status without any shows as it is.
+        var sensitiveTextPage = page(get(path(wanda, sensitiveText)));
+        assertThat(sensitiveTextPage.select(".post-main details")).isEmpty();
+        assertThat(sensitiveTextPage.select(".post-main .post-content").text()).isEqualTo("marked sensitive");
+        var sensitiveMediaPage = page(get(path(wanda, sensitiveMedia)));
+        assertThat(sensitiveMediaPage.select(".post-main details.post-media:not([open]) > summary").text())
+                .isEqualTo("Sensitive media");
+        assertThat(sensitiveMediaPage.select(".post-main details.post-media img")).hasSize(1);
+        assertThat(sensitiveMediaPage.select(".post-main > div > .post-content").text())
+                .isEqualTo("a sensitive picture");
         mockMvc.perform(get(path(wanda, plain)))
-                .andExpect(content().string(not(containsString("<details>"))));
+                .andExpect(content().string(not(containsString("<details"))));
+    }
+
+    @Test
+    void followsTheLoggedInViewersReadingPreferences() throws Exception {
+        var reader = account("reader");
+        var warned = statuses.create(wanda.id(), new NewStatus(
+                "behind a warning", "Spoilers", null, Visibility.PUBLIC, false, null));
+        var sensitive = withImage("a sensitive picture", true);
+        var unmarked = withImage("an ordinary picture", false);
+
+        readingPreferences.set(reader.id(), new Reading(MediaDisplay.SHOW_ALL, true));
+        assertThat(page(get(path(wanda, warned)).with(loggedIn(reader))).select(".post-main details[open] > summary")
+                .text()).isEqualTo("Spoilers");
+        var shown = page(get(path(wanda, sensitive)).with(loggedIn(reader)));
+        assertThat(shown.select(".post-main details")).isEmpty();
+        assertThat(shown.select(".post-main .post-attachments img")).hasSize(1);
+        // Someone who isn't logged in still gets the defaults.
+        assertThat(page(get(path(wanda, sensitive))).select(".post-main details.post-media")).hasSize(1);
+
+        readingPreferences.set(reader.id(), new Reading(MediaDisplay.HIDE_ALL, false));
+        assertThat(page(get(path(wanda, warned)).with(loggedIn(reader))).select(".post-main details[open]")).isEmpty();
+        assertThat(page(get(path(wanda, unmarked)).with(loggedIn(reader)))
+                .select(".post-main details.post-media > summary").text()).isEqualTo("Media");
+        assertThat(page(get(path(wanda, unmarked))).select(".post-main details")).isEmpty();
     }
 
     @Test
@@ -1253,6 +1291,18 @@ class WebPagesIntegrationTests {
         actors.createLocalIfAbsent(username, actor -> {
         });
         return actors.findLocalByUsername(username).orElseThrow();
+    }
+
+    private Status withImage(String text, boolean sensitive) throws Exception {
+        var upload = attachments.upload(wanda.id(), new MediaUpload(
+                new ByteArrayInputStream(TestImages.png(8, 8)), null, null, null));
+        return statuses.create(wanda.id(), new NewStatus(
+                text, null, null, Visibility.PUBLIC, sensitive, null, List.of(upload.id()), null, null, null, false));
+    }
+
+    private Document page(MockHttpServletRequestBuilder request) throws Exception {
+        return Jsoup.parse(mockMvc.perform(request.accept(MediaType.TEXT_HTML)).andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString());
     }
 
     private Status post(Actor author, String text, Visibility visibility) {

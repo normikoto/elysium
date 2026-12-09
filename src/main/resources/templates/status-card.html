@@ -24,18 +24,19 @@
             <a th:if="${place.parentAuthor}" th:href="@{${place.parentAuthorUrl}}" th:text="${place.parentAuthor}"></a>
             <th:block th:unless="${place.parentAuthor}">a post that isn't shown</th:block>
         </p>
-        <details th:if="${view.status.sensitive}">
-            <summary th:replace="~{status-card :: sensitiveSummary(${view})}"></summary>
+        <!--/* A content warning hides everything below it, and the media can be hidden on its own too, as Mastodon does. */-->
+        <details th:unless="${#strings.isEmpty(view.status.spoilerText)}" th:open="${reading.expandSpoilers()}">
+            <summary th:utext="${view.spoilerHtml()}"></summary>
             <div class="post-content" th:classappend="${view.quote} ? 'post-content-quoting'"
                  th:utext="${view.contentHtml()}"></div>
-            <div th:replace="~{status-card :: attachments(${view.attachments})}"></div>
+            <th:block th:replace="~{status-card :: media(${view})}"></th:block>
             <div th:replace="~{status-card :: poll(${view.poll})}"></div>
             <div th:replace="~{status-card :: quote(${view.quote})}"></div>
         </details>
-        <th:block th:unless="${view.status.sensitive}">
+        <th:block th:if="${#strings.isEmpty(view.status.spoilerText)}">
             <div class="post-content" th:classappend="${view.quote} ? 'post-content-quoting'"
                  th:utext="${view.contentHtml()}"></div>
-            <div th:replace="~{status-card :: attachments(${view.attachments})}"></div>
+            <th:block th:replace="~{status-card :: media(${view})}"></th:block>
             <div th:replace="~{status-card :: poll(${view.poll})}"></div>
             <div th:replace="~{status-card :: quote(${view.quote})}"></div>
         </th:block>
@@ -75,27 +76,36 @@
         <a class="post-time" th:href="@{${quote.url}}"><time th:datetime="${quote.status.publishedAt}"
                 th:title="${quote.publishedAt}" th:text="${quote.publishedDay()}"></time></a>
     </div>
-    <details th:if="${quote.status.sensitive}">
-        <summary th:replace="~{status-card :: sensitiveSummary(${quote})}"></summary>
+    <details th:unless="${#strings.isEmpty(quote.status.spoilerText)}" th:open="${reading.expandSpoilers()}">
+        <summary th:utext="${quote.spoilerHtml()}"></summary>
         <div class="post-content" th:utext="${quote.contentHtml()}"></div>
-        <div th:replace="~{status-card :: attachments(${quote.attachments})}"></div>
+        <th:block th:replace="~{status-card :: media(${quote})}"></th:block>
         <div th:replace="~{status-card :: poll(${quote.poll})}"></div>
     </details>
-    <th:block th:unless="${quote.status.sensitive}">
+    <th:block th:if="${#strings.isEmpty(quote.status.spoilerText)}">
         <div class="post-content" th:utext="${quote.contentHtml()}"></div>
-        <div th:replace="~{status-card :: attachments(${quote.attachments})}"></div>
+        <th:block th:replace="~{status-card :: media(${quote})}"></th:block>
         <div th:replace="~{status-card :: poll(${quote.poll})}"></div>
     </th:block>
 </div>
-<summary th:fragment="sensitiveSummary(view)">
-    <th:block th:utext="${#strings.isEmpty(view.status.spoilerText)} ? 'Sensitive content' : ${view.spoilerHtml()}"></th:block>
-    <span class="post-blurhashes" aria-hidden="true">
-        <th:block th:each="attachment : ${view.attachments}">
-            <canvas th:if="${attachment.blurhash}" th:attr="data-blurhash=${attachment.blurhash}"
-                    width="32" height="18" hidden></canvas>
-        </th:block>
-    </span>
-</summary>
+<!--/* The viewer's reading preferences decide whether the media starts hidden. */-->
+<th:block th:fragment="media(view)" th:unless="${#lists.isEmpty(view.attachments)}">
+    <details class="post-media" th:if="${reading.media().hides(view.status.sensitive)}">
+        <summary>
+            <th:block th:text="${view.status.sensitive} ? 'Sensitive media' : 'Media'"></th:block>
+            <span class="post-blurhashes" aria-hidden="true">
+                <th:block th:each="attachment : ${view.attachments}">
+                    <canvas th:if="${attachment.blurhash}" th:attr="data-blurhash=${attachment.blurhash}"
+                            width="32" height="18" hidden></canvas>
+                </th:block>
+            </span>
+        </summary>
+        <div th:replace="~{status-card :: attachments(${view.attachments})}"></div>
+    </details>
+    <th:block th:unless="${reading.media().hides(view.status.sensitive)}">
+        <div th:replace="~{status-card :: attachments(${view.attachments})}"></div>
+    </th:block>
+</th:block>
 <div class="post-attachments" th:fragment="attachments(attachments)" th:unless="${#lists.isEmpty(attachments)}">
     <th:block th:each="attachment : ${attachments}">
         <a th:if="${attachment.kind == 'image'}" th:href="${attachment.href}">

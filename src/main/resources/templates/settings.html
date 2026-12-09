@@ -111,6 +111,22 @@
                 Used for new posts whenever your app doesn't say. Followers-only posts can only be quoted by you, and
                 direct posts can't be quoted.
             </p>
+            <h2>Reading</h2>
+            <label>
+                Media
+                <select name="expandMedia">
+                    <option th:each="choice : ${mediaDisplays}" th:value="${choice.value()}" th:text="${choice.label()}"
+                            th:selected="${choice.value() == reading.media().value()}"></option>
+                </select>
+            </label>
+            <label>
+                <input type="checkbox" name="expandSpoilers" value="true" th:checked="${reading.expandSpoilers()}">
+                Always expand posts marked with content warnings
+            </label>
+            <p class="hint">
+                Used on this site while you're logged in, and by apps that follow these settings. Hidden media and
+                collapsed posts are still a click away.
+            </p>
             <h2>Privacy</h2>
             <label>
                 <input type="checkbox" name="hideCollections" value="true" th:checked="${hideCollections}">

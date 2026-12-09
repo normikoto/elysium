@@ -7,9 +7,12 @@ import dev.biribiri.elysium.actor.Profile;
 import dev.biribiri.elysium.actor.ProfileChange;
 import dev.biribiri.elysium.actor.ProfileService;
 import dev.biribiri.elysium.auth.Admins;
+import dev.biribiri.elysium.content.MediaDisplay;
 import dev.biribiri.elysium.content.OtherQuotes;
 import dev.biribiri.elysium.content.PostingDefaults;
 import dev.biribiri.elysium.content.QuotePolicy;
+import dev.biribiri.elysium.content.ReadingPreferences;
+import dev.biribiri.elysium.content.ReadingPreferences.Reading;
 import dev.biribiri.elysium.content.Visibility;
 import jakarta.servlet.http.HttpServletResponse;
 import org.jspecify.annotations.Nullable;
@@ -43,12 +46,14 @@ class SettingsController {
     private final InstanceProperties instance;
     private final Admins admins;
     private final PostingDefaults postingDefaults;
+    private final ReadingPreferences readingPreferences;
 
     SettingsController(
             ActorService actors, ProfileService profiles, InstanceProperties instance, Admins admins,
-            PostingDefaults postingDefaults) {
+            PostingDefaults postingDefaults, ReadingPreferences readingPreferences) {
         this.actors = actors;
         this.postingDefaults = postingDefaults;
+        this.readingPreferences = readingPreferences;
         this.profiles = profiles;
         this.instance = instance;
         this.admins = admins;
@@ -67,7 +72,7 @@ class SettingsController {
     }
 
     /**
-     * A choice in one of the posting menus.
+     * A choice in one of the menus.
      */
     record Choice(String value, String label) {
     }
@@ -86,6 +91,11 @@ class SettingsController {
             new Choice(OtherQuotes.REJECT.value(), "Refuse them"),
             new Choice(OtherQuotes.REVIEW.value(), "Ask you to approve them"));
 
+    private static final List<Choice> MEDIA_DISPLAYS = List.of(
+            new Choice(MediaDisplay.DEFAULT.value(), "Hide media marked as sensitive"),
+            new Choice(MediaDisplay.SHOW_ALL.value(), "Always show media"),
+            new Choice(MediaDisplay.HIDE_ALL.value(), "Always hide media"));
+
     @GetMapping(SecurityConfig.SETTINGS_PATH)
     String form(@RequestParam(required = false) @Nullable String saved, Authentication authentication, Model model) {
         var accountId = accountId(authentication);
@@ -95,7 +105,8 @@ class SettingsController {
                 .toList();
         show(model, accountId, profile, profile.displayName(), profile.note(), rows, actors.hidesCollections(accountId),
                 profile.manuallyApprovesFollowers(), profiles.approvesFollowed(accountId), profile.indexable(),
-                profile.discoverable(), profile.bot(), profile.cat(), posting(accountId));
+                profile.discoverable(), profile.bot(), profile.cat(), posting(accountId),
+                readingPreferences.find(accountId));
         model.addAttribute("saved", saved != null);
         return "settings";
     }
@@ -132,6 +143,10 @@ class SettingsController {
                 "true".equals(form.getFirst("sensitive")),
                 choice(form, "quotePolicy", QuotePolicy::fromValue).orElse(current.quotePolicy()),
                 choice(form, "quoteOthers", OtherQuotes::fromValue).orElse(current.quoteOthers()));
+        var reading = new Reading(
+                choice(form, "expandMedia", MediaDisplay::fromValue)
+                        .orElseGet(() -> readingPreferences.find(accountId).media()),
+                "true".equals(form.getFirst("expandSpoilers")));
         // Only what the form has a control for is changed, as a form with no rows for fields has none to send.
         var change = ProfileChange.NONE
                 .withManuallyApprovesFollowers(manuallyApprovesFollowers)
@@ -174,7 +189,7 @@ class SettingsController {
             var saved = profiles.find(accountId);
             show(model, accountId, saved, change.displayName().orElse(saved.displayName()), change.note().orElse(saved.note()),
                     rows, hideCollections, manuallyApprovesFollowers, approvesFollowed, indexable, discoverable, bot,
-                    cat, posting);
+                    cat, posting, reading);
             model.addAttribute("error", Objects.requireNonNull(e.getMessage()).replaceFirst("^Validation failed: ", ""));
             return "settings";
         }
@@ -185,6 +200,7 @@ class SettingsController {
         postingDefaults.setSensitive(accountId, posting.sensitive());
         postingDefaults.setQuotePolicy(accountId, posting.quotePolicy());
         postingDefaults.setQuoteOthers(accountId, posting.quoteOthers());
+        readingPreferences.set(accountId, reading);
         return "redirect:" + SecurityConfig.SETTINGS_PATH + "?saved";
     }
 
@@ -234,7 +250,8 @@ class SettingsController {
             boolean discoverable,
             boolean bot,
             boolean cat,
-            Posting posting) {
+            Posting posting,
+            Reading reading) {
         var rows = fields.stream().filter(row -> !row.name().isEmpty() || !row.value().isEmpty()).toList();
         var blankRows = Math.max(0, profiles.maxFields() - rows.size());
         model.addAttribute("username", actors.findLocalById(accountId).orElseThrow().username());
@@ -263,6 +280,8 @@ class SettingsController {
         model.addAttribute("visibilities", VISIBILITIES);
         model.addAttribute("quotePolicies", QUOTE_POLICIES);
         model.addAttribute("otherQuotes", OTHER_QUOTES);
+        model.addAttribute("reading", reading);
+        model.addAttribute("mediaDisplays", MEDIA_DISPLAYS);
         model.addAttribute("admin", admins.isAdmin(accountId));
     }
 

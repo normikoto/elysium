@@ -609,11 +609,13 @@ class MediaIntegrationTests {
                 .andExpect(status().isOk())
                 .andReturn().getResponse().getContentAsString();
 
+        // The content warning hides everything, and the sensitive media inside it is hidden again on its own.
         var page = Jsoup.parse(html);
-        assertThat(page.select("details:not([open]) > summary").text()).isEqualTo("Spoilers");
-        assertThat(page.select("details > summary canvas[hidden]").eachAttr("data-blurhash"))
+        assertThat(page.select(".post-main > div > details:not([open]) > summary").text()).isEqualTo("Spoilers");
+        var media = page.select("details > details.post-media:not([open])");
+        assertThat(media.select("> summary canvas[hidden]").eachAttr("data-blurhash"))
                 .containsExactly(JsonPath.<String>read(upload, "$.blurhash"));
-        assertThat(page.select("details > .post-attachments img").eachAttr("src"))
+        assertThat(media.select("> .post-attachments img").eachAttr("src"))
                 .containsExactly(JsonPath.<String>read(upload, "$.preview_url"));
         var scripts = page.select("script[defer][src^=/js/blurhash-]").eachAttr("src");
         assertThat(scripts).hasSize(1);
