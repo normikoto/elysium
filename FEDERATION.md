@@ -932,11 +932,12 @@ described with those.
 
 ##### Other object types
 
-An `Article`, `Page`, `Event`, `Video`, `Audio`, or `Image` is stored as a status, as on Mastodon, but its `content`
-isn't shown. An object whose `type` also includes `Note` or `Question` is read as that type instead.
+An `Article`, `Page`, `Event`, `Video`, `Audio`, or `Image` is stored as a status, as on Mastodon. Unlike Mastodon,
+this server keeps its `content`. An object whose `type` also includes `Note` or `Question` is read as that type instead.
 
-- **Text:** its `name`, as plain text, then its `summary` as plain text, then a link to its `url`, or to its `id` if it
-  has no `url`, each in its own paragraph. Its `summary` isn't a content warning, and it can't be a vote in a poll.
+- **Text:** its `name` in a bold paragraph, then its `content`, then a link to its `url`, or to its `id` if it has no
+  `url`. Its `summary` is a content warning and its `contentMap` gives other languages, as for a `Note`, and each
+  language gets the same title and link. It can't be a vote in a poll.
 - **Authors:** a `Group` in its `attributedTo`, embedded with its `type`, is left out when there's another author, so a
   PeerTube video attributed to its channel as well as to the account that sent it is that account's. This applies to a
   `Note` too.
