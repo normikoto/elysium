@@ -10,3 +10,21 @@ updates:
     schedule:
       interval: "weekly"
     open-pull-requests-limit: 5
+  - package-ecosystem: "gradle"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+    open-pull-requests-limit: 5
+    groups:
+      # Updated together, since updating one without the other can break the build: commonmark's and Scrimage's
+      # artifacts share a version, and NullAway is built against a version of Error Prone.
+      commonmark:
+        patterns:
+          - "org.commonmark:*"
+      scrimage:
+        patterns:
+          - "com.sksamuel.scrimage:*"
+      error-prone:
+        patterns:
+          - "com.google.errorprone:*"
+          - "com.uber.nullaway:*"
