@@ -16,8 +16,14 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 - Apps that use Mastodon's admin API can list, approve, and reject sign-ups that wait for approval, and use
   `GET /api/v2/admin/accounts`. Both admin account lists take more of Mastodon's filters, and accounts have `disabled`,
   `approved`, `confirmed`, and `invite_request`. See [Using the API](docs/api.md#admin-accounts).
-- People can have all the media they post marked sensitive, whatever their app asks for, with the "Always mark media as
-  sensitive" setting in Mastodon's apps (`source[sensitive]`). See [Profiles](docs/accounts.md#profiles).
+- People can have all the media they post marked sensitive, whatever their app asks for, at `/settings` or with the
+  "Always mark media as sensitive" setting in Mastodon's apps (`source[sensitive]`). See
+  [Profiles](docs/accounts.md#profiles).
+- People can choose the default visibility of their posts and boosts, public, unlisted, or followers only, at
+  `/settings` or with their app's default post visibility setting (`source[privacy]`). It applies whenever an app
+  doesn't say. See [Profiles](docs/accounts.md#profiles).
+- People can choose who can quote their new posts, and whether other quotes are refused or wait for their approval, at
+  `/settings` as well as in their app.
 - Admins can have a local or remote account's media marked sensitive, as Mastodon does. Its posts with media are marked
   from then on, and its earlier posts stay as they are. Mark an account at `/admin/accounts`, with `sensitize-account`
   and `unsensitize-account`, or with Mastodon's `sensitive` account action and `unsensitive` endpoint. See

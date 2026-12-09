@@ -880,9 +880,9 @@ class FollowsIntegrationTests {
         mockMvc.perform(withToken(patch("/api/v1/accounts/update_credentials"), token("alice"))
                         .contentType(MediaType.APPLICATION_FORM_URLENCODED)
                         .param("hide_collections", "true")
-                        .param("source[privacy]", "private"))
+                        .param("source[language]", "fr"))
                 .andExpect(status().isUnprocessableContent())
-                .andExpect(jsonPath("$.error").value(containsString("source[privacy]")));
+                .andExpect(jsonPath("$.error").value(containsString("source[language]")));
         assertThat(actors.hidesCollections(account("alice").id())).isFalse();
 
         mockMvc.perform(withToken(patch("/api/v1/accounts/update_credentials"), token("alice"))

@@ -7,6 +7,10 @@ import dev.biribiri.elysium.actor.Profile;
 import dev.biribiri.elysium.actor.ProfileChange;
 import dev.biribiri.elysium.actor.ProfileService;
 import dev.biribiri.elysium.auth.Admins;
+import dev.biribiri.elysium.content.OtherQuotes;
+import dev.biribiri.elysium.content.PostingDefaults;
+import dev.biribiri.elysium.content.QuotePolicy;
+import dev.biribiri.elysium.content.Visibility;
 import jakarta.servlet.http.HttpServletResponse;
 import org.jspecify.annotations.Nullable;
 import org.springframework.http.HttpStatus;
@@ -23,7 +27,9 @@ import org.springframework.web.server.ResponseStatusException;
 import java.io.IOException;
 import java.util.List;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.UUID;
+import java.util.function.Function;
 
 /**
  * Lets someone change their own profile and account settings. Applications can change the same ones through the API, with
@@ -36,10 +42,13 @@ class SettingsController {
     private final ProfileService profiles;
     private final InstanceProperties instance;
     private final Admins admins;
+    private final PostingDefaults postingDefaults;
 
     SettingsController(
-            ActorService actors, ProfileService profiles, InstanceProperties instance, Admins admins) {
+            ActorService actors, ProfileService profiles, InstanceProperties instance, Admins admins,
+            PostingDefaults postingDefaults) {
         this.actors = actors;
+        this.postingDefaults = postingDefaults;
         this.profiles = profiles;
         this.instance = instance;
         this.admins = admins;
@@ -51,6 +60,32 @@ class SettingsController {
     record FieldRow(String name, String value, boolean verified) {
     }
 
+    /**
+     * What the account's new statuses get when its app doesn't say, as the API's {@code source} has it.
+     */
+    record Posting(Visibility visibility, boolean sensitive, QuotePolicy quotePolicy, OtherQuotes quoteOthers) {
+    }
+
+    /**
+     * A choice in one of the posting menus.
+     */
+    record Choice(String value, String label) {
+    }
+
+    private static final List<Choice> VISIBILITIES = List.of(
+            new Choice(Visibility.PUBLIC.value(), "Public"),
+            new Choice(Visibility.UNLISTED.value(), "Unlisted"),
+            new Choice(Visibility.PRIVATE.value(), "Followers only"));
+
+    private static final List<Choice> QUOTE_POLICIES = List.of(
+            new Choice(QuotePolicy.PUBLIC.value(), "Anyone"),
+            new Choice(QuotePolicy.FOLLOWERS.value(), "Your followers"),
+            new Choice(QuotePolicy.NOBODY.value(), "Only you"));
+
+    private static final List<Choice> OTHER_QUOTES = List.of(
+            new Choice(OtherQuotes.REJECT.value(), "Refuse them"),
+            new Choice(OtherQuotes.REVIEW.value(), "Ask you to approve them"));
+
     @GetMapping(SecurityConfig.SETTINGS_PATH)
     String form(@RequestParam(required = false) @Nullable String saved, Authentication authentication, Model model) {
         var accountId = accountId(authentication);
@@ -60,7 +95,7 @@ class SettingsController {
                 .toList();
         show(model, accountId, profile, profile.displayName(), profile.note(), rows, actors.hidesCollections(accountId),
                 profile.manuallyApprovesFollowers(), profiles.approvesFollowed(accountId), profile.indexable(),
-                profile.discoverable(), profile.bot(), profile.cat());
+                profile.discoverable(), profile.bot(), profile.cat(), posting(accountId));
         model.addAttribute("saved", saved != null);
         return "settings";
     }
@@ -91,6 +126,12 @@ class SettingsController {
         var discoverable = "true".equals(form.getFirst("discoverable"));
         var bot = "true".equals(form.getFirst("bot"));
         var cat = "true".equals(form.getFirst("cat"));
+        var current = posting(accountId);
+        var posting = new Posting(
+                choice(form, "visibility", SettingsController::defaultVisibility).orElse(current.visibility()),
+                "true".equals(form.getFirst("sensitive")),
+                choice(form, "quotePolicy", QuotePolicy::fromValue).orElse(current.quotePolicy()),
+                choice(form, "quoteOthers", OtherQuotes::fromValue).orElse(current.quoteOthers()));
         // Only what the form has a control for is changed, as a form with no rows for fields has none to send.
         var change = ProfileChange.NONE
                 .withManuallyApprovesFollowers(manuallyApprovesFollowers)
@@ -133,14 +174,45 @@ class SettingsController {
             var saved = profiles.find(accountId);
             show(model, accountId, saved, change.displayName().orElse(saved.displayName()), change.note().orElse(saved.note()),
                     rows, hideCollections, manuallyApprovesFollowers, approvesFollowed, indexable, discoverable, bot,
-                    cat);
+                    cat, posting);
             model.addAttribute("error", Objects.requireNonNull(e.getMessage()).replaceFirst("^Validation failed: ", ""));
             return "settings";
         }
         if (!actors.setHidesCollections(accountId, hideCollections)) {
             throw new ResponseStatusException(HttpStatus.NOT_FOUND);
         }
+        postingDefaults.setVisibility(accountId, posting.visibility());
+        postingDefaults.setSensitive(accountId, posting.sensitive());
+        postingDefaults.setQuotePolicy(accountId, posting.quotePolicy());
+        postingDefaults.setQuoteOthers(accountId, posting.quoteOthers());
         return "redirect:" + SecurityConfig.SETTINGS_PATH + "?saved";
+    }
+
+    /**
+     * Direct isn't offered, since it can't be a default.
+     */
+    private static Optional<Visibility> defaultVisibility(String value) {
+        return VISIBILITIES.stream().filter(choice -> choice.value().equals(value)).findFirst()
+                .map(choice -> Visibility.fromValue(choice.value()));
+    }
+
+    private Posting posting(UUID accountId) {
+        return new Posting(postingDefaults.visibility(accountId), postingDefaults.sensitive(accountId),
+                postingDefaults.quotePolicy(accountId), postingDefaults.quoteOthers(accountId));
+    }
+
+    /**
+     * A menu always sends one of its values, so anything else is a bad request rather than a mistake to show on the page.
+     *
+     * @return empty if the form has no value for it, which leaves it as it is
+     */
+    private static <T> Optional<T> choice(
+            MultiValueMap<String, String> form, String name, Function<String, Optional<T>> parse) {
+        var value = form.getFirst(name);
+        if (value == null) {
+            return Optional.empty();
+        }
+        return Optional.of(parse.apply(value).orElseThrow(() -> new ResponseStatusException(HttpStatus.BAD_REQUEST)));
     }
 
     /**
@@ -161,7 +233,8 @@ class SettingsController {
             boolean indexable,
             boolean discoverable,
             boolean bot,
-            boolean cat) {
+            boolean cat,
+            Posting posting) {
         var rows = fields.stream().filter(row -> !row.name().isEmpty() || !row.value().isEmpty()).toList();
         var blankRows = Math.max(0, profiles.maxFields() - rows.size());
         model.addAttribute("username", actors.findLocalById(accountId).orElseThrow().username());
@@ -186,6 +259,10 @@ class SettingsController {
         model.addAttribute("directoryShown", profiles.directoryShown());
         model.addAttribute("bot", bot);
         model.addAttribute("cat", cat);
+        model.addAttribute("posting", posting);
+        model.addAttribute("visibilities", VISIBILITIES);
+        model.addAttribute("quotePolicies", QUOTE_POLICIES);
+        model.addAttribute("otherQuotes", OTHER_QUOTES);
         model.addAttribute("admin", admins.isAdmin(accountId));
     }
 

@@ -1,7 +1,7 @@
 /**
  * Local logins, OAuth, and HTTP security configuration.
  */
-@ApplicationModule(allowedDependencies = {"actor", "mail", "moderation", "ratelimit"})
+@ApplicationModule(allowedDependencies = {"actor", "content", "mail", "moderation", "ratelimit"})
 @NullMarked
 package dev.biribiri.elysium.auth;
 

@@ -41,7 +41,8 @@ Follows [Mastodon's statuses API](https://docs.joinmastodon.org/methods/statuses
   [Scheduled statuses](#scheduled-statuses).
 - `Idempotency-Key` posts a status only once within an hour, as on Mastodon. A retry that arrives while the first
   request is still posting waits for it, rather than posting a duplicate.
-- `visibility` defaults to `public` when omitted. Empty or repeated values and `visibility[]` are rejected.
+- When `visibility` is omitted, it's the user's `source[privacy]`, as on Mastodon, which is `public` until they change
+  it. Empty or repeated values and `visibility[]` are rejected.
 - `media_ids` can have up to 4 of the user's unattached uploads, as on Mastodon. A video or audio can't be attached with
   anything else, and a status with media can have no text.
 - A status with a poll has to have text, and can't have `media_ids`. See [Polls](#polls).
@@ -375,8 +376,8 @@ Follows [Mastodon's trends API](https://docs.joinmastodon.org/methods/trends/) a
 
 - `POST /api/v1/statuses/:id/reblog` boosts a public or unlisted status, or one of the user's own followers-only
   statuses, whose boost is always followers-only. Any other status gets a 404.
-- `visibility` can be `public`, the default, `unlisted`, or `private`, sent as a form, a query parameter, or JSON.
-  `direct` gets a 422.
+- `visibility` can be `public`, `unlisted`, or `private`, sent as a form, a query parameter, or JSON. It defaults to the
+  user's `source[privacy]`, as on Mastodon. `direct` gets a 422.
 - Boosting a status again returns the boost that's there.
 - Use a boost’s ID to refer to the original status when boosting, favouriting, replying, or getting context. `DELETE
   /api/v1/statuses/:id` with a boost ID undoes that boost.
@@ -932,20 +933,22 @@ token with `write:accounts`, including one from `client_credentials`. It follows
 ### Profile
 
 - `update_credentials` can change `display_name`, `note`, `fields_attributes`, `avatar`, `header`, `locked`, `bot`,
-  `discoverable`, `indexable`, `hide_collections`, `is_cat`, `source[quote_policy]`, `source[sensitive]`, and
+  `discoverable`, `indexable`, `hide_collections`, `is_cat`, `source[privacy]`, `source[quote_policy]`,
+  `source[sensitive]`, and
   `source[quote_others]`, which Mastodon doesn't have, and which `source` has too. `source` also has `discoverable`, and
   `source[discoverable]` changes it as `discoverable` does, so that a client can send back the `source` it was given.
   - `source[sensitive]` isn't only a default for clients. While it's true, every status with media the user posts or
     edits is marked sensitive, even when `sensitive` is false. Statuses without media aren't affected.
-  - `source[privacy]` is accepted only as `public`, the value the account already has.
-  - Any other value for it, or any other field with a value, gets a 422 naming it, and nothing is changed.
+  - `source[privacy]` can be `public`, `unlisted`, or `private`. `direct` gets a 422, as on Mastodon. The server uses it
+    for new statuses and boosts that don't send `visibility`, including scheduled ones.
+  - An invalid value, or any other field with a value, gets a 422 naming it, and nothing is changed.
   - `is_cat` is Elysium's own field, which Mastodon doesn't have. It's true for an account that says it's a cat, as
     Misskey's `isCat` does, and Account entities include it for every account. Other servers see it as `isCat`.
   - Empty values are ignored, except that an empty `display_name` or `note` clears it, as on Mastodon.
-- `GET /api/v1/preferences` needs `read:accounts`, as on Mastodon. `posting:default:quote_policy` is
-  `source[quote_policy]`, and `posting:default:sensitive` is `source[sensitive]`. The other preferences can't be changed
-  yet, so they have the values a new account would have on Mastodon: `public`, no language (`null`), media hidden only
-  when sensitive, content warnings collapsed, and GIFs not autoplayed.
+- `GET /api/v1/preferences` needs `read:accounts`, as on Mastodon. `posting:default:visibility` is `source[privacy]`,
+  `posting:default:quote_policy` is `source[quote_policy]`, and `posting:default:sensitive` is `source[sensitive]`. The
+  other preferences can't be changed yet, so they have the values a new account would have on Mastodon: no language
+  (`null`), media hidden only when sensitive, content warnings collapsed, and GIFs not autoplayed.
 - `fields_attributes` replaces all profile fields. Send a list or an object keyed by position in JSON. In a form, use
   `fields_attributes[0][name]` or `fields_attributes[][name]`. Fields with both name and value empty are omitted.
 - How many fields there can be is set by the admin, and defaults to 4. `GET /api/v1/instance` reports it in
