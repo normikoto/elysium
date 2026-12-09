@@ -18,6 +18,8 @@ import dev.biribiri.elysium.content.CustomEmojis;
 import dev.biribiri.elysium.content.LikeService;
 import dev.biribiri.elysium.content.LikeStats;
 import dev.biribiri.elysium.content.MediaAttachments;
+import dev.biribiri.elysium.content.ReadingPreferences;
+import dev.biribiri.elysium.content.ReadingPreferences.Reading;
 import dev.biribiri.elysium.content.PollService;
 import dev.biribiri.elysium.content.QuoteService;
 import dev.biribiri.elysium.content.QuoteState;
@@ -48,6 +50,7 @@ import org.springframework.ui.Model;
 import org.springframework.web.HttpMediaTypeNotAcceptableException;
 import org.springframework.web.accept.ContentNegotiationManager;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.ModelAttribute;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.context.request.ServletWebRequest;
@@ -77,8 +80,9 @@ import java.util.stream.Stream;
  * Pages read as an anonymous viewer, even with a login session, so that a page someone shares shows everyone the same.
  * A status's own page is the exception: it's where apps link every status but a boost, so it shows the logged-in account
  * what it could see in the API. A profile's follow controls are the other: they're the viewer's own, and change nothing
- * else on the page. Search is the last: only a logged-in account can search posts, and it finds what that account could
- * find in the API.
+ * else on the page. Search is another: only a logged-in account can search posts, and it finds what that account
+ * could find in the API. The last is how posts are shown: a logged-in account's reading preferences decide which media
+ * and content warnings start hidden, though not which posts are there.
  */
 @Controller
 class PagesController {
@@ -126,6 +130,7 @@ class PagesController {
     private final StatusSearch statusSearch;
     private final ClientAddresses clients;
     private final RateLimiter anonymousSearches;
+    private final ReadingPreferences readingPreferences;
 
     PagesController(
             ActorService actors,
@@ -149,7 +154,9 @@ class PagesController {
             BlockService blocks,
             AccountSearch accountSearch,
             StatusSearch statusSearch,
-            ClientAddresses clients) {
+            ClientAddresses clients,
+            ReadingPreferences readingPreferences) {
+        this.readingPreferences = readingPreferences;
         this.timelines = timelines;
         this.quotes = quotes;
         this.blocks = blocks;
@@ -663,6 +670,14 @@ class PagesController {
      * A profile field, as HTML that's safe to show.
      */
     record FieldView(String name, String value, boolean verified) {
+    }
+
+    /**
+     * What the status cards hide until they're opened, for every page here.
+     */
+    @ModelAttribute("reading")
+    Reading reading(@Nullable Principal principal) {
+        return viewer(principal).map(readingPreferences::find).orElse(Reading.DEFAULTS);
     }
 
     /**

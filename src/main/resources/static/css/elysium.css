@@ -758,6 +758,14 @@ td {
     text-transform: uppercase;
 }
 
+.post .post-media > summary::before {
+    content: "Hidden";
+}
+
+.post .post-media[open] > summary::before {
+    content: "Shown";
+}
+
 .post details:not([open]) > summary:has(.post-blurhashes canvas:not([hidden])) {
     width: min(100%, 420px);
 }

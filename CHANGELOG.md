@@ -28,6 +28,14 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   from then on, and its earlier posts stay as they are. Mark an account at `/admin/accounts`, with `sensitize-account`
   and `unsensitize-account`, or with Mastodon's `sensitive` account action and `unsensitive` endpoint. See
   [Marking media sensitive](docs/accounts.md#marking-media-sensitive).
+- People can choose which media is hidden, only media marked sensitive, none, or all, and whether posts with content
+  warnings start expanded, at `/settings`. Apps that read Mastodon's preferences follow these, and so do the server's
+  pages while people are logged in. See [Profiles](docs/accounts.md#profiles).
+
+### Changed
+
+- The server's pages show the text of a post that's marked sensitive but has no content warning, and hide only its
+  media, as Mastodon does. Before, they hid the whole post.
 
 ## [0.6.0] - 2026-12-09
 

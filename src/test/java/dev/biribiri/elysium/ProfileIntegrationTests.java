@@ -470,6 +470,41 @@ class ProfileIntegrationTests {
                 .andExpect(jsonPath("$.source.privacy").value("private"));
     }
 
+    /**
+     * Its own account, since the settings it changes aren't reset between tests.
+     */
+    @Test
+    void theSettingsPageChangesTheReadingPreferences() throws Exception {
+        var bearer = "Bearer " + token("reader");
+        var session = TestOAuth.logIn(mockMvc, "reader", PASSWORD);
+        mockMvc.perform(get("/settings").session(session))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString("name=\"expandMedia\"")))
+                .andExpect(content().string(containsString("name=\"expandSpoilers\"")));
+
+        mockMvc.perform(post("/settings").session(session).with(csrf())
+                        .param("expandMedia", "hide_all")
+                        .param("expandSpoilers", "true"))
+                .andExpect(redirectedUrl("/settings?saved"));
+        mockMvc.perform(get("/api/v1/preferences").header("Authorization", bearer))
+                .andExpect(jsonPath("$['reading:expand:media']").value("hide_all"))
+                .andExpect(jsonPath("$['reading:expand:spoilers']").value(true));
+        mockMvc.perform(get("/settings").session(session))
+                .andExpect(content().string(containsString("<option value=\"hide_all\" selected=\"selected\">")));
+
+        // A form without the menu leaves it as it is, and the unticked box collapses content warnings again.
+        mockMvc.perform(post("/settings").session(session).with(csrf()))
+                .andExpect(redirectedUrl("/settings?saved"));
+        mockMvc.perform(get("/api/v1/preferences").header("Authorization", bearer))
+                .andExpect(jsonPath("$['reading:expand:media']").value("hide_all"))
+                .andExpect(jsonPath("$['reading:expand:spoilers']").value(false));
+
+        mockMvc.perform(post("/settings").session(session).with(csrf()).param("expandMedia", "everything"))
+                .andExpect(status().isBadRequest());
+        mockMvc.perform(get("/api/v1/preferences").header("Authorization", bearer))
+                .andExpect(jsonPath("$['reading:expand:media']").value("hide_all"));
+    }
+
     @Test
     void uploadsReplacesAndRemovesImages() throws Exception {
         var first = uploadAvatar(TestImages.png(64, 64));

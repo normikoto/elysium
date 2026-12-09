@@ -27,12 +27,13 @@ class ContentRemoval implements ActorDataRemoval {
     private final CustomEmojis emojis;
     private final PostCleanups postCleanups;
     private final FeaturedTags featuredTags;
+    private final ReadingPreferences readingPreferences;
 
     ContentRemoval(LikeService likes, ReactionService reactions, StatusPinService pins, BookmarkService bookmarks,
                    ThreadMuteService threadMutes, PollService polls, ScheduledStatusService scheduled,
                    StatusService statuses, MediaAttachments attachments, FollowersOnlyRecipients followersOnly,
                    PostingDefaults postingDefaults, PostFilters filters, CustomEmojis emojis,
-                   PostCleanups postCleanups, FeaturedTags featuredTags) {
+                   PostCleanups postCleanups, FeaturedTags featuredTags, ReadingPreferences readingPreferences) {
         this.likes = likes;
         this.reactions = reactions;
         this.pins = pins;
@@ -48,6 +49,7 @@ class ContentRemoval implements ActorDataRemoval {
         this.emojis = emojis;
         this.postCleanups = postCleanups;
         this.featuredTags = featuredTags;
+        this.readingPreferences = readingPreferences;
     }
 
     @Override
@@ -67,6 +69,7 @@ class ContentRemoval implements ActorDataRemoval {
         attachments.removeAllBy(actorId);
         followersOnly.removeForActor(actorId);
         postingDefaults.removeFor(actorId);
+        readingPreferences.removeFor(actorId);
         filters.removeForActor(actorId);
         featuredTags.removeForAccount(actorId);
     }
