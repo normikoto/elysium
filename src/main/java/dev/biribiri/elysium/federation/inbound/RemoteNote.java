@@ -9,7 +9,6 @@ import dev.biribiri.elysium.content.RemoteQuote;
 import dev.biribiri.elysium.content.RemoteTranslation;
 import dev.biribiri.elysium.content.StatusService;
 import dev.biribiri.elysium.text.PlainText;
-import dev.biribiri.elysium.text.RemoteHtml;
 import org.jspecify.annotations.Nullable;
 import tools.jackson.databind.JsonNode;
 
@@ -29,7 +28,8 @@ import java.util.regex.Pattern;
 /**
  * A {@code Note} from another server, read from its JSON. Nothing here has been checked, and {@code content} and
  * {@code summary} are HTML that hasn't been sanitized. Other types that make sense as a status, such as an
- * {@code Article}, are {@linkplain #CONVERTED_TYPES converted} to one.
+ * {@code Article}, are {@linkplain #CONVERTED_TYPES converted} to one, with their title and a link added to their
+ * {@code content}.
  *
  * @param attributedTo the IDs in its {@code attributedTo}, apart from any {@code Group}s alongside an author
  * @param url          the page that shows it, or null if it doesn't give an HTTP or HTTPS one
@@ -76,9 +76,9 @@ record RemoteNote(
     private static final Set<String> STATUS_TYPES = Set.of("Note", "Question");
 
     /**
-     * Mastodon's list of types it shows as a status made from their title, summary, and a link, rather than their
-     * {@code content}. Their own server shows them better: an article could fill a timeline, and a video's files aren't
-     * worth downloading. Clients show them as they look on Mastodon this way.
+     * Mastodon's list of types that can be shown as a status. Mastodon replaces their {@code content} with their title,
+     * summary, and a link, but their text is what people follow a Lemmy community or a blog for, so it's kept, with the
+     * title above it, since statuses have none, and a link to the original, which can show what a status can't.
      */
     private static final Set<String> CONVERTED_TYPES = Set.of("Article", "Page", "Event", "Video", "Audio", "Image");
 
@@ -176,12 +176,13 @@ record RemoteNote(
         var converted = types.stream().noneMatch(STATUS_TYPES::contains);
         var name = ActivityJson.naturalText(node, "name");
         var text = Text.read(node);
+        var link = url == null ? id.get() : url;
         return Optional.of(new RemoteNote(
                 id.get(),
                 authors(node.path("attributedTo")),
                 url,
-                converted ? convertedContent(name, text.summary(), url == null ? id.get() : url) : text.content(),
-                converted ? null : text.summary(),
+                converted ? convertedContent(name, text.content(), link) : text.content(),
+                text.summary(),
                 text.language(),
                 ActivityJson.flag(node.path("sensitive")),
                 ActivityObject.uriOf(node.path("inReplyTo")).orElse(null),
@@ -197,8 +198,12 @@ record RemoteNote(
                 // A converted object's name is its title, which mustn't make it look like a vote.
                 converted ? null : name,
                 RemoteEmojis.read(node.path("tag")),
-                // A converted object's content is made from its title, which its other languages don't have.
-                converted ? List.of() : text.translations()));
+                converted
+                        ? text.translations().stream()
+                                .map(translation -> new RemoteTranslation(translation.language(),
+                                        convertedContent(name, translation.content(), link), translation.spoilerText()))
+                                .toList()
+                        : text.translations()));
     }
 
     /**
@@ -220,24 +225,14 @@ record RemoteNote(
     }
 
     /**
-     * The text Mastodon shows for a converted type: its title, its summary as plain text, and a link to it, each in its own
-     * paragraph.
+     * A converted type's text: its title, its {@code content} as it came, and a link to it. The content is sanitized with
+     * the rest when it's stored.
      */
-    private static String convertedContent(@Nullable String name, @Nullable String summary, URI link) {
-        var parts = new ArrayList<String>();
-        if (name != null && !name.isBlank()) {
-            parts.add(name.strip());
-        }
-        if (summary != null) {
-            var text = RemoteHtml.plainText(RemoteHtml.sanitize(summary));
-            if (!text.isBlank()) {
-                parts.add(text);
-            }
-        }
+    private static String convertedContent(@Nullable String name, @Nullable String content, URI link) {
+        var title = name == null || name.isBlank() ? "" : PlainText.titleParagraph(name);
         // Linked as a whole rather than found in the text, which would cut a URL short at trailing punctuation or at a
         // script that URLs in text can't contain.
-        var rendered = parts.isEmpty() ? "" : PlainText.render(String.join("\n\n", parts));
-        return rendered + PlainText.linkParagraph(link);
+        return title + (content == null ? "" : content) + PlainText.linkParagraph(link);
     }
 
     /**

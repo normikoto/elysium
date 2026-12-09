@@ -55,6 +55,13 @@ public final class PlainText {
     }
 
     /**
+     * A title as a bold paragraph, the way {@link RemoteHtml} keeps a heading, which statuses can't have.
+     */
+    public static String titleParagraph(String title) {
+        return "<p><strong>" + escape(title.strip()) + "</strong></p>";
+    }
+
+    /**
      * A paragraph holding only a link to the whole of this URL.
      */
     public static String linkParagraph(URI url) {

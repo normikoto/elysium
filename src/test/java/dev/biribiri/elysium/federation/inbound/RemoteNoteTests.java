@@ -17,14 +17,14 @@ class RemoteNoteTests {
     private final JsonMapper json = JsonMapper.builder().build();
 
     @Test
-    void convertsAMobilizonEventToItsTitleAndLink() {
+    void keepsAMobilizonEventsTitleContentAndLink() {
         var note = read("""
                 {"id": "https://m.test/events/1", "type": "Event", "attributedTo": "https://m.test/@a",
                  "name": "Meetup", "content": "<p>Details</p>", "startTime": "2026-12-01T18:00:00Z",
                  "url": "https://m.test/events/1"}
                 """);
 
-        assertThat(note.content()).isEqualTo("<p>Meetup</p><p><a href=\"https://m.test/events/1\" "
+        assertThat(note.content()).isEqualTo("<p><strong>Meetup</strong></p><p>Details</p><p><a href=\"https://m.test/events/1\" "
                 + "rel=\"nofollow noopener noreferrer\" target=\"_blank\">https://m.test/events/1</a></p>");
     }
 
@@ -50,14 +50,24 @@ class RemoteNoteTests {
     }
 
     @Test
-    void readsAConvertedObjectsSummaryAsTextNotAContentWarning() {
+    void readsAConvertedObjectsSummaryAsAContentWarning() {
         var note = read("""
                 {"id": "https://w.test/a/1", "type": "Article", "attributedTo": "https://w.test/@a",
-                 "summary": "<p>First</p><p>Second <script>x()</script></p>"}
+                 "summary": "Spoilers", "content": "<p>Text</p>"}
                 """);
 
-        assertThat(note.summary()).isNull();
-        assertThat(note.content()).startsWith("<p>First</p><p>Second</p><p><a ");
+        assertThat(note.summary()).isEqualTo("Spoilers");
+        assertThat(note.content()).startsWith("<p>Text</p><p><a ");
+    }
+
+    @Test
+    void escapesAConvertedObjectsTitle() {
+        var note = read("""
+                {"id": "https://w.test/a/1", "type": "Article", "attributedTo": "https://w.test/@a",
+                 "name": " <tags> & things "}
+                """);
+
+        assertThat(note.content()).startsWith("<p><strong>&lt;tags&gt; &amp; things</strong></p><p><a ");
     }
 
     @Test
@@ -208,13 +218,17 @@ class RemoteNoteTests {
     }
 
     @Test
-    void hasNoOtherLanguagesWhenConverted() {
+    void addsTheTitleAndLinkToAConvertedObjectsOtherLanguages() {
         var note = read("""
                 {"id": "https://w.test/a/1", "type": "Article", "attributedTo": "https://w.test/@a",
                  "name": "Title", "contentMap": {"en": "<p>Text</p>", "fr": "<p>Texte</p>"}}
                 """);
+        var link = "<p><a href=\"https://w.test/a/1\" rel=\"nofollow noopener noreferrer\" target=\"_blank\">"
+                + "https://w.test/a/1</a></p>";
 
-        assertThat(note.translations()).isEmpty();
+        assertThat(note.content()).isEqualTo("<p><strong>Title</strong></p><p>Text</p>" + link);
+        assertThat(note.translations()).containsExactly(
+                new RemoteTranslation("fr", "<p><strong>Title</strong></p><p>Texte</p>" + link, null));
     }
 
     private RemoteNote read(String document) {

@@ -92,7 +92,7 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   everything in place of their own. It's an image of up to `elysium.profiles.max-image-size`, kept as profile
   backgrounds are. See [Accounts](docs/accounts.md#background) and [Using the API](docs/api.md#instance).
 - Articles, Lemmy posts, PeerTube videos, events, and other kinds of posts from other servers now show up as posts with
-  their title and a link to the original, as on Mastodon, instead of being left out. Replies to them now show as
+  their title, their text, and a link to the original, instead of being left out. Replies to them now show as
   replies too. See [Federation](FEDERATION.md#other-object-types).
 - People can keep unwanted notifications out of sight with Mastodon's notification policies, from apps that support
   them, such as Mastodon's. Notifications from kinds of accounts a person chooses, such as ones they don't follow, new

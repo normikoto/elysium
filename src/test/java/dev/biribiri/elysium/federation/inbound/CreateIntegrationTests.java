@@ -387,7 +387,7 @@ class CreateIntegrationTests {
     }
 
     @Test
-    void storesAnArticleAsItsTitleSummaryAndLink() {
+    void storesAnArticleAsItsTitleContentAndLink() {
         var articleId = noteId();
         var article = Map.<String, Object>of(
                 "id", articleId,
@@ -403,10 +403,11 @@ class CreateIntegrationTests {
         handler.handle(create(article));
 
         var row = status(articleId).orElseThrow();
-        assertThat(row.get("content")).isEqualTo("<p>On &lt;tags&gt; &amp; things</p><p>A short summary</p><p>"
+        assertThat(row.get("content")).isEqualTo("<p><strong>On &lt;tags&gt; &amp; things</strong></p>"
+                + "<p><strong>The whole article</strong></p><p>Too long for a timeline</p><p>"
                 + "<a href=\"https://" + host + "/s/on-tags\" rel=\"nofollow noopener noreferrer\" target=\"_blank\">"
                 + "https://" + host + "/s/on-tags</a></p>");
-        assertThat(row.get("spoiler_text")).isEqualTo("");
+        assertThat(row.get("spoiler_text")).isEqualTo("A short summary");
         assertThat(row.get("url")).isEqualTo("https://" + host + "/s/on-tags");
     }
 
@@ -430,7 +431,7 @@ class CreateIntegrationTests {
         handler.handle(create(video));
 
         var row = status(videoId).orElseThrow();
-        assertThat((String) row.get("text")).isEqualTo("A video\n\nhttps://" + host + "/w/1");
+        assertThat((String) row.get("text")).isEqualTo("A video\n\nIts description\n\nhttps://" + host + "/w/1");
         assertThat(attachments.findByStatuses(List.of((UUID) row.get("id"))).getOrDefault(row.get("id"), List.of())).isEmpty();
     }
 
