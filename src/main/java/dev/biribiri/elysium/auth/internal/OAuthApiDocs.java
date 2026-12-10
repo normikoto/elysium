@@ -58,7 +58,7 @@ class OAuthApiDocs {
 
     private static final String CLIENT_AUTHENTICATION = """
             The client authenticates with `client_id` and `client_secret` in the body, or with HTTP Basic. The body \
-            can be form-encoded or a JSON object.""";
+            can be form-encoded or a JSON object. With a JSON body, parameters in the URL are ignored.""";
 
     private static final String JSON_BODY_ERROR = """
             A JSON body that isn't an object, repeats a key, or has a field that's an array is also \

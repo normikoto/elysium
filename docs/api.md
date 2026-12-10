@@ -26,6 +26,7 @@ Follows [Mastodon's OAuth API](https://docs.joinmastodon.org/methods/oauth/): `P
 - Revoking an unknown token succeeds, rather than returning Mastodon's 403.
 - JSON bodies for `/oauth/token` and `/oauth/revoke` have a 64 KB limit. Larger bodies get 413. Repeated keys in JSON,
   repeated fields in forms, and JSON array values get 400 `invalid_request`. JSON object and null values are ignored.
+- When a request to `/oauth/token` or `/oauth/revoke` has a JSON body, parameters in its URL are ignored.
 - `POST /api/v1/apps` allows 30 registrations an hour from one address, not counting ones that get a 422, and then
   returns a 429 with a `Retry-After` header.
 - Elysium removes applications that go a day after registration without user authorization or a token. A token issued
