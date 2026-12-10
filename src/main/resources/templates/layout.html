@@ -3,7 +3,15 @@
 <head th:fragment="head(title)">
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title th:text="|${title} - Elysium|"></title>
+    <title th:text="${title == siteName} ? ${title} : |${title} - ${siteName ?: 'Elysium'}|"></title>
+    <link rel="icon" type="image/webp" th:if="${siteIcon != null}" th:href="${siteIcon}">
+    <meta property="og:site_name" th:if="${siteName != null}" th:content="${siteName}">
+    <th:block th:if="${metaDescription != null}">
+        <meta name="description" th:content="${metaDescription}">
+        <meta property="og:title" th:content="${title}">
+        <meta property="og:description" th:content="${metaDescription}">
+        <meta property="og:image" th:if="${metaImage != null}" th:content="${metaImage}">
+    </th:block>
     <link rel="stylesheet" th:href="@{/css/elysium.css}">
     <script th:src="@{/js/blurhash.js}" defer></script>
     <th:block th:if="${feedPath != null}">
@@ -21,7 +29,7 @@
                 <path d="M12 3v18"/><path d="M5 8c3 0 7 1 7 5"/><path d="M19 8c-3 0-7 1-7 5"/>
                 <path d="M7 3.5c2 1 5 2 5 5"/><path d="M17 3.5c-2 1-5 2-5 5"/>
             </svg>
-            <span th:text="${siteDomain} ?: 'Elysium'">Elysium</span>
+            <span th:text="${siteName} ?: 'Elysium'">Elysium</span>
         </a>
         <div class="topbar-links">
             <a class="button button-quiet" th:href="@{/search}">Search</a>

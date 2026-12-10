@@ -13,19 +13,24 @@ import java.util.Map;
  * newer parts of the API to use.
  */
 @Schema(name = "InstanceV2", description = """
-        Mastodon's Instance entity. There's no thumbnail or contact account, and `usage.users.active_month` \
+        Mastodon's Instance entity. There's no contact account, and `usage.users.active_month` \
         counts every local account when the admin doesn't publish how many are active.""")
 @JsonNaming(PropertyNamingStrategies.SnakeCaseStrategy.class)
 record InstanceV2Response(
         String domain,
+        @Schema(description = "The name admins set, or the domain if there's none.")
         String title,
         String version,
         String sourceUrl,
-        @Schema(description = "A plain-text excerpt of the description, or an empty string if it is unset.")
+        @Schema(description = """
+                The short description admins set, or a plain-text excerpt of the full description if there's none. \
+                It's an empty string if neither is set.""")
         String description,
         Usage usage,
-        @Nullable Object thumbnail,
-        List<Object> icon,
+        @Schema(description = "The server's thumbnail, or null if admins haven't set one.")
+        @Nullable Thumbnail thumbnail,
+        @Schema(description = "The server's icon, in its one size, or empty if admins haven't set one.")
+        List<Icon> icon,
         List<String> languages,
         Configuration configuration,
         Registrations registrations,
@@ -33,6 +38,23 @@ record InstanceV2Response(
         Contact contact,
         List<RuleResponse> rules
 ) {
+
+    /**
+     * @param blurhash always null, since a thumbnail's colors aren't worth decoding it again for
+     * @param versions the one size there is, as {@code @1x}
+     */
+    record Thumbnail(String url, @Nullable String blurhash, Map<String, String> versions) {
+
+        static Thumbnail of(String url) {
+            return new Thumbnail(url, null, Map.of("@1x", url));
+        }
+    }
+
+    /**
+     * @param size width × height, written {@code 512x512}
+     */
+    record Icon(String src, String size) {
+    }
 
     record Usage(Users users) {
     }

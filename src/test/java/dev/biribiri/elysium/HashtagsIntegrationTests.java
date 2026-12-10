@@ -289,7 +289,7 @@ class HashtagsIntegrationTests {
 
         mockMvc.perform(get("/tags/Cats").accept(MediaType.TEXT_HTML))
                 .andExpect(status().isOk())
-                .andExpect(content().string(containsString("#cats - Elysium")))
+                .andExpect(content().string(containsString("#cats - elysium.example")))
                 .andExpect(content().string(containsString("Shown")))
                 .andExpect(content().string(containsString("From afar")))
                 .andExpect(content().string(not(containsString("Hidden"))));

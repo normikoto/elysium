@@ -4,6 +4,8 @@ import dev.biribiri.elysium.federation.vocab.ActivityStreams;
 import dev.biribiri.elysium.federation.webfinger.JsonResourceDescriptor;
 import dev.biribiri.elysium.actor.ActiveAccounts;
 import dev.biribiri.elysium.actor.ActorService;
+import dev.biribiri.elysium.actor.InstanceBranding;
+import dev.biribiri.elysium.actor.InstanceDescription;
 import dev.biribiri.elysium.actor.InstanceProperties;
 import dev.biribiri.elysium.actor.RegistrationProperties;
 import dev.biribiri.elysium.actor.UsageProperties;
@@ -50,7 +52,8 @@ public class NodeInfoController {
             \sdays. Counts may be up to an hour old. Elysium omits them when `elysium.usage.publish` is off.
 
             `metadata.features` lists Pleroma's `pleroma_emoji_reactions` and `custom_emoji_reactions` for clients \
-            that check before offering reactions.""";
+            that check before offering reactions. `metadata.nodeName` is the name admins set, or the domain, and \
+            `metadata.nodeDescription` is the short description, or an excerpt of the full one, or empty.""";
 
     private static final URI REPOSITORY = URI.create("https://github.com/normikoto/elysium");
 
@@ -61,6 +64,8 @@ public class NodeInfoController {
     private final RegistrationProperties registration;
     private final UsageProperties usage;
     private final ActiveAccounts activeAccounts;
+    private final InstanceBranding branding;
+    private final InstanceDescription description;
 
     NodeInfoController(
             ActorService actors,
@@ -69,7 +74,11 @@ public class NodeInfoController {
             BuildProperties build,
             RegistrationProperties registration,
             UsageProperties usage,
-            ActiveAccounts activeAccounts) {
+            ActiveAccounts activeAccounts,
+            InstanceBranding branding,
+            InstanceDescription description) {
+        this.branding = branding;
+        this.description = description;
         this.actors = actors;
         this.statuses = statuses;
         this.instance = instance;
@@ -125,7 +134,19 @@ public class NodeInfoController {
                 new NodeInfo.Services(List.of(), List.of()),
                 registration.acceptsUninvited(),
                 new NodeInfo.Usage(users(), statuses.countLocal()),
-                Map.of("features", FEATURES));
+                metadata());
+    }
+
+    /**
+     * Mastodon's and Misskey's names for the server's name and description, which crawlers and other servers list it
+     * by.
+     */
+    private Map<String, Object> metadata() {
+        var current = branding.current();
+        return Map.of(
+                "features", FEATURES,
+                "nodeName", current.name(),
+                "nodeDescription", current.shortDescription(description.get().html()));
     }
 
     private NodeInfo.Users users() {

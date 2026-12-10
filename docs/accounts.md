@@ -412,6 +412,23 @@ Admins can edit the server's description at `/admin/description`. Use Markdown t
 on the server's about page.
 See [Using the API](api.md#instance).
 
+## Name and icon
+Admins set the server's name, short description, icon, and thumbnail at `/admin/branding`.
+
+- The name appears at the top of every page, on browser tabs, in apps, and to other servers. Without one, they show the
+  domain. It can be up to 100 characters.
+- Apps show the short description in server listings, and sites show it in previews of links to the front page. It's
+  plain text of up to 500 characters. Without one, they show the start of the [instance
+  description](#instance-description).
+- Browsers show the icon on tabs and bookmarks, and apps show it beside the name. It's cropped to a 512-pixel square.
+- Apps show the thumbnail in server listings, and sites show it in previews of links to the front page. It's cropped to
+  1200 × 630 pixels.
+- Images can be PNG, GIF, WebP, or JPEG of up to [`elysium.profiles.max-image-size`](configuration.md), which defaults
+  to 8 MB. They're stored as WebP, and an animated image shows only its first frame.
+- Replacing or removing an image deletes the old one.
+
+Other servers that already fetched the server's name and icon keep showing them until they fetch them again.
+
 ## Background
 Admins set the server's background at `/admin/background`. Apps such as pleroma-fe and akkoma-fe show it behind
 everything, in place of their own, unless the person using them chose a background of their own. Without one, apps show

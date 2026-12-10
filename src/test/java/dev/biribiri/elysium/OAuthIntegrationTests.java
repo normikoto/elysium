@@ -442,7 +442,7 @@ class OAuthIntegrationTests {
                 .andExpect(status().isOk())
                 .andExpect(content().contentTypeCompatibleWith(MediaType.TEXT_HTML))
                 .andExpect(header().string("Cache-Control", "no-store"))
-                .andExpect(content().string(containsString("<title>Authorization code - Elysium</title>")))
+                .andExpect(content().string(containsString("<title>Authorization code - elysium.example</title>")))
                 .andExpect(content().string(containsString("<span>elysium.example</span>")))
                 .andExpect(content().string(containsString("href=\"/settings\"")))
                 .andReturn().getResponse().getContentAsString();
@@ -490,7 +490,7 @@ class OAuthIntegrationTests {
                 .andExpect(content().string(not(containsString("<script>"))))
                 .andExpect(content().string(containsString("oauthuser")))
                 .andExpect(content().string(containsString("value=\"" + queryParameter(consent, "state") + "\"")))
-                .andExpect(content().string(containsString("<title>Authorize application - Elysium</title>")))
+                .andExpect(content().string(containsString("<title>Authorize application - elysium.example</title>")))
                 .andExpect(content().string(containsString("action=\"/oauth/authorize\"")))
                 .andExpect(content().string(not(containsString("_csrf"))));
     }
@@ -502,7 +502,7 @@ class OAuthIntegrationTests {
                 .andReturn().getResponse().getContentAsString();
 
         assertThat(page).startsWith("<!doctype html>");
-        assertThat(page).contains("<title>Log in - Elysium</title>").contains("<h1>Log in</h1>");
+        assertThat(page).contains("<title>Log in - elysium.example</title>").contains("<h1>Log in</h1>");
         assertThat(page).doesNotContain(" th:");
     }
 
@@ -519,7 +519,7 @@ class OAuthIntegrationTests {
                         .param("state", queryParameter(consent, "state")))
                 .andExpect(status().isBadRequest())
                 .andExpect(content().contentTypeCompatibleWith(MediaType.TEXT_HTML))
-                .andExpect(content().string(containsString("<title>Authorization failed - Elysium</title>")))
+                .andExpect(content().string(containsString("<title>Authorization failed - elysium.example</title>")))
                 .andExpect(content().string(containsString("<code>access_denied</code>")));
     }
 

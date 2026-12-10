@@ -559,6 +559,14 @@ td {
     max-width: 100%;
 }
 
+.admin-icon {
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    display: block;
+    height: 8rem;
+    width: 8rem;
+}
+
 .custom-emoji {
     height: 1.25em;
     margin: -0.2em 0.05em 0;

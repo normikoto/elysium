@@ -17,8 +17,11 @@ import java.util.List;
 @JsonNaming(PropertyNamingStrategies.SnakeCaseStrategy.class)
 record InstanceResponse(
         String uri,
+        @Schema(description = "The name admins set, or the domain if there's none.")
         String title,
-        @Schema(description = "A plain-text excerpt of the description, or an empty string if it is unset.")
+        @Schema(description = """
+                The short description admins set, or a plain-text excerpt of the full description if there's none. \
+                It's an empty string if neither is set.""")
         String shortDescription,
         @Schema(description = "The full description as HTML, or an empty string if it is unset.")
         String description,
@@ -26,6 +29,7 @@ record InstanceResponse(
         String version,
         Urls urls,
         Stats stats,
+        @Schema(description = "The URL of the server's thumbnail, or null if admins haven't set one.")
         @Nullable String thumbnail,
         List<String> languages,
         boolean registrations,
