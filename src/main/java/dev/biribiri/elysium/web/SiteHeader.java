@@ -5,7 +5,9 @@ import org.jspecify.annotations.Nullable;
 import org.springframework.ui.Model;
 import org.springframework.web.bind.annotation.ControllerAdvice;
 import org.springframework.web.bind.annotation.ModelAttribute;
+import org.thymeleaf.context.LazyContextVariable;
 
+import java.net.URI;
 import java.security.Principal;
 
 /**
@@ -23,9 +25,26 @@ class SiteHeader {
 
     @ModelAttribute
     void addTo(Model model, @Nullable Principal principal) {
-        var site = branding.current();
-        model.addAttribute("siteName", site.name());
-        model.addAttribute("siteIcon", site.iconUrl());
+        // This runs before every controller's handlers, including the API's and the inbox's, which render no page. So
+        // the branding is read only once a template shows it, and then only once for both attributes.
+        var site = new LazyContextVariable<InstanceBranding.Current>() {
+            @Override
+            protected InstanceBranding.Current loadValue() {
+                return branding.current();
+            }
+        };
+        model.addAttribute("siteName", new LazyContextVariable<String>() {
+            @Override
+            protected String loadValue() {
+                return site.getValue().name();
+            }
+        });
+        model.addAttribute("siteIcon", new LazyContextVariable<@Nullable URI>() {
+            @Override
+            protected @Nullable URI loadValue() {
+                return site.getValue().iconUrl();
+            }
+        });
         model.addAttribute("signedIn", principal != null);
     }
 }
