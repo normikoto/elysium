@@ -381,6 +381,18 @@ At `/admin/statuses`, find the post by its URL or ID.
 The page only shows the content of public and unlisted posts, so admins don't get to read followers-only and direct posts
 by looking them up.
 
+## Trends
+
+Admins decide what trends at `/admin/trends`. It lists the tags, links, and posts that rank right now, with how each was
+reviewed, including those that aren't allowed to trend.
+
+- Rejecting one keeps it out of the trends apps show. Approving it lets it trend again.
+- A decision about a tag or link stays after it stops ranking, so it still applies if it comes back.
+- Reviewing doesn't change the post, tag, or link anywhere else. It still shows in timelines and search.
+
+Without a decision, everything that ranks trends. Set `elysium.trends.review-required` to `true` so that only what you
+approve trends, as on Mastodon. See [Configuration](configuration.md).
+
 ## Announcements
 Admins write announcements at `/admin/announcements`. Apps that support them, such as Mastodon's web interface, show
 published ones to everyone with an account here, who can dismiss them and react to them with emoji. They're never sent to

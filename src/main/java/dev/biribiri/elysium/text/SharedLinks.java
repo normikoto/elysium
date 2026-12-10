@@ -7,6 +7,7 @@ import java.net.URI;
 import java.net.URISyntaxException;
 import java.util.LinkedHashSet;
 import java.util.Locale;
+import java.util.Optional;
 import java.util.Set;
 
 /**
@@ -42,6 +43,15 @@ public final class SharedLinks {
             }
         }
         return urls;
+    }
+
+    /**
+     * Reads one link, as an admin gives it, the way {@link #in} would write it.
+     *
+     * @return empty if it isn't an http or https URL that {@link #in} would keep
+     */
+    public static Optional<String> normalize(String url) {
+        return Optional.ofNullable(normalized(url));
     }
 
     private static @Nullable String normalized(String href) {

@@ -9,6 +9,9 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Added
 
+- Admins can keep tags, links, and posts out of trends, and approve them again, at `/admin/trends` or with Mastodon's
+  admin trends API. Set `elysium.trends.review-required` to `true` so that only what an admin approves trends. See
+  [Trends](docs/accounts.md#trends).
 - Admins can disable a local account's logins without suspending it, as Mastodon does. The account stays public and
   keeps federating, but can't log in, and its apps are refused until it's enabled again. Disable an account at
   `/admin/accounts`, with `disable-account` and `enable-account`, or with Mastodon's `disable` account action and

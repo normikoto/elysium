@@ -360,6 +360,8 @@ Follows [Mastodon's trends API](https://docs.joinmastodon.org/methods/trends/) a
 - The lists are public, accept any valid token, and return empty arrays if the operator turns trends off. A malformed
   `limit` or `offset` gets 422. Limits are clamped to the supported range and negative offsets count as zero. The
   `Link` header points to the previous page for any positive offset and the next page when the query fills the page.
+- Admins can [reject](#admin-trends) a tag, status, or link, which leaves it out. If the operator requires review, only
+  what an admin has approved is listed.
 - Ranking is automatic and independent of language. Tags and links rank by how many different accounts used them in
   the last 48 hours, with at least two accounts. Their seven days of history count eligible public statuses stored here.
   Tags are identified by their normalized names, and their responses omit the numeric `id`.
@@ -1166,6 +1168,24 @@ with the `admin:read:accounts` and `admin:write:accounts` scopes.
 - `DELETE` doesn't need the account to be suspended first. It's only for local accounts, and gets a 403 for a remote
   one.
 - Suspending, disabling, or deleting yourself, or the server's last admin, gets a 403, with the reason in `error`.
+
+## Admin trends
+
+Follow [Mastodon's admin API](https://docs.joinmastodon.org/methods/admin/trends/), under `/api/v1/admin/trends`, with
+the `admin:read` and `admin:write` scopes. Granular admin scopes aren't enough, as on Mastodon.
+
+- `GET /api/v1/admin/trends/tags`, `/statuses`, and `/links` rank as the [public lists](#trends) do, for no one in
+  particular, and include what isn't allowed to trend. They work while the operator has turned trends off. They page with
+  `limit` and `offset`, with the public lists' limits and `Link` header.
+- `POST /api/v1/admin/trends/tags/:id/approve` and `/reject`, and the same for `statuses` and `links`, return the item.
+- A tag's `id` is its normalized name, and `usable` is always `true`. A tag can be reviewed before anyone uses it. A name
+  that isn't a tag's gets 404.
+- A link's `id` is its URL in URL-safe Base64 without padding. A link can be reviewed before anyone shares it. An `id`
+  that isn't a normalized http or https URL gets 404.
+- Statuses and links have `trendable` and `requires_review`, as tags do. Only a public status that isn't a boost can be
+  reviewed, and any other ID gets 404. The admin's post filters don't apply.
+- `requires_review` is `true` only when the operator requires review and no admin has decided. Without a decision,
+  `trendable` is `true` unless review is required.
 
 ## Deleting your own account
 

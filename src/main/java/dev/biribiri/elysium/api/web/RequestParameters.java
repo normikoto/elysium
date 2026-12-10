@@ -147,6 +147,20 @@ final class RequestParameters {
     }
 
     /**
+     * A page of a ranked list, which pages by how many to skip, since its items have no order of their own.
+     */
+    record OffsetPage(int limit, int offset) {
+    }
+
+    /**
+     * Clamps the limit to 1 through {@code maxLimit}, and counts a negative offset as zero.
+     */
+    static OffsetPage offsetPage(@Nullable String limit, @Nullable String offset, int defaultLimit, int maxLimit) {
+        return new OffsetPage(Math.clamp(number("limit", limit, defaultLimit), 1, maxLimit),
+                Math.max(0, number("offset", offset, 0)));
+    }
+
+    /**
      * Reads a whole number, or returns the default if it's missing or empty.
      */
     static int number(String name, @Nullable String value, int defaultValue) {

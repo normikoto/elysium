@@ -1,0 +1,84 @@
+<!doctype html>
+<html xmlns:th="http://www.thymeleaf.org" th:replace="~{layout :: page('Trends', ~{::content})}">
+<th:block th:fragment="content">
+    <div class="wide">
+        <p th:if="${reviewRequired}">
+            Only what you approve trends. These are ranked as trends are, including what isn't allowed to trend yet.
+        </p>
+        <p th:unless="${reviewRequired}">
+            Everything that ranks trends unless you reject it. These are ranked as trends are, including what you've
+            rejected.
+        </p>
+        <p class="notice" role="status" th:unless="${enabled}">
+            Trends are turned off, so apps don't show them. You can still review them here.
+        </p>
+
+        <h2>Tags</h2>
+        <p th:if="${tags.isEmpty()}">No tags are trending.</p>
+        <div class="status" th:each="tag : ${tags}">
+            <p class="status-meta">
+                <strong th:text="|#${tag.value()}|"></strong>
+                <span th:text="${tag.uses() == 1} ? '1 post this week' : |${tag.uses()} posts this week|"></span>
+                <span th:text="${tag.state().label()}"></span>
+            </p>
+            <form class="actions" method="post" th:if="${tag.state().canApprove()}"
+                  th:action="@{/admin/trends/tags/{id}/approve(id=${tag.id()}, page=${page})}">
+                <button type="submit" th:aria-label="|Approve #${tag.value()}|">Approve</button>
+            </form>
+            <form class="actions" method="post" th:if="${tag.state().canReject()}"
+                  th:action="@{/admin/trends/tags/{id}/reject(id=${tag.id()}, page=${page})}">
+                <button type="submit" th:aria-label="|Reject #${tag.value()}|">Reject</button>
+            </form>
+        </div>
+
+        <h2>Links</h2>
+        <p th:if="${links.isEmpty()}">No links are trending.</p>
+        <div class="status" th:each="link : ${links}">
+            <p class="status-meta">
+                <a th:href="${link.value()}" th:text="${link.value()}" rel="nofollow noopener noreferrer"></a>
+                <span th:text="${link.uses() == 1} ? '1 post this week' : |${link.uses()} posts this week|"></span>
+                <span th:text="${link.state().label()}"></span>
+            </p>
+            <form class="actions" method="post" th:if="${link.state().canApprove()}"
+                  th:action="@{/admin/trends/links/{id}/approve(id=${link.id()}, page=${page})}">
+                <button type="submit" th:aria-label="|Approve ${link.value()}|">Approve</button>
+            </form>
+            <form class="actions" method="post" th:if="${link.state().canReject()}"
+                  th:action="@{/admin/trends/links/{id}/reject(id=${link.id()}, page=${page})}">
+                <button type="submit" th:aria-label="|Reject ${link.value()}|">Reject</button>
+            </form>
+        </div>
+
+        <h2>Statuses</h2>
+        <p th:if="${statuses.isEmpty()}">No statuses are trending.</p>
+        <div class="status" th:each="row : ${statuses}" th:with="status=${row.status()}">
+            <p class="status-meta">
+                <strong th:text="${status.handle()}"></strong>
+                <span th:text="${status.local()} ? 'Local' : 'Remote'"></span>
+                <time th:datetime="${status.publishedAt()}" th:text="${status.publishedAt()}"></time>
+                <span th:text="${row.state().label()}"></span>
+            </p>
+            <div class="status-content" th:utext="${status.content()}"></div>
+            <ul th:if="${!status.descriptions().isEmpty()}">
+                <li th:each="description : ${status.descriptions()}"
+                    th:text="${description.isEmpty()} ? 'Attachment with no description' : |Attachment: ${description}|">
+                </li>
+            </ul>
+            <p><a th:href="${status.link()}" rel="nofollow noopener noreferrer">Open the original</a></p>
+            <form class="actions" method="post" th:if="${row.state().canApprove()}"
+                  th:action="@{/admin/trends/statuses/{id}/approve(id=${status.id()}, page=${page})}">
+                <button type="submit" th:aria-label="|Approve the status by ${status.handle()}|">Approve</button>
+            </form>
+            <form class="actions" method="post" th:if="${row.state().canReject()}"
+                  th:action="@{/admin/trends/statuses/{id}/reject(id=${status.id()}, page=${page})}">
+                <button type="submit" th:aria-label="|Reject the status by ${status.handle()}|">Reject</button>
+            </form>
+        </div>
+        <p th:if="${page > 0 or hasNext}">
+            <a th:if="${page > 0}" th:href="@{/admin/trends(page=${page - 1})}">Previous page</a>
+            <a th:if="${hasNext}" th:href="@{/admin/trends(page=${page + 1})}">Next page</a>
+        </p>
+        <p><a href="/admin">Back to admin</a></p>
+    </div>
+</th:block>
+</html>
