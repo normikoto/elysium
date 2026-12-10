@@ -50,8 +50,8 @@ dependencies {
     implementation("org.apache.commons:commons-csv:1.14.1")
     // Images are re-encoded as WebP, which the JDK can't write. This runs the libwebp tools that come in its JAR, so
     // nothing has to be installed.
-    implementation("com.sksamuel.scrimage:scrimage-core:4.6.9")
-    implementation("com.sksamuel.scrimage:scrimage-webp:4.6.9")
+    implementation("com.sksamuel.scrimage:scrimage-core:4.6.11")
+    implementation("com.sksamuel.scrimage:scrimage-webp:4.6.11")
     // Parses statuses written in Markdown. Spring Boot doesn't manage its version.
     implementation("org.commonmark:commonmark:0.32.0")
     implementation("org.commonmark:commonmark-ext-gfm-strikethrough:0.32.0")
