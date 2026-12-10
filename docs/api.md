@@ -617,8 +617,8 @@ Follow [Mastodon's notifications API](https://docs.joinmastodon.org/methods/noti
 - [Policies and requests](#notification-policies-and-requests): `GET` and `PATCH /api/v2/notifications/policy`, and
   `/api/v1/notifications/requests` with its endpoints.
 - `supported_types[]` has no effect, because generated types have no fallback representations.
-- Pleroma's `DELETE /api/v1/notifications/destroy_multiple` dismisses the user's notifications among `ids[]`, as
-  dismissing each one would, and returns `{}`. IDs of notifications that are missing or belong to someone else are
+- Pleroma's `DELETE /api/v1/notifications/destroy_multiple` dismisses the user's notifications among `ids[]`, given in
+  the query, a form, or JSON, as dismissing each one would, and returns `{}`. IDs of notifications that are missing or belong to someone else are
   ignored, and a request with no `ids[]` gets a 422. It needs `write:notifications`.
 - [Push subscriptions](#push-notifications) and [streaming](#streaming) both deliver new notifications.
 

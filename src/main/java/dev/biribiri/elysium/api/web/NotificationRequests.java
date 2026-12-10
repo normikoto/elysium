@@ -66,14 +66,17 @@ final class NotificationRequests {
     }
 
     /**
-     * Reads Pleroma's {@code ids}, leaving out those that aren't UUIDs, which can't name a notification.
+     * Reads Pleroma's {@code ids} from a JSON body, a form, or the query, leaving out those that aren't UUIDs, which
+     * can't name a notification.
      *
      * @throws InvalidRequestException if there are none at all
      */
-    static List<UUID> notificationIds(MultiValueMap<String, String> values) {
-        var ids = array(values, "ids");
+    static List<UUID> notificationIds(Map<String, Object> parameters) {
+        var value = parameters.containsKey("ids[]") ? parameters.get("ids[]") : parameters.get("ids");
+        List<?> ids = value instanceof List<?> list ? list : value == null ? List.of() : List.of(value);
         if (ids.isEmpty()) throw new InvalidRequestException("Validation failed: ids is missing");
-        return ids.stream().map(RequestParameters::uuid).flatMap(Optional::stream).distinct().toList();
+        return ids.stream().map(id -> id instanceof String string ? RequestParameters.uuid(string) : Optional.<UUID>empty())
+                .flatMap(Optional::stream).distinct().toList();
     }
 
     static List<UUID> ids(MultiValueMap<String, String> values) {

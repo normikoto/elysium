@@ -9,9 +9,13 @@ import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.enums.ParameterIn;
 import io.swagger.v3.oas.annotations.media.ArraySchema;
+import io.swagger.v3.oas.annotations.media.Content;
 import io.swagger.v3.oas.annotations.media.Schema;
+import io.swagger.v3.oas.annotations.parameters.RequestBody;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.tags.Tag;
+import jakarta.servlet.http.HttpServletRequest;
+import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
@@ -24,6 +28,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
+import java.io.IOException;
 import java.util.List;
 import java.util.Map;
 
@@ -36,14 +41,21 @@ import java.util.Map;
 @ApiResponse(responseCode = "422", description = "The token has no user, a cursor, account_id, or limit is invalid, or ids is missing.")
 public class NotificationsController {
     private static final String PLEROMA_DOCS = "https://docs.akkoma.dev/stable/development/API/differences_in_mastoapi_responses/";
+    /**
+     * Room for more IDs than a client has notifications on a page, since each takes about 40 bytes of JSON.
+     */
+    private static final long MAX_BODY_BYTES = 64 * 1024;
     private final NotificationService notifications;
     private final NotificationResponses responses;
     private final InstanceProperties instance;
+    private final JsonBodies json;
 
-    NotificationsController(NotificationService notifications, NotificationResponses responses, InstanceProperties instance) {
+    NotificationsController(NotificationService notifications, NotificationResponses responses, InstanceProperties instance,
+            JsonBodies json) {
         this.notifications = notifications;
         this.responses = responses;
         this.instance = instance;
+        this.json = json;
     }
 
     @GetMapping
@@ -166,10 +178,16 @@ public class NotificationsController {
             externalDocs = @ExternalDocumentation(url = PLEROMA_DOCS + "#delete-apiv1notificationsdestroy_multiple"),
             parameters = @Parameter(in = ParameterIn.QUERY, name = "ids[]", required = true,
                     description = "IDs of the notifications to dismiss.", array = @ArraySchema(schema = @Schema(type = "string"))),
-            responses = {@ApiResponse(responseCode = "200", description = "Successful response.")})
-    public Map<String, Object> dismissAll(@AuthenticationPrincipal TokenPrincipal token,
-            @Parameter(hidden = true) @RequestParam MultiValueMap<String, String> query) {
-        notifications.dismiss(NotificationRequests.viewer(token), NotificationRequests.notificationIds(query));
+            responses = {@ApiResponse(responseCode = "200", description = "Successful response."),
+                    @ApiResponse(responseCode = "413", description = "The body is larger than 64 KiB.")})
+    @RequestBody(content = @Content(mediaType = MediaType.APPLICATION_JSON_VALUE, schema = @Schema(implementation = IdsBody.class)))
+    public Map<String, Object> dismissAll(@AuthenticationPrincipal TokenPrincipal token, HttpServletRequest request)
+            throws IOException {
+        var viewer = NotificationRequests.viewer(token);
+        notifications.dismiss(viewer, NotificationRequests.notificationIds(json.readAny(request, MAX_BODY_BYTES)));
         return Map.of();
+    }
+
+    private record IdsBody(List<String> ids) {
     }
 }

@@ -363,6 +363,10 @@ class NotificationIntegrationTests {
                         .param("ids[]", kept))
                 .andExpect(status().isForbidden());
         mvc.perform(get(NOTIFICATIONS).with(user(bob))).andExpect(jsonPath("$[*].id").value(contains(kept)));
+        mvc.perform(delete(NOTIFICATIONS + "/destroy_multiple").with(user(bob))
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"ids\": [\"" + kept + "\", 1, null]}"))
+                .andExpect(status().isOk()).andExpect(content().json("{}"));
+        mvc.perform(get(NOTIFICATIONS).with(user(bob))).andExpect(jsonPath("$").isEmpty());
     }
 
     private String notificationOf(Status status) {
