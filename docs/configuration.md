@@ -180,7 +180,8 @@ network, where the address may belong to a proxy shared by many clients.
 
 ## Authorized fetch
 By default, public posts, profiles, and follower lists are available as unsigned ActivityPub documents. Set
-`elysium.federation.authorized-fetch=true` to require signed requests, as with Mastodon’s `AUTHORIZED_FETCH`. Elysium
+`elysium.federation.authorized-fetch=true` to require signed requests, as with Mastodon’s `AUTHORIZED_FETCH`. They're
+always required in [allowlist mode](accounts.md#allowlist-mode). Elysium
 then rejects requests signed by [blocked servers](accounts.md#domain-blocks) or suspended remote accounts.
 
 Public web pages stay accessible to anyone, including blocked servers. A blocked server can also have an account on

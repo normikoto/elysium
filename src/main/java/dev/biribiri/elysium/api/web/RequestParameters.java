@@ -105,6 +105,11 @@ final class RequestParameters {
         return page(limit, maxId, sinceId, minId, PageLimits.DOMAIN_BLOCKS, PageLimits.MAX_DOMAIN_BLOCKS);
     }
 
+    static IdPage domainAllowPage(
+            @Nullable String limit, @Nullable String maxId, @Nullable String sinceId, @Nullable String minId) {
+        return page(limit, maxId, sinceId, minId, PageLimits.DOMAIN_ALLOWS, PageLimits.MAX_DOMAIN_ALLOWS);
+    }
+
     /**
      * @param byDefault the limit when none is given
      * @param max       what a larger limit is clamped to, as a smaller one is to 1

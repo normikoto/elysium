@@ -18,7 +18,8 @@ import java.time.Instant;
 import java.util.List;
 
 /**
- * Removes what's stored by and about the actors on a blocked server, through each module's {@link ActorDataRemoval}.
+ * Removes what's stored by and about the actors on a blocked server, through each module's {@link ActorDataRemoval}. A
+ * server that allowlist mode cuts off counts as blocked.
  * Actors themselves are kept, because other things can refer to them, and nothing is sent to them. It's a job because
  * there can be a lot to remove.
  */
@@ -28,6 +29,9 @@ class DomainBlockCleanup {
     private static final TaskDescriptor<DomainBlockCleanupJob> TASK =
             TaskDescriptor.of("domain-block-cleanup", DomainBlockCleanupJob.class);
 
+    private static final TaskDescriptor<DomainAllowCleanupJob> ALLOWLIST_TASK =
+            TaskDescriptor.of("domain-allow-cleanup", DomainAllowCleanupJob.class);
+
     /**
      * A {@code Follow} that was checked just before the block committed can be saved after the first job has run. Taking a
      * lock for this would be something for everything that stores remote data to remember, and this is the one place that
@@ -36,6 +40,7 @@ class DomainBlockCleanup {
     private static final Duration SECOND_SWEEP_DELAY = Duration.ofMinutes(5);
 
     private final DomainBlocks blocks;
+    private final DomainAllows allows;
     private final ActorService actors;
     private final List<ActorDataRemoval> removals;
     private final SchedulerClient scheduler;
@@ -43,9 +48,10 @@ class DomainBlockCleanup {
     /**
      * @param scheduler lazy like everywhere else it's used, so that this doesn't affect when the scheduler is created
      */
-    DomainBlockCleanup(DomainBlocks blocks, ActorService actors, List<ActorDataRemoval> removals,
+    DomainBlockCleanup(DomainBlocks blocks, DomainAllows allows, ActorService actors, List<ActorDataRemoval> removals,
                        @Lazy SchedulerClient scheduler) {
         this.blocks = blocks;
+        this.allows = allows;
         this.actors = actors;
         this.removals = removals;
         this.scheduler = scheduler;
@@ -54,6 +60,11 @@ class DomainBlockCleanup {
     @Bean
     static Task<DomainBlockCleanupJob> cleanUpAfterDomainBlock(ObjectProvider<DomainBlockCleanup> cleanup) {
         return Jobs.task(TASK, job -> cleanup.getObject().run(job));
+    }
+
+    @Bean
+    static Task<DomainAllowCleanupJob> cleanUpAfterAllowlistNarrowed(ObjectProvider<DomainBlockCleanup> cleanup) {
+        return Jobs.task(ALLOWLIST_TASK, job -> cleanup.getObject().run(job));
     }
 
     /**
@@ -69,6 +80,18 @@ class DomainBlockCleanup {
     }
 
     /**
+     * Each change gets jobs of its own, since one that's already running may have looked at the servers before the change.
+     */
+    @ApplicationModuleListener
+    public void on(AllowlistNarrowed event) {
+        var now = Instant.now();
+        var job = new DomainAllowCleanupJob(now);
+        var id = now.toString();
+        Jobs.schedule(scheduler, ALLOWLIST_TASK, job, id, "first");
+        Jobs.scheduleAt(scheduler, ALLOWLIST_TASK, job, now.plus(SECOND_SWEEP_DELAY), id, "second");
+    }
+
+    /**
      * Stops if the block has since been removed, since anyone following from that server is allowed to again. Otherwise this
      * looks at every block rather than only this one, so that matching stays in one place.
      */
@@ -76,8 +99,22 @@ class DomainBlockCleanup {
         if (blocks.find(job.blockId()).isEmpty()) {
             return Jobs.done();
         }
+        sweep();
+        return Jobs.done();
+    }
+
+    /**
+     * Stops if allowlist mode has since been turned off, since every server can federate again.
+     */
+    CompletionHandler<DomainAllowCleanupJob> run(DomainAllowCleanupJob job) {
+        if (allows.enabled()) {
+            sweep();
+        }
+        return Jobs.done();
+    }
+
+    private void sweep() {
         blocks.blockedHosts(actors.remoteDomains())
                 .forEach(domain -> removals.forEach(removal -> removal.removeForDomain(domain)));
-        return Jobs.done();
     }
 }

@@ -47,6 +47,8 @@ class ApiDocsIntegrationTests {
                 .andExpect(jsonPath("$.paths['/api/v1/apps']").exists())
                 .andExpect(jsonPath("$.paths['/api/v1/admin/domain_blocks']").exists())
                 .andExpect(jsonPath("$.paths['/api/v1/admin/domain_blocks/{id}']").exists())
+                .andExpect(jsonPath("$.paths['/api/v1/admin/domain_allows']").exists())
+                .andExpect(jsonPath("$.paths['/api/v1/admin/domain_allows/{id}']").exists())
                 .andExpect(jsonPath("$.paths['/api/v1/accounts/verify_credentials']").exists())
                 .andExpect(jsonPath("$.paths['/api/v1/preferences']").exists())
                 .andExpect(jsonPath("$.paths['/api/v1/accounts/{id}/statuses']").exists())
@@ -170,6 +172,8 @@ class ApiDocsIntegrationTests {
                 .andExpect(jsonPath("$.paths['/api/v1/apps/verify_credentials'].get.security[0].oauth2").isEmpty())
                 .andExpect(jsonPath("$.paths['/api/v1/admin/domain_blocks'].get.security[0].oauth2[0]")
                         .value("admin:read:domain_blocks"))
+                .andExpect(jsonPath("$.paths['/api/v1/admin/domain_allows'].get.security[0].oauth2[0]")
+                        .value("admin:read:domain_allows"))
                 .andExpect(jsonPath("$.paths['/api/v1/instance'].get.security").doesNotExist())
                 .andExpect(jsonPath("$.paths['/api/v1/apps'].post.security").doesNotExist())
                 .andExpect(jsonPath("$.paths['/api/v1/streaming/user'].get.security[0].oauth2[0]").value("read:statuses"))
@@ -252,7 +256,7 @@ class ApiDocsIntegrationTests {
         var schemas = document().get("components").get("schemas");
         assertThat(schemas.propertyNames()).contains(
                 "Account", "CredentialAccount", "Status", "Relationship", "Application", "Instance", "Search", "Tag",
-                "AdminAccount", "AdminDomainBlock", "DomainBlock", "Error", "Poll", "Filter", "FilterKeyword", "FilterStatus",
+                "AdminAccount", "AdminDomainBlock", "AdminDomainAllow", "DomainBlock", "Error", "Poll", "Filter", "FilterKeyword", "FilterStatus",
                 "FilterResult", "V1_Filter");
     }
 

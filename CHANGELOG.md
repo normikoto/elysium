@@ -9,6 +9,10 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Added
 
+- Admins can turn on allowlist mode at `/admin/domain-allows`, so that this server federates only with the servers they
+  allow, as with Mastodon's limited federation mode. The allowed servers can be managed there or with Mastodon's admin
+  domain allows API. Turning the mode on removes what's stored from every server that isn't allowed, as a suspension
+  does. See [Allowlist mode](docs/accounts.md#allowlist-mode).
 - Admins can keep tags, links, and posts out of trends, and approve them again, at `/admin/trends` or with Mastodon's
   admin trends API. Set `elysium.trends.review-required` to `true` so that only what an admin approves trends. See
   [Trends](docs/accounts.md#trends).

@@ -1,0 +1,52 @@
+<!doctype html>
+<html xmlns:th="http://www.thymeleaf.org" th:replace="~{layout :: page('Domain allows', ~{::content})}">
+<th:block th:fragment="content">
+    <div class="wide">
+        <p>
+            In allowlist mode, this server federates only with the servers listed here, and their subdomains. Every other
+            server is treated as suspended: nothing is accepted from it or sent to it, and what's stored from it is
+            removed, its follows included. Other servers also have to sign their requests to read anything here. Domain
+            blocks still apply to the servers listed. The list can be prepared before turning the mode on.
+        </p>
+        <p>
+            Removing a domain while the mode is on removes what's stored from it too. Allowing it again, or turning the
+            mode off, doesn't bring back what was removed.
+        </p>
+
+        <h2>Allowlist mode</h2>
+        <p th:text="${enabled} ? 'Allowlist mode is on.' : 'Allowlist mode is off.'"></p>
+        <form method="post" th:action="@{/admin/domain-allows/mode}" th:if="${!enabled}">
+            <input type="hidden" name="enabled" value="on">
+            <p class="notice">
+                Turning it on stops federation with every server that isn't listed below, and removes what's stored from
+                them.
+            </p>
+            <button type="submit">Turn on allowlist mode</button>
+        </form>
+        <form method="post" th:action="@{/admin/domain-allows/mode}" th:if="${enabled}">
+            <input type="hidden" name="enabled" value="off">
+            <button type="submit">Turn off allowlist mode</button>
+        </form>
+
+        <h2>Allowed domains</h2>
+        <p class="notice" role="alert" th:if="${error != null}" th:text="${error}"></p>
+        <form method="post" th:action="@{/admin/domain-allows}">
+            <label for="domain">Domain</label>
+            <input type="text" id="domain" name="domain" th:value="${domain}" placeholder="example.com" required>
+            <button type="submit">Allow</button>
+        </form>
+        <p th:if="${allows.isEmpty()}">No domains are allowed.</p>
+        <div class="status" th:each="allow : ${allows}">
+            <p class="status-meta">
+                <strong th:text="${allow.domain()}"></strong>
+                <time th:datetime="${allow.createdAt()}" th:text="${allow.createdAt()}"></time>
+            </p>
+            <form class="actions" method="post" th:action="@{/admin/domain-allows/{id}/delete(id=${allow.id()})}">
+                <button type="submit">Remove</button>
+            </form>
+        </div>
+        <p th:if="${older != null}"><a th:href="@{/admin/domain-allows(max_id=${older})}">Older allows</a></p>
+        <p><a href="/admin">Back to admin</a></p>
+    </div>
+</th:block>
+</html>

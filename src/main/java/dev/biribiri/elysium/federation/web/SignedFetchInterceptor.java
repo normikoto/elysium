@@ -1,6 +1,5 @@
 package dev.biribiri.elysium.federation.web;
 
-import dev.biribiri.elysium.federation.http.FederationProperties;
 import dev.biribiri.elysium.federation.signature.SignatureVerificationException.Failure;
 import dev.biribiri.elysium.federation.web.FetchSigners.FetchSignature;
 import dev.biribiri.elysium.ratelimit.ClientAddresses;
@@ -30,17 +29,17 @@ class SignedFetchInterceptor implements HandlerInterceptor, WebMvcConfigurer {
     private final FetchSigners signers;
     private final AddressFetchBudgets budgets;
     private final ClientAddresses clients;
-    private final boolean required;
+    private final AuthorizedFetch authorizedFetch;
 
     SignedFetchInterceptor(
             FetchSigners signers,
             AddressFetchBudgets budgets,
             ClientAddresses clients,
-            FederationProperties federation) {
+            AuthorizedFetch authorizedFetch) {
         this.signers = signers;
         this.budgets = budgets;
         this.clients = clients;
-        this.required = federation.authorizedFetch();
+        this.authorizedFetch = authorizedFetch;
     }
 
     @Override
@@ -61,7 +60,7 @@ class SignedFetchInterceptor implements HandlerInterceptor, WebMvcConfigurer {
             return true;
         }
         response.addHeader(HttpHeaders.VARY, FetchSigners.SIGNATURE);
-        if (!required) {
+        if (!authorizedFetch.required()) {
             return true;
         }
         switch (signers.check(request)) {

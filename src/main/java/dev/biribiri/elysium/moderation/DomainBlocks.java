@@ -5,6 +5,7 @@ import dev.biribiri.elysium.actor.ActorService;
 import dev.biribiri.elysium.actor.IdPage;
 import dev.biribiri.elysium.actor.Ids;
 import dev.biribiri.elysium.actor.InstanceProperties;
+import dev.biribiri.elysium.moderation.internal.DomainAllowRepository;
 import dev.biribiri.elysium.moderation.internal.DomainBlockRepository;
 import org.jspecify.annotations.Nullable;
 import org.springframework.context.ApplicationEventPublisher;
@@ -16,6 +17,7 @@ import java.time.Instant;
 import java.util.Collection;
 import java.util.Collections;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -33,6 +35,9 @@ import java.util.stream.Stream;
  * applies straight away on every node. This is one indexed lookup, and requests that it's checked for already do far more
  * work.
  *
+ * <p>While allowlist mode is on, a server that no {@link DomainAllows allow} covers counts as suspended, so every check
+ * here that says "blocked" or "suspended" includes it.
+ *
  * <p>Whether an actor is limited is read in SQL through {@link dev.biribiri.elysium.actor.ActorSql#limited}, which also
  * counts an admin's limit on the account.
  */
@@ -42,13 +47,15 @@ public class DomainBlocks {
     public static final int MAX_COMMENT_LENGTH = 1000;
 
     private final DomainBlockRepository blocks;
+    private final DomainAllowRepository allows;
     private final InstanceProperties instance;
     private final ApplicationEventPublisher events;
     private final ActorService actors;
 
-    DomainBlocks(DomainBlockRepository blocks, InstanceProperties instance, ApplicationEventPublisher events,
-                 ActorService actors) {
+    DomainBlocks(DomainBlockRepository blocks, DomainAllowRepository allows, InstanceProperties instance,
+                 ApplicationEventPublisher events, ActorService actors) {
         this.blocks = blocks;
+        this.allows = allows;
         this.instance = instance;
         this.events = events;
         this.actors = actors;
@@ -167,8 +174,8 @@ public class DomainBlocks {
     /**
      * @param host a host from another server, with or without a port. A host that can't be read isn't blocked, so callers
      *             still have to deal with it the way they would anyway.
-     * @return whether this host is covered by a suspension. A block that limits a server, or only rejects its media,
-     *         doesn't count. For an actor, {@link #isBlocked(Actor)} and {@link #isActorBlocked} also cover its address's
+     * @return whether this host is covered by a suspension, or isn't allowed while allowlist mode is on. A block that
+     *         limits a server, or only rejects its media, doesn't count. For an actor, {@link #isBlocked(Actor)} and {@link #isActorBlocked} also cover its address's
      *         domain.
      */
     public boolean isBlocked(@Nullable String host) {
@@ -200,7 +207,8 @@ public class DomainBlocks {
      *         the block rejects them or suspends. An admin's rejection of the actor's own isn't counted.
      */
     public boolean rejectsMedia(Actor actor) {
-        return !covered(domainsOf(actor), blocks::findMediaRejected).isEmpty();
+        var domains = domainsOf(actor);
+        return !covered(domains, blocks::findMediaRejected).isEmpty() || !notAllowed(domains).isEmpty();
     }
 
     /**
@@ -228,10 +236,15 @@ public class DomainBlocks {
 
     /**
      * @param host as for {@link #isBlocked}
-     * @return whether this host's attachments are rejected, by a block that rejects them or by a suspension
+     * @return whether this host's attachments are rejected, by a block that rejects them, by a suspension, or by
+     *         allowlist mode
      */
     public boolean rejectsMedia(@Nullable String host) {
-        return host != null && !covered(Collections.singleton(host), blocks::findMediaRejected).isEmpty();
+        if (host == null) {
+            return false;
+        }
+        var hosts = Collections.singleton(host);
+        return !covered(hosts, blocks::findMediaRejected).isEmpty() || !notAllowed(hosts).isEmpty();
     }
 
     /**
@@ -240,7 +253,34 @@ public class DomainBlocks {
      * @return those hosts that are covered by a block, each as it was given here
      */
     public Set<String> blockedHosts(Collection<String> hosts) {
-        return covered(hosts, blocks::findBlocked);
+        var suspended = covered(hosts, blocks::findBlocked);
+        var notAllowed = notAllowed(hosts);
+        if (notAllowed.isEmpty()) {
+            return suspended;
+        }
+        var blocked = new HashSet<>(suspended);
+        blocked.addAll(notAllowed);
+        return blocked;
+    }
+
+    /**
+     * @return those of these hosts that allowlist mode cuts off, which is none while it's off. A host that can't be read,
+     *         such as an IP address, can't be allowed, so it's cut off. This server's own hosts never are.
+     */
+    private Set<String> notAllowed(Collection<String> hosts) {
+        if (hosts.isEmpty() || !allows.modeEnabled()) {
+            return Set.of();
+        }
+        var allowed = covered(hosts, allows::findAllowed);
+        return hosts.stream()
+                .filter(host -> !allowed.contains(host) && !isOwn(host))
+                .collect(Collectors.toSet());
+    }
+
+    private boolean isOwn(String host) {
+        var name = DomainName.normalizeHost(host);
+        return name.isPresent() && (name.equals(DomainName.normalizeHost(instance.baseUrl().getHost()))
+                || name.equals(DomainName.normalizeHost(instance.accountDomain())));
     }
 
     private static Set<String> covered(Collection<String> hosts, Function<Set<String>, Set<String>> find) {

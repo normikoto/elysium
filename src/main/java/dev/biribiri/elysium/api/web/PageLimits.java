@@ -30,6 +30,12 @@ final class PageLimits {
     static final int DOMAIN_BLOCKS = 100;
     static final int MAX_DOMAIN_BLOCKS = 200;
 
+    /**
+     * For the admin API's domain allows, as Mastodon's.
+     */
+    static final int DOMAIN_ALLOWS = 100;
+    static final int MAX_DOMAIN_ALLOWS = 200;
+
     static final int FOLLOWED_TAGS = 100;
     static final int MAX_FOLLOWED_TAGS = 200;
 

@@ -3,6 +3,7 @@ package dev.biribiri.elysium.moderation;
 import dev.biribiri.elysium.actor.Actor;
 import dev.biribiri.elysium.actor.ActorService;
 import dev.biribiri.elysium.actor.InstanceProperties;
+import dev.biribiri.elysium.moderation.internal.DomainAllowRepository;
 import dev.biribiri.elysium.moderation.internal.DomainBlockRepository;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -63,8 +64,8 @@ class DomainBlocksTests {
         var notCovered = actor("social.example", "carol@social.example");
         when(actors.findByUri(covered.uri())).thenReturn(Optional.of(covered));
         when(actors.findByUri(notCovered.uri())).thenReturn(Optional.of(notCovered));
-        var blocks = new DomainBlocks(repository, new InstanceProperties(URI.create("https://self.example")),
-                mock(ApplicationEventPublisher.class), actors);
+        var blocks = new DomainBlocks(repository, mock(DomainAllowRepository.class),
+                new InstanceProperties(URI.create("https://self.example")), mock(ApplicationEventPublisher.class), actors);
 
         assertThat(blocks.isBlocked(covered)).isTrue();
         assertThat(blocks.isActorBlocked(covered.uri())).isTrue();
@@ -72,6 +73,57 @@ class DomainBlocksTests {
         assertThat(blocks.isActorBlocked(notCovered.uri())).isFalse();
         assertThat(blocks.isActorBlocked(URI.create("https://social.example/users/unknown"))).isFalse();
         assertThat(blocks.blockedAmong(List.of(covered, notCovered))).containsExactly(covered.id());
+    }
+
+    @Test
+    void allowlistModeCutsOffEveryServerThatNoAllowCovers() {
+        var blocks = allowing(true, "friends.example");
+
+        assertThat(blocks.isBlocked("friends.example")).isFalse();
+        assertThat(blocks.isBlocked("Social.Friends.example:8443")).isFalse();
+        assertThat(blocks.isBlocked("other.example")).isTrue();
+        assertThat(blocks.isBlocked("friends.example.other.example")).isTrue();
+        assertThat(blocks.isBlocked("192.0.2.1")).isTrue();
+        assertThat(blocks.rejectsMedia("other.example")).isTrue();
+        assertThat(blocks.blockedHosts(List.of("friends.example", "other.example"))).containsExactly("other.example");
+    }
+
+    @Test
+    void allowlistModeNeverCutsOffThisServer() {
+        var blocks = allowing(true);
+
+        assertThat(blocks.isBlocked("self.example")).isFalse();
+        assertThat(blocks.isBlocked("handles.self.example")).isTrue();
+    }
+
+    @Test
+    void aSuspensionStillAppliesToAnAllowedServer() {
+        var blocks = allowing(true, "handles.example");
+
+        assertThat(blocks.isBlocked("handles.example")).isTrue();
+    }
+
+    @Test
+    void allowsDoNothingWhileAllowlistModeIsOff() {
+        var blocks = allowing(false);
+
+        assertThat(blocks.isBlocked("other.example")).isFalse();
+        assertThat(blocks.rejectsMedia("other.example")).isFalse();
+    }
+
+    /**
+     * Blocks on a server at {@code self.example}, where only {@code handles.example} is suspended.
+     */
+    private static DomainBlocks allowing(boolean enabled, String... allowed) {
+        var repository = mock(DomainBlockRepository.class);
+        when(repository.findBlocked(any())).thenAnswer(call -> suspended(call.getArgument(0)));
+        var allows = mock(DomainAllowRepository.class);
+        when(allows.modeEnabled()).thenReturn(enabled);
+        when(allows.findAllowed(any())).thenAnswer(call -> ((Collection<?>) call.getArgument(0)).stream()
+                .filter(List.of(allowed)::contains)
+                .collect(Collectors.toSet()));
+        return new DomainBlocks(repository, allows, new InstanceProperties(URI.create("https://self.example")),
+                mock(ApplicationEventPublisher.class), mock(ActorService.class));
     }
 
     /**
@@ -91,7 +143,7 @@ class DomainBlocksTests {
     private static DomainBlocks blocksOn(String baseUrl) {
         var repository = mock(DomainBlockRepository.class);
         when(repository.insert(any())).thenReturn(true);
-        return new DomainBlocks(repository, new InstanceProperties(URI.create(baseUrl)),
+        return new DomainBlocks(repository, mock(DomainAllowRepository.class), new InstanceProperties(URI.create(baseUrl)),
                 mock(ApplicationEventPublisher.class), mock(ActorService.class));
     }
 }

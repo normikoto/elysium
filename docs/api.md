@@ -1133,6 +1133,19 @@ Follow [Mastodon's admin API](https://docs.joinmastodon.org/methods/admin/domain
   unless the new block does more, such as limiting a subdomain of a `noop` block. `suspend` does the most, then
   `silence`, then `noop`, and then whether media is rejected.
 
+## Admin domain allows
+
+Follow [Mastodon's admin API](https://docs.joinmastodon.org/methods/admin/domain_allows/), under
+`/api/v1/admin/domain_allows`, with the `admin:read:domain_allows` and `admin:write:domain_allows` scopes.
+
+- Allows can be listed and changed whether or not [allowlist mode](accounts.md#allowlist-mode) is on. Admins turn the mode
+  on and off at `/admin/domain-allows`, since Mastodon's API has no way to.
+- Allowing a domain that's already allowed returns its existing allow, as on Mastodon.
+- Domains are read as [domain blocks](#admin-domain-blocks)' are. A domain with a wildcard, a port, or a URL's other
+  parts is refused with a 422, as are IP addresses and a domain with only one label such as `com`. Allows always cover
+  subdomains and every port.
+- Removing an allow while the mode is on removes what's stored from that server, unless another allow still covers it.
+
 ## Admin accounts
 
 Follow [Mastodon's admin API](https://docs.joinmastodon.org/methods/admin/accounts/), under `/api/v1/admin/accounts`,

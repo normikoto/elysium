@@ -10,6 +10,9 @@ import java.util.Locale;
  * here because modules that {@code moderation} depends on, such as {@code content}, need them too, and this is the one
  * copy that SQL outside {@code moderation} uses. A block suspends a server, limits it, or only does what its other settings
  * say, such as rejecting media, so each one says which blocks count.
+ *
+ * <p>They read {@code domain_allow} and {@code allowlist_mode} for the same reason: while allowlist mode is on, a server
+ * that no allow covers counts as suspended.
  */
 public final class ActorSql {
 
@@ -72,8 +75,8 @@ public final class ActorSql {
     }
 
     /**
-     * Whether the actor is local, or no suspension covers its server or its address's domain. A block that limits a server,
-     * or only rejects its media, doesn't count.
+     * Whether the actor is local, or no suspension covers its server or its address's domain, and allowlist mode allows
+     * both. A block that limits a server, or only rejects its media, doesn't count.
      */
     public static String serverNotSuspended(String actor) {
         return "(" + actor + ".is_local OR (" + domainNotSuspended(actor + ".domain") + " AND "
@@ -81,14 +84,16 @@ public final class ActorSql {
     }
 
     /**
-     * Whether no block that suspends covers a remote domain, for a query that has domains without their actors. A null
-     * domain isn't covered.
+     * Whether no block that suspends covers a remote domain, and allowlist mode is off or an allow covers it, for a query
+     * that has domains without their actors. A null domain is neither suspended nor cut off.
      *
      * @param domainColumn a column holding a domain as actors have it, which can have a port
      */
     public static String domainNotSuspended(String domainColumn) {
-        return "NOT EXISTS (SELECT 1 FROM domain_block sb WHERE sb.severity = 'suspend' AND "
-                + domainCovers("sb.domain", domainColumn) + ")";
+        return "(NOT EXISTS (SELECT 1 FROM domain_block sb WHERE sb.severity = 'suspend' AND "
+                + domainCovers("sb.domain", domainColumn) + ") AND (" + domainColumn + " IS NULL"
+                + " OR NOT (SELECT am.enabled FROM allowlist_mode am)"
+                + " OR EXISTS (SELECT 1 FROM domain_allow da WHERE " + domainCovers("da.domain", domainColumn) + ")))";
     }
 
     /**
