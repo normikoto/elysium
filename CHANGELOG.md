@@ -42,6 +42,10 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 - The server's pages show the text of a post that's marked sensitive but has no content warning, and hide only its
   media, as Mastodon does. Before, they hid the whole post.
 
+### Fixed
+
+- Sengi can log in. Apps that send a token request's fields in both the URL and a JSON body got `invalid_client`.
+
 ## [0.6.0] - 2026-12-09
 
 ### Added

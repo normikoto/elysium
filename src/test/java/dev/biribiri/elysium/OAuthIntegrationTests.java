@@ -243,6 +243,38 @@ class OAuthIntegrationTests {
     }
 
     @Test
+    void completesTheCodeFlowWithTheFieldsInBothTheQueryAndAJsonBody() throws Exception {
+        var app = registerApp("read write follow", REDIRECT_URI);
+        var code = authorizationCode(app, "read write follow");
+        // As Sengi sends it.
+        mockMvc.perform(post("/oauth/token")
+                        .queryParam("client_id", app.clientId())
+                        .queryParam("client_secret", app.clientSecret())
+                        .queryParam("grant_type", "authorization_code")
+                        .queryParam("code", code)
+                        .queryParam("redirect_uri", REDIRECT_URI)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"client_id": "%s", "client_secret": "%s", "grant_type": "authorization_code",
+                                 "redirect_uri": "%s", "code": "%s"}"""
+                                .formatted(app.clientId(), app.clientSecret(), REDIRECT_URI, code)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.access_token").isString());
+    }
+
+    @Test
+    void ignoresTheQueryWhenATokenRequestHasAJsonBody() throws Exception {
+        var app = registerApp("read", REDIRECT_URI);
+        mockMvc.perform(post("/oauth/token")
+                        .queryParam("client_secret", app.clientSecret())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"grant_type": "client_credentials", "client_id": "%s"}""".formatted(app.clientId())))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.error").value("invalid_client"));
+    }
+
+    @Test
     void rejectsJsonTokenRequestsThatAreNotObjects() throws Exception {
         for (var body : List.of("{\"grant_type\": ", "[\"client_credentials\"]")) {
             mockMvc.perform(post("/oauth/token").contentType(MediaType.APPLICATION_JSON).content(body))

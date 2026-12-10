@@ -30,14 +30,16 @@ import java.util.Objects;
 import static org.springframework.security.web.servlet.util.matcher.PathPatternRequestMatcher.pathPattern;
 
 /**
- * Lets token and revocation requests have a JSON body, as Mastodon's do. Apps descended from Mastodon's Android app send
- * one, and Spring only reads form parameters, so it would find no client credentials and answer {@code invalid_client}.
- * The body's fields become request parameters, which client authentication, the grants, and revocation all read.
+ * Lets token and revocation requests have a JSON body, as Mastodon's do. Spring only reads form parameters, so it would
+ * find no client credentials in one and answer {@code invalid_client}.
  *
- * <p>Its limits and its fallback to parameters for an empty body match {@code api.web.JsonBodies}, which {@code auth}
- * can't use, so that a client sees the same behavior on every endpoint that takes JSON.
+ * <p>The body's fields become the request's parameters and replace the query string's, which Sengi fills with the same
+ * fields. Spring ignores any parameter named in the query string.
  *
- * <p>Not a bean, because Spring Boot would then also run it outside of the security filter chains.
+ * <p>Its limits, and its fallback to parameters for an empty body, match {@code api.web.JsonBodies}, which {@code auth}
+ * can't use.
+ *
+ * <p>Not a bean, because Spring Boot would then also run it outside the security filter chains.
  */
 class JsonTokenRequestFilter extends OncePerRequestFilter {
 
@@ -96,17 +98,15 @@ class JsonTokenRequestFilter extends OncePerRequestFilter {
             responses.invalidRequest(response, "The request body must be a JSON object.");
             return;
         }
-        chain.doFilter(new ParameterRequest(request, parameters(request, root)), response);
+        chain.doFilter(new ParameterRequest(request, parameters(root)), response);
     }
 
     /**
-     * Keeps the query string's parameters, which Spring tells apart from the body's. A field that's an array becomes a
-     * parameter with several values, which Spring refuses as it would a repeated form field. Nested objects and nulls
-     * are left out.
+     * A field that's an array becomes a parameter with several values, which Spring refuses as it would a repeated form
+     * field. Nested objects and nulls are left out.
      */
-    private static Map<String, String[]> parameters(HttpServletRequest request, JsonNode root) {
+    private static Map<String, String[]> parameters(JsonNode root) {
         var parameters = new LinkedHashMap<String, List<String>>();
-        request.getParameterMap().forEach((name, values) -> parameters.put(name, new ArrayList<>(List.of(values))));
         for (var field : root.properties()) {
             var value = field.getValue();
             var values = value.isArray() ? value.values() : List.of(value);
@@ -144,6 +144,15 @@ class JsonTokenRequestFilter extends OncePerRequestFilter {
         ParameterRequest(HttpServletRequest request, Map<String, String[]> parameters) {
             super(request);
             this.parameters = parameters;
+        }
+
+        /**
+         * Hides the query string, which Spring reads to tell the query's parameters from a form's, and would otherwise
+         * ignore the body's fields that share a name with one.
+         */
+        @Override
+        public @Nullable String getQueryString() {
+            return null;
         }
 
         @Override
