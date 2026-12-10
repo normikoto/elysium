@@ -13,7 +13,8 @@ import java.util.List;
  *                               Without it, the actor's server can tell only that the follows between them ended.
  * @param authorizedFetch        whether fetches of local users' documents need a valid signature, as with Mastodon's
  *                               {@code AUTHORIZED_FETCH}. Without it, a blocked server or suspended actor can still read
- *                               whatever an anonymous request can.
+ *                               whatever an anonymous request can. Allowlist mode requires signatures whatever this
+ *                               says.
  * @param mlDsaProofs            whether actor documents list each actor's ML-DSA-44 key, and activities get an
  *                               {@code mldsa44-jcs-2024} integrity proof as well as the {@code eddsa-jcs-2022} one.
  *                               It's off by default, because Fedify can't read an actor document with a key it doesn't

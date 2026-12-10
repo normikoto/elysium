@@ -40,14 +40,14 @@ public final class DomainName {
     }
 
     /**
-     * Reads a domain that an admin entered, such as one to block. The exception's messages are written for blocks.
+     * Reads a domain that an admin entered, such as one to block or allow. The exception's messages can be shown to them.
      *
      * @return the domain in the form that's stored
-     * @throws InvalidDomainBlockException if it isn't a domain that can be blocked
+     * @throws InvalidDomainBlockException if it isn't a domain that can be blocked or allowed
      */
     public static String parse(@Nullable String value) {
         if (value == null || value.isBlank()) {
-            throw new InvalidDomainBlockException("Enter a domain to block.");
+            throw new InvalidDomainBlockException("Enter a domain.");
         }
         var name = withoutTrailingDot(value.strip());
         String ascii;
@@ -70,10 +70,10 @@ public final class DomainName {
             }
         }
         if (NUMERIC_LABEL.matcher(labels[labels.length - 1]).matches()) {
-            throw new InvalidDomainBlockException("IP addresses can't be blocked, only domains.");
+            throw new InvalidDomainBlockException("Enter a domain, not an IP address.");
         }
         if (labels.length < 2) {
-            throw new InvalidDomainBlockException("Blocking a whole top-level domain isn't allowed.");
+            throw new InvalidDomainBlockException("A whole top-level domain can't be used.");
         }
         return ascii;
     }

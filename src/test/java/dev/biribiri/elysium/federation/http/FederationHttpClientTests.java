@@ -201,9 +201,29 @@ class FederationHttpClientTests {
                 .hasMessageContaining("redirected more than 3 times");
     }
 
+    /**
+     * As in allowlist mode, where a host that isn't allowed is blocked without being suspended.
+     */
+    @Test
+    void onlyASuspensionStopsAWebPageOrAFile() throws Exception {
+        var host = url("/doc").getHost();
+        when(blocks.isBlocked(host)).thenReturn(true);
+        var client = allowingLoopback();
+
+        assertThatThrownBy(() -> client.get(url("/doc"), "*/*", NO_HEADERS)).isInstanceOf(BlockedTargetException.class);
+        assertThat(client.getPage(url("/doc"), "text/html").status()).isEqualTo(200);
+        assertThat(client.download(url("/doc"), 10, LONG_DEADLINE, 3, (type, body) -> body.readAllBytes()).status()).isEqualTo(200);
+
+        when(blocks.isSuspended(host)).thenReturn(true);
+
+        assertThatThrownBy(() -> client.getPage(url("/doc"), "text/html")).isInstanceOf(BlockedTargetException.class);
+        assertThatThrownBy(() -> client.download(url("/doc"), 10, LONG_DEADLINE, 3, (type, body) -> body.readAllBytes()))
+                .isInstanceOf(BlockedTargetException.class);
+    }
+
     @Test
     void aDownloadChecksEachRedirect() {
-        when(blocks.isBlocked("blocked.test")).thenReturn(true);
+        when(blocks.isSuspended("blocked.test")).thenReturn(true);
         redirect("/to-blocked", "http://blocked.test:" + port() + "/file");
         redirect("/to-private", "http://10.11.12.13:" + port() + "/file");
         var loopbackOnly = client(new PublicAddressDnsResolver(

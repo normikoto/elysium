@@ -104,7 +104,7 @@ class ProfileLinksIntegrationTests {
                 new ProfileChange.NewField("Text", "not a link"))));
 
         await().atMost(WAIT).until(() -> fields().get(0).verifiedAt() != null && fields().get(2).verifiedAt() != null);
-        verify(http, timeout(WAIT.toMillis())).get(eq(URI.create("https://other.test/")), anyString(), any());
+        verify(http, timeout(WAIT.toMillis())).getPage(eq(URI.create("https://other.test/")), anyString());
         assertThat(fields().get(1).verifiedAt()).isNull();
         assertThat(fields().get(3).verifiedAt()).isNull();
         var verifiedAt = fields().get(0).verifiedAt();
@@ -160,7 +160,7 @@ class ProfileLinksIntegrationTests {
 
         await().atMost(WAIT).until(() -> profiles.find(remote.id()).fields().getLast().verifiedAt() != null);
         assertThat(profiles.find(remote.id()).fields().subList(0, 2)).allMatch(field -> field.verifiedAt() == null);
-        verify(http, never()).get(eq(URI.create("https://embedded-link.test/")), anyString(), any());
+        verify(http, never()).getPage(eq(URI.create("https://embedded-link.test/")), anyString());
     }
 
     @Test
@@ -169,7 +169,7 @@ class ProfileLinksIntegrationTests {
         var site = "https://no-backlink.test/";
         actorDocument(actor, actor, site);
         var remote = remoteActors.fetchOrRefresh(actor);
-        verify(http, timeout(WAIT.toMillis())).get(eq(URI.create(site)), eq("text/html"), any());
+        verify(http, timeout(WAIT.toMillis())).getPage(eq(URI.create(site)), eq("text/html"));
 
         for (var i = 0; i < 5; i++) {
             actorDocument(actor, actor, site, "https://new-field.test/" + i);
@@ -221,7 +221,10 @@ class ProfileLinksIntegrationTests {
         @Primary
         FederationHttpClient pagesHttpClient() throws IOException {
             var http = mock(FederationHttpClient.class);
+            // Actor documents are fetched with get, and the pages their fields link to with getPage.
             when(http.get(any(), anyString(), any()))
+                    .thenAnswer(invocation -> PAGES.getOrDefault(invocation.<URI>getArgument(0), NOT_FOUND));
+            when(http.getPage(any(), anyString()))
                     .thenAnswer(invocation -> PAGES.getOrDefault(invocation.<URI>getArgument(0), NOT_FOUND));
             return http;
         }

@@ -519,6 +519,28 @@ Comments on a block are only shown to admins. By default the list of suspended a
 anyone can test whether a particular domain is suspended. Admins can publish the list with `elysium.domain-blocks.publish=true`.
 See [Configuration](configuration.md).
 
+## Allowlist mode
+Allowlist mode makes this server federate only with the servers an admin allows, as Mastodon's limited federation
+mode does. Turn it on or off at `/admin/domain-allows`, where you also list the allowed domains. Apps can manage the list
+through the [API](api.md#admin-domain-allows), but can't turn the mode on or off.
+
+An allow also covers subdomains, so allowing `example.com` allows `social.example.com`. You can list domains before
+turning the mode on. While it's on:
+
+- Every server that isn't allowed is treated as [suspended](#domain-blocks), with the same effects.
+- Other servers have to sign their requests to fetch ActivityPub documents, as with
+  [authorized fetch](configuration.md#authorized-fetch).
+- Domain blocks still apply to allowed servers.
+- Attachments and custom emoji from allowed servers are still downloaded when they're kept on another domain, and
+  links in profiles are still verified, wherever they point.
+
+**Warning:** Turning the mode on removes the follows, posts, and other data stored from every server that isn't
+allowed. So does removing a domain from the list while the mode is on. Turning the mode off, or allowing the domain
+again, doesn't bring that data back.
+
+Allowlist mode doesn't hide this server's public web pages or its public API from anonymous visitors, including people
+on servers that aren't allowed.
+
 ## Job queue
 Admins can inspect the job queue at `/admin/db-scheduler`. It shows when work such as federation deliveries or account
 cleanup will run. **History** shows failures and skips runs that only waited, such as for a busy server. Job records

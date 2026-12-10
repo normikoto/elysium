@@ -1897,6 +1897,13 @@ address on a blocked domain isn't verified.
   blocked isn't delivered. Following again counts as a new follow, and that server isn't sent a `Delete` for a followers-only
   status it was sent before the block, so it keeps any copy it has.
 
+An admin can also turn on [allowlist mode](docs/accounts.md#allowlist-mode), as Mastodon's limited federation mode
+does. While it's on, every server that no allow covers is treated as suspended, as described here, and
+[signed fetches are required](#authorized-fetch). Allows cover subdomains and every port, as blocks do. A server reached
+by its IP address can't be allowed. Allowed servers' attachments and emoji are still downloaded from other hosts, and
+pages that profiles link to are still fetched to verify them, unless the host is suspended. Turning the mode on, or
+removing an allow while it's on, removes existing data as a new suspension does.
+
 These are an admin's blocks. A user's own block of a server [isn't federated](#blocks), apart from the `Reject`s it sends.
 
 A block doesn't stop a server's users from reading this server's public pages, or its documents unless
@@ -2019,7 +2026,7 @@ when it cannot verify a proof.
 ### Authorized fetch
 
 An admin can [require signed fetches](docs/configuration.md#authorized-fetch), as Mastodon's `AUTHORIZED_FETCH` does. It's
-off by default. When it's on, a `GET` or `HEAD` of these needs a signature, in either [format](#http-signatures):
+off by default, and always on in [allowlist mode](#domain-blocks). When it's on, a `GET` or `HEAD` of these needs a signature, in either [format](#http-signatures):
 
 - A user's actor document, and their `followers`, `following`, `outbox`, `featured`, and `featuredTags` collections and
   their pages.

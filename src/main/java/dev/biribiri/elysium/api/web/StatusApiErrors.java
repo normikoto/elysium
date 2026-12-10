@@ -56,6 +56,7 @@ import java.util.Map;
         AdminTrendsController.class,
         ReportsController.class,
         ScheduledStatusesController.class,
+        DomainAllowsController.class,
         DomainBlocksController.class,
         FiltersController.class,
         ListsController.class,

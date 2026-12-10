@@ -109,6 +109,7 @@ public class ActivityPubController {
     private final FederationProperties federation;
     private final FeaturedTags featuredTags;
     private final BlockService blocks;
+    private final AuthorizedFetch authorizedFetch;
 
     ActivityPubController(
             ActorService actors,
@@ -127,7 +128,9 @@ public class ActivityPubController {
             CustomEmojis emojis,
             FederationProperties federation,
             FeaturedTags featuredTags,
-            BlockService blocks) {
+            BlockService blocks,
+            AuthorizedFetch authorizedFetch) {
+        this.authorizedFetch = authorizedFetch;
         this.featuredTags = featuredTags;
         this.blocks = blocks;
         this.federation = federation;
@@ -197,7 +200,7 @@ public class ActivityPubController {
             return ResponseEntity.status(HttpStatus.GONE).body(Tombstone.from(actor.get()));
         }
         // Blocked and suspended signers have already been refused, so anything else that isn't signed is answered as unsigned.
-        if (federation.authorizedFetch() && !(signers.check(request) instanceof FetchSigners.FetchSignature.Signed)) {
+        if (authorizedFetch.required() && !(signers.check(request) instanceof FetchSigners.FetchSignature.Signed)) {
             return ResponseEntity.ok(persons.minimal(actor.get()));
         }
         // Not an error, because other servers take any answer that isn't this document as the actor being gone or broken.

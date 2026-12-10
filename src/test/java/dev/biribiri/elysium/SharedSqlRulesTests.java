@@ -27,6 +27,8 @@ class SharedSqlRulesTests {
      */
     private static final Pattern READS_DOMAIN_BLOCKS = Pattern.compile("(?<!account_)\\bdomain_block\\b(?!_)");
 
+    private static final Pattern READS_DOMAIN_ALLOWS = Pattern.compile("\\b(domain_allow|allowlist_mode)\\b");
+
     /**
      * How a block's domain is matched to an actor's, which ignores the actor's port.
      */
@@ -42,6 +44,14 @@ class SharedSqlRulesTests {
         var moderation = SOURCES.resolve("moderation");
         assertThat(sourcesMatching(READS_DOMAIN_BLOCKS, path -> !path.startsWith(moderation) && !path.equals(ACTOR_SQL)))
                 .as("SQL outside moderation should read domain_block through actor.ActorSql")
+                .isEmpty();
+    }
+
+    @Test
+    void onlyModerationAndActorSqlReadDomainAllows() throws IOException {
+        var moderation = SOURCES.resolve("moderation");
+        assertThat(sourcesMatching(READS_DOMAIN_ALLOWS, path -> !path.startsWith(moderation) && !path.equals(ACTOR_SQL)))
+                .as("SQL outside moderation should read domain_allow and allowlist_mode through actor.ActorSql")
                 .isEmpty();
     }
 
