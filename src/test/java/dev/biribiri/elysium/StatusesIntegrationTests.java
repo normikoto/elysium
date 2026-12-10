@@ -250,6 +250,38 @@ class StatusesIntegrationTests {
                 .andExpect(jsonPath("$.visibility").value("public"));
     }
 
+    /**
+     * Its own account, since its default isn't reset between tests.
+     */
+    @Test
+    void aMissingOrEmptyLanguageIsTheAccountsDefault() throws Exception {
+        var token = token("lena", "read write");
+        mockMvc.perform(createRequest(token, "None yet"))
+                .andExpect(jsonPath("$.language").value(nullValue()));
+        mockMvc.perform(withToken(patch("/api/v1/accounts/update_credentials"), token)
+                        .contentType(MediaType.APPLICATION_FORM_URLENCODED)
+                        .param("source[language]", "fr"))
+                .andExpect(status().isOk());
+
+        mockMvc.perform(createRequest(token, "Form"))
+                .andExpect(jsonPath("$.language").value("fr"));
+        mockMvc.perform(createRequest(token, "Empty").param("language", ""))
+                .andExpect(jsonPath("$.language").value("fr"));
+        mockMvc.perform(jsonCreateRequest(token, "{\"status\": \"JSON\", \"language\": null}"))
+                .andExpect(jsonPath("$.language").value("fr"));
+        mockMvc.perform(createRequest(token, "Chosen").param("language", "de"))
+                .andExpect(jsonPath("$.language").value("de"));
+        mockMvc.perform(createRequest(token, "Later").param("scheduled_at", "2099-06-01T09:00:00Z"))
+                .andExpect(jsonPath("$.params.language").value("fr"));
+
+        // An edit keeps the status's own language, rather than taking the default.
+        var id = expectCreated(createRequest(token, "Hallo").param("language", "de"));
+        mockMvc.perform(withToken(put("/api/v1/statuses/" + id), token)
+                        .contentType(MediaType.APPLICATION_FORM_URLENCODED)
+                        .param("status", "Hallo again"))
+                .andExpect(jsonPath("$.language").value("de"));
+    }
+
     @Test
     void idsFollowTheOrderStatusesAreCommittedIn() throws Exception {
         var token = alice();

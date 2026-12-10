@@ -13,6 +13,7 @@ import dev.biribiri.elysium.content.PostingDefaults;
 import dev.biribiri.elysium.content.QuotePolicy;
 import dev.biribiri.elysium.content.ReadingPreferences;
 import dev.biribiri.elysium.content.ReadingPreferences.Reading;
+import dev.biribiri.elysium.content.StatusService;
 import dev.biribiri.elysium.content.Visibility;
 import jakarta.servlet.http.HttpServletResponse;
 import org.jspecify.annotations.Nullable;
@@ -28,11 +29,15 @@ import org.springframework.web.multipart.MultipartFile;
 import org.springframework.web.server.ResponseStatusException;
 
 import java.io.IOException;
+import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
+import java.util.Locale;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.UUID;
 import java.util.function.Function;
+import java.util.stream.Stream;
 
 /**
  * Lets someone change their own profile and account settings. Applications can change the same ones through the API, with
@@ -67,8 +72,11 @@ class SettingsController {
 
     /**
      * What the account's new statuses get when its app doesn't say, as the API's {@code source} has it.
+     *
+     * @param language a language code, or empty for none
      */
-    record Posting(Visibility visibility, boolean sensitive, QuotePolicy quotePolicy, OtherQuotes quoteOthers) {
+    record Posting(
+            Visibility visibility, String language, boolean sensitive, QuotePolicy quotePolicy, OtherQuotes quoteOthers) {
     }
 
     /**
@@ -90,6 +98,14 @@ class SettingsController {
     private static final List<Choice> OTHER_QUOTES = List.of(
             new Choice(OtherQuotes.REJECT.value(), "Refuse them"),
             new Choice(OtherQuotes.REVIEW.value(), "Ask you to approve them"));
+
+    /**
+     * ISO 639-1's languages, by their English names, as Mastodon offers them.
+     */
+    private static final List<Choice> LANGUAGES = Stream.of(Locale.getISOLanguages())
+            .map(code -> new Choice(code, Locale.forLanguageTag(code).getDisplayLanguage(Locale.ENGLISH)))
+            .sorted(Comparator.comparing(Choice::label))
+            .toList();
 
     private static final List<Choice> MEDIA_DISPLAYS = List.of(
             new Choice(MediaDisplay.DEFAULT.value(), "Hide media marked as sensitive"),
@@ -140,6 +156,7 @@ class SettingsController {
         var current = posting(accountId);
         var posting = new Posting(
                 choice(form, "visibility", SettingsController::defaultVisibility).orElse(current.visibility()),
+                choice(form, "language", SettingsController::defaultLanguage).orElse(current.language()),
                 "true".equals(form.getFirst("sensitive")),
                 choice(form, "quotePolicy", QuotePolicy::fromValue).orElse(current.quotePolicy()),
                 choice(form, "quoteOthers", OtherQuotes::fromValue).orElse(current.quoteOthers()));
@@ -197,6 +214,7 @@ class SettingsController {
             throw new ResponseStatusException(HttpStatus.NOT_FOUND);
         }
         postingDefaults.setVisibility(accountId, posting.visibility());
+        postingDefaults.setLanguage(accountId, posting.language());
         postingDefaults.setSensitive(accountId, posting.sensitive());
         postingDefaults.setQuotePolicy(accountId, posting.quotePolicy());
         postingDefaults.setQuoteOthers(accountId, posting.quoteOthers());
@@ -212,8 +230,32 @@ class SettingsController {
                 .map(choice -> Visibility.fromValue(choice.value()));
     }
 
+    /**
+     * Any language code is kept, rather than only those on the menu, since an app can choose one that isn't, such as
+     * {@code pt-BR}, and the menu then offers it too.
+     *
+     * @return empty for anything else, and the empty value for none
+     */
+    private static Optional<String> defaultLanguage(String value) {
+        return value.isEmpty() || StatusService.isLanguageCode(value) ? Optional.of(value) : Optional.empty();
+    }
+
+    /**
+     * @return the menu's languages, with the account's own if it isn't among them, so saving the page doesn't change it
+     */
+    private static List<Choice> languages(String current) {
+        if (current.isEmpty() || LANGUAGES.stream().anyMatch(choice -> choice.value().equals(current))) {
+            return LANGUAGES;
+        }
+        var choices = new ArrayList<Choice>();
+        choices.add(new Choice(current, Locale.forLanguageTag(current).getDisplayName(Locale.ENGLISH)));
+        choices.addAll(LANGUAGES);
+        return choices;
+    }
+
     private Posting posting(UUID accountId) {
-        return new Posting(postingDefaults.visibility(accountId), postingDefaults.sensitive(accountId),
+        return new Posting(postingDefaults.visibility(accountId), postingDefaults.language(accountId).orElse(""),
+                postingDefaults.sensitive(accountId),
                 postingDefaults.quotePolicy(accountId), postingDefaults.quoteOthers(accountId));
     }
 
@@ -278,6 +320,7 @@ class SettingsController {
         model.addAttribute("cat", cat);
         model.addAttribute("posting", posting);
         model.addAttribute("visibilities", VISIBILITIES);
+        model.addAttribute("languages", languages(posting.language()));
         model.addAttribute("quotePolicies", QUOTE_POLICIES);
         model.addAttribute("otherQuotes", OTHER_QUOTES);
         model.addAttribute("reading", reading);

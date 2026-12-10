@@ -266,13 +266,13 @@ class ProfileIntegrationTests {
 
         mockMvc.perform(withToken(patch(UPDATE)).contentType(MediaType.APPLICATION_FORM_URLENCODED)
                         .param("display_name", "Changed")
-                        .param("source[language]", "fr"))
+                        .param("source[attribution_domains]", "example.com"))
                 .andExpect(status().isUnprocessableContent())
-                .andExpect(jsonPath("$.error").value(containsString("source[language]")));
+                .andExpect(jsonPath("$.error").value(containsString("source[attribution_domains]")));
         mockMvc.perform(withToken(patch(UPDATE)).contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"source\":{\"language\":\"fr\"}}"))
+                        .content("{\"source\":{\"attribution_domains\":[\"example.com\"]}}"))
                 .andExpect(status().isUnprocessableContent())
-                .andExpect(jsonPath("$.error").value(containsString("source[language]")));
+                .andExpect(jsonPath("$.error").value(containsString("source[attribution_domains]")));
         assertThat(profiles.find(account("alice").id()).displayName()).isEqualTo("Alice");
     }
 
@@ -313,6 +313,65 @@ class ProfileIntegrationTests {
         mockMvc.perform(get("/api/v1/accounts/verify_credentials").header("Authorization", bearer))
                 .andExpect(jsonPath("$.display_name").value(not("Changed")))
                 .andExpect(jsonPath("$.source.privacy").value("private"));
+    }
+
+    /**
+     * Its own account, since the settings it changes aren't reset between tests.
+     */
+    @Test
+    void savesTheDefaultLanguage() throws Exception {
+        var bearer = "Bearer " + token("speaker");
+        mockMvc.perform(get("/api/v1/accounts/verify_credentials").header("Authorization", bearer))
+                .andExpect(jsonPath("$.source.language").value(""));
+        mockMvc.perform(patch(UPDATE).header("Authorization", bearer)
+                        .contentType(MediaType.APPLICATION_FORM_URLENCODED)
+                        .param("source[language]", " fr "))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.source.language").value("fr"));
+        mockMvc.perform(patch(UPDATE).header("Authorization", bearer)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"source\":{\"language\":\"pt-BR\"}}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.source.language").value("pt-BR"));
+        mockMvc.perform(get("/api/v1/preferences").header("Authorization", bearer))
+                .andExpect(jsonPath("$['posting:default:language']").value("pt-BR"));
+
+        // A form that doesn't send it leaves it, as does one that's refused for something else.
+        mockMvc.perform(patch(UPDATE).header("Authorization", bearer)
+                        .contentType(MediaType.APPLICATION_FORM_URLENCODED)
+                        .param("source[privacy]", "public"))
+                .andExpect(jsonPath("$.source.language").value("pt-BR"));
+        for (var refused : List.of("not a language", "e")) {
+            mockMvc.perform(patch(UPDATE).header("Authorization", bearer)
+                            .contentType(MediaType.APPLICATION_FORM_URLENCODED)
+                            .param("display_name", "Changed")
+                            .param("source[language]", refused))
+                    .andExpect(status().isUnprocessableContent())
+                    .andExpect(jsonPath("$.error").value(containsString("source[language]")));
+        }
+        mockMvc.perform(patch(UPDATE).header("Authorization", bearer)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"source\":{\"language\":42}}"))
+                .andExpect(status().isUnprocessableContent());
+        mockMvc.perform(get("/api/v1/accounts/verify_credentials").header("Authorization", bearer))
+                .andExpect(jsonPath("$.display_name").value(not("Changed")))
+                .andExpect(jsonPath("$.source.language").value("pt-BR"));
+
+        // Empty removes it, as on Mastodon, and a JSON null does too.
+        mockMvc.perform(patch(UPDATE).header("Authorization", bearer)
+                        .contentType(MediaType.APPLICATION_FORM_URLENCODED)
+                        .param("source[language]", ""))
+                .andExpect(jsonPath("$.source.language").value(""));
+        mockMvc.perform(get("/api/v1/preferences").header("Authorization", bearer))
+                .andExpect(content().string(containsString("\"posting:default:language\":null")));
+        mockMvc.perform(patch(UPDATE).header("Authorization", bearer)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"source\":{\"language\":\"de\"}}"))
+                .andExpect(jsonPath("$.source.language").value("de"));
+        mockMvc.perform(patch(UPDATE).header("Authorization", bearer)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"source\":{\"language\":null}}"))
+                .andExpect(jsonPath("$.source.language").value(""));
     }
 
     @Test
@@ -468,6 +527,46 @@ class ProfileIntegrationTests {
         }
         mockMvc.perform(get("/api/v1/accounts/verify_credentials").header("Authorization", bearer))
                 .andExpect(jsonPath("$.source.privacy").value("private"));
+    }
+
+    /**
+     * Its own account, since the settings it changes aren't reset between tests.
+     */
+    @Test
+    void theSettingsPageChangesTheDefaultLanguage() throws Exception {
+        var bearer = "Bearer " + token("linguist");
+        var session = TestOAuth.logIn(mockMvc, "linguist", PASSWORD);
+        mockMvc.perform(get("/settings").session(session))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString("<option value=\"\" selected=\"selected\">None</option>")))
+                .andExpect(content().string(containsString("<option value=\"fr\">French</option>")));
+
+        mockMvc.perform(post("/settings").session(session).with(csrf()).param("language", "fr"))
+                .andExpect(redirectedUrl("/settings?saved"));
+        mockMvc.perform(get("/api/v1/accounts/verify_credentials").header("Authorization", bearer))
+                .andExpect(jsonPath("$.source.language").value("fr"));
+        mockMvc.perform(get("/settings").session(session))
+                .andExpect(content().string(containsString("<option value=\"fr\" selected=\"selected\">French</option>")));
+
+        // One an app chose that isn't on the menu is offered too, so that saving the page keeps it.
+        mockMvc.perform(patch(UPDATE).header("Authorization", bearer)
+                        .contentType(MediaType.APPLICATION_FORM_URLENCODED)
+                        .param("source[language]", "pt-BR"))
+                .andExpect(status().isOk());
+        mockMvc.perform(get("/settings").session(session))
+                .andExpect(content().string(containsString(
+                        "<option value=\"pt-BR\" selected=\"selected\">Portuguese (Brazil)</option>")));
+        mockMvc.perform(post("/settings").session(session).with(csrf()))
+                .andExpect(redirectedUrl("/settings?saved"));
+        mockMvc.perform(get("/api/v1/accounts/verify_credentials").header("Authorization", bearer))
+                .andExpect(jsonPath("$.source.language").value("pt-BR"));
+
+        mockMvc.perform(post("/settings").session(session).with(csrf()).param("language", "not a language"))
+                .andExpect(status().isBadRequest());
+        mockMvc.perform(post("/settings").session(session).with(csrf()).param("language", ""))
+                .andExpect(redirectedUrl("/settings?saved"));
+        mockMvc.perform(get("/api/v1/accounts/verify_credentials").header("Authorization", bearer))
+                .andExpect(jsonPath("$.source.language").value(""));
     }
 
     /**

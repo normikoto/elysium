@@ -43,6 +43,8 @@ Follows [Mastodon's statuses API](https://docs.joinmastodon.org/methods/statuses
   request is still posting waits for it, rather than posting a duplicate.
 - When `visibility` is omitted, it's the user's `source[privacy]`, as on Mastodon, which is `public` until they change
   it. Empty or repeated values and `visibility[]` are rejected.
+- When `language` is omitted or empty, it's the user's `source[language]`, as on Mastodon. Without one, the status has
+  no language, where Mastodon would use the user's interface language.
 - `media_ids` can have up to 4 of the user's unattached uploads, as on Mastodon. A video or audio can't be attached with
   anything else, and a status with media can have no text.
 - A status with a poll has to have text, and can't have `media_ids`. See [Polls](#polls).
@@ -933,23 +935,25 @@ token with `write:accounts`, including one from `client_credentials`. It follows
 ### Profile
 
 - `update_credentials` can change `display_name`, `note`, `fields_attributes`, `avatar`, `header`, `locked`, `bot`,
-  `discoverable`, `indexable`, `hide_collections`, `is_cat`, `source[privacy]`, `source[quote_policy]`,
-  `source[sensitive]`, and
-  `source[quote_others]`, which Mastodon doesn't have, and which `source` has too. `source` also has `discoverable`, and
+  `discoverable`, `indexable`, `hide_collections`, `is_cat`, `source[privacy]`, `source[language]`,
+  `source[quote_policy]`, `source[sensitive]`, and `source[quote_others]`, which Mastodon doesn't have, and which `source` has too. `source` also has `discoverable`, and
   `source[discoverable]` changes it as `discoverable` does, so that a client can send back the `source` it was given.
   - `source[sensitive]` isn't only a default for clients. While it's true, every status with media the user posts or
     edits is marked sensitive, even when `sensitive` is false. Statuses without media aren't affected.
   - `source[privacy]` can be `public`, `unlisted`, or `private`. `direct` gets a 422, as on Mastodon. The server uses it
     for new statuses and boosts that don't send `visibility`, including scheduled ones.
+  - `source[language]` is a language code, such as `en` or `pt-BR`, used for new statuses that don't send `language`,
+    including scheduled ones. An empty value or `null` removes it, as on Mastodon, and `source` then has `""`.
   - An invalid value, or any other field with a value, gets a 422 naming it, and nothing is changed.
   - `is_cat` is Elysium's own field, which Mastodon doesn't have. It's true for an account that says it's a cat, as
     Misskey's `isCat` does, and Account entities include it for every account. Other servers see it as `isCat`.
-  - Empty values are ignored, except that an empty `display_name` or `note` clears it, as on Mastodon.
+  - Empty values are ignored, except that an empty `display_name`, `note`, or `source[language]` clears it, as on
+    Mastodon.
 - `GET /api/v1/preferences` needs `read:accounts`, as on Mastodon. `posting:default:visibility` is `source[privacy]`,
-  `posting:default:quote_policy` is `source[quote_policy]`, and `posting:default:sensitive` is `source[sensitive]`.
-  `reading:expand:media` and `reading:expand:spoilers` are changed at `/settings`. Apps can't change them, as on
-  Mastodon. The other preferences can't be changed yet, so they have the values a new account would have on Mastodon:
-  no language (`null`), and GIFs not autoplayed.
+  `posting:default:language` is `source[language]`, or `null` for none, `posting:default:quote_policy` is
+  `source[quote_policy]`, and `posting:default:sensitive` is `source[sensitive]`. `reading:expand:media` and
+  `reading:expand:spoilers` are changed at `/settings`. Apps can't change them, as on Mastodon.
+  `reading:autoplay:gifs` can't be changed yet, so it's always `false`, as for a new account on Mastodon.
 - `fields_attributes` replaces all profile fields. Send a list or an object keyed by position in JSON. In a form, use
   `fields_attributes[0][name]` or `fields_attributes[][name]`. Fields with both name and value empty are omitted.
 - How many fields there can be is set by the admin, and defaults to 4. `GET /api/v1/instance` reports it in

@@ -259,6 +259,8 @@ as they are.
 
 - **Who can see their posts:** public, unlisted, or followers only. It's used for their posts and boosts whenever their
   app doesn't say, whichever app they post from.
+- **Language of their posts:** used for their posts whenever their app doesn't say, so that people who follow them only
+  in some languages see them. With none, those posts have no language.
 - **Always mark media as sensitive:** every post with media they make or edit is marked sensitive, whatever the app
   asks for.
 - **Who can quote their posts,** and whether quotes from anyone else are refused or wait for their approval. These are

@@ -3,6 +3,7 @@ package dev.biribiri.elysium.api.web;
 import dev.biribiri.elysium.actor.ProfileChange;
 import dev.biribiri.elysium.content.OtherQuotes;
 import dev.biribiri.elysium.content.QuotePolicy;
+import dev.biribiri.elysium.content.StatusService;
 import dev.biribiri.elysium.content.Visibility;
 import org.jspecify.annotations.Nullable;
 import org.springframework.util.MultiValueMap;
@@ -25,6 +26,8 @@ import java.util.regex.Pattern;
  * ignored, so that a client doesn't tell someone a setting was saved. An empty value counts as missing for them, because
  * form clients send fields they haven't filled in. For {@code display_name} and {@code note}, an empty value clears them,
  * as on Mastodon, and for {@code pleroma_background_image}, an empty value instead of a file removes it, as on Pleroma.
+ * An empty {@code source[language]} removes the default language, as on Mastodon, which is also what {@code source}
+ * returns when there's none.
  *
  * @param hideCollections null to leave it as it is
  * @param quotePolicy        the default for new statuses, or null to leave it as it is
@@ -33,9 +36,12 @@ import java.util.regex.Pattern;
  * @param sensitive          whether the media in new statuses is always marked sensitive, or null to leave it as it is
  * @param privacy            the visibility of new statuses and boosts when the client doesn't say, never
  *                           {@link Visibility#DIRECT}, or null to leave it as it is
+ * @param language           the language code of new statuses when the client doesn't say, empty to remove it, or null
+ *                           to leave it as it is
  */
 record CredentialsRequest(ProfileChange profile, @Nullable Boolean hideCollections, @Nullable QuotePolicy quotePolicy,
-                          @Nullable OtherQuotes quoteOthers, @Nullable Boolean sensitive, @Nullable Visibility privacy) {
+                          @Nullable OtherQuotes quoteOthers, @Nullable Boolean sensitive, @Nullable Visibility privacy,
+                          @Nullable String language) {
 
     /**
      * @param discoverable null to leave it as it is. It's read here too, since {@code source} returns it, and a client
@@ -43,9 +49,9 @@ record CredentialsRequest(ProfileChange profile, @Nullable Boolean hideCollectio
      */
     private record Source(
             @Nullable QuotePolicy quotePolicy, @Nullable OtherQuotes quoteOthers, @Nullable Boolean discoverable,
-            @Nullable Boolean sensitive, @Nullable Visibility privacy) {
+            @Nullable Boolean sensitive, @Nullable Visibility privacy, @Nullable String language) {
 
-        static final Source NONE = new Source(null, null, null, null, null);
+        static final Source NONE = new Source(null, null, null, null, null, null);
     }
 
     private static final String FIELDS = "fields_attributes";
@@ -169,7 +175,7 @@ record CredentialsRequest(ProfileChange profile, @Nullable Boolean hideCollectio
             change = change.withDiscoverable(source.discoverable());
         }
         return new CredentialsRequest(change, hide, source.quotePolicy(), source.quoteOthers(), source.sensitive(),
-                source.privacy());
+                source.privacy(), source.language());
     }
 
     private static InvalidRequestException notFile(String key) {
@@ -238,6 +244,7 @@ record CredentialsRequest(ProfileChange profile, @Nullable Boolean hideCollectio
         Boolean discoverable = null;
         Boolean sensitive = null;
         Visibility privacy = null;
+        String language = null;
         for (var entry : source.entrySet()) {
             var key = String.valueOf(entry.getKey());
             if (key.equals("quote_others")) {
@@ -269,11 +276,25 @@ record CredentialsRequest(ProfileChange profile, @Nullable Boolean hideCollectio
                 if (!isEmpty(entry.getValue())) {
                     privacy = privacy(entry.getValue());
                 }
+            } else if (key.equals("language")) {
+                language = language(entry.getValue());
             } else if (!isEmpty(entry.getValue())) {
                 throw new InvalidRequestException("Validation failed: source[" + key + "] can't be changed yet");
             }
         }
-        return new Source(quotePolicy, quoteOthers, discoverable, sensitive, privacy);
+        return new Source(quotePolicy, quoteOthers, discoverable, sensitive, privacy, language);
+    }
+
+    /**
+     * @return empty for no default language
+     */
+    private static String language(@Nullable Object value) {
+        return switch (value) {
+            case null -> "";
+            case String text when text.isBlank() -> "";
+            case String text when StatusService.isLanguageCode(text.strip()) -> text.strip();
+            default -> throw new InvalidRequestException("Validation failed: source[language] is not a language code");
+        };
     }
 
     /**
