@@ -45,6 +45,9 @@ spring.datasource.password=
 # Whether apps can see trending tags, posts, and links.
 #elysium.trends.enabled=true
 
+# Set to true so that only the tags, posts, and links an admin approves at /admin/trends can trend.
+#elysium.trends.review-required=false
+
 # The most characters a new status can have, counting its content warning. Each URL counts as 23 characters. Lowering this
 # doesn't affect existing statuses.
 #elysium.statuses.max-characters=5000

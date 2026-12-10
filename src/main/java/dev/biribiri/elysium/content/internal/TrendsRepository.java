@@ -5,6 +5,7 @@ import dev.biribiri.elysium.content.Status;
 import dev.biribiri.elysium.content.StatusSql;
 import dev.biribiri.elysium.content.TagDay;
 import dev.biribiri.elysium.content.Trends;
+import org.jspecify.annotations.Nullable;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;
 
@@ -12,6 +13,7 @@ import java.time.LocalDate;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Optional;
@@ -29,6 +31,8 @@ public class TrendsRepository {
     static final String WITHOUT_WARNING = PUBLIC_ORIGINAL + " AND NOT s.sensitive AND s.spoiler_text = ''";
     /** Limited accounts' posts don't trend, as on Mastodon. */
     private static final String AUTHOR_ELIGIBLE = " AND " + ActorSql.serverNotSuspended("author") + StatusSql.NOT_LIMITED;
+    private static final Shared TAGS = new Shared("status_tag", "name", PUBLIC_ORIGINAL, "tag_trend_review");
+    private static final Shared LINKS = new Shared("status_link", "url", WITHOUT_WARNING, "link_trend_review");
 
     private final JdbcClient jdbc;
     private final StatusRepository statuses;
@@ -38,20 +42,102 @@ public class TrendsRepository {
         this.statuses = statuses;
     }
 
-    public List<Trends.Sharing> tags(Optional<UUID> viewer, int limit, int offset) {
-        return shares("status_tag", "name", PUBLIC_ORIGINAL, viewer, limit, offset);
+    /**
+     * Which items a ranking keeps, by the decisions admins have made about them.
+     */
+    public enum Listing {
+        /** Everything that isn't rejected. */
+        NOT_REJECTED("(review.trendable IS NULL OR review.trendable)"),
+        /** Only what's approved. */
+        APPROVED("review.trendable"),
+        /** Everything, for admins to review. */
+        ALL("TRUE");
+
+        private final String condition;
+
+        Listing(String condition) {
+            this.condition = condition;
+        }
     }
 
-    public List<Trends.Sharing> links(Optional<UUID> viewer, int limit, int offset) {
-        return shares("status_link", "url", WITHOUT_WARNING, viewer, limit, offset);
+    public List<Trends.Reviewed<Trends.Sharing>> tags(Listing listing, Optional<UUID> viewer, int limit, int offset) {
+        return shares(TAGS, listing, viewer, limit, offset);
     }
 
-    private List<Trends.Sharing> shares(
-            String table, String column, String eligible, Optional<UUID> viewer, int limit, int offset) {
+    public List<Trends.Reviewed<Trends.Sharing>> links(Listing listing, Optional<UUID> viewer, int limit, int offset) {
+        return shares(LINKS, listing, viewer, limit, offset);
+    }
+
+    /**
+     * A tag's or link's week of history, which counts what ranking would, for one whether it ranks or not.
+     */
+    public Trends.Sharing tag(String name) {
+        return history(TAGS, name);
+    }
+
+    public Trends.Sharing link(String url) {
+        return history(LINKS, url);
+    }
+
+    public void reviewTag(String name, boolean trendable) {
+        review(TAGS, name, trendable);
+    }
+
+    public void reviewLink(String url, boolean trendable) {
+        review(LINKS, url, trendable);
+    }
+
+    /**
+     * Only a public original status can be reviewed, since no other kind can trend.
+     *
+     * @return whether there was one to review
+     */
+    public boolean reviewStatus(UUID id, boolean trendable) {
+        return jdbc.sql("""
+                        INSERT INTO status_trend_review (status_id, trendable, reviewed_at)
+                        SELECT s.id, :trendable, now() %s WHERE s.id = :id AND %s
+                        ON CONFLICT (status_id) DO UPDATE
+                        SET trendable = EXCLUDED.trendable, reviewed_at = EXCLUDED.reviewed_at
+                        """.formatted(StatusSql.FROM_ACTIVE, PUBLIC_ORIGINAL))
+                .param("id", id).param("trendable", trendable).update() > 0;
+    }
+
+    private void review(Shared shared, String item, boolean trendable) {
+        jdbc.sql("""
+                        INSERT INTO %1$s (%2$s, trendable, reviewed_at) VALUES (:item, :trendable, now())
+                        ON CONFLICT (%2$s) DO UPDATE SET trendable = EXCLUDED.trendable, reviewed_at = EXCLUDED.reviewed_at
+                        """.formatted(shared.reviews(), shared.column()))
+                .param("item", item).param("trendable", trendable).update();
+    }
+
+    private Trends.Sharing history(Shared shared, String item) {
         var now = OffsetDateTime.now(ZoneOffset.UTC);
         var today = now.toLocalDate();
-        var first = today.minusDays(HISTORY_DAYS - 1).atStartOfDay().atOffset(ZoneOffset.UTC);
+        var days = jdbc.sql("""
+                        SELECT (s.published_at AT TIME ZONE 'UTC')::date AS day,
+                               count(*) AS uses, count(DISTINCT s.actor_id) AS accounts
+                        %s JOIN %s t ON t.status_id = s.id
+                        WHERE t.%s = :item AND %s AND s.published_at >= :first AND s.published_at <= :now %s
+                        GROUP BY day
+                        """.formatted(StatusSql.FROM_ACTIVE, shared.table(), shared.column(), shared.eligible(),
+                        AUTHOR_ELIGIBLE))
+                .param("item", item).param("now", now).param("first", firstDay(today))
+                .query((rs, _) -> new TagDay(rs.getObject("day", LocalDate.class), rs.getLong("uses"),
+                        rs.getLong("accounts")))
+                .list();
+        return new Trends.Sharing(item, TagDay.lastDays(today, HISTORY_DAYS, days));
+    }
+
+    private static OffsetDateTime firstDay(LocalDate today) {
+        return today.minusDays(HISTORY_DAYS - 1).atStartOfDay().atOffset(ZoneOffset.UTC);
+    }
+
+    private List<Trends.Reviewed<Trends.Sharing>> shares(
+            Shared shared, Listing listing, Optional<UUID> viewer, int limit, int offset) {
+        var now = OffsetDateTime.now(ZoneOffset.UTC);
+        var today = now.toLocalDate();
         var usage = new LinkedHashMap<String, List<TagDay>>();
+        var reviews = new HashMap<String, @Nullable Boolean>();
         // Ranking reads only the recent window, and the week of history is read only for the page that ranking chose,
         // under the same conditions, so a busy week costs no more than a busy two days. Grouping by account first lets
         // the ranking hash its rows, where count(DISTINCT) would sort them all, and spill to disk on a busy server.
@@ -62,13 +148,14 @@ public class TrendsRepository {
                     WHERE %4$s AND s.published_at >= :recent AND s.published_at <= :now %5$s
                     GROUP BY t.%1$s, s.actor_id
                 ), ranked AS (
-                    SELECT item, count(*) AS accounts, max(latest) AS latest
-                    FROM sharers
-                    GROUP BY item HAVING count(*) >= 2
-                    ORDER BY accounts DESC, latest DESC, item
+                    SELECT sharers.item, count(*) AS accounts, max(sharers.latest) AS latest, review.trendable
+                    FROM sharers LEFT JOIN %6$s review ON review.%1$s = sharers.item
+                    WHERE %7$s
+                    GROUP BY sharers.item, review.trendable HAVING count(*) >= 2
+                    ORDER BY accounts DESC, latest DESC, sharers.item
                     LIMIT :limit OFFSET :offset
                 )
-                SELECT r.item, used.day, used.uses, used.accounts
+                SELECT r.item, r.trendable, used.day, used.uses, used.accounts
                 FROM ranked r CROSS JOIN LATERAL (
                     SELECT (s.published_at AT TIME ZONE 'UTC')::date AS day,
                            count(*) AS uses, count(DISTINCT s.actor_id) AS accounts
@@ -77,17 +164,22 @@ public class TrendsRepository {
                     GROUP BY day
                 ) used
                 ORDER BY r.accounts DESC, r.latest DESC, r.item, used.day DESC
-                """.formatted(column, StatusSql.FROM_ACTIVE, table, eligible, AUTHOR_ELIGIBLE + visible(viewer));
-        page(sql, viewer, limit, offset, now).param("first", first).query(rs -> {
-            usage.computeIfAbsent(rs.getString("item"), ignored -> new ArrayList<>()).add(new TagDay(
+                """.formatted(shared.column(), StatusSql.FROM_ACTIVE, shared.table(), shared.eligible(),
+                AUTHOR_ELIGIBLE + visible(viewer), shared.reviews(), listing.condition);
+        page(sql, viewer, limit, offset, now).param("first", firstDay(today)).query(rs -> {
+            var item = rs.getString("item");
+            reviews.put(item, rs.getObject("trendable", Boolean.class));
+            usage.computeIfAbsent(item, ignored -> new ArrayList<>()).add(new TagDay(
                     rs.getObject("day", LocalDate.class), rs.getLong("uses"), rs.getLong("accounts")));
         });
         return usage.entrySet().stream()
-                .map(entry -> new Trends.Sharing(entry.getKey(), TagDay.lastDays(today, HISTORY_DAYS, entry.getValue())))
+                .map(entry -> new Trends.Reviewed<>(
+                        new Trends.Sharing(entry.getKey(), TagDay.lastDays(today, HISTORY_DAYS, entry.getValue())),
+                        reviews.get(entry.getKey())))
                 .toList();
     }
 
-    public List<Status> statuses(Optional<UUID> viewer, int limit, int offset) {
+    public List<Trends.Reviewed<Status>> statuses(Listing listing, Optional<UUID> viewer, int limit, int offset) {
         var now = OffsetDateTime.now(ZoneOffset.UTC);
         // Starts from the recent likes and boosts, which are few, rather than from every post of the week, which mostly
         // have none.
@@ -107,10 +199,11 @@ public class TrendsRepository {
                     WHERE a.id <> engaged.actor_id %s
                     GROUP BY e.status_id HAVING count(DISTINCT a.id) >= 2
                 )
-                SELECT s.id
+                SELECT s.id, review.trendable
                 %s JOIN score ON score.status_id = s.id
                 JOIN profile p ON p.actor_id = s.actor_id AND p.discoverable
-                WHERE %s AND NOT s.reply
+                LEFT JOIN status_trend_review review ON review.status_id = s.id
+                WHERE %s AND NOT s.reply AND %s
                 AND s.published_at BETWEEN :first AND :now %s
                 AND NOT EXISTS (
                     SELECT 1 FROM status_quote q WHERE q.status_id = s.id
@@ -125,10 +218,16 @@ public class TrendsRepository {
                 ORDER BY score.accounts DESC, s.published_at DESC, s.id DESC
                 LIMIT :limit OFFSET :offset
                 """.formatted(eligibleAndNotLimited("a"), LikeRepository.hiddenFrom(viewer, "a"),
-                StatusSql.FROM_ACTIVE, WITHOUT_WARNING, AUTHOR_ELIGIBLE + visible(viewer),
+                StatusSql.FROM_ACTIVE, WITHOUT_WARNING, listing.condition, AUTHOR_ELIGIBLE + visible(viewer),
                 eligibleAndNotLimited("qa"), LikeRepository.hiddenFrom(viewer, "qa"));
-        return statuses.findByIdsInOrder(page(sql, viewer, limit, offset, now)
-                .param("first", now.minusDays(HISTORY_DAYS)).query((rs, _) -> rs.getObject(1, UUID.class)).list());
+        var reviews = new LinkedHashMap<UUID, @Nullable Boolean>();
+        page(sql, viewer, limit, offset, now).param("first", now.minusDays(HISTORY_DAYS))
+                .query(rs -> {
+                    reviews.put(rs.getObject("id", UUID.class), rs.getObject("trendable", Boolean.class));
+                });
+        return statuses.findByIdsInOrder(List.copyOf(reviews.keySet())).stream()
+                .map(status -> new Trends.Reviewed<>(status, reviews.get(status.id())))
+                .toList();
     }
 
     /**
@@ -147,5 +246,13 @@ public class TrendsRepository {
 
     private static String visible(Optional<UUID> viewer) {
         return viewer.isPresent() ? StatusSql.notHidden(":viewer") : "";
+    }
+
+    /**
+     * What's shared, as a {@code status_tag} or {@code status_link} row, and where decisions about it are kept.
+     *
+     * @param column the shared item, in both tables
+     */
+    private record Shared(String table, String column, String eligible, String reviews) {
     }
 }

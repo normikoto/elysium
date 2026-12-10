@@ -83,7 +83,8 @@ class ApiDocs {
             "Apps", "OAuth", "Accounts", "Follow requests", "Blocks", "Mutes", "Domain blocks", "Endorsements",
             "Featured tags", "Statuses", "Bookmarks", "Timelines",
             "Filters", "Filters (v1)", "Notifications", "Grouped notifications", "Conversations", "Markers", "Streaming",
-            "Search", "Instance", "Announcements", "Admin: accounts", "Admin: domain blocks", "ActivityPub", "WebFinger", "NodeInfo");
+            "Search", "Instance", "Announcements", "Admin: accounts", "Admin: domain blocks", "Admin: trends",
+            "ActivityPub", "WebFinger", "NodeInfo");
 
     @Bean
     OpenApiCustomizer clientApiDocs(BuildProperties build) {

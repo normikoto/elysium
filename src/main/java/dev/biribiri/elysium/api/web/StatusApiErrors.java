@@ -53,6 +53,7 @@ import java.util.Map;
         ReactionsController.class,
         AdminAccountsController.class,
         AdminReportsController.class,
+        AdminTrendsController.class,
         ReportsController.class,
         ScheduledStatusesController.class,
         DomainBlocksController.class,

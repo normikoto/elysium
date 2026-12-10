@@ -49,7 +49,8 @@ public class TrendsController {
             + "the previous page when offset is positive.";
     private static final String PUBLIC = """
             Available with any scope or without a token. Ranking is language-independent and uses activity stored \
-            on this server. The list is empty if the operator has disabled trends.""";
+            on this server. Admins can keep items out, and the operator can require that admins approve them first. \
+            The list is empty if the operator has disabled trends.""";
 
     private final Trends trends;
     private final TagResponses tags;
@@ -141,15 +142,14 @@ public class TrendsController {
             int maxLimit,
             Query<T> query,
             BiFunction<List<T>, Optional<UUID>, List<R>> toResponses) {
-        var pageLimit = Math.clamp(RequestParameters.number("limit", limit, defaultLimit), 1, maxLimit);
-        var pageOffset = Math.max(0, RequestParameters.number("offset", offset, 0));
+        var page = RequestParameters.offsetPage(limit, offset, defaultLimit, maxLimit);
         if (!trends.enabled()) {
             return ResponseEntity.ok(List.of());
         }
         var viewer = RequestParameters.viewer(token);
-        var found = query.find(viewer, pageLimit, pageOffset);
+        var found = query.find(viewer, page.limit(), page.offset());
         var response = ResponseEntity.ok();
-        PageLinks.addOffsetTo(response, instance, PATH + path, pageLimit, pageOffset, found.size());
+        PageLinks.addOffsetTo(response, instance, PATH + path, page.limit(), page.offset(), found.size());
         return response.body(toResponses.apply(found, viewer));
     }
 
