@@ -11,6 +11,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
+import java.util.stream.Stream;
 
 /**
  * Reads the parameters that the notification, notification request, and conversation endpoints share.
@@ -58,7 +59,24 @@ final class NotificationRequests {
     static NotificationFilter filter(MultiValueMap<String, String> values, boolean byAccount) {
         var account = cursor(values, "account_id");
         var includeFiltered = RequestParameters.flag(values.getFirst("include_filtered")) || (byAccount && account != null);
-        return new NotificationFilter(array(values, "types"), array(values, "exclude_types"), account, includeFiltered);
+        // Pleroma's include_types names the same thing as Mastodon's types, so a client that sends both gets either.
+        var types = Stream.concat(array(values, "types").stream(), array(values, "include_types").stream()).distinct().toList();
+        return new NotificationFilter(types, array(values, "exclude_types"), array(values, "exclude_visibilities"), account,
+                includeFiltered);
+    }
+
+    /**
+     * Reads Pleroma's {@code ids} from a JSON body, a form, or the query, leaving out those that aren't UUIDs, which
+     * can't name a notification.
+     *
+     * @throws InvalidRequestException if there are none at all
+     */
+    static List<UUID> notificationIds(Map<String, Object> parameters) {
+        var value = parameters.containsKey("ids[]") ? parameters.get("ids[]") : parameters.get("ids");
+        List<?> ids = value instanceof List<?> list ? list : value == null ? List.of() : List.of(value);
+        if (ids.isEmpty()) throw new InvalidRequestException("Validation failed: ids is missing");
+        return ids.stream().map(id -> id instanceof String string ? RequestParameters.uuid(string) : Optional.<UUID>empty())
+                .flatMap(Optional::stream).distinct().toList();
     }
 
     static List<UUID> ids(MultiValueMap<String, String> values) {
@@ -83,7 +101,8 @@ final class NotificationRequests {
 
     static Map<String, List<String>> filters(MultiValueMap<String, String> values) {
         var result = new LinkedHashMap<String, List<String>>();
-        for (var name : List.of("types", "exclude_types", "grouped_types", "supported_types")) {
+        for (var name : List.of("types", "include_types", "exclude_types", "exclude_visibilities", "grouped_types",
+                "supported_types")) {
             var array = array(values, name);
             if (!array.isEmpty()) result.put(name + "[]", array);
         }

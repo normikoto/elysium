@@ -110,6 +110,16 @@ public class NotificationService {
         return notifications.dismiss(viewer, id);
     }
 
+    /**
+     * Dismisses those of the viewer's notifications that are among the IDs, and ignores the rest.
+     */
+    @Transactional
+    public void dismiss(UUID viewer, List<UUID> ids) {
+        if (ids.isEmpty()) return;
+        notifications.lock();
+        notifications.dismiss(viewer, ids);
+    }
+
     @Transactional
     public void clear(UUID viewer) {
         notifications.lock();

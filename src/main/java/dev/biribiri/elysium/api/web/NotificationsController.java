@@ -9,13 +9,18 @@ import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.enums.ParameterIn;
 import io.swagger.v3.oas.annotations.media.ArraySchema;
+import io.swagger.v3.oas.annotations.media.Content;
 import io.swagger.v3.oas.annotations.media.Schema;
+import io.swagger.v3.oas.annotations.parameters.RequestBody;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.tags.Tag;
+import jakarta.servlet.http.HttpServletRequest;
+import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.util.MultiValueMap;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -23,6 +28,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
+import java.io.IOException;
 import java.util.List;
 import java.util.Map;
 
@@ -32,16 +38,24 @@ import java.util.Map;
 @RestController
 @RequestMapping("/api/v1/notifications")
 @Tag(name = "Notifications", externalDocs = @ExternalDocumentation(url = ApiDocs.MASTODON_DOCS + "notifications/"))
-@ApiResponse(responseCode = "422", description = "The token has no user, or a cursor, account_id, or limit is invalid.")
+@ApiResponse(responseCode = "422", description = "The token has no user, a cursor, account_id, or limit is invalid, or ids is missing.")
 public class NotificationsController {
+    private static final String PLEROMA_DOCS = "https://docs.akkoma.dev/stable/development/API/differences_in_mastoapi_responses/";
+    /**
+     * Room for more IDs than a client has notifications on a page, since each takes about 40 bytes of JSON.
+     */
+    private static final long MAX_BODY_BYTES = 64 * 1024;
     private final NotificationService notifications;
     private final NotificationResponses responses;
     private final InstanceProperties instance;
+    private final JsonBodies json;
 
-    NotificationsController(NotificationService notifications, NotificationResponses responses, InstanceProperties instance) {
+    NotificationsController(NotificationService notifications, NotificationResponses responses, InstanceProperties instance,
+            JsonBodies json) {
         this.notifications = notifications;
         this.responses = responses;
         this.instance = instance;
+        this.json = json;
     }
 
     @GetMapping
@@ -78,7 +92,9 @@ public class NotificationsController {
                     @Parameter(in = ParameterIn.QUERY, name = "since_id", description = "Only notifications newer than this UUID, starting from the newest.", schema = @Schema(type = "string")),
                     @Parameter(in = ParameterIn.QUERY, name = "min_id", description = "Closest newer notifications; takes precedence over since_id.", schema = @Schema(type = "string")),
                     @Parameter(in = ParameterIn.QUERY, name = "types[]", description = "Notification types to include.", array = @ArraySchema(schema = @Schema(type = "string"))),
+                    @Parameter(in = ParameterIn.QUERY, name = "include_types[]", description = "Pleroma's name for types[]; a notification of a type in either is included.", array = @ArraySchema(schema = @Schema(type = "string"))),
                     @Parameter(in = ParameterIn.QUERY, name = "exclude_types[]", description = "Notification types to exclude; exclusions win.", array = @ArraySchema(schema = @Schema(type = "string"))),
+                    @Parameter(in = ParameterIn.QUERY, name = "exclude_visibilities[]", description = "Pleroma's extension: leaves out notifications about statuses with these visibilities, and keeps those with no status.", array = @ArraySchema(schema = @Schema(type = "string"))),
                     @Parameter(in = ParameterIn.QUERY, name = "account_id", description = "Only notifications from this account UUID, including those its notification policy filtered.", schema = @Schema(type = "string")),
                     @Parameter(in = ParameterIn.QUERY, name = "include_filtered", description = "Whether to include notifications that the user's notification policy filtered.", schema = @Schema(type = "boolean", defaultValue = "false")),
                     @Parameter(in = ParameterIn.QUERY, name = "supported_types[]", description = "Accepted; generated notification types have no fallback representation.", array = @ArraySchema(schema = @Schema(type = "string")))
@@ -103,7 +119,9 @@ public class NotificationsController {
             parameters = {
                     @Parameter(in = ParameterIn.QUERY, name = "limit", description = "Count cap, clamped to 1–1000.", schema = @Schema(type = "integer", defaultValue = "100")),
                     @Parameter(in = ParameterIn.QUERY, name = "types[]", description = "Notification types to include.", array = @ArraySchema(schema = @Schema(type = "string"))),
+                    @Parameter(in = ParameterIn.QUERY, name = "include_types[]", description = "Pleroma's name for types[]; a notification of a type in either is included.", array = @ArraySchema(schema = @Schema(type = "string"))),
                     @Parameter(in = ParameterIn.QUERY, name = "exclude_types[]", description = "Notification types to exclude; exclusions win.", array = @ArraySchema(schema = @Schema(type = "string"))),
+                    @Parameter(in = ParameterIn.QUERY, name = "exclude_visibilities[]", description = "Pleroma's extension: leaves out notifications about statuses with these visibilities, and keeps those with no status.", array = @ArraySchema(schema = @Schema(type = "string"))),
                     @Parameter(in = ParameterIn.QUERY, name = "account_id", description = "Only notifications from this account UUID.", schema = @Schema(type = "string"))
             },
             responses = {@ApiResponse(responseCode = "200", description = "Successful response.")})
@@ -147,5 +165,29 @@ public class NotificationsController {
     public Map<String, Object> dismiss(@AuthenticationPrincipal TokenPrincipal token, @PathVariable String id) {
         if (!notifications.dismiss(NotificationRequests.viewer(token), NotificationRequests.id(id))) throw new RecordNotFoundException();
         return Map.of();
+    }
+
+    @DeleteMapping("/destroy_multiple")
+    @PreAuthorize("hasAuthority('SCOPE_write:notifications')")
+    @Operation(operationId = "dismissNotifications", summary = "Dismiss several notifications",
+            description = """
+                    Pleroma's extension. Dismisses the user's notifications among `ids[]`, as dismissing each one \
+                    would. IDs of notifications that are missing or belong to someone else are ignored.
+
+                    """ + ApiDocs.NEEDS_USER,
+            externalDocs = @ExternalDocumentation(url = PLEROMA_DOCS + "#delete-apiv1notificationsdestroy_multiple"),
+            parameters = @Parameter(in = ParameterIn.QUERY, name = "ids[]", required = true,
+                    description = "IDs of the notifications to dismiss.", array = @ArraySchema(schema = @Schema(type = "string"))),
+            responses = {@ApiResponse(responseCode = "200", description = "Successful response."),
+                    @ApiResponse(responseCode = "413", description = "The body is larger than 64 KiB.")})
+    @RequestBody(content = @Content(mediaType = MediaType.APPLICATION_JSON_VALUE, schema = @Schema(implementation = IdsBody.class)))
+    public Map<String, Object> dismissAll(@AuthenticationPrincipal TokenPrincipal token, HttpServletRequest request)
+            throws IOException {
+        var viewer = NotificationRequests.viewer(token);
+        notifications.dismiss(viewer, NotificationRequests.notificationIds(json.readAny(request, MAX_BODY_BYTES)));
+        return Map.of();
+    }
+
+    private record IdsBody(List<String> ids) {
     }
 }

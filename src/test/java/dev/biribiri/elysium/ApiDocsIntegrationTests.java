@@ -31,6 +31,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @SpringBootTest
 @AutoConfigureMockMvc
 class ApiDocsIntegrationTests {
+    private static final Set<String> PLEROMA_PATHS = Set.of("/api/v1/notifications/destroy_multiple");
 
     @Autowired
     private MockMvc mockMvc;
@@ -223,10 +224,11 @@ class ApiDocsIntegrationTests {
                 var name = operation.getKey() + " " + path.getKey();
                 var op = operation.getValue();
                 var docs = op.path("externalDocs").path("url").asString("");
-                // Pleroma's extensions, which Mastodon doesn't have, link to Akkoma's documentation of them, and
-                // GoToSocial's to GoToSocial's.
+                // Pleroma's extensions, which Mastodon doesn't have, link to Akkoma's documentation of them, including
+                // the few that Pleroma put under Mastodon's paths, and GoToSocial's link to GoToSocial's.
                 var linksToMastodon = docs.startsWith("https://docs.joinmastodon.org/methods/")
-                        || ((path.getKey().startsWith("/api/v1/pleroma/") || path.getKey().startsWith("/api/pleroma/"))
+                        || ((path.getKey().startsWith("/api/v1/pleroma/") || path.getKey().startsWith("/api/pleroma/")
+                        || PLEROMA_PATHS.contains(path.getKey()))
                         && docs.startsWith("https://docs.akkoma.dev/"))
                         || (path.getKey().startsWith("/api/v1/interaction_requests")
                         && docs.startsWith("https://docs.gotosocial.org/"));
@@ -360,6 +362,7 @@ class ApiDocsIntegrationTests {
                 Map.entry("/api/v1/notifications/clear", "post"),
                 Map.entry("/api/v1/notifications/{id}/dismiss", "post"),
                 Map.entry("/api/v1/notifications/unread_count", "get"),
+                Map.entry("/api/v1/notifications/destroy_multiple", "delete"),
                 Map.entry("/api/v2/notifications", "get"),
                 Map.entry("/api/v2/notifications/{group_key}", "get"),
                 Map.entry("/api/v2/notifications/{group_key}/accounts", "get"),

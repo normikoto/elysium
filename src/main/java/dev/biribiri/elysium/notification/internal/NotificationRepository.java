@@ -307,6 +307,11 @@ public class NotificationRepository {
                 .param("viewer", viewer).param("id", id).update() != 0;
     }
 
+    public void dismiss(UUID viewer, List<UUID> ids) {
+        jdbc.sql("UPDATE notification SET dismissed = TRUE WHERE recipient_id = :viewer AND id = ANY(:ids) AND NOT dismissed")
+                .param("viewer", viewer).param("ids", ids.toArray(UUID[]::new)).update();
+    }
+
     /**
      * Filtered notifications are left to their requests, since the viewer hasn't seen them, and accepting a request
      * brings back only those that weren't dismissed.
@@ -443,6 +448,8 @@ public class NotificationRepository {
     private static String filtered(NotificationFilter filter) {
         return (filter.includeFiltered() ? FROM_ANY : FROM) + (filter.types().isEmpty() ? "" : " AND n.type = ANY(CAST(:types AS text[]))")
                 + (filter.excludeTypes().isEmpty() ? "" : " AND NOT (n.type = ANY(CAST(:excluded AS text[])))")
+                + (filter.excludeVisibilities().isEmpty() ? ""
+                : " AND (n.status_id IS NULL OR NOT (s.visibility = ANY(CAST(:excludedVisibilities AS text[]))))")
                 + (filter.accountId() == null ? "" : " AND n.sender_id = :account");
     }
 
@@ -451,6 +458,9 @@ public class NotificationRepository {
         parameters.put("viewer", viewer);
         if (!filter.types().isEmpty()) parameters.put("types", filter.types().toArray(String[]::new));
         if (!filter.excludeTypes().isEmpty()) parameters.put("excluded", filter.excludeTypes().toArray(String[]::new));
+        if (!filter.excludeVisibilities().isEmpty()) {
+            parameters.put("excludedVisibilities", filter.excludeVisibilities().toArray(String[]::new));
+        }
         if (filter.accountId() != null) parameters.put("account", filter.accountId());
         return parameters;
     }

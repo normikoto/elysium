@@ -617,6 +617,9 @@ Follow [Mastodon's notifications API](https://docs.joinmastodon.org/methods/noti
 - [Policies and requests](#notification-policies-and-requests): `GET` and `PATCH /api/v2/notifications/policy`, and
   `/api/v1/notifications/requests` with its endpoints.
 - `supported_types[]` has no effect, because generated types have no fallback representations.
+- Pleroma's `DELETE /api/v1/notifications/destroy_multiple` dismisses the user's notifications among `ids[]`, given in
+  the query, a form, or JSON, as dismissing each one would, and returns `{}`. IDs of notifications that are missing or belong to someone else are
+  ignored, and a request with no `ids[]` gets a 422. It needs `write:notifications`.
 - [Push subscriptions](#push-notifications) and [streaming](#streaming) both deliver new notifications.
 
 ### Types
@@ -651,6 +654,10 @@ Only these types are generated: `mention`, `status`, `follow`, `follow_request`,
 - V2 groups follow events within a span of up to twelve hours, and favourites and reblogs by status. Mentions remain
   individual groups.
 - `types[]`, `exclude_types[]`, and `account_id` filter both lists and counts, and exclusions win over inclusions.
+- Pleroma's `include_types[]` names the same thing as `types[]`, so a notification of a type in either is included.
+- Pleroma's `exclude_visibilities[]` leaves out notifications about statuses with those visibilities, in lists and
+  counts. Notifications with no status, such as `follow`, are kept, and visibilities Elysium doesn't have, such as
+  `local`, have no effect.
 - Lists leave out what the user's [policy](#notification-policies-and-requests) filtered unless `include_filtered` is
   true, or, in V1 only, `account_id` is given, as on Mastodon. Unread counts always leave it out.
 
