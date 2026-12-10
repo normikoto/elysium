@@ -531,6 +531,8 @@ turning the mode on. While it's on:
 - Other servers have to sign their requests to fetch ActivityPub documents, as with
   [authorized fetch](configuration.md#authorized-fetch).
 - Domain blocks still apply to allowed servers.
+- Attachments and custom emoji from allowed servers are still downloaded when they're kept on another domain, and
+  links in profiles are still verified, wherever they point.
 
 **Warning:** Turning the mode on removes the follows, posts, and other data stored from every server that isn't
 allowed. So does removing a domain from the list while the mode is on. Turning the mode off, or allowing the domain

@@ -183,6 +183,14 @@ public class DomainBlocks {
     }
 
     /**
+     * Like {@link #isBlocked(String)}, counting only suspensions and not allowlist mode, for a fetch that isn't from a
+     * server as such, such as of a file or a web page.
+     */
+    public boolean isSuspended(@Nullable String host) {
+        return host != null && !covered(Collections.singleton(host), blocks::findBlocked).isEmpty();
+    }
+
+    /**
      * Whether a suspension covers an actor's server or the domain of its verified address, as Mastodon's blocks cover the
      * domain in an account's address. A local actor never is.
      */

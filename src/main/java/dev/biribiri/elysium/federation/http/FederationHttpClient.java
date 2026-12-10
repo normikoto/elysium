@@ -128,9 +128,19 @@ public class FederationHttpClient implements AutoCloseable {
      * @throws IOException if the request fails or takes too long
      */
     public Response get(URI uri, String accept, org.springframework.http.HttpHeaders extra) throws IOException {
-        var request = new HttpGet(checked(uri));
+        var request = new HttpGet(checked(uri, true));
         request.setHeader(HttpHeaders.ACCEPT, accept);
         return execute(request, extra);
+    }
+
+    /**
+     * Like {@link #get}, for a web page that isn't a server's document, such as one a profile links to. It's only refused
+     * for a suspended host, since allowlist mode decides which servers to federate with, not which sites people link to.
+     */
+    public Response getPage(URI uri, String accept) throws IOException {
+        var request = new HttpGet(checked(uri, false));
+        request.setHeader(HttpHeaders.ACCEPT, accept);
+        return execute(request, org.springframework.http.HttpHeaders.EMPTY);
     }
 
     /**
@@ -145,7 +155,7 @@ public class FederationHttpClient implements AutoCloseable {
      */
     public Response post(URI uri, String contentType, byte[] body, org.springframework.http.HttpHeaders extra)
             throws IOException {
-        var request = new HttpPost(checked(uri));
+        var request = new HttpPost(checked(uri, true));
         // Set as a header and not through the entity, which would add a charset that the receiver hasn't been told about.
         request.setHeader(HttpHeaders.CONTENT_TYPE, contentType);
         request.setEntity(new ByteArrayEntity(body, null));
@@ -173,7 +183,8 @@ public class FederationHttpClient implements AutoCloseable {
 
     /**
      * Fetches a file, such as an attachment, following redirects, since files are often served from elsewhere. Each URL it's
-     * sent to is checked as {@link #get} checks the first. Blocks until it's finished, so this mustn't be called inside a
+     * sent to is checked as {@link #getPage} checks the first: allowlist mode doesn't apply, since an allowed server can keep
+     * its files on another domain, and the caller has already checked whose file it is. Blocks until it's finished, so this mustn't be called inside a
      * database transaction.
      *
      * @param maxBytes     the largest body that's read
@@ -193,7 +204,7 @@ public class FederationHttpClient implements AutoCloseable {
             if (left.isNegative() || left.isZero()) {
                 throw new IOException("Fetching " + uri + " took longer than " + deadline);
             }
-            var request = new HttpGet(checked(current));
+            var request = new HttpGet(checked(current, false));
             request.setAuthority(canonicalAuthority(request.getScheme(), request.getAuthority()));
             var result = withDeadline(request, left, () -> client.execute(request, response -> {
                 var location = response.getFirstHeader(HttpHeaders.LOCATION);
@@ -313,10 +324,12 @@ public class FederationHttpClient implements AutoCloseable {
     }
 
     /**
+     * @param federating whether this is a request to a server as such, which allowlist mode can refuse, rather than for a
+     *                   file or a web page, which only a suspension refuses
      * @return the URL in ASCII because that's what's signed. The client would otherwise write other characters as single
      * bytes.
      */
-    private URI checked(URI uri) throws BlockedTargetException {
+    private URI checked(URI uri, boolean federating) throws BlockedTargetException {
         var scheme = uri.getScheme() == null ? "" : uri.getScheme().toLowerCase(Locale.ROOT);
         if (!allowedSchemes.contains(scheme)) {
             throw new BlockedTargetException("Refusing to fetch a URL with this scheme: " + scheme);
@@ -325,7 +338,7 @@ public class FederationHttpClient implements AutoCloseable {
         if (uri.getHost() == null) {
             throw new BlockedTargetException("Refusing to contact a URL whose host can't be read: " + uri);
         }
-        if (blocks.isBlocked(uri.getHost())) {
+        if (federating ? blocks.isBlocked(uri.getHost()) : blocks.isSuspended(uri.getHost())) {
             throw new BlockedTargetException("Refusing to contact a blocked server: " + uri.getHost());
         }
         return URI.create(uri.toASCIIString());

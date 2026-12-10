@@ -1900,8 +1900,9 @@ address on a blocked domain isn't verified.
 An admin can also turn on [allowlist mode](docs/accounts.md#allowlist-mode), as Mastodon's limited federation mode
 does. While it's on, every server that no allow covers is treated as suspended, as described here, and
 [signed fetches are required](#authorized-fetch). Allows cover subdomains and every port, as blocks do. A server reached
-by its IP address can't be allowed. Turning the mode on, or removing an allow while it's on, removes existing data as a
-new suspension does.
+by its IP address can't be allowed. Allowed servers' attachments and emoji are still downloaded from other hosts, and
+pages that profiles link to are still fetched to verify them, unless the host is suspended. Turning the mode on, or
+removing an allow while it's on, removes existing data as a new suspension does.
 
 These are an admin's blocks. A user's own block of a server [isn't federated](#blocks), apart from the `Reject`s it sends.
 

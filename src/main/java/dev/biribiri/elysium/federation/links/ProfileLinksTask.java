@@ -15,7 +15,6 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
-import org.springframework.http.HttpHeaders;
 
 import java.io.IOException;
 import java.net.URI;
@@ -104,7 +103,7 @@ class ProfileLinksTask {
                 if (remoteHost != null && remoteRequests.tryAcquire(remoteHost).isEmpty()) {
                     return false;
                 }
-                var response = http.get(uri, "text/html", HttpHeaders.EMPTY);
+                var response = http.getPage(uri, "text/html");
                 if (response.status() >= 300 && response.status() < 400) {
                     var location = location(uri, response);
                     if (location.isEmpty()) {

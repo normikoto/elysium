@@ -89,6 +89,14 @@ class DomainBlocksTests {
     }
 
     @Test
+    void onlyASuspensionCountsAsSuspendedInAllowlistMode() {
+        var blocks = allowing(true, "friends.example");
+
+        assertThat(blocks.isSuspended("other.example")).isFalse();
+        assertThat(blocks.isSuspended("cdn.handles.example")).isTrue();
+    }
+
+    @Test
     void allowlistModeNeverCutsOffThisServer() {
         var blocks = allowing(true);
 
