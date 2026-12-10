@@ -10,14 +10,14 @@ import tools.jackson.databind.PropertyNamingStrategies;
 import tools.jackson.databind.annotation.JsonNaming;
 
 import java.util.List;
+import java.util.Optional;
 
 /**
- * Mastodon's CredentialAccount entity: an Account, plus what its owner needs to edit it. The default language in
- * {@code source} doesn't exist yet, so it holds the value a new account would have.
+ * Mastodon's CredentialAccount entity: an Account, plus what its owner needs to edit it.
  */
 @Schema(name = "CredentialAccount", description = """
         Mastodon's CredentialAccount entity: an Account, plus `source`, which has the note and fields as they were \
-        written. `language` in `source` doesn't exist yet, so it has the value a new account would have.""")
+        written, and the account's posting defaults.""")
 record CredentialAccountResponse(@JsonUnwrapped AccountResponse account, Source source) {
 
     /**
@@ -25,10 +25,10 @@ record CredentialAccountResponse(@JsonUnwrapped AccountResponse account, Source 
      */
     static CredentialAccountResponse from(
             AccountResponse account, Profile profile, long followRequests, QuotePolicy quotePolicy,
-            OtherQuotes quoteOthers, boolean sensitive, Visibility privacy) {
+            OtherQuotes quoteOthers, boolean sensitive, Visibility privacy, Optional<String> language) {
         var fields = profile.fields().stream().map(field -> AccountResponse.Field.of(field, field.value())).toList();
         return new CredentialAccountResponse(
-                account, new Source(privacy.value(), sensitive, "", profile.note(), fields, followRequests, profile.discoverable(),
+                account, new Source(privacy.value(), sensitive, language.orElse(""), profile.note(), fields, followRequests, profile.discoverable(),
                 quotePolicy.value(), quoteOthers.value()));
     }
 
@@ -45,6 +45,8 @@ record CredentialAccountResponse(@JsonUnwrapped AccountResponse account, Source 
                     Whether the media in the account's new and edited statuses is always marked sensitive, whatever \
                     the client asks for. An admin can also have it marked, which isn't shown here.""")
             boolean sensitive,
+            @Schema(description = """
+                    The language code of the account's new statuses when the client doesn't say, or empty for none.""")
             String language,
             String note,
             List<AccountResponse.Field> fields,

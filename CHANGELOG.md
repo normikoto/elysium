@@ -22,6 +22,8 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 - People can choose the default visibility of their posts and boosts, public, unlisted, or followers only, at
   `/settings` or with their app's default post visibility setting (`source[privacy]`). It applies whenever an app
   doesn't say. See [Profiles](docs/accounts.md#profiles).
+- People can choose the language of their posts, at `/settings` or with their app's posting language setting
+  (`source[language]`). It applies whenever an app doesn't say. See [Profiles](docs/accounts.md#profiles).
 - People can choose who can quote their new posts, and whether other quotes are refused or wait for their approval, at
   `/settings` as well as in their app.
 - Admins can have a local or remote account's media marked sensitive, as Mastodon does. Its posts with media are marked

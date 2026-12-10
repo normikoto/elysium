@@ -39,13 +39,13 @@ public class PreferencesController {
             operationId = "getPreferences",
             summary = "View the user's preferences",
             description = """
-                    Differences from Mastodon: `posting:default:visibility`, `posting:default:quote_policy`, and \
-                    `posting:default:sensitive` can be changed through `source[privacy]`, `source[quote_policy]`, \
-                    and `source[sensitive]` in `update_credentials`. `posting:default:sensitive` marks media \
+                    Differences from Mastodon: `posting:default:visibility`, `posting:default:language`, \
+                    `posting:default:quote_policy`, and `posting:default:sensitive` can be changed through \
+                    `source[privacy]`, `source[language]`, `source[quote_policy]`, and `source[sensitive]` in \
+                    `update_credentials`. `posting:default:sensitive` marks media \
                     sensitive whatever the client asks for, rather than only being a default. \
                     `reading:expand:media` and `reading:expand:spoilers` are changed on the server's settings page, \
-                    as on Mastodon. `posting:default:language` is always null, and `reading:autoplay:gifs` is always \
-                    false.
+                    as on Mastodon. `reading:autoplay:gifs` is always false.
 
                     """ + ApiDocs.NEEDS_USER,
             externalDocs = @ExternalDocumentation(url = ApiDocs.MASTODON_DOCS + "preferences/#get"),
@@ -57,6 +57,7 @@ public class PreferencesController {
         var actorId = token.actorId().orElseThrow(InvalidRequestException::requiresUser);
         return ResponseEntity.of(actors.findLocalById(actorId)
                 .map(actor -> PreferencesResponse.from(postingDefaults.visibility(actor.id()),
+                        postingDefaults.language(actor.id()),
                         postingDefaults.quotePolicy(actor.id()), postingDefaults.sensitive(actor.id()),
                         readingPreferences.find(actor.id()))));
     }

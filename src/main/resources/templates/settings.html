@@ -87,6 +87,18 @@
                 public timelines. Your earlier posts stay as they are.
             </p>
             <label>
+                Language of your posts
+                <select name="language">
+                    <option value="" th:selected="${posting.language().isEmpty()}">None</option>
+                    <option th:each="choice : ${languages}" th:value="${choice.value()}" th:text="${choice.label()}"
+                            th:selected="${choice.value() == posting.language()}"></option>
+                </select>
+            </label>
+            <p class="hint">
+                Used for your posts whenever your app doesn't say, so that people who follow you only in some languages
+                see them. Your earlier posts keep theirs.
+            </p>
+            <label>
                 <input type="checkbox" name="sensitive" value="true" th:checked="${posting.sensitive()}">
                 Always mark media as sensitive
             </label>

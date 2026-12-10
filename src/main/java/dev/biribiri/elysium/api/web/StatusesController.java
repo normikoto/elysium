@@ -236,6 +236,8 @@ public class StatusesController {
                     stored here, stays as text rather than failing the request.
                     - When `visibility` is omitted, it's the user's `source[privacy]`, which is `public` until \
                     they change it. An empty value gets 422, as do a repeated value and `visibility[]`.
+                    - When `language` is omitted or empty, it's the user's `source[language]`, as on Mastodon. \
+                    Without one, the status has no language.
                     - `quoted_status_id` can be a status on a server that doesn't say who can quote its statuses, \
                     which is quoted as such servers quote each other, without asking. A status from before this \
                     server supported quotes can only be quoted by its author. A status that can't be quoted gets \
@@ -1020,7 +1022,7 @@ public class StatusesController {
         var draft = new NewStatus(
                 RequestParameters.string(parameters, "status"),
                 RequestParameters.string(parameters, "spoiler_text"),
-                RequestParameters.string(parameters, "language"),
+                language(parameters, author),
                 visibility(parameters, author),
                 RequestParameters.flag(parameters, "sensitive"),
                 replyParent(RequestParameters.string(parameters, "in_reply_to_id")),
@@ -1189,6 +1191,14 @@ public class StatusesController {
     }
 
     /**
+     * An empty language means the author's default too, as on Mastodon, since clients send one when nobody picked it.
+     */
+    private @Nullable String language(Map<String, ?> parameters, UUID author) {
+        var language = RequestParameters.string(parameters, "language");
+        return language == null || language.isBlank() ? postingDefaults.language(author).orElse(null) : language;
+    }
+
+    /**
      * Only a missing visibility means the author's default. An empty one is rejected, so that a client's mistake can't
      * publish a status that was meant to be private.
      */
@@ -1299,7 +1309,7 @@ public class StatusesController {
             String status,
             @Schema(description = "A content warning, shown in place of the text until it's opened.")
             String spoiler_text,
-            @Schema(description = "An ISO 639 language code.")
+            @Schema(description = "An ISO 639 language code. The user's `source[language]` when omitted or empty.")
             String language,
             @Schema(allowableValues = {"public", "unlisted", "private", "direct"}, description = """
                     Who can see the status. A direct status is only sent to the accounts it mentions. The user's \

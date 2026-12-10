@@ -228,10 +228,10 @@ public class AccountsController {
             description = """
                     Differences from Mastodon: `display_name`, `note`, `fields_attributes`, `avatar`, `header`, \
                     Pleroma's `pleroma_background_image`, `locked`, `bot`, `discoverable`, `indexable`, \
-                    `hide_collections`, Elysium's `is_cat`, `source[privacy]`, `source[quote_policy]`, \
-                    `source[quote_others]`, and `source[sensitive]` can be changed. Any other field with a value, or \
-                    an invalid value, gets 422 naming it. Then nothing is changed. Empty values are ignored, except \
-                    that an empty `display_name` or `note` clears it.
+                    `hide_collections`, Elysium's `is_cat`, `source[privacy]`, `source[language]`, \
+                    `source[quote_policy]`, `source[quote_others]`, and `source[sensitive]` can be changed. Any other \
+                    field with a value, or an invalid value, gets 422 naming it. Then nothing is changed. Empty values \
+                    are ignored, except that an empty `display_name`, `note`, or `source[language]` clears it.
 
                     `fields_attributes` can be a list, or an object keyed by position, as can a form's \
                     `fields_attributes[0][name]` or `fields_attributes[][name]`. It replaces all of the fields, and \
@@ -254,6 +254,9 @@ public class AccountsController {
 
                     `source[privacy]` can be `public`, `unlisted`, or `private`, but not `direct`, as on Mastodon. \
                     It's the visibility of the user's new statuses and boosts when the client doesn't send one.
+
+                    `source[language]` is a language code, such as `en` or `pt-BR`, for the user's new statuses when \
+                    the client doesn't send one or sends it empty. Without it, those statuses have no language.
 
                     `source[sensitive]` marks the media in every new or edited status the user posts as sensitive, \
                     whatever the client asks for, rather than only being a default for clients to offer.
@@ -300,6 +303,9 @@ public class AccountsController {
         }
         if (request.privacy() != null) {
             postingDefaults.setVisibility(actorId, request.privacy());
+        }
+        if (request.language() != null) {
+            postingDefaults.setLanguage(actorId, request.language());
         }
         return actors.findLocalById(actorId)
                 .map(accounts::credential)
@@ -1187,7 +1193,7 @@ public class AccountsController {
                     still shown.""")
             Boolean hide_collections,
             @Schema(description = """
-                    Posting settings. Only `privacy`, `quote_policy`, `quote_others`, `sensitive`, and \
+                    Posting settings. Only `privacy`, `language`, `quote_policy`, `quote_others`, `sensitive`, and \
                     `discoverable` can be changed.""")
             SourceBody source) {
     }
@@ -1197,6 +1203,10 @@ public class AccountsController {
             @Schema(allowableValues = {"public", "unlisted", "private"}, description = """
                     The visibility of the user's new statuses and boosts when the client doesn't say.""")
             String privacy,
+            @Schema(description = """
+                    The language code of the user's new statuses when the client doesn't say. Empty or null removes \
+                    it.""")
+            String language,
             @Schema(allowableValues = {"public", "followers", "nobody"}, description = """
                     Whose quotes of the user's new statuses are approved automatically when the client doesn't say.""")
             String quote_policy,
