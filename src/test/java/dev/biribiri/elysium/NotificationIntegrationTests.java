@@ -321,6 +321,57 @@ class NotificationIntegrationTests {
     }
 
     @Test
+    void pleromasIncludeTypesAddToTypesAndExcludedVisibilitiesKeepNotificationsWithoutStatuses() throws Exception {
+        var publicMention = notificationOf(createStatus(alice, "@inboxbob public", PUBLIC, null));
+        var directMention = notificationOf(createStatus(alice, "@inboxbob direct", DIRECT, null));
+        follows.follow(carol, bob);
+        settled();
+        String follow = values(get(NOTIFICATIONS).with(user(bob)).param("types[]", "follow"), "$[0].id");
+        mvc.perform(get(NOTIFICATIONS).with(user(bob)).param("include_types[]", "follow"))
+                .andExpect(jsonPath("$[*].id").value(contains(follow)));
+        mvc.perform(get(NOTIFICATIONS).with(user(bob)).param("types[]", "follow").param("include_types[]", "mention"))
+                .andExpect(jsonPath("$[*].id").value(contains(follow, directMention, publicMention)));
+        mvc.perform(get(NOTIFICATIONS).with(user(bob)).param("exclude_visibilities[]", "direct", "local").param("limit", "1"))
+                .andExpect(jsonPath("$[*].id").value(contains(follow)))
+                .andExpect(header().string("Link", allOf(containsString("exclude_visibilities%5B%5D=direct"),
+                        containsString("exclude_visibilities%5B%5D=local"))));
+        mvc.perform(get(NOTIFICATIONS).with(user(bob)).param("exclude_visibilities[]", "direct"))
+                .andExpect(jsonPath("$[*].id").value(contains(follow, publicMention)));
+        mvc.perform(get(NOTIFICATIONS).with(user(bob)).param("include_types[]", "mention").param("exclude_visibilities[]", "public"))
+                .andExpect(jsonPath("$[*].id").value(contains(directMention)));
+        mvc.perform(get(NOTIFICATIONS + "/unread_count").with(user(bob)).param("exclude_visibilities[]", "direct"))
+                .andExpect(jsonPath("$.count").value(2));
+        mvc.perform(get(GROUPS).with(user(bob)).param("include_types[]", "follow"))
+                .andExpect(jsonPath("$.notification_groups", hasSize(1)));
+    }
+
+    @Test
+    void pleromasDestroyMultipleDismissesOnlyTheUsersNotifications() throws Exception {
+        var first = notificationOf(createStatus(alice, "@inboxbob first", PUBLIC, null));
+        var second = notificationOf(createStatus(alice, "@inboxbob second", PUBLIC, null));
+        var kept = notificationOf(createStatus(alice, "@inboxbob kept", PUBLIC, null));
+        var carols = notificationOf(createStatus(alice, "@inboxcarol yours", PUBLIC, null));
+        settled();
+        mvc.perform(delete(NOTIFICATIONS + "/destroy_multiple").with(user(bob))
+                        .param("ids[]", first, second, carols, "invalid"))
+                .andExpect(status().isOk()).andExpect(content().json("{}"));
+        mvc.perform(get(NOTIFICATIONS).with(user(bob))).andExpect(jsonPath("$[*].id").value(contains(kept)));
+        mvc.perform(get(NOTIFICATIONS).with(user(carol))).andExpect(jsonPath("$[*].id").value(contains(carols)));
+        mvc.perform(delete(NOTIFICATIONS + "/destroy_multiple").with(user(bob)))
+                .andExpect(status().isUnprocessableContent()).andExpect(jsonPath("$.error").exists());
+        mvc.perform(delete(NOTIFICATIONS + "/destroy_multiple").with(scoped(bob.id(), Set.of("read:notifications")))
+                        .param("ids[]", kept))
+                .andExpect(status().isForbidden());
+        mvc.perform(get(NOTIFICATIONS).with(user(bob))).andExpect(jsonPath("$[*].id").value(contains(kept)));
+    }
+
+    private String notificationOf(Status status) {
+        settled();
+        return jdbc.sql("SELECT id::text FROM notification WHERE source_id = :id")
+                .param("id", status.id()).query(String.class).single();
+    }
+
+    @Test
     void followNotificationsAreGroupedAndHavePartialAccountExpansion() throws Exception {
         follows.follow(alice, bob);
         follows.follow(carol, bob);

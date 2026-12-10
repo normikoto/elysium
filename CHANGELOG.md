@@ -9,6 +9,8 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Added
 
+- Apps made for Pleroma can filter notifications with `include_types[]` and `exclude_visibilities[]`, and dismiss
+  several at once with `DELETE /api/v1/notifications/destroy_multiple`. See [Notifications](docs/api.md#notifications).
 - Admins can set the server's name, short description, icon, and thumbnail at `/admin/branding`. Apps, pages, other
   servers, and server listings show them in place of the domain and an excerpt of the description. See
   [Name and icon](docs/accounts.md#name-and-icon).
