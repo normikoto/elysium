@@ -30,18 +30,16 @@ import java.util.Objects;
 import static org.springframework.security.web.servlet.util.matcher.PathPatternRequestMatcher.pathPattern;
 
 /**
- * Lets token and revocation requests have a JSON body, as Mastodon's do. Apps descended from Mastodon's Android app send
- * one, and Spring only reads form parameters, so it would find no client credentials and answer {@code invalid_client}.
- * The body's fields become request parameters, which client authentication, the grants, and revocation all read.
+ * Lets token and revocation requests have a JSON body, as Mastodon's do. Spring only reads form parameters, so it would
+ * find no client credentials in one and answer {@code invalid_client}.
  *
- * <p>The body's fields replace the query string's parameters, as they do in Mastodon. Sengi repeats every field in the
- * query string, and Spring ignores any parameter whose name appears in the query string, so it would otherwise find no
- * client credentials.
+ * <p>The body's fields become the request's parameters and replace the query string's, which Sengi fills with the same
+ * fields. Spring ignores any parameter named in the query string.
  *
- * <p>Its limits and its fallback to parameters for an empty body match {@code api.web.JsonBodies}, which {@code auth}
- * can't use, so that a client sees the same behavior on every endpoint that takes JSON.
+ * <p>Its limits, and its fallback to parameters for an empty body, match {@code api.web.JsonBodies}, which {@code auth}
+ * can't use.
  *
- * <p>Not a bean, because Spring Boot would then also run it outside of the security filter chains.
+ * <p>Not a bean, because Spring Boot would then also run it outside the security filter chains.
  */
 class JsonTokenRequestFilter extends OncePerRequestFilter {
 
