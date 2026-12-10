@@ -1,6 +1,6 @@
 package dev.biribiri.elysium.auth.internal;
 
-import dev.biribiri.elysium.actor.InstanceProperties;
+import dev.biribiri.elysium.actor.InstanceBranding;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import org.jspecify.annotations.Nullable;
@@ -47,14 +47,14 @@ class OAuthResponses {
 
     private final JsonMapper json;
     private final ITemplateEngine templates;
-    private final InstanceProperties instance;
+    private final InstanceBranding branding;
     private final RedirectStrategy redirects = new DefaultRedirectStrategy();
     private final AuthenticationTrustResolver trust = new AuthenticationTrustResolverImpl();
 
-    OAuthResponses(JsonMapper json, ITemplateEngine templates, InstanceProperties instance) {
+    OAuthResponses(JsonMapper json, ITemplateEngine templates, InstanceBranding branding) {
         this.json = json;
         this.templates = templates;
-        this.instance = instance;
+        this.branding = branding;
     }
 
     /**
@@ -219,7 +219,10 @@ class OAuthResponses {
                 .buildExchange(request, response);
         var context = new WebContext(exchange);
         context.setVariables(model);
-        context.setVariable("siteDomain", instance.accountDomain());
+        // The page is rendered outside Spring MVC, so the site header's model attributes aren't added for it.
+        var site = branding.current();
+        context.setVariable("siteName", site.name());
+        context.setVariable("siteIcon", site.iconUrl());
         context.setVariable("signedIn", trust.isAuthenticated(SecurityContextHolder.getContext().getAuthentication()));
         templates.process("oob-code", context, response.getWriter());
     }

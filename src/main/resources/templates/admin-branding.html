@@ -1,0 +1,61 @@
+<!doctype html>
+<html xmlns:th="http://www.thymeleaf.org" th:replace="~{layout :: page('Name and icon', ~{::content})}">
+<th:block th:fragment="content">
+    <div class="wide">
+        <p class="notice" role="alert" th:if="${error != null}" th:text="${error}"></p>
+        <h2>Name and short description</h2>
+        <p>
+            Apps, other servers, and the top of every page show the name. Leave it blank to show
+            <span th:text="${domain}">example.com</span>. Apps show the short description in server listings. Leave it
+            blank to show the start of the <a href="/admin/description">instance description</a>.
+        </p>
+        <form method="post" th:action="@{/admin/branding}">
+            <label for="name">Name</label>
+            <input type="text" id="name" name="name" th:maxlength="${maxNameLength}" th:value="${name}">
+            <label for="shortDescription">Short description</label>
+            <textarea id="shortDescription" name="shortDescription" rows="4" th:maxlength="${maxShortDescriptionLength}"
+                      th:text="${shortDescription}"></textarea>
+            <button type="submit">Save</button>
+        </form>
+        <p>
+            An image can be PNG, GIF, WebP, or JPEG, of up to <span th:text="${maxImageSize}">8 MB</span>. It's cropped to
+            fill its shape, and kept as WebP. Animated images show their first frame.
+        </p>
+        <h2>Icon</h2>
+        <p>
+            Browsers show the icon on tabs and bookmarks, and apps show it beside the name. It's cropped to a square of
+            512 pixels.
+        </p>
+        <p th:if="${iconUrl == null}">There's no icon.</p>
+        <th:block th:if="${iconUrl != null}">
+            <img class="admin-icon" th:src="${iconUrl}" alt="The server's icon">
+            <form class="actions" method="post" th:action="@{/admin/branding/icon/delete}">
+                <button type="submit">Remove</button>
+            </form>
+        </th:block>
+        <form method="post" enctype="multipart/form-data" th:action="@{/admin/branding/icon}">
+            <label for="icon">Icon</label>
+            <input type="file" id="icon" name="image" accept="image/png,image/gif,image/webp,image/jpeg" required>
+            <button type="submit" th:text="${iconUrl == null} ? 'Set' : 'Replace'">Set</button>
+        </form>
+        <h2>Thumbnail</h2>
+        <p>
+            Apps show the thumbnail in server listings, and sites show it in previews of links to the front page. It's
+            cropped to 1200 × 630 pixels.
+        </p>
+        <p th:if="${thumbnailUrl == null}">There's no thumbnail.</p>
+        <th:block th:if="${thumbnailUrl != null}">
+            <img class="admin-background" th:src="${thumbnailUrl}" alt="The server's thumbnail">
+            <form class="actions" method="post" th:action="@{/admin/branding/thumbnail/delete}">
+                <button type="submit">Remove</button>
+            </form>
+        </th:block>
+        <form method="post" enctype="multipart/form-data" th:action="@{/admin/branding/thumbnail}">
+            <label for="thumbnail">Thumbnail</label>
+            <input type="file" id="thumbnail" name="image" accept="image/png,image/gif,image/webp,image/jpeg" required>
+            <button type="submit" th:text="${thumbnailUrl == null} ? 'Set' : 'Replace'">Set</button>
+        </form>
+        <p><a href="/admin">Back to admin</a></p>
+    </div>
+</th:block>
+</html>

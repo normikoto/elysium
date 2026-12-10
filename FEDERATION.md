@@ -170,7 +170,9 @@ and any origin can read it through CORS. It never requires a signature.
 
 There's no web page at this URL, so its `url` links to the front page. Its key is identified as
 `{actor-uri}#main-key`, it has an Ed25519 key in `assertionMethod` as [a user does](#actors), its
-`endpoints.sharedInbox` is `/inbox`, and it isn't counted as a user. It can't be followed, so a `Follow` of it is
+`endpoints.sharedInbox` is `/inbox`, and it isn't counted as a user. Its `name` is the server's name, or its domain when
+the admin hasn't [set one](docs/accounts.md#name-and-icon). Its `icon` is a WebP `Image`, and is omitted when there's
+none. No `Update` is sent when either changes, so other servers see a change when they fetch the actor again. It can't be followed, so a `Follow` of it is
 ignored, with no `Reject`.
 
 The instance actor is linked from the NodeInfo well-known URL at `/.well-known/nodeinfo` for servers that look for such
@@ -2122,7 +2124,9 @@ login session in the last 30 and 180 days. The counts can be up to an hour old a
 
 `openRegistrations` is `true` when anyone can request an account, including when approval is required.
 `metadata.features` advertises Pleroma’s `pleroma_emoji_reactions` and `custom_emoji_reactions` for clients that check
-before offering [emoji reactions](#emoji-reactions).
+before offering [emoji reactions](#emoji-reactions). `metadata.nodeName` and `metadata.nodeDescription` are the server's
+name and short description, as Mastodon and Misskey send them. Without a name, `nodeName` is the domain. Without a short
+description, `nodeDescription` is an excerpt of the server's full description, or empty.
 
 ## Additional documentation
 

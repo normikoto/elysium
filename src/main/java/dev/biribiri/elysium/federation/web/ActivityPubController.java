@@ -21,6 +21,7 @@ import dev.biribiri.elysium.actor.ActorService;
 import dev.biribiri.elysium.actor.IdPage;
 import dev.biribiri.elysium.actor.Ids;
 import dev.biribiri.elysium.actor.InstanceActor;
+import dev.biribiri.elysium.actor.InstanceBranding;
 import dev.biribiri.elysium.actor.InstanceProperties;
 import dev.biribiri.elysium.content.BoostService;
 import dev.biribiri.elysium.content.CustomEmojis;
@@ -110,6 +111,7 @@ public class ActivityPubController {
     private final FeaturedTags featuredTags;
     private final BlockService blocks;
     private final AuthorizedFetch authorizedFetch;
+    private final InstanceBranding branding;
 
     ActivityPubController(
             ActorService actors,
@@ -129,8 +131,10 @@ public class ActivityPubController {
             FederationProperties federation,
             FeaturedTags featuredTags,
             BlockService blocks,
-            AuthorizedFetch authorizedFetch) {
+            AuthorizedFetch authorizedFetch,
+            InstanceBranding branding) {
         this.authorizedFetch = authorizedFetch;
+        this.branding = branding;
         this.featuredTags = featuredTags;
         this.blocks = blocks;
         this.federation = federation;
@@ -706,16 +710,17 @@ public class ActivityPubController {
                     `, for signing requests that no user is behind, such as fetches of keys and actor documents. Its \
                     key is identified as `{actor-uri}#main-key`, its Ed25519 `Multikey` in `assertionMethod` as \
                     `{actor-uri}#ed25519-key`, followed by an ML-DSA-44 one as `{actor-uri}#mldsa44-key` if the \
-                    server sends ML-DSA proofs, and its `url` is the front page. Its canonical account address is in \
-                    `webfinger` (FEP-2c59). It can't be followed, \
-                    so a `Follow` of it is ignored. It never needs a signature.
+                    server sends ML-DSA proofs, and its `url` is the front page. Its `name` is the name admins set, or \
+                    the domain, and its `icon` is the WebP icon admins set, if there is one. Its canonical account \
+                    address is in `webfinger` (FEP-2c59). It can't be followed, so a `Follow` of it is ignored. It never needs a signature.
 
                     """ + FederationDocs.DOCUMENT,
             responses = @ApiResponse(responseCode = "200", description = "The actor.", content = {
                     @Content(mediaType = ACTIVITY_JSON, schema = @Schema(implementation = Application.class)),
             }))
     Application instanceActor() {
-        return Application.from(actors.instanceActor(), instance.sharedInboxUri(), federation.mlDsaProofs());
+        return Application.from(
+                actors.instanceActor(), instance.sharedInboxUri(), federation.mlDsaProofs(), branding.current());
     }
 
     @CrossOrigin

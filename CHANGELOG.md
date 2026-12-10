@@ -9,6 +9,9 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Added
 
+- Admins can set the server's name, short description, icon, and thumbnail at `/admin/branding`. Apps, pages, other
+  servers, and server listings show them in place of the domain and an excerpt of the description. See
+  [Name and icon](docs/accounts.md#name-and-icon).
 - Admins can turn on allowlist mode at `/admin/domain-allows`, so that this server federates only with the servers they
   allow, as with Mastodon's limited federation mode. The allowed servers can be managed there or with Mastodon's admin
   domain allows API. Turning the mode on removes what's stored from every server that isn't allowed, as a suspension

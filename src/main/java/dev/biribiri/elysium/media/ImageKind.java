@@ -21,7 +21,17 @@ public enum ImageKind {
      * Custom emoji are shown at the height of a line of text, so this leaves room for high-density screens and for
      * clients that show them larger on their own.
      */
-    EMOJI(256, 256, Fit.WITHIN);
+    EMOJI(256, 256, Fit.WITHIN),
+    /**
+     * The server's square icon, which browsers show as its favicon and apps beside its name. Apps' home-screen icons
+     * are the largest use, and 512 pixels is what they ask for.
+     */
+    ICON(512, 512, Fit.COVER),
+    /**
+     * The server's thumbnail, which apps show in server listings. It's Mastodon's size, which is also the shape link
+     * previews crop to.
+     */
+    THUMBNAIL(1200, 630, Fit.COVER);
 
     public enum Fit {
         /**

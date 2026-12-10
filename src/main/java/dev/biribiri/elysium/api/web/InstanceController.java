@@ -3,6 +3,7 @@ package dev.biribiri.elysium.api.web;
 import dev.biribiri.elysium.actor.ActiveAccounts;
 import dev.biribiri.elysium.actor.ActorService;
 import dev.biribiri.elysium.actor.InstanceBackground;
+import dev.biribiri.elysium.actor.InstanceBranding;
 import dev.biribiri.elysium.actor.InstanceDescription;
 import dev.biribiri.elysium.actor.InstanceProperties;
 import dev.biribiri.elysium.actor.ProfileService;
@@ -71,6 +72,7 @@ public class InstanceController {
     private final WeeklyCounts weeklyCounts;
     private final PushSubscriptions push;
     private final InstanceBackground background;
+    private final InstanceBranding branding;
     private final InstanceDescription description;
     private final boolean publishPeers;
     private final DomainBlocks domainBlocks;
@@ -90,6 +92,7 @@ public class InstanceController {
             WeeklyCounts weeklyCounts,
             PushSubscriptions push,
             InstanceBackground background,
+            InstanceBranding branding,
             InstanceDescription description,
             DomainBlocks domainBlocks,
             @Value("${elysium.peers.publish:true}") boolean publishPeers,
@@ -98,6 +101,7 @@ public class InstanceController {
         this.publishDomainBlocks = publishDomainBlocks;
         this.publishPeers = publishPeers;
         this.background = background;
+        this.branding = branding;
         this.description = description;
         this.push = push;
         this.usage = usage;
@@ -127,24 +131,28 @@ public class InstanceController {
                     background, which admins set on the `/admin/background` page, or null. `stats.domain_count` counts \
                     the domains `GET /api/v1/instance/peers` lists, even if `elysium.peers.publish` is off.
 
-                    `description` contains the full description as HTML. `short_description` is the same plain-text \
-                    excerpt as `description` in v2. Both fields are empty when no description is set.""",
+                    `title`, `short_description`, and `thumbnail` are what admins set on the `/admin/branding` page. \
+                    Without a name, `title` is the domain. Without a short description, `short_description` is a \
+                    plain-text excerpt of the full description. `thumbnail` is a 1200 × 630 WebP image, or null.
+
+                    `description` contains the full description as HTML, and is empty when no description is set.""",
             externalDocs = @ExternalDocumentation(url = ApiDocs.MASTODON_DOCS + "instance/#v1"),
             responses = @ApiResponse(responseCode = "200", description = "Information about the server."))
     public InstanceResponse instance() {
         var maxCharacters = statusProperties.maxCharacters();
-        var domain = instance.accountDomain();
         var descriptionHtml = description.get().html();
+        var current = branding.current();
+        var thumbnail = current.thumbnailUrl();
         return new InstanceResponse(
-                domain,
-                domain,
-                InstanceDescription.shortText(descriptionHtml),
+                instance.accountDomain(),
+                current.name(),
+                current.shortDescription(descriptionHtml),
                 descriptionHtml,
                 "",
                 VERSION,
                 new InstanceResponse.Urls(instance.baseUrl().toString().replaceFirst("^http", "ws")),
                 new InstanceResponse.Stats(actors.countLocal(), statuses.countLocal(), actors.countPeerDomains()),
-                null,
+                thumbnail == null ? null : thumbnail.toString(),
                 List.of(),
                 registration.acceptsUninvited(),
                 registration.approvalRequired(),
@@ -268,10 +276,13 @@ public class InstanceController {
                     and defaults to\s""" + StatusProperties.DEFAULT_MAX_CHARACTERS + """
                     \srather than 500. `api_versions.mastodon` is\s""" + MASTODON_API_VERSION + """
                     , which is when Mastodon added quotes, though some of what Mastodon added in the versions before it \
-                    isn't here, as `docs/api.md` lists. Elysium omits the thumbnail, icon, and contact account.
+                    isn't here, as `docs/api.md` lists. Elysium omits the contact account.
 
-                    `description` contains a plain-text excerpt of up to\s""" + InstanceDescription.MAX_SHORT_LENGTH + """
-                    \scharacters. It is empty when no description is set.
+                    `title`, `description`, `thumbnail`, and `icon` are what admins set on the `/admin/branding` page. \
+                    Without a name, `title` is the domain. Without a short description, `description` is a plain-text \
+                    excerpt of up to\s""" + InstanceDescription.MAX_SHORT_LENGTH + """
+                    \scharacters of the full description, and it's empty when neither is set. The thumbnail has only \
+                    `@1x`, at 1200 × 630, and no blurhash. `icon` has one 512 × 512 WebP image, or is empty.
 
                     `usage.users.active_month` counts the local accounts active in the last\s"""
                     + ActiveAccounts.MONTH_DAYS + """
@@ -281,16 +292,19 @@ public class InstanceController {
             responses = @ApiResponse(responseCode = "200", description = "Information about the server."))
     public InstanceV2Response instanceV2() {
         var maxCharacters = statusProperties.maxCharacters();
-        var domain = instance.accountDomain();
+        var current = branding.current();
+        var thumbnail = current.thumbnailUrl();
+        var icon = current.iconUrl();
         return new InstanceV2Response(
-                domain,
-                domain,
+                instance.accountDomain(),
+                current.name(),
                 VERSION,
                 "https://github.com/normikoto/elysium",
-                InstanceDescription.shortText(description.get().html()),
+                current.shortDescription(description.get().html()),
                 new InstanceV2Response.Usage(new InstanceV2Response.Users(activeMonth())),
-                null,
-                List.of(),
+                thumbnail == null ? null : InstanceV2Response.Thumbnail.of(thumbnail.toString()),
+                icon == null ? List.of() : List.of(new InstanceV2Response.Icon(
+                        icon.toString(), InstanceBranding.ICON_SIZE)),
                 List.of(),
                 new InstanceV2Response.Configuration(
                         Map.of("streaming", instance.baseUrl().toString().replaceFirst("^http", "ws")),

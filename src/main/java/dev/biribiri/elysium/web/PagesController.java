@@ -4,6 +4,7 @@ import dev.biribiri.elysium.actor.AccountFilter;
 import dev.biribiri.elysium.actor.Actor;
 import dev.biribiri.elysium.actor.ActorService;
 import dev.biribiri.elysium.actor.Ids;
+import dev.biribiri.elysium.actor.InstanceBranding;
 import dev.biribiri.elysium.actor.InstanceDescription;
 import dev.biribiri.elysium.actor.InstanceProperties;
 import dev.biribiri.elysium.actor.Profile;
@@ -111,6 +112,7 @@ class PagesController {
     private final StatusService statuses;
     private final InstanceProperties instance;
     private final InstanceDescription description;
+    private final InstanceBranding branding;
     private final ContentNegotiationManager contentNegotiation;
     private final RegistrationProperties registration;
     private final ProfileService profiles;
@@ -137,6 +139,7 @@ class PagesController {
             StatusService statuses,
             InstanceProperties instance,
             InstanceDescription description,
+            InstanceBranding branding,
             ContentNegotiationManager contentNegotiation,
             RegistrationProperties registration,
             ProfileService profiles,
@@ -179,14 +182,20 @@ class PagesController {
         this.statuses = statuses;
         this.instance = instance;
         this.description = description;
+        this.branding = branding;
         this.contentNegotiation = contentNegotiation;
         this.registration = registration;
     }
 
     @GetMapping("/")
     String home(@Nullable Principal principal, Model model) {
-        model.addAttribute("domain", instance.accountDomain());
-        model.addAttribute("descriptionHtml", description.get().html());
+        var descriptionHtml = description.get().html();
+        var site = branding.current();
+        var metaDescription = site.shortDescription(descriptionHtml);
+        // Only the front page describes the server, so link previews of other pages don't show its description.
+        model.addAttribute("metaDescription", metaDescription.isEmpty() ? null : metaDescription);
+        model.addAttribute("metaImage", site.thumbnailUrl());
+        model.addAttribute("descriptionHtml", descriptionHtml);
         model.addAttribute("userCount", actors.countLocal());
         model.addAttribute("statusCount", statuses.countLocal());
         model.addAttribute("showAdmin", viewer(principal).filter(admins::isAdmin).isPresent());

@@ -173,14 +173,20 @@ A status can have text in several languages, as ActivityPub's `contentMap` allow
 - `GET /api/v2/instance` has the same limits in `configuration`, and `api_versions.mastodon` is 7, which is what clients
   look for before they offer quotes. Not everything Mastodon added up to that version is here, as this page lists, and
   what's missing gets a 404.
-- `GET /api/v2/instance` has no thumbnail, icon, or contact account. `configuration.translation.enabled` is true, but
+- `GET /api/v2/instance` has no contact account. `configuration.translation.enabled` is true, but
   only statuses written in other languages can be [translated](#languages).
   `usage.users.active_month` counts the local accounts that used the server in the last 30 days, through an app or a
   login session, and can be up to an hour old. If the admin has turned that off with `elysium.usage.publish`, it counts
   every local account.
-- `description` on `GET /api/v1/instance` contains the full description as HTML. Its `short_description` and
-  `description` on `GET /api/v2/instance` contain the same plain-text excerpt, up to 200 characters including an ellipsis
-  when shortened. These fields are empty when the description is unset or cleared.
+- Admins set the server's name, short description, icon, and thumbnail on the `/admin/branding` page.
+  - `title` is the name, or the domain when there's none. `uri` in v1 and `domain` in v2 are always the domain.
+  - `short_description` in v1 and `description` in v2 are the short description. Without one, they're a plain-text
+    excerpt of the full description, up to 200 characters including an ellipsis when shortened. They're empty when
+    neither is set.
+  - `thumbnail` is a 1200 × 630 WebP image, or null. In v2 it has no `blurhash` and only the `@1x` version.
+  - `icon` in v2 has one 512 × 512 WebP image, or is empty.
+- `description` on `GET /api/v1/instance` contains the full description as HTML, and is empty when it's unset or
+  cleared.
 - [`GET /api/v1/instance/peers`](https://docs.joinmastodon.org/methods/instance/#peers) is public and returns known
   remote account domains in alphabetical order. Suspended servers, and domains known only from suspended or deleted
   accounts, are excluded. Limited servers, and those with blocks that only reject media, can still appear. If the admin has turned the list
