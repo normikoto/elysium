@@ -71,6 +71,15 @@ class ApiDocsIntegrationTests {
     }
 
     @Test
+    void namesRequestPropertiesAsMastodonDoes() throws Exception {
+        var report = "$.components.schemas.ReportCreate.properties";
+        mockMvc.perform(get("/api-docs"))
+                .andExpect(jsonPath(report + ".account_id").exists())
+                .andExpect(jsonPath(report + ".status_ids.type").value("array"))
+                .andExpect(jsonPath(report + ".statusIds").doesNotExist());
+    }
+
+    @Test
     void documentsEveryFormatForCreatingAStatus() throws Exception {
         var content = "$.paths['/api/v1/statuses'].post.requestBody.content";
         mockMvc.perform(get("/api-docs"))

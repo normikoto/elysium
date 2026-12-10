@@ -8,7 +8,6 @@ import dev.biribiri.elysium.moderation.ReportCategory;
 import dev.biribiri.elysium.moderation.Reports;
 import io.swagger.v3.oas.annotations.ExternalDocumentation;
 import io.swagger.v3.oas.annotations.Operation;
-import io.swagger.v3.oas.annotations.media.ArraySchema;
 import io.swagger.v3.oas.annotations.media.Content;
 import io.swagger.v3.oas.annotations.media.Schema;
 import io.swagger.v3.oas.annotations.parameters.RequestBody;
@@ -155,7 +154,7 @@ public class ReportsController {
     @Schema(name = "ReportCreate")
     private record ReportBody(
             @Schema(name = "account_id", requiredMode = Schema.RequiredMode.REQUIRED) String accountId,
-            @ArraySchema(arraySchema = @Schema(name = "status_ids")) List<String> statusIds,
+            List<String> status_ids,
             @Schema(maxLength = Reports.MAX_COMMENT_LENGTH) String comment,
             @Schema(defaultValue = "false") Boolean forward,
             @Schema(allowableValues = {"spam", "legal", "other"}, defaultValue = "other") String category) {
