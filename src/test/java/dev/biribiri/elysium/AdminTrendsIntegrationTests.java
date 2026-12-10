@@ -27,6 +27,8 @@ import java.util.Base64;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
+import java.util.stream.Collectors;
+import java.util.stream.IntStream;
 
 import static org.hamcrest.Matchers.contains;
 import static org.hamcrest.Matchers.containsString;
@@ -259,6 +261,35 @@ class AdminTrendsIntegrationTests {
                 .andExpect(status().isNotFound());
         mvc.perform(post(PAGE + "/statuses/not-an-id/approve").session(session).with(csrf()))
                 .andExpect(redirectedUrl(PAGE));
+    }
+
+    @Test
+    void pagesThroughWhatRanksAndComesBackToThePageAfterADecision() throws Exception {
+        // Ties rank by name, so the 21st tag is the last.
+        var text = IntStream.rangeClosed(1, 21).mapToObj("#tag%02d"::formatted)
+                .collect(Collectors.joining(" "));
+        create(alice, text);
+        create(bob, text);
+        var session = logIn(ADMIN);
+
+        mvc.perform(get(PAGE).session(session))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString("#tag01")))
+                .andExpect(content().string(not(containsString("#tag21"))))
+                .andExpect(content().string(containsString("Next page")))
+                .andExpect(content().string(not(containsString("Previous page"))));
+        mvc.perform(get(PAGE).param("page", "1").session(session))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString("#tag21")))
+                .andExpect(content().string(not(containsString("#tag01"))))
+                .andExpect(content().string(containsString("Previous page")))
+                .andExpect(content().string(not(containsString("Next page"))));
+
+        mvc.perform(post(PAGE + "/tags/tag21/reject").param("page", "1").session(session).with(csrf()))
+                .andExpect(redirectedUrl(PAGE + "?page=1"));
+        mvc.perform(get(ADMIN_API + "tags").param("offset", "20").with(admin("admin:read")))
+                .andExpect(jsonPath("$[0].id").value("tag21"))
+                .andExpect(jsonPath("$[0].trendable").value(false));
     }
 
     @Test

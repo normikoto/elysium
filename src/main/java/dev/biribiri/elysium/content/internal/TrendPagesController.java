@@ -11,6 +11,7 @@ import org.springframework.ui.Model;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 
 import java.util.List;
 import java.util.Map;
@@ -37,18 +38,28 @@ class TrendPagesController {
         this.rows = rows;
     }
 
+    /**
+     * Pages through the ranking, since what's been decided keeps ranking, and could otherwise hide what's waiting.
+     */
     @GetMapping(PATH)
-    String list(Model model) {
+    String list(@RequestParam(defaultValue = "0") int page, Model model) {
+        var shownPage = Math.max(0, page);
+        var offset = Math.clamp((long) shownPage * SHOWN, 0, Integer.MAX_VALUE);
+        var tags = trends.tagsToReview(SHOWN, offset);
+        var links = trends.linksToReview(SHOWN, offset);
+        var statuses = trends.statusesToReview(SHOWN, offset);
         model.addAttribute("enabled", trends.enabled());
         model.addAttribute("reviewRequired", trends.reviewRequired());
-        model.addAttribute("tags", trends.tagsToReview(SHOWN, 0).stream()
+        model.addAttribute("page", shownPage);
+        model.addAttribute("hasNext", tags.size() == SHOWN || links.size() == SHOWN || statuses.size() == SHOWN);
+        model.addAttribute("tags", tags.stream()
                 .map(tag -> new SharedRow(tag.item().value(), tag.item().value(), uses(tag.item()), state(tag)))
                 .toList());
-        model.addAttribute("links", trends.linksToReview(SHOWN, 0).stream()
+        model.addAttribute("links", links.stream()
                 .map(link -> new SharedRow(Trends.linkId(link.item().value()), link.item().value(), uses(link.item()),
                         state(link)))
                 .toList());
-        model.addAttribute("statuses", statusRows(trends.statusesToReview(SHOWN, 0)));
+        model.addAttribute("statuses", statusRows(statuses));
         return "admin-trends";
     }
 
@@ -57,21 +68,28 @@ class TrendPagesController {
      * nothing on the page could have sent it.
      */
     @PostMapping(PATH + "/tags/{name}/{decision:approve|reject}")
-    String reviewTag(@PathVariable String name, @PathVariable String decision) {
+    String reviewTag(@PathVariable String name, @PathVariable String decision,
+                     @RequestParam(defaultValue = "0") int page) {
         trends.reviewTag(name, approves(decision));
-        return "redirect:" + PATH;
+        return back(page);
     }
 
     @PostMapping(PATH + "/links/{id}/{decision:approve|reject}")
-    String reviewLink(@PathVariable String id, @PathVariable String decision) {
+    String reviewLink(@PathVariable String id, @PathVariable String decision,
+                      @RequestParam(defaultValue = "0") int page) {
         trends.reviewLink(id, approves(decision));
-        return "redirect:" + PATH;
+        return back(page);
     }
 
     @PostMapping(PATH + "/statuses/{id}/{decision:approve|reject}")
-    String reviewStatus(@PathVariable String id, @PathVariable String decision) {
+    String reviewStatus(@PathVariable String id, @PathVariable String decision,
+                        @RequestParam(defaultValue = "0") int page) {
         Ids.parse(id).ifPresent(statusId -> trends.reviewStatus(statusId, approves(decision)));
-        return "redirect:" + PATH;
+        return back(page);
+    }
+
+    private static String back(int page) {
+        return "redirect:" + PATH + (page > 0 ? "?page=" + page : "");
     }
 
     private static boolean approves(String decision) {

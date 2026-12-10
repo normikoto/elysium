@@ -22,11 +22,11 @@
                 <span th:text="${tag.state().label()}"></span>
             </p>
             <form class="actions" method="post" th:if="${tag.state().canApprove()}"
-                  th:action="@{/admin/trends/tags/{id}/approve(id=${tag.id()})}">
+                  th:action="@{/admin/trends/tags/{id}/approve(id=${tag.id()}, page=${page})}">
                 <button type="submit" th:aria-label="|Approve #${tag.value()}|">Approve</button>
             </form>
             <form class="actions" method="post" th:if="${tag.state().canReject()}"
-                  th:action="@{/admin/trends/tags/{id}/reject(id=${tag.id()})}">
+                  th:action="@{/admin/trends/tags/{id}/reject(id=${tag.id()}, page=${page})}">
                 <button type="submit" th:aria-label="|Reject #${tag.value()}|">Reject</button>
             </form>
         </div>
@@ -40,11 +40,11 @@
                 <span th:text="${link.state().label()}"></span>
             </p>
             <form class="actions" method="post" th:if="${link.state().canApprove()}"
-                  th:action="@{/admin/trends/links/{id}/approve(id=${link.id()})}">
+                  th:action="@{/admin/trends/links/{id}/approve(id=${link.id()}, page=${page})}">
                 <button type="submit" th:aria-label="|Approve ${link.value()}|">Approve</button>
             </form>
             <form class="actions" method="post" th:if="${link.state().canReject()}"
-                  th:action="@{/admin/trends/links/{id}/reject(id=${link.id()})}">
+                  th:action="@{/admin/trends/links/{id}/reject(id=${link.id()}, page=${page})}">
                 <button type="submit" th:aria-label="|Reject ${link.value()}|">Reject</button>
             </form>
         </div>
@@ -66,14 +66,18 @@
             </ul>
             <p><a th:href="${status.link()}" rel="nofollow noopener noreferrer">Open the original</a></p>
             <form class="actions" method="post" th:if="${row.state().canApprove()}"
-                  th:action="@{/admin/trends/statuses/{id}/approve(id=${status.id()})}">
+                  th:action="@{/admin/trends/statuses/{id}/approve(id=${status.id()}, page=${page})}">
                 <button type="submit" th:aria-label="|Approve the status by ${status.handle()}|">Approve</button>
             </form>
             <form class="actions" method="post" th:if="${row.state().canReject()}"
-                  th:action="@{/admin/trends/statuses/{id}/reject(id=${status.id()})}">
+                  th:action="@{/admin/trends/statuses/{id}/reject(id=${status.id()}, page=${page})}">
                 <button type="submit" th:aria-label="|Reject the status by ${status.handle()}|">Reject</button>
             </form>
         </div>
+        <p th:if="${page > 0 or hasNext}">
+            <a th:if="${page > 0}" th:href="@{/admin/trends(page=${page - 1})}">Previous page</a>
+            <a th:if="${hasNext}" th:href="@{/admin/trends(page=${page + 1})}">Next page</a>
+        </p>
         <p><a href="/admin">Back to admin</a></p>
     </div>
 </th:block>
