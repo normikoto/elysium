@@ -32,6 +32,8 @@ final class CommandRunner {
 
     private static final Set<String> HELP_OPTIONS = Set.of("-h", "--help");
 
+    static final String DEVTOOLS_RESTART = "spring.devtools.restart.enabled";
+
     /**
      * These take priority over all other configuration, including options on the command line. A command can run
      * alongside the server, so it can't open the same ports. Without the quieter logging, a password prompt gets lost in
@@ -81,6 +83,9 @@ final class CommandRunner {
         }
 
         var command = parsed.asCommandLineList().getLast().getCommand();
+        // DevTools, under bootRun, would restart the application through main with only Spring's arguments, which starts
+        // the server instead. It reads only this system property, and a command has nothing to reload anyway.
+        System.setProperty(DEVTOOLS_RESTART, "false");
         try (var context = startSpring.apply(springArgs)) {
             context.getAutowireCapableBeanFactory().autowireBean(command);
             return (Integer) ((Callable<?>) command).call();
