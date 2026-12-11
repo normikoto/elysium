@@ -9,6 +9,8 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Added
 
+- Apps that ask for accounts to follow, with Mastodon's suggestions API, get an empty list rather than an error. The
+  server doesn't suggest accounts.
 - Apps made for Pleroma, such as pleroma-fe and akkoma-fe, can import follows, blocks, and mutes with Pleroma's
   `follow_import`, `blocks_import`, and `mutes_import` APIs. They take Pleroma's lists, which can have several accounts
   on a line, as well as Mastodon's files. See [Importing and exporting follows, blocks, and

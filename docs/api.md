@@ -919,6 +919,8 @@ Only these exist:
 - `DELETE /api/v1/profile/avatar` and `/api/v1/profile/header`
 - `GET /api/v1/follow_requests`, and `POST /api/v1/follow_requests/:account_id/authorize` and `/reject`
 - `GET /api/v1/blocks`, `/api/v1/mutes`, and `/api/v1/endorsements`
+- `GET /api/v1/suggestions` and `/api/v2/suggestions`, and `DELETE /api/v1/suggestions/:account_id`. The server never
+  suggests accounts, so the lists are always empty, and removing one does nothing.
 - `GET`, `POST`, and `DELETE /api/v1/domain_blocks`
 - `GET /api/v2/search`
 
