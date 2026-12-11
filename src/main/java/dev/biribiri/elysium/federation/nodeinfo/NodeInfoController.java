@@ -7,8 +7,13 @@ import dev.biribiri.elysium.actor.ActorService;
 import dev.biribiri.elysium.actor.InstanceBranding;
 import dev.biribiri.elysium.actor.InstanceDescription;
 import dev.biribiri.elysium.actor.InstanceProperties;
+import dev.biribiri.elysium.actor.ProfileProperties;
+import dev.biribiri.elysium.actor.ProfileService;
 import dev.biribiri.elysium.actor.RegistrationProperties;
 import dev.biribiri.elysium.actor.UsageProperties;
+import dev.biribiri.elysium.content.AttachmentProperties;
+import dev.biribiri.elysium.content.ContentType;
+import dev.biribiri.elysium.content.Poll;
 import dev.biribiri.elysium.content.StatusService;
 import io.swagger.v3.oas.annotations.ExternalDocumentation;
 import io.swagger.v3.oas.annotations.Operation;
@@ -22,6 +27,7 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 import java.net.URI;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -39,6 +45,7 @@ public class NodeInfoController {
 
     private static final String PATH_2_0 = "/nodeinfo/2.0";
     private static final String PATH_2_1 = "/nodeinfo/2.1";
+    private static final String JSON_SUFFIX = ".json";
     private static final String PATH_ACTOR = "/actor";
     private static final String SCHEMA_2_0 = "http://nodeinfo.diaspora.software/ns/schema/2.0";
     private static final String SCHEMA_2_1 = "http://nodeinfo.diaspora.software/ns/schema/2.1";
@@ -52,8 +59,16 @@ public class NodeInfoController {
             \sdays. Counts may be up to an hour old. Elysium omits them when `elysium.usage.publish` is off.
 
             `metadata.features` lists Pleroma's `pleroma_emoji_reactions` and `custom_emoji_reactions` for clients \
-            that check before offering reactions. `metadata.nodeName` is the name admins set, or the domain, and \
-            `metadata.nodeDescription` is the short description, or an excerpt of the full one, or empty.""";
+            that check before offering reactions, and `polls` and `editing`. `metadata.nodeName` is the name admins \
+            set, or the domain, and `metadata.nodeDescription` is the short description, or an excerpt of the full \
+            one, or empty.
+
+            The rest of `metadata` is what Pleroma frontends such as akkoma-fe read at startup: `uploadLimits` in \
+            bytes, `pollLimits`, `fieldsLimits`, `postFormats`, `publicTimelineVisibility`, \
+            `federatedTimelineAvailable`, `localBubbleInstances`, `suggestions`, and `staffAccounts`, which is \
+            empty.""";
+    private static final String JSON_PATH = """
+            The same document at Pleroma's path, with a suffix, which Pleroma frontends such as akkoma-fe read.""";
 
     private static final URI REPOSITORY = URI.create("https://github.com/normikoto/elysium");
 
@@ -66,6 +81,8 @@ public class NodeInfoController {
     private final ActiveAccounts activeAccounts;
     private final InstanceBranding branding;
     private final InstanceDescription description;
+    private final ProfileProperties profiles;
+    private final AttachmentProperties attachments;
 
     NodeInfoController(
             ActorService actors,
@@ -76,7 +93,11 @@ public class NodeInfoController {
             UsageProperties usage,
             ActiveAccounts activeAccounts,
             InstanceBranding branding,
-            InstanceDescription description) {
+            InstanceDescription description,
+            ProfileProperties profiles,
+            AttachmentProperties attachments) {
+        this.profiles = profiles;
+        this.attachments = attachments;
         this.branding = branding;
         this.description = description;
         this.actors = actors;
@@ -112,6 +133,19 @@ public class NodeInfoController {
     }
 
     /**
+     * Pleroma's path, which akkoma-fe reads. Spring doesn't match suffixes, so it needs a mapping of its own.
+     */
+    @GetMapping(path = PATH_2_1 + JSON_SUFFIX, produces = "application/json; profile=\"" + SCHEMA_2_1 + "#\"")
+    @Operation(
+            operationId = "nodeInfo21Json",
+            summary = "Get NodeInfo 2.1, at Pleroma's path",
+            description = JSON_PATH,
+            responses = @ApiResponse(responseCode = "200", description = "The document."))
+    NodeInfo nodeInfo2_1Json() {
+        return nodeInfo2_1();
+    }
+
+    /**
      * The 2.0 schema doesn't allow a repository.
      */
     @GetMapping(path = PATH_2_0, produces = "application/json; profile=\"" + SCHEMA_2_0 + "#\"")
@@ -122,6 +156,19 @@ public class NodeInfoController {
             responses = @ApiResponse(responseCode = "200", description = "The document."))
     NodeInfo nodeInfo2_0() {
         return nodeInfo("2.0", null);
+    }
+
+    /**
+     * Pleroma's path, which akkoma-fe reads. Spring doesn't match suffixes, so it needs a mapping of its own.
+     */
+    @GetMapping(path = PATH_2_0 + JSON_SUFFIX, produces = "application/json; profile=\"" + SCHEMA_2_0 + "#\"")
+    @Operation(
+            operationId = "nodeInfo20Json",
+            summary = "Get NodeInfo 2.0, at Pleroma's path",
+            description = JSON_PATH,
+            responses = @ApiResponse(responseCode = "200", description = "The document."))
+    NodeInfo nodeInfo2_0Json() {
+        return nodeInfo2_0();
     }
 
     private NodeInfo nodeInfo(String version, @Nullable URI repository) {
@@ -138,15 +185,40 @@ public class NodeInfoController {
     }
 
     /**
-     * Mastodon's and Misskey's names for the server's name and description, which crawlers and other servers list it
-     * by.
+     * The server's name and description, by Mastodon's and Misskey's names, which crawlers and other servers list it by,
+     * and then Pleroma's fields. akkoma-fe reads those at startup, and stops at the first one missing, before it learns
+     * which timelines it can show, and then can't start.
      */
     private Map<String, Object> metadata() {
         var current = branding.current();
-        return Map.of(
-                "features", FEATURES,
-                "nodeName", current.name(),
-                "nodeDescription", current.shortDescription(description.get().html()));
+        var profileImage = profiles.maxImageSize().toBytes();
+        return Map.ofEntries(
+                Map.entry("features", FEATURES),
+                Map.entry("nodeName", current.name()),
+                Map.entry("nodeDescription", current.shortDescription(description.get().html())),
+                Map.entry("uploadLimits", Map.of(
+                        "general", attachments.largest().toBytes(),
+                        "avatar", profileImage,
+                        "background", profileImage,
+                        "banner", profileImage)),
+                Map.entry("pollLimits", Map.of(
+                        "max_options", Poll.MAX_OPTIONS,
+                        "max_option_chars", Poll.MAX_OPTION_CHARACTERS,
+                        "min_expiration", Poll.MIN_EXPIRATION,
+                        "max_expiration", Poll.MAX_EXPIRATION)),
+                Map.entry("fieldsLimits", Map.of(
+                        "maxFields", profiles.maxFields(),
+                        "nameLength", ProfileService.MAX_FIELD_NAME,
+                        "valueLength", ProfileService.MAX_FIELD_VALUE)),
+                Map.entry("postFormats", POST_FORMATS),
+                // Anyone can read the public timelines, and there's no bubble timeline.
+                Map.entry("publicTimelineVisibility", Map.of("local", true, "federated", true, "bubble", false)),
+                Map.entry("federatedTimelineAvailable", true),
+                Map.entry("localBubbleInstances", List.of()),
+                // Pleroma's suggestions come from a service of its own, which Elysium doesn't have.
+                Map.entry("suggestions", Map.of("enabled", false)),
+                // Elysium doesn't name its staff, as the instance API leaves out the contact account.
+                Map.entry("staffAccounts", List.of()));
     }
 
     private NodeInfo.Users users() {
@@ -158,7 +230,11 @@ public class NodeInfoController {
     }
 
     /**
-     * Pleroma's names for what it supports, which clients read to decide whether to offer emoji reactions.
+     * Pleroma's names for what it supports, which clients read to decide whether to offer emoji reactions, polls, and
+     * editing.
      */
-    private static final List<String> FEATURES = List.of("pleroma_emoji_reactions", "custom_emoji_reactions");
+    private static final List<String> FEATURES =
+            List.of("pleroma_emoji_reactions", "custom_emoji_reactions", "polls", "editing");
+
+    private static final List<String> POST_FORMATS = Arrays.stream(ContentType.values()).map(ContentType::value).toList();
 }
