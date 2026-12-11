@@ -11,15 +11,15 @@ import java.util.List;
  * Mastodon's Admin::Report entity.
  */
 @Schema(name = "AdminReport", description = """
-        Mastodon's Admin::Report entity. `rules` is always empty, since reports can't cite rules yet, and `statuses` \
-        leaves out statuses that have been deleted since. For a report from another server, `account` is whoever sent \
-        it, usually that server's instance actor.""")
+        Mastodon's Admin::Report entity. `statuses` leaves out statuses that have been deleted since, and `rules` keeps \
+        rules that have been. For a report from another server, `account` is whoever sent it, usually that server's \
+        instance actor.""")
 @JsonNaming(PropertyNamingStrategies.SnakeCaseStrategy.class)
 record AdminReportResponse(
         String id,
         boolean actionTaken,
         @Nullable String actionTakenAt,
-        @Schema(allowableValues = {"spam", "legal", "other"}) String category,
+        @Schema(allowableValues = {"spam", "legal", "violation", "other"}) String category,
         String comment,
         boolean forwarded,
         String createdAt,
@@ -31,5 +31,6 @@ record AdminReportResponse(
         @Schema(description = "Null while it's open, or once that admin's account is gone.")
         @Nullable AdminAccountResponse actionTakenByAccount,
         List<StatusResponse> statuses,
-        List<Object> rules) {
+        @Schema(description = "The server's rules that it cites, empty unless it's a `violation`.")
+        List<RuleResponse> rules) {
 }

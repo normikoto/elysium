@@ -1,6 +1,7 @@
 package dev.biribiri.elysium.api.web;
 
 import dev.biribiri.elysium.moderation.Report;
+import dev.biribiri.elysium.moderation.ReportCategory;
 import io.swagger.v3.oas.annotations.media.Schema;
 import org.jspecify.annotations.Nullable;
 import tools.jackson.databind.PropertyNamingStrategies;
@@ -13,18 +14,19 @@ import java.util.UUID;
  * Mastodon's Report entity.
  */
 @Schema(name = "Report", description = """
-        Mastodon's Report entity. `rule_ids` is always null, since reports can't cite rules yet, and `status_ids` leaves \
-        out statuses that have been deleted since.""")
+        Mastodon's Report entity. `status_ids` leaves out statuses that have been deleted since, and `rule_ids` keeps \
+        rules that have been.""")
 @JsonNaming(PropertyNamingStrategies.SnakeCaseStrategy.class)
 record ReportResponse(
         String id,
         boolean actionTaken,
         @Nullable String actionTakenAt,
-        @Schema(allowableValues = {"spam", "legal", "other"}) String category,
+        @Schema(allowableValues = {"spam", "legal", "violation", "other"}) String category,
         String comment,
         boolean forwarded,
         String createdAt,
         List<String> statusIds,
+        @Schema(description = "The server's rules that it cites, or null unless it's a `violation`.")
         @Nullable List<String> ruleIds,
         AccountResponse targetAccount) {
 
@@ -38,7 +40,9 @@ record ReportResponse(
                 report.forwarded(),
                 ApiTimestamps.format(report.createdAt()),
                 report.statusIds().stream().map(UUID::toString).toList(),
-                null,
+                report.category() == ReportCategory.VIOLATION
+                        ? report.ruleIds().stream().map(UUID::toString).toList()
+                        : null,
                 target);
     }
 }

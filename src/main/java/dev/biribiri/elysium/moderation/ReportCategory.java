@@ -4,12 +4,13 @@ import java.util.Arrays;
 import java.util.Optional;
 
 /**
- * Why an account was reported, with the names Mastodon's API uses. There's no {@code violation}, which names the server's
- * rules, since reports can't cite them yet.
+ * Why an account was reported, with the names Mastodon's API uses. Only a {@link #VIOLATION} cites the server's rules,
+ * and it always cites at least one.
  */
 public enum ReportCategory {
     SPAM("spam"),
     LEGAL("legal"),
+    VIOLATION("violation"),
     OTHER("other");
 
     private final String value;

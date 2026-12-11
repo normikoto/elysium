@@ -188,7 +188,7 @@ class RemoteStatusExpiryIntegrationTests {
         var author = remoteAuthor();
         var reported = remoteStatus(author);
         reports.file(account(), author, List.of(statuses.findForModeration(reported.toString()).orElseThrow()),
-                "spam", ReportCategory.SPAM, false);
+                "spam", ReportCategory.SPAM, List.of(), false);
         var unwanted = remoteStatus(author);
 
         expiry.run(Instant.now().plus(LATER));

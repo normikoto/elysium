@@ -9,6 +9,7 @@ import dev.biribiri.elysium.content.StatusService;
 import dev.biribiri.elysium.moderation.Report;
 import dev.biribiri.elysium.moderation.ReportFilter;
 import dev.biribiri.elysium.moderation.Reports;
+import dev.biribiri.elysium.moderation.Rules;
 import org.jspecify.annotations.Nullable;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.core.Authentication;
@@ -44,12 +45,15 @@ class ReportPagesController {
     private final ActorService actors;
     private final StatusService statuses;
     private final ModeratedStatuses rows;
+    private final Rules rules;
 
-    ReportPagesController(Reports reports, ActorService actors, StatusService statuses, ModeratedStatuses rows) {
+    ReportPagesController(Reports reports, ActorService actors, StatusService statuses, ModeratedStatuses rows,
+                          Rules rules) {
         this.reports = reports;
         this.actors = actors;
         this.statuses = statuses;
         this.rows = rows;
+        this.rules = rules;
     }
 
     @GetMapping(PATH)
@@ -71,6 +75,7 @@ class ReportPagesController {
         var summary = summaries(List.of(report)).stream().findFirst()
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
         model.addAttribute("report", summary);
+        model.addAttribute("rules", rules.findByIds(report.ruleIds()));
         model.addAttribute("statuses", rows.rows(statuses.findForReport(report.statusIds()), true));
         return "admin-report";
     }

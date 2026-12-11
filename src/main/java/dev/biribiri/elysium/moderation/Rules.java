@@ -8,6 +8,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Instant;
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.Collections;
 import java.util.List;
 import java.util.Optional;
@@ -15,7 +16,8 @@ import java.util.UUID;
 
 /**
  * This server's rules, which admins write and clients show. They don't federate, since Mastodon only shows a server's
- * rules to its own visitors.
+ * rules to its own visitors. A deleted rule is kept for the reports that cite it, as Mastodon keeps it, but nothing else
+ * shows it.
  */
 @Service
 public class Rules {
@@ -61,7 +63,16 @@ public class Rules {
     }
 
     /**
-     * @return whether there was a rule with this ID
+     * The rules with these IDs, deleted ones included, for showing the reports that cite them.
+     *
+     * @return the rules found, in order
+     */
+    public List<Rule> findByIds(Collection<UUID> ids) {
+        return rules.findByIds(ids, true);
+    }
+
+    /**
+     * @return whether there was a rule with this ID that hadn't been deleted
      */
     public boolean delete(UUID id) {
         return rules.delete(id);
