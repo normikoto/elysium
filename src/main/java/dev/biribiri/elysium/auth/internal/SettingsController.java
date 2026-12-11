@@ -1,10 +1,12 @@
 package dev.biribiri.elysium.auth.internal;
 
 import dev.biribiri.elysium.actor.ActorService;
+import dev.biribiri.elysium.actor.ImageDescriptions;
 import dev.biribiri.elysium.actor.InstanceProperties;
 import dev.biribiri.elysium.actor.InvalidProfileException;
 import dev.biribiri.elysium.actor.Profile;
 import dev.biribiri.elysium.actor.ProfileChange;
+import dev.biribiri.elysium.actor.ProfileImage;
 import dev.biribiri.elysium.actor.ProfileService;
 import dev.biribiri.elysium.auth.Admins;
 import dev.biribiri.elysium.content.MediaDisplay;
@@ -178,6 +180,12 @@ class SettingsController {
         if (note != null) {
             change = change.withNote(note);
         }
+        for (var slot : ProfileImage.Slot.values()) {
+            var description = form.getFirst(slot.key() + "Description");
+            if (description != null) {
+                change = change.withDescription(slot, description);
+            }
+        }
         // Removing every row on the page leaves no names or values to send, so the page also says that it showed fields.
         if (form.containsKey("fields") || form.containsKey("fieldName") || form.containsKey("fieldValue")) {
             change = change.withFields(fields);
@@ -207,6 +215,8 @@ class SettingsController {
             show(model, accountId, saved, change.displayName().orElse(saved.displayName()), change.note().orElse(saved.note()),
                     rows, hideCollections, manuallyApprovesFollowers, approvesFollowed, indexable, discoverable, bot,
                     cat, posting, reading);
+            // What was typed is shown again, rather than what's saved, so that it can be corrected.
+            change.descriptions().forEach((slot, value) -> model.addAttribute(slot.key() + "Description", value));
             model.addAttribute("error", Objects.requireNonNull(e.getMessage()).replaceFirst("^Validation failed: ", ""));
             return "settings";
         }
@@ -306,6 +316,15 @@ class SettingsController {
         model.addAttribute("header", saved.header() == null ? null : saved.header().url(instance, true));
         model.addAttribute("background",
                 saved.background() == null ? null : saved.background().url(instance, true));
+        for (var slot : ProfileImage.Slot.values()) {
+            var image = switch (slot) {
+                case AVATAR -> saved.avatar();
+                case HEADER -> saved.header();
+                case BACKGROUND -> saved.background();
+            };
+            model.addAttribute(slot.key() + "Description", image == null || image.description() == null ? "" : image.description());
+        }
+        model.addAttribute("maxImageDescription", ImageDescriptions.MAX_LENGTH);
         model.addAttribute("maxDisplayName", ProfileService.MAX_DISPLAY_NAME);
         model.addAttribute("maxNote", ProfileService.MAX_NOTE);
         model.addAttribute("maxFieldName", ProfileService.MAX_FIELD_NAME);

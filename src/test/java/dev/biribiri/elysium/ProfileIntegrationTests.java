@@ -3,6 +3,7 @@ package dev.biribiri.elysium;
 import com.jayway.jsonpath.JsonPath;
 import dev.biribiri.elysium.actor.Actor;
 import dev.biribiri.elysium.actor.ActorService;
+import dev.biribiri.elysium.actor.ImageDescriptions;
 import dev.biribiri.elysium.actor.Profile;
 import dev.biribiri.elysium.actor.ProfileChange;
 import dev.biribiri.elysium.actor.ProfileImage;
@@ -665,6 +666,114 @@ class ProfileIntegrationTests {
     }
 
     @Test
+    void describesEachImageAndSendsItsDescriptionToOtherServers() throws Exception {
+        mockMvc.perform(withToken(get("/api/v1/accounts/verify_credentials")))
+                .andExpect(jsonPath("$.avatar_description").value(""))
+                .andExpect(jsonPath("$.header_description").value(""))
+                .andExpect(jsonPath("$.pleroma.background_image_description").isEmpty());
+
+        // There's nothing to describe yet.
+        mockMvc.perform(withToken(patch(UPDATE)).contentType(MediaType.APPLICATION_FORM_URLENCODED)
+                        .param("avatar_description", "Nothing"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.avatar_description").value(""));
+
+        var body = mockMvc.perform(withToken(multipart(HttpMethod.PATCH, UPDATE)
+                        .file(new MockMultipartFile("avatar", "a.png", "image/png", TestImages.png(20, 20)))
+                        .file(new MockMultipartFile("header", "h.png", "image/png", TestImages.png(60, 20)))
+                        .file(new MockMultipartFile("pleroma_background_image", "b.png", "image/png", TestImages.png(20, 20)))
+                        .param("avatar_description", " A cat ")
+                        .param("header_description", "Hills")
+                        .param("pleroma_background_image_description", "Stars")))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.avatar_description").value("A cat"))
+                .andExpect(jsonPath("$.header_description").value("Hills"))
+                .andExpect(jsonPath("$.pleroma.background_image_description").value("Stars"))
+                .andReturn().getResponse().getContentAsString();
+        String avatar = JsonPath.read(body, "$.avatar");
+
+        // Only the text changes, and a JSON null leaves a description as it is.
+        events.clear();
+        mockMvc.perform(withToken(patch(UPDATE)).contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"avatar_description\":\"A black cat\",\"header_description\":null}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.avatar").value(avatar))
+                .andExpect(jsonPath("$.avatar_description").value("A black cat"))
+                .andExpect(jsonPath("$.header_description").value("Hills"));
+        assertThat(events.stream(ProfileUpdated.class)).hasSize(1);
+
+        mockMvc.perform(get("/users/alice").accept("application/activity+json"))
+                .andExpect(jsonPath("$.icon.name").value("A black cat"))
+                .andExpect(jsonPath("$.image.name").value("Hills"))
+                .andExpect(jsonPath("$.backgroundUrl.name").value("Stars"));
+        mockMvc.perform(get("/users/alice").accept(MediaType.TEXT_HTML))
+                .andExpect(content().string(containsString("alt=\"A black cat\"")))
+                .andExpect(content().string(containsString("alt=\"Hills\"")));
+
+        // A new image keeps the description, an empty one removes it, and so does removing the image.
+        uploadAvatar(TestImages.png(30, 30));
+        mockMvc.perform(withToken(get("/api/v1/accounts/verify_credentials")))
+                .andExpect(jsonPath("$.avatar_description").value("A black cat"));
+        mockMvc.perform(withToken(patch(UPDATE)).contentType(MediaType.APPLICATION_FORM_URLENCODED)
+                        .param("avatar_description", ""))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.avatar_description").value(""));
+        mockMvc.perform(get("/users/alice").accept("application/activity+json"))
+                .andExpect(jsonPath("$.icon.url").exists())
+                .andExpect(jsonPath("$.icon.name").doesNotExist());
+        mockMvc.perform(withToken(delete("/api/v1/profile/header")))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.header_description").value(""));
+        uploadAvatar(TestImages.png(30, 30));
+        mockMvc.perform(withToken(multipart(HttpMethod.PATCH, UPDATE)
+                        .file(new MockMultipartFile("header", "h.png", "image/png", TestImages.png(60, 20)))))
+                .andExpect(jsonPath("$.header_description").value(""));
+    }
+
+    @Test
+    void refusesADescriptionThatsTooLongOrHasNulAndChangesNothing() throws Exception {
+        uploadAvatar(TestImages.png(20, 20));
+        mockMvc.perform(withToken(patch(UPDATE)).contentType(MediaType.APPLICATION_FORM_URLENCODED)
+                        .param("avatar_description", "x".repeat(ImageDescriptions.MAX_LENGTH)))
+                .andExpect(status().isOk());
+
+        mockMvc.perform(withToken(patch(UPDATE)).contentType(MediaType.APPLICATION_FORM_URLENCODED)
+                        .param("display_name", "Changed")
+                        .param("avatar_description", "x".repeat(ImageDescriptions.MAX_LENGTH + 1)))
+                .andExpect(status().isUnprocessableContent())
+                .andExpect(jsonPath("$.error").value(containsString("Avatar description is too long")));
+        mockMvc.perform(withToken(patch(UPDATE)).contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"pleroma_background_image_description\":\"a\\u0000b\"}"))
+                .andExpect(status().isUnprocessableContent())
+                .andExpect(jsonPath("$.error").value(containsString("NUL")));
+        mockMvc.perform(withToken(patch(UPDATE)).contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"avatar_description\":1}"))
+                .andExpect(status().isUnprocessableContent());
+
+        var profile = profiles.find(account("alice").id());
+        assertThat(profile.displayName()).isEmpty();
+        assertThat(requireNonNull(profile.avatar()).description()).isEqualTo("x".repeat(ImageDescriptions.MAX_LENGTH));
+    }
+
+    @Test
+    void showsTheDescriptionsOfAnAccountOnAnotherServersImages() throws Exception {
+        var host = "r" + UUID.randomUUID() + ".test";
+        var uri = URI.create("https://" + host + "/users/heidi");
+        var avatar = URI.create("https://media." + host + "/avatar.png");
+        // The header's description has no header to go with.
+        var profile = new RemoteProfile("", "", "", avatar, null, null, List.of(), false, false, false, false, false,
+                false, null, null, List.of(), null, new ImageDescriptions("A dog", "Hills", null));
+        var heidi = transaction.execute(status -> actors.upsertRemote(new RemoteActorProfile(
+                uri, "heidi", host, URI.create(uri + "/inbox"), null, null, null, null, null, profile)));
+
+        mockMvc.perform(get("/api/v1/accounts/" + heidi.id()))
+                .andExpect(jsonPath("$.avatar_description").value("A dog"))
+                .andExpect(jsonPath("$.header_description").value(""));
+        assertThat(jdbc.sql("SELECT header_description IS NULL FROM profile WHERE actor_id = :id")
+                .param("id", heidi.id()).query(Boolean.class).single()).isTrue();
+    }
+
+    @Test
     void changingOnlyTheBackgroundIsAProfileUpdate() throws Exception {
         var alice = account("alice");
         mockMvc.perform(withToken(patch(UPDATE)).contentType(MediaType.APPLICATION_FORM_URLENCODED)
@@ -1079,6 +1188,34 @@ class ProfileIntegrationTests {
                 .andExpect(content().string(not(containsString("background-image"))));
         mockMvc.perform(get(postPath).accept(MediaType.TEXT_HTML))
                 .andExpect(content().string(not(containsString("background-image"))));
+    }
+
+    @Test
+    void describesImagesFromTheSettingsPage() throws Exception {
+        var session = TestOAuth.logIn(mockMvc, "alice", PASSWORD);
+        mockMvc.perform(get("/settings").session(session))
+                .andExpect(content().string(containsString("name=\"avatarDescription\"")))
+                .andExpect(content().string(containsString("name=\"backgroundDescription\"")));
+
+        mockMvc.perform(multipart("/settings").file(new MockMultipartFile("avatar", "a.png", "image/png", TestImages.png(20, 20)))
+                        .session(session).with(csrf())
+                        .param("avatarDescription", "A cat")
+                        .param("headerDescription", "No header"))
+                .andExpect(redirectedUrl("/settings?saved"));
+
+        var profile = profiles.find(account("alice").id());
+        assertThat(requireNonNull(profile.avatar()).description()).isEqualTo("A cat");
+        assertThat(profile.header()).isNull();
+        mockMvc.perform(get("/settings").session(session))
+                .andExpect(content().string(containsString("alt=\"A cat\"")))
+                .andExpect(content().string(containsString(">A cat</textarea>")));
+
+        mockMvc.perform(post("/settings").session(session).with(csrf())
+                        .param("avatarDescription", "x".repeat(ImageDescriptions.MAX_LENGTH + 1)))
+                .andExpect(status().isUnprocessableContent())
+                .andExpect(content().string(containsString("Avatar description is too long")))
+                .andExpect(content().string(containsString(">" + "x".repeat(ImageDescriptions.MAX_LENGTH + 1) + "</textarea>")));
+        assertThat(requireNonNull(profiles.find(account("alice").id()).avatar()).description()).isEqualTo("A cat");
     }
 
     @Test

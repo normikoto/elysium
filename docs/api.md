@@ -986,8 +986,12 @@ token with `write:accounts`, including one from `client_credentials`. It follows
   [Pleroma](https://docs.akkoma.dev/stable/development/API/differences_in_mastoapi_responses/#accounts). It's uploaded
   like `avatar` and `header`, with the same limit. An empty value instead of a file removes it, and null in JSON
   leaves it as it is. It's re-encoded as WebP, but not cropped: only scaled down to fit 3840 × 2160 pixels in area.
-
-  Akkoma's `pleroma_background_image_description` isn't supported, so a value for it gets a 422.
+- `avatar_description`, `header_description`, and Akkoma's `pleroma_background_image_description` describe the images,
+  as plain text of up to 1,500 characters. They can be sent without uploading the image again. A replaced image keeps
+  its description unless a new one is sent, and an empty value or removing the image removes it. A description for an
+  image the profile doesn't have is dropped.
+- Every account has `avatar_description` and `header_description`, which are empty when there's none, and
+  `pleroma.background_image_description`, which is null then.
 - Every account has Pleroma's `pleroma.background_image`, its background's URL, or null. Backgrounds are sent to and
   read from other servers as Sharkey and Akkoma do, so an account on one of those can have one too.
 - Turning `locked` off approves the requests that are waiting, as on Mastodon, but in the background, so they can still

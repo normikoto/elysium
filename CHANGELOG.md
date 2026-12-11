@@ -9,6 +9,10 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Added
 
+- People can describe their avatar, header, and background for those who can't see them, at `/settings` or from an
+  app with Mastodon's `avatar_description` and `header_description` and Akkoma's
+  `pleroma_background_image_description`. Descriptions are sent to other servers, and those from other servers are
+  shown too. See [Profiles](docs/accounts.md#profiles).
 - Reports can cite the server's rules, which Mastodon's apps offer when someone reports an account for breaking them.
   The report's page at `/admin/reports` shows which rules it cites. A rule that's deleted is still shown on the reports
   that cite it.

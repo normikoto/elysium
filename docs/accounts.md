@@ -277,6 +277,10 @@ Profile images can be PNG, JPEG, GIF, or WebP, up to [`elysium.profiles.max-imag
 converts them to WebP, strips metadata such as location, and preserves animation. It crops avatars and headers and
 scales down backgrounds as needed.
 
+Each image can have a description of up to 1,500 characters, for people who can't see it. A replaced image keeps its
+description, and a removed one loses it. Descriptions are sent to other servers with the images, and descriptions from
+other servers show in apps and on profile pages.
+
 Backgrounds appear on local profile pages and in apps that support Pleroma backgrounds. They're also sent to other
 servers, and Sharkey and Akkoma show them. Backgrounds from those servers show in apps too. Elysium deletes replaced images and images from deleted accounts. Images from suspended accounts remain accessible by their
 URLs even though the profile is hidden.

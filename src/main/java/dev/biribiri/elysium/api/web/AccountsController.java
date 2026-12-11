@@ -4,6 +4,7 @@ import dev.biribiri.elysium.actor.AccountFilter;
 import dev.biribiri.elysium.actor.Actor;
 import dev.biribiri.elysium.actor.ActorService;
 import dev.biribiri.elysium.actor.IdPage;
+import dev.biribiri.elysium.actor.ImageDescriptions;
 import dev.biribiri.elysium.actor.InstanceProperties;
 import dev.biribiri.elysium.actor.ProfileService;
 import dev.biribiri.elysium.actor.RemoteActorResolver;
@@ -227,11 +228,13 @@ public class AccountsController {
             summary = "Change the user's profile and account settings",
             description = """
                     Differences from Mastodon: `display_name`, `note`, `fields_attributes`, `avatar`, `header`, \
-                    Pleroma's `pleroma_background_image`, `locked`, `bot`, `discoverable`, `indexable`, \
+                    `avatar_description`, `header_description`, Pleroma's `pleroma_background_image` and \
+                    `pleroma_background_image_description`, `locked`, `bot`, `discoverable`, `indexable`, \
                     `hide_collections`, Elysium's `is_cat`, `source[privacy]`, `source[language]`, \
                     `source[quote_policy]`, `source[quote_others]`, and `source[sensitive]` can be changed. Any other \
                     field with a value, or an invalid value, gets 422 naming it. Then nothing is changed. Empty values \
-                    are ignored, except that an empty `display_name`, `note`, or `source[language]` clears it.
+                    are ignored, except that an empty `display_name`, `note`, `source[language]`, or description \
+                    clears it.
 
                     `fields_attributes` can be a list, or an object keyed by position, as can a form's \
                     `fields_attributes[0][name]` or `fields_attributes[][name]`. It replaces all of the fields, and \
@@ -247,6 +250,11 @@ public class AccountsController {
                     multipart form too, and an empty value instead of a file removes it. It's re-encoded as WebP \
                     like the others, but only scaled down to fit 3840 × 2160 pixels in area, without cropping. It's \
                     returned in `pleroma.background_image`, and sent to other servers as Sharkey's `backgroundUrl`.
+
+                    The descriptions are plain text, up to 1500 characters, and are sent to other servers as the \
+                    `name` of each image. They can be changed without uploading the image again, and a replaced \
+                    image keeps its description unless a new one is sent. Removing an image removes its \
+                    description, and one sent for an image the profile doesn't have is dropped.
 
                     A `bot` is sent to other servers as a `Service` actor, and `is_cat` as Misskey's `isCat`. \
                     `discoverable` lists the user in the directory, and is sent to other servers as it is. \
@@ -1170,6 +1178,15 @@ public class AccountsController {
                     Pleroma's profile background. An image file, in a multipart form only, or an empty string to \
                     remove it.""")
             Object pleroma_background_image,
+            @Schema(description = "What the avatar shows, as plain text. Empty removes it.",
+                    maxLength = ImageDescriptions.MAX_LENGTH)
+            String avatar_description,
+            @Schema(description = "What the header shows, as plain text. Empty removes it.",
+                    maxLength = ImageDescriptions.MAX_LENGTH)
+            String header_description,
+            @Schema(description = "What the background shows, as plain text. Empty removes it.",
+                    maxLength = ImageDescriptions.MAX_LENGTH)
+            String pleroma_background_image_description,
             @Schema(description = """
                     Whether requests to follow the user wait for the user to approve them. Turning it off approves \
                     those still waiting.""")

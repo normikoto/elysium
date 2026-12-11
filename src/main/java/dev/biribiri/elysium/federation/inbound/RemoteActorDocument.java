@@ -3,6 +3,7 @@ package dev.biribiri.elysium.federation.inbound;
 import dev.biribiri.elysium.federation.http.HostHeader;
 import dev.biribiri.elysium.jobs.PermanentJobFailure;
 import dev.biribiri.elysium.federation.signature.ActivityDocuments;
+import dev.biribiri.elysium.actor.ImageDescriptions;
 import dev.biribiri.elysium.actor.RemoteActorProfile;
 import dev.biribiri.elysium.actor.RemoteProfile;
 import dev.biribiri.elysium.content.RemoteEmoji;
@@ -166,7 +167,11 @@ final class RemoteActorDocument {
                 RemoteNote.timestamp(document.path("published")),
                 profileUrl(document.path("url")),
                 aliases(uri, document.path("alsoKnownAs"), alias),
-                otherActor(uri, ActivityJson.idOf(document.path("movedTo"))));
+                otherActor(uri, ActivityJson.idOf(document.path("movedTo"))),
+                new ImageDescriptions(
+                        ImageDescriptions.remote(RemoteEmojis.iconName(document.path("icon"))),
+                        ImageDescriptions.remote(RemoteEmojis.iconName(document.path("image"))),
+                        ImageDescriptions.remote(RemoteEmojis.iconName(document.path("backgroundUrl")))));
     }
 
     /**

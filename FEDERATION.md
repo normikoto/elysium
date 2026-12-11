@@ -97,8 +97,11 @@ An actor document also has the user's profile, as Mastodon sends it, and leaves 
   `icon` and `image`, scaled down to fit 3840 × 2160 pixels in area without being cropped.
 
   ```json
-  "backgroundUrl": {"type": "Image", "mediaType": "image/webp", "url": "https://elysium.example/media/…webp"}
+  "backgroundUrl": {"type": "Image", "mediaType": "image/webp", "url": "https://elysium.example/media/…webp",
+                    "name": "A starry sky"}
   ```
+- Each of `icon`, `image`, and `backgroundUrl` has a `name` when its owner described it: what it shows, as plain text of
+  up to 1,500 characters. It's left out otherwise.
 - `attachment`, the fields, as `PropertyValue`s (`schema:PropertyValue`), each with a `name` and a `value` that's HTML. A
   URL in a value is a link with `rel="me nofollow noopener noreferrer"`. Whether this server has verified the link isn't
   sent, since each server checks for itself.
@@ -600,7 +603,7 @@ was stored before. A part that can't be used is left out, without refusing the a
   characters, and `value` as sanitized HTML, of up to 2,000 characters. Up to 16 are kept, in order.
 - `icon` and `image`, as the avatar and header, and `backgroundUrl`, as the background, as Sharkey and Akkoma send it.
   Each can be a URL, an `Image` whose `url` is a URL or a `Link`, or an array of those, whose first item is taken. Only
-  HTTPS URLs are kept.
+  HTTPS URLs are kept. An `Image`'s `name` is its description, as plain text, cut to 1,500 characters.
 - `tag` items of type `Emoji`, read as they are [for statuses](#receiving-custom-emoji), and stored under the actor's
   domain.
 - `manuallyApprovesFollowers`, `indexable`, `published`, and `url`, a URL or a `Link`, of which the first with an HTTP

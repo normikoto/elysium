@@ -8,11 +8,13 @@
 <header th:replace="~{layout :: topbar}"></header>
 <main class="page">
     <div class="wide">
-        <img class="profile-banner" th:if="${header != null}" th:src="${header}" alt="">
+        <img class="profile-banner" th:if="${header != null}" th:src="${header}"
+             th:alt="${profile.header.description} ?: ''">
         <div class="profile-banner" th:if="${header == null}"></div>
         <section class="profile" aria-labelledby="profile-name">
             <div class="profile-top">
-                <img class="profile-avatar" th:if="${avatar != null}" th:src="${avatar}" alt="">
+                <img class="profile-avatar" th:if="${avatar != null}" th:src="${avatar}"
+                     th:alt="${profile.avatar.description} ?: ''">
                 <div class="profile-avatar" th:if="${avatar == null}" aria-hidden="true"
                      th:text="${#strings.toUpperCase(#strings.substring(actor.username, 0, 1))}"></div>
                 <div class="profile-names">

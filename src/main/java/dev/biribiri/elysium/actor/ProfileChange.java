@@ -1,7 +1,9 @@
 package dev.biribiri.elysium.actor;
 
 import java.util.ArrayList;
+import java.util.EnumMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 
@@ -10,6 +12,8 @@ import java.util.Optional;
  *
  * @param fields all the fields the profile should have, in order, replacing the ones it has
  * @param background Pleroma's profile background
+ * @param descriptions the images' new descriptions, where a blank one removes it. An image that's removed loses its
+ *                     description too
  * @param manuallyApprovesFollowers whether requests to follow the account should wait for its approval
  * @param indexable whether anyone's search should find its public statuses
  * @param discoverable whether it should be listed in the directory
@@ -30,11 +34,12 @@ public record ProfileChange(
         Optional<Boolean> discoverable,
         Optional<Boolean> bot,
         Optional<Boolean> cat,
-        Optional<Boolean> approvesFollowed) {
+        Optional<Boolean> approvesFollowed,
+        Map<ProfileImage.Slot, String> descriptions) {
 
     public static final ProfileChange NONE = new ProfileChange(
             Optional.empty(), Optional.empty(), Optional.empty(), Image.KEEP, Image.KEEP, Image.KEEP, Optional.empty(),
-            Optional.empty(), Optional.empty(), Optional.empty(), Optional.empty(), Optional.empty());
+            Optional.empty(), Optional.empty(), Optional.empty(), Optional.empty(), Optional.empty(), Map.of());
 
     public ProfileChange {
         Objects.requireNonNull(displayName);
@@ -49,6 +54,7 @@ public record ProfileChange(
         Objects.requireNonNull(bot);
         Objects.requireNonNull(cat);
         Objects.requireNonNull(approvesFollowed);
+        descriptions = Map.copyOf(descriptions);
     }
 
     public record NewField(String name, String value) {
@@ -95,62 +101,73 @@ public record ProfileChange(
 
     public ProfileChange withDisplayName(String value) {
         return new ProfileChange(Optional.of(value), note, fields, avatar, header, background,
-                manuallyApprovesFollowers, indexable, discoverable, bot, cat, approvesFollowed);
+                manuallyApprovesFollowers, indexable, discoverable, bot, cat, approvesFollowed, descriptions);
     }
 
     public ProfileChange withNote(String value) {
         return new ProfileChange(displayName, Optional.of(value), fields, avatar, header, background,
-                manuallyApprovesFollowers, indexable, discoverable, bot, cat, approvesFollowed);
+                manuallyApprovesFollowers, indexable, discoverable, bot, cat, approvesFollowed, descriptions);
     }
 
     public ProfileChange withFields(List<NewField> value) {
         return new ProfileChange(displayName, note, Optional.of(value), avatar, header, background,
-                manuallyApprovesFollowers, indexable, discoverable, bot, cat, approvesFollowed);
+                manuallyApprovesFollowers, indexable, discoverable, bot, cat, approvesFollowed, descriptions);
     }
 
     public ProfileChange withAvatar(Image value) {
         return new ProfileChange(displayName, note, fields, value, header, background, manuallyApprovesFollowers,
-                indexable, discoverable, bot, cat, approvesFollowed);
+                indexable, discoverable, bot, cat, approvesFollowed, descriptions);
     }
 
     public ProfileChange withHeader(Image value) {
         return new ProfileChange(displayName, note, fields, avatar, value, background, manuallyApprovesFollowers,
-                indexable, discoverable, bot, cat, approvesFollowed);
+                indexable, discoverable, bot, cat, approvesFollowed, descriptions);
     }
 
     public ProfileChange withBackground(Image value) {
         return new ProfileChange(displayName, note, fields, avatar, header, value, manuallyApprovesFollowers, indexable,
-                discoverable, bot, cat, approvesFollowed);
+                discoverable, bot, cat, approvesFollowed, descriptions);
     }
 
     public ProfileChange withManuallyApprovesFollowers(boolean value) {
         return new ProfileChange(displayName, note, fields, avatar, header, background, Optional.of(value), indexable,
-                discoverable, bot, cat, approvesFollowed);
+                discoverable, bot, cat, approvesFollowed, descriptions);
     }
 
     public ProfileChange withIndexable(boolean value) {
         return new ProfileChange(displayName, note, fields, avatar, header, background, manuallyApprovesFollowers,
-                Optional.of(value), discoverable, bot, cat, approvesFollowed);
+                Optional.of(value), discoverable, bot, cat, approvesFollowed, descriptions);
     }
 
     public ProfileChange withDiscoverable(boolean value) {
         return new ProfileChange(displayName, note, fields, avatar, header, background, manuallyApprovesFollowers,
-                indexable, Optional.of(value), bot, cat, approvesFollowed);
+                indexable, Optional.of(value), bot, cat, approvesFollowed, descriptions);
     }
 
     public ProfileChange withBot(boolean value) {
         return new ProfileChange(displayName, note, fields, avatar, header, background, manuallyApprovesFollowers,
-                indexable, discoverable, Optional.of(value), cat, approvesFollowed);
+                indexable, discoverable, Optional.of(value), cat, approvesFollowed, descriptions);
     }
 
     public ProfileChange withCat(boolean value) {
         return new ProfileChange(displayName, note, fields, avatar, header, background, manuallyApprovesFollowers,
-                indexable, discoverable, bot, Optional.of(value), approvesFollowed);
+                indexable, discoverable, bot, Optional.of(value), approvesFollowed, descriptions);
     }
 
     public ProfileChange withApprovesFollowed(boolean value) {
         return new ProfileChange(displayName, note, fields, avatar, header, background, manuallyApprovesFollowers,
-                indexable, discoverable, bot, cat, Optional.of(value));
+                indexable, discoverable, bot, cat, Optional.of(value), descriptions);
+    }
+
+    /**
+     * @param value blank to remove it
+     */
+    public ProfileChange withDescription(ProfileImage.Slot slot, String value) {
+        var changed = new EnumMap<ProfileImage.Slot, String>(ProfileImage.Slot.class);
+        changed.putAll(descriptions);
+        changed.put(slot, value);
+        return new ProfileChange(displayName, note, fields, avatar, header, background, manuallyApprovesFollowers,
+                indexable, discoverable, bot, cat, approvesFollowed, changed);
     }
 
     public boolean isEmpty() {
