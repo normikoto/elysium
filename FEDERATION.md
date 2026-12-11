@@ -7,10 +7,7 @@ This reference describes what peers can send, receive, and fetch.
 
 - [ActivityPub](https://www.w3.org/TR/activitypub/) (server to server)
 
-  - Elysium sends and receives `Follow`, `Like`, `EmojiReact`, `Announce`, and `Block` and their `Undo`s. It also
-    sends and receives `QuoteRequest`, `Accept` and `Reject` of a `Follow` or `QuoteRequest`, `Delete`, `Flag`, and `Move`.
-  - Elysium sends and receives `Create` and `Update`. Incoming `Create` supports `Note` and `Question`, and
-    the [other types](#other-object-types) that Mastodon converts. Incoming `Update` supports actors and the same types.
+  - [Activity support](#activity-support) lists the activities Elysium sends and receives.
 - [WebFinger](https://webfinger.net/)
 - [NodeInfo](https://nodeinfo.diaspora.software/) 2.0 and 2.1
 
@@ -39,6 +36,124 @@ This reference describes what peers can send, receive, and fetch.
   threads](#fetching-threads)
 
 ## ActivityPub
+
+### Activity support
+
+`Type(Object)` stands for an activity of that type whose `object` is of that type. Elysium ignores other activities, and
+these activities with other objects. Each section linked below says what's checked, and what's sent in reply.
+
+| Activity                                                     | Sent                   | Received                         | Section                                                                    |
+|--------------------------------------------------------------|------------------------|----------------------------------|----------------------------------------------------------------------------|
+| `Follow(Actor)`, `Undo(Follow)`                              | Yes                    | Of a local user                  | [Follows](#follows), [Following other actors](#following-other-actors)     |
+| `Accept(Follow)`, `Reject(Follow)`                           | Yes                    | Yes                              | [Follows](#follows), [Following other actors](#following-other-actors)     |
+| `Create(Note)`, `Create(Question)`                           | Yes                    | Yes                              | [Statuses](#statuses), [Polls](#polls)                                     |
+| `Create(Note)` that votes in a poll                          | Yes                    | In a local poll                  | [Polls](#polls)                                                            |
+| `Create` of `Article`, `Page`, `Event`, `Video`, `Audio`, or `Image` | No             | Stored as a status               | [Other object types](#other-object-types)                                  |
+| `Update(Note)`, `Update(Question)`                           | Yes                    | Yes                              | [Statuses](#statuses), [Receiving updates](#receiving-updates)             |
+| `Update(Actor)`                                              | Yes                    | Fetches the actor again          | [Actors](#actors), [Receiving updates](#receiving-updates)                 |
+| `Delete(Tombstone)` of a status                              | Yes                    | Yes                              | [Statuses](#statuses), [Receiving deletes](#receiving-deletes)             |
+| `Delete(Actor)`                                              | Yes                    | Yes                              | [Suspended and deleted accounts](#suspended-and-deleted-accounts)          |
+| `Like(Note)`, `Undo(Like)`                                   | Yes                    | Of a local status                | [Likes](#likes)                                                            |
+| `EmojiReact(Note)`, `Undo(EmojiReact)`                       | Yes                    | Of a local status                | [Emoji reactions](#emoji-reactions)                                        |
+| `Like(Note)` with an emoji in `content` or `_misskey_reaction` | No                   | As a reaction                    | [Emoji reactions](#emoji-reactions)                                        |
+| `Announce(Note)`, `Undo(Announce)`                           | Yes                    | Yes                              | [Boosts](#boosts)                                                          |
+| `Add(Note, target: featured)`, `Remove(Note, target: featured)` | Yes                 | Yes                              | [Pinned statuses](#pinned-statuses)                                        |
+| `Add(Hashtag, target: featured)`, `Remove(Hashtag, target: featured)` | Yes           | Fetches `featuredTags` again     | [Featured tags](#featured-tags)                                            |
+| `Block(Actor)`, `Undo(Block)`                                | Unless an admin turns it off | Of a local user            | [Blocks](#blocks)                                                          |
+| `Flag` of an actor and its statuses                          | Signed as the instance actor | Of local users and statuses | [Reports](#reports)                                                       |
+| `Move(Actor, target: Actor)`                                 | Yes                    | From the old account only        | [Moving accounts](#moving-accounts)                                        |
+| `QuoteRequest(Note, instrument: Note)`                       | Yes                    | Of a local status                | [Quotes](#quotes)                                                          |
+| `Accept(QuoteRequest)`, `Reject(QuoteRequest)`               | Yes                    | Yes                              | [Quotes](#quotes)                                                          |
+| `Delete(QuoteAuthorization)`                                 | Yes                    | Yes                              | [Approvals](#approvals), [Receiving quotes](#receiving-quotes)             |
+
+### Requirements for peers
+
+Elysium refuses or drops what doesn't meet these:
+
+- Each `POST` to an inbox is [signed](#http-signatures) by its `actor`, with draft-cavage and an RSA key, or with RFC
+  9421 and an RSA, Ed25519, or ML-DSA-44 key. The signature covers a digest of the body. A copy signed by another
+  server needs an [integrity proof](#integrity-proofs), or it's fetched from its origin instead.
+- The body is a JSON object of up to 1 MiB, sent as `application/activity+json` or `application/ld+json`, with one
+  `actor`.
+- The activity's `id` is an HTTPS URL on the same host and port as its `actor`. Only an `Add` or `Remove` can leave it
+  out.
+- Properties have their usual names. Elysium doesn't process JSON-LD, so a term renamed in `@context` isn't read, as
+  [Reading activities](#reading-activities) describes.
+- An object in a `Create` or `Update` is attributed to its `actor` alone, and its `id` is on the same host and port.
+- An `Update` of a status has an `updated` later than the last edit, or it isn't applied as an edit.
+- The actor document is served at the actor's `id`. It has an actor `type`, a `preferredUsername` or a verified
+  [`webfinger`](#webfinger) address, and an HTTPS `inbox` on its own host and port, as [Follows](#follows) describes.
+
+These aren't required, but some features don't work without them:
+
+- Accept draft-cavage signatures, or answer them with a `400`, `401`, or `403`, so that Elysium tries again with RFC 9421.
+- Answer WebFinger for `acct:` addresses, so local users can follow and mention the actor by its address.
+- Answer a `Follow` with an `Accept` or `Reject`. A follow from here isn't active until it's accepted.
+- Give `published` on statuses. Statuses fetched for [backfill](#backfill), [threads](#fetching-threads), and
+  [pins](#pinned-statuses) are only stored with one.
+- Serve an `outbox`, `featured`, and `featuredTags` on the actor's host and port, for [backfill](#backfill),
+  [pins](#pinned-statuses), and [featured tags](#featured-tags).
+- Give statuses an `interactionPolicy` and answer `QuoteRequest`s, so that quotes wait for approval, as
+  [Quotes](#quotes) describes. Without one, a quote of the status is shown straight away.
+- Honour `Retry-After` on a `429`.
+
+### Limits
+
+Requests to Elysium:
+
+| What                                           | Limit                                    | Beyond it                                        |
+|------------------------------------------------|------------------------------------------|--------------------------------------------------|
+| [Inbox](#inboxes) body                         | 1 MiB                                    | `413`                                            |
+| Activity `id`                                  | 2048 bytes                               | `400`                                            |
+| Deliveries from one server, by default         | 120 a minute, and 20 MiB of bodies an hour | `429`, with `Retry-After`                      |
+| Key fetches caused by one address              | 30 a minute, and 4 at once               | `429`, with `Retry-After`                        |
+| Refused requests from one address, by default  | 60 a minute                              | `429` for every request until the minute ends    |
+| [Signature](#http-signatures) age              | 5 minutes unless it says otherwise, and at most 12 hours, with 1 hour of clock difference | `401` |
+| Fetches from one host made on another server's word | 60 a minute, and 15 a minute for each server that causes them | [Delayed](#forwarded-activities), then dropped |
+
+What's kept from other servers:
+
+| What                                           | Limit                                    | Beyond it                                        |
+|------------------------------------------------|------------------------------------------|--------------------------------------------------|
+| [Mentions](#receiving-statuses) in a status    | 100                                      | Not read                                         |
+| [Hashtags](#receiving-statuses) in a status    | 100, of up to 100 characters each        | Not read                                         |
+| [Custom emoji](#receiving-custom-emoji) in a status | 100, of up to 256 KB each by default  | Not read, or linked to when too large            |
+| [Attachments](#receiving-statuses) in a status | 16                                       | Not read                                         |
+| Attachment size, by default                    | 16 MB for images, 100 MB for video, 40 MB for audio | Linked to                             |
+| Attachment downloads, by default               | 2 GB an hour for each server             | Linked to until there's room                     |
+| Attachment and profile image descriptions      | 1,500 characters                         | Cut short                                        |
+| Other languages in `contentMap`                | 8                                        | Not read                                         |
+| [Poll](#receiving-polls) options               | 32, of up to 1,000 characters each       | Cut off                                          |
+| [Reactions](#emoji-reactions) by one actor to a status | 20 different emoji               | Ignored                                          |
+| [Pins](#pinned-statuses) of an actor           | 40                                       | Not kept                                         |
+| [Featured tags](#featured-tags) of an actor    | 10                                       | Not read                                         |
+| [Profile](#profiles-from-other-servers) `name` | 200 characters                           | Cut short                                        |
+| Profile `summary`                              | 20,000 characters once sanitized         | Left out                                         |
+| Profile fields                                 | 16, with names of up to 255 characters and values of up to 2,000 | Left out                 |
+| Avatars, headers, and backgrounds, by default  | 8 MB                                     | Linked to                                        |
+| `alsoKnownAs`                                  | 20 URLs                                  | Not read                                         |
+| `preferredUsername`                            | 255 characters                           | The actor is refused                             |
+| [Reports](#reports)                            | 110 objects, and 1,000 characters of `content` | Not read, or cut short                     |
+| `updated` of a status                          | 1 hour ahead of this server's clock      | The `Update` is ignored                          |
+| [Threads](#fetching-threads) fetched           | 40 parents, and 60 replies down to 20 deep | Not fetched                                    |
+| [Backfill](#backfill)                          | 40 items of the outbox's first page      | Not read                                         |
+
+What local users can send:
+
+| What                                           | Limit                                    |
+|------------------------------------------------|------------------------------------------|
+| Display name                                   | 30 characters                            |
+| Username                                       | 1 to 30 letters, digits, or underscores  |
+| Attachments in a status                        | 4                                        |
+| Hashtags in a status                           | 100                                      |
+| Other languages in `contentMap`                | 8                                        |
+| Poll options                                   | 2 to 4, of up to 50 characters each, open for 5 minutes to a month |
+| Pins                                           | 5                                        |
+| Featured tags                                  | 10                                       |
+| Reactions to a status                          | 20 different emoji                       |
+| Items in a page of a collection                | 40                                       |
+
+Admins can change the limits marked "by default" in [Configuration](docs/configuration.md).
 
 ### Actors
 
@@ -407,8 +522,7 @@ across a window boundary. `Retry-After` says when the limit resets, and restarti
 A `202` acknowledges the delivery. Elysium may queue it for processing, fetch it from its origin, or drop it, as
 [described above](#inboxes). Elysium processes queued activities in no particular order.
 
-The [supported protocols](#supported-federation-protocols-and-standards) list the activity types Elysium handles. It
-also handles `Add` and `Remove` for [pinned statuses](#pinned-statuses). Elysium ignores other activity types.
+[Activity support](#activity-support) lists the activity types Elysium handles, and it ignores the others.
 
 An activity is accepted as it was sent if its `actor`, which can be an array of one, is the actor that signed the request.
 One with several actors is answered with a `202` and dropped. [Linked Data Signatures](#linked-data-signatures) aren't
@@ -1739,8 +1853,6 @@ same `id` is ignored. Nothing is sent back, and this server never says whether a
 - A report is only sent to the reported account's server, and never to the servers of other statuses it's about, as
   Mastodon's `forward_to_domains` does.
 - Reports from a server aren't refused unless it's suspended: there's no `reject_reports` for a limited one.
-- A `Like` of a status from another server is ignored. A reply's parent isn't fetched, and neither
-  are the replies to a status.
 - An `Update` from another server doesn't change who its status mentions, so an edit can't show a followers-only or
   direct status to more local users.
 - A reply's `inReplyTo` is left out if its parent can't be shown, so it doesn't look like a reply.
@@ -1925,9 +2037,9 @@ on that domain gets one regardless of where it came from. Mastodon and GoToSocia
 The server supports [draft-cavage-http-signatures-12](https://datatracker.ietf.org/doc/html/draft-cavage-http-signatures-12)
 and [RFC 9421](https://www.rfc-editor.org/rfc/rfc9421) HTTP Message Signatures, including RFC 9421 signatures made
 with Ed25519 or with post-quantum ML-DSA-44, as [httpsig-pq v1.0.1](https://c2sp.org/httpsig-pq@v1.0.1) defines it. Inboxes require signatures, fetches of
-`Note`s check one if it's sent, and fetches of other documents can be made to [require one](#authorized-fetch). The only requests this server makes are fetches of keys, actors, outboxes, and other servers' activities
-and `Note`s, unsigned WebFinger lookups, and deliveries of `Follow`, `Undo`, `Accept`, `Create`, `Update`, `Delete`, `Like`,
-`Announce`, and `Flag`.
+`Note`s check one if it's sent, and fetches of other documents can be made to [require one](#authorized-fetch). This server signs its fetches of keys, actors, collections, activities, statuses, and quote approvals, and its
+deliveries of the activities that [Activity support](#activity-support) lists as sent. Its WebFinger lookups, downloads
+of attachments, profile images, and custom emoji, and [checks of profile links](#actors) aren't signed.
 
 - **Signing:** Requests are signed with draft-cavage first, as Mastodon does. If the answer is a `400`, `401`, or
   `403`, the same request is sent once more, signed with RFC 9421 instead. Which format a server accepted isn't
