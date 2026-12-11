@@ -116,7 +116,8 @@ class SecurityConfig {
     private static final String JOB_API_PATHS = "/admin/db-scheduler-api/**";
 
     private static final String[] PUBLIC_PATHS = {
-            "/", "/.well-known/webfinger", "/.well-known/nodeinfo", "/nodeinfo/2.0", "/nodeinfo/2.1", "/users/*",
+            "/", "/.well-known/webfinger", "/.well-known/nodeinfo", "/nodeinfo/2.0", "/nodeinfo/2.1",
+            "/nodeinfo/2.0.json", "/nodeinfo/2.1.json", "/users/*",
             "/users/*/with_replies", "/users/*/media", "/users/*/followers", "/users/*/following", "/tags/*", "/directory",
             "/search", "/users/*/outbox", "/users/*/collections/featured", "/users/*/collections/tags",
             "/users/*/statuses/*", "/users/*/statuses/*/likes", "/users/*/statuses/*/shares",

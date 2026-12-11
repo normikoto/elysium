@@ -9,6 +9,7 @@ import dev.biribiri.elysium.actor.Actor;
 import dev.biribiri.elysium.actor.ActorService;
 import dev.biribiri.elysium.actor.InstanceActor;
 import dev.biribiri.elysium.content.NewStatus;
+import dev.biribiri.elysium.content.Poll;
 import dev.biribiri.elysium.content.Status;
 import dev.biribiri.elysium.content.StatusService;
 import dev.biribiri.elysium.content.Visibility;
@@ -39,6 +40,7 @@ import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.containsString;
+import static org.hamcrest.Matchers.hasItems;
 import static org.hamcrest.Matchers.matchesPattern;
 import static org.hamcrest.Matchers.not;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -341,6 +343,44 @@ class DiscoveryIntegrationTests {
     }
 
     @Test
+    void nodeInfoIsAlsoAtPleromasPaths() throws Exception {
+        for (var version : new String[]{"2.0", "2.1"}) {
+            var document = mockMvc.perform(get("/nodeinfo/" + version + ".json"))
+                    .andExpect(status().isOk())
+                    .andExpect(header().string(
+                            "Content-Type",
+                            containsString("profile=\"http://nodeinfo.diaspora.software/ns/schema/" + version + "#\"")))
+                    .andReturn().getResponse().getContentAsString();
+            assertThat(document).isEqualTo(nodeInfo(version));
+        }
+    }
+
+    /**
+     * akkoma-fe reads these at startup, and doesn't start if one it reads from is missing.
+     */
+    @Test
+    void nodeInfoHasTheMetadataAkkomaFeReads() throws Exception {
+        for (var version : new String[]{"2.0", "2.1"}) {
+            mockMvc.perform(get("/nodeinfo/" + version).accept(MediaType.APPLICATION_JSON))
+                    .andExpect(jsonPath("$.metadata.features", hasItems("polls", "editing")))
+                    .andExpect(jsonPath("$.metadata.uploadLimits.general").isNumber())
+                    .andExpect(jsonPath("$.metadata.uploadLimits.avatar").isNumber())
+                    .andExpect(jsonPath("$.metadata.uploadLimits.background").isNumber())
+                    .andExpect(jsonPath("$.metadata.uploadLimits.banner").isNumber())
+                    .andExpect(jsonPath("$.metadata.pollLimits.max_options").value(Poll.MAX_OPTIONS))
+                    .andExpect(jsonPath("$.metadata.fieldsLimits.maxFields").isNumber())
+                    .andExpect(jsonPath("$.metadata.postFormats", hasItems("text/plain", "text/markdown")))
+                    .andExpect(jsonPath("$.metadata.publicTimelineVisibility.local").value(true))
+                    .andExpect(jsonPath("$.metadata.publicTimelineVisibility.federated").value(true))
+                    .andExpect(jsonPath("$.metadata.publicTimelineVisibility.bubble").value(false))
+                    .andExpect(jsonPath("$.metadata.federatedTimelineAvailable").value(true))
+                    .andExpect(jsonPath("$.metadata.localBubbleInstances").isArray())
+                    .andExpect(jsonPath("$.metadata.suggestions.enabled").value(false))
+                    .andExpect(jsonPath("$.metadata.staffAccounts").isArray());
+        }
+    }
+
+    @Test
     void nodeInfoSchemasRejectDocumentsThatDoNotMatch() throws Exception {
         // This keeps the test above from passing if the schemas ever stop being enforced. With its version changed, the
         // 2.1 document only differs from the 2.0 one by having a repository, which the 2.0 schema doesn't allow.
@@ -353,7 +393,8 @@ class DiscoveryIntegrationTests {
 
     @Test
     void nodeInfoCanBeReadFromAnyOrigin() throws Exception {
-        for (var path : new String[]{"/.well-known/nodeinfo", "/nodeinfo/2.0", "/nodeinfo/2.1"}) {
+        for (var path : new String[]{
+                "/.well-known/nodeinfo", "/nodeinfo/2.0", "/nodeinfo/2.1", "/nodeinfo/2.0.json", "/nodeinfo/2.1.json"}) {
             mockMvc.perform(get(path).header("Origin", "https://client.example"))
                     .andExpect(status().isOk())
                     .andExpect(header().string("Access-Control-Allow-Origin", "*"));

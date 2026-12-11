@@ -2229,9 +2229,10 @@ A template that doesn't give an `https` URL with a host is ignored. Servers whos
 
 ## NodeInfo
 
-`/.well-known/nodeinfo` links to `/nodeinfo/2.1` and `/nodeinfo/2.0`. All three URLs allow CORS from any origin. The
-documents have the same fields except for the software repository, which only 2.1 includes. Both report `activitypub`
-as the protocol.
+`/.well-known/nodeinfo` links to `/nodeinfo/2.1` and `/nodeinfo/2.0`. Each document is also at Pleroma's path, with a
+`.json` suffix, which Pleroma frontends such as akkoma-fe read. All five URLs allow CORS from any origin. The documents
+have the same fields except for the software repository, which only 2.1 includes. Both report `activitypub` as the
+protocol.
 
 Usage statistics include the total local user count and `localPosts`, which includes replies and excludes direct
 messages. Elysium omits `localComments`. `activeMonth` and `activeHalfyear` count local users active through an app or
@@ -2240,9 +2241,19 @@ login session in the last 30 and 180 days. The counts can be up to an hour old a
 
 `openRegistrations` is `true` when anyone can request an account, including when approval is required.
 `metadata.features` advertises Pleroma’s `pleroma_emoji_reactions` and `custom_emoji_reactions` for clients that check
-before offering [emoji reactions](#emoji-reactions). `metadata.nodeName` and `metadata.nodeDescription` are the server's
+before offering [emoji reactions](#emoji-reactions), and `polls` and `editing`. `metadata.nodeName` and `metadata.nodeDescription` are the server's
 name and short description, as Mastodon and Misskey send them. Without a name, `nodeName` is the domain. Without a short
 description, `nodeDescription` is an excerpt of the server's full description, or empty.
+
+The rest of `metadata` is Pleroma's, for Pleroma frontends such as akkoma-fe, which doesn't start without it:
+
+- `uploadLimits` has the largest attachment as `general`, and the largest avatar, header, and background as `avatar`,
+  `banner`, and `background`, in bytes.
+- `pollLimits`, `fieldsLimits`, and `postFormats` are the limits and formats that the client API's instance endpoint
+  gives.
+- `publicTimelineVisibility` says the local and federated timelines can be read without logging in, and
+  `federatedTimelineAvailable` is `true`.
+- `localBubbleInstances` and `staffAccounts` are empty, and `suggestions.enabled` is `false`.
 
 ## Additional documentation
 

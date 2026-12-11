@@ -67,6 +67,9 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 - Sengi can log in. Apps that send a token request's fields in both the URL and a JSON body got `invalid_client`.
 - Commands run with `./gradlew bootRun --args='...'`, such as `create-user`, run again. They started the server
   instead.
+- akkoma-fe can start. NodeInfo is now also at Pleroma's `/nodeinfo/2.0.json` and `/nodeinfo/2.1.json`, and has the
+  Pleroma metadata that akkoma-fe reads at startup. NodeInfo's `metadata.features` also lists `polls` and `editing`. See
+  [NodeInfo](FEDERATION.md#nodeinfo).
 
 ## [0.6.0] - 2026-12-09
 
