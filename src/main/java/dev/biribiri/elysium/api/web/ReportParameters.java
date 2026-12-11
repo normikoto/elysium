@@ -9,6 +9,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.UUID;
 
 /**
  * Reads what both report APIs take, so that a client gets the same answer from each.
@@ -20,11 +21,15 @@ final class ReportParameters {
 
     /**
      * A form repeats {@code status_ids[]} and {@code rule_ids[]} for each ID, which a single value for each name would lose.
+     * A name the form leaves out stays out, since an admin's change keeps a report's rules unless it names them.
      */
     static Map<String, Object> fromForm(MultiValueMap<String, String> form) {
         var parameters = new HashMap<String, Object>(form.toSingleValueMap());
         for (var name : List.of("status_ids", "rule_ids")) {
             parameters.remove(name + "[]");
+            if (!form.containsKey(name) && !form.containsKey(name + "[]")) {
+                continue;
+            }
             var values = new ArrayList<String>();
             values.addAll(form.getOrDefault(name, List.of()));
             values.addAll(form.getOrDefault(name + "[]", List.of()));
@@ -41,20 +46,25 @@ final class ReportParameters {
         if (value == null) {
             return Optional.empty();
         }
-        if (value.equals("violation")) {
-            throw noRules();
-        }
         return Optional.of(ReportCategory.fromValue(value).orElseThrow(() ->
-                new InvalidRequestException("Validation failed: category must be spam, legal, or other")));
+                new InvalidRequestException("Validation failed: category must be spam, legal, violation, or other")));
     }
 
     /**
-     * Reports can't cite the server's rules yet, so none can be named.
+     * Rule IDs here are UUIDs, so one that isn't, such as a number meant for Mastodon, can't name a rule.
+     *
+     * @return the rules named, or empty if {@code rule_ids} wasn't given
      */
-    static void requireNoRules(Map<String, ?> parameters) {
-        if (!ids(parameters.get("rule_ids"), "rule_ids").isEmpty()) {
-            throw noRules();
+    static Optional<List<UUID>> ruleIds(Map<String, ?> parameters) {
+        if (!parameters.containsKey("rule_ids")) {
+            return Optional.empty();
         }
+        var ids = new ArrayList<UUID>();
+        for (var id : ids(parameters.get("rule_ids"), "rule_ids")) {
+            ids.add(RequestParameters.uuid(id).orElseThrow(() ->
+                    new InvalidRequestException("Validation failed: rule_ids must be IDs of the server's rules")));
+        }
+        return Optional.of(List.copyOf(ids));
     }
 
     /**
@@ -79,9 +89,5 @@ final class ReportParameters {
             }
         }
         return ids;
-    }
-
-    private static InvalidRequestException noRules() {
-        return new InvalidRequestException("Validation failed: reports can't cite the server's rules yet");
     }
 }

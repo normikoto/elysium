@@ -19,6 +19,7 @@ import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.containsString;
+import static org.hamcrest.Matchers.hasItem;
 import static org.hamcrest.Matchers.hasSize;
 import static org.hamcrest.Matchers.not;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
@@ -56,6 +57,7 @@ class RulesIntegrationTests {
 
     @BeforeEach
     void setUp() throws Exception {
+        jdbc.sql("DELETE FROM report_rule").update();
         jdbc.sql("DELETE FROM instance_rule").update();
         TestAccounts.makeSureAnAccountExists(actors);
         ensureAccount(ADMIN);
@@ -94,6 +96,27 @@ class RulesIntegrationTests {
         mockMvc.perform(post(PAGE + "/" + rule.id() + "/delete").session(session).with(csrf()))
                 .andExpect(redirectedUrl(PAGE));
         assertThat(rules.list()).isEmpty();
+    }
+
+    @Test
+    void aDeletedRuleIsLeftOutEverywhereButReports() throws Exception {
+        var first = rules.create("First", null);
+        var deleted = rules.create("Deleted", null);
+        var last = rules.create("Last", null);
+        rules.delete(deleted.id());
+
+        assertThat(rules.update(deleted.id(), "Back", null)).isEmpty();
+        assertThat(rules.delete(deleted.id())).isFalse();
+        rules.move(last.id(), true);
+        assertThat(texts()).containsExactly("Last", "First");
+        assertThat(rules.create("New", null).position()).isEqualTo(2);
+        assertThat(rules.findByIds(List.of(first.id(), deleted.id())))
+                .extracting(Rule::text).containsExactly("First", "Deleted");
+        mockMvc.perform(get("/api/v1/instance/rules"))
+                .andExpect(jsonPath("$", hasSize(3)))
+                .andExpect(jsonPath("$[*].text", not(hasItem("Deleted"))));
+        mockMvc.perform(get(PAGE).session(logIn(ADMIN)))
+                .andExpect(content().string(not(containsString("Deleted"))));
     }
 
     @Test

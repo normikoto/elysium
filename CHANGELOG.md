@@ -13,6 +13,9 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   app with Mastodon's `avatar_description` and `header_description` and Akkoma's
   `pleroma_background_image_description`. Descriptions are sent to other servers, and those from other servers are
   shown too. See [Profiles](docs/accounts.md#profiles).
+- Reports can cite the server's rules, which Mastodon's apps offer when someone reports an account for breaking them.
+  The report's page at `/admin/reports` shows which rules it cites. A rule that's deleted is still shown on the reports
+  that cite it.
 - Apps made for Pleroma can filter notifications with `include_types[]` and `exclude_visibilities[]`, and dismiss
   several at once with `DELETE /api/v1/notifications/destroy_multiple`. See [Notifications](docs/api.md#notifications).
 - Admins can set the server's name, short description, icon, and thumbnail at `/admin/branding`. Apps, pages, other

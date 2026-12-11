@@ -204,7 +204,8 @@ A status can have text in several languages, as ActivityPub's `contentMap` allow
   accounts created that week that still exist. The endpoint returns 404 when `elysium.usage.publish` is off.
 - Admins set the server's rules on the `/admin/rules` page. `GET /api/v1/instance/rules` lists them in order, as do
   `rules` in `GET /api/v1/instance` and `GET /api/v2/instance`. Their IDs are UUIDs rather than numbers, and they have
-  no `translations`. The sign-up page lists them too.
+  no `translations`. The sign-up page lists them too. A deleted rule leaves these lists, but reports that cite it keep
+  it.
 - `GET /api/v1/instance/extended_description` is public. It returns the server's Markdown description rendered as HTML
   in `content`, with raw HTML escaped. An unset or cleared description has empty `content`. `updated_at` gives the time
   of its last change, or the time the description was initialized. It uses UTC with three fractional digits.
@@ -1102,8 +1103,9 @@ token with `write:accounts`, including one from `client_credentials`. It follows
 
 Follow [Mastodon's reports API](https://docs.joinmastodon.org/methods/reports/), with the `write:reports` scope.
 
-- Reports can't cite the server's rules yet, so a `category` of `violation`, or any `rule_ids`, gets a 422. `rule_ids`
-  in a report is always null.
+- A report that cites the server's rules in `rule_ids` is a `violation`, whatever its `category`, as on Mastodon. Rule
+  IDs are UUIDs. One that isn't a current rule here gets a 422, and so does a `violation` that cites no rules.
+  `rule_ids` in a report is null unless it's a `violation`, and keeps rules that have been deleted since.
 - A status in `status_ids` that isn't the account's, or that the user can't see, gets a 404 rather than being left out.
   A report can include up to 100 statuses, and more get a 422.
 - `comment` can be up to 1000 characters, as on Mastodon. Reporting your own account gets a 422.
@@ -1119,9 +1121,11 @@ the `admin:read:reports` and `admin:write:reports` scopes.
 - `GET /api/v1/admin/reports` only filters by `resolved`, `account_id`, and `target_account_id`, and pages with
   `max_id`, `since_id`, `min_id`, and `limit`, which defaults to 100 and is at most 200.
 - `statuses` has every reported status, even followers-only and direct ones, since whoever reported them shared them
-  with admins. `rules` is always empty.
-- `PUT /api/v1/admin/reports/:id` only changes `category`, which has to be `spam`, `legal`, or `other`. `violation` and
-  `rule_ids` get a 422.
+  with admins. `rules` has the rules a `violation` cites, even ones that have been deleted since.
+- `PUT /api/v1/admin/reports/:id` changes `category` and `rule_ids`. Any category but `violation` drops the rules.
+  `rule_ids` without a `category` makes it a `violation`, and a `violation` keeps the rules it cites unless `rule_ids`
+  is given. A rule that isn't one of the server's gets a 422, unless the report cites it already and it's been deleted
+  since, and so does a `violation` that would cite no rules.
 - Resolving a report doesn't do anything to the account, so suspend it through the accounts API. Resolving a report
   that's resolved already keeps who resolved it first.
 - A report from another server has the server's actor, usually its instance actor, as `account`.

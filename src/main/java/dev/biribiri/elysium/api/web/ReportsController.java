@@ -77,12 +77,13 @@ public class ReportsController {
             summary = "Report an account",
             description = """
                     Reports an account, and some of its statuses, to this server's admins. With `forward`, a report \
-                    of an account on another server is also sent to that server, without saying who sent it.
+                    of an account on another server is also sent to that server, without saying who sent it, or which \
+                    rules it cites. A report that cites rules in `rule_ids` is a `violation`, whatever its `category`.
 
                     Differences from Mastodon:
 
-                    - Reports can't cite the server's rules yet, so a `category` of `violation`, or any `rule_ids`, \
-                    gets 422.
+                    - Rule IDs are UUIDs. One that isn't a current rule here gets 422, as does a `violation` that \
+                    cites no rules.
                     - A status that isn't the account's, or that the user can't see, gets 404 rather than being \
                     left out.
                     - A report can include at most 100 statuses, and more get 422.
@@ -99,7 +100,8 @@ public class ReportsController {
                     @ApiResponse(responseCode = "413", description = "The body is too large."),
                     @ApiResponse(responseCode = "422", description = """
                             `account_id` is missing, the account is the user's own, the comment is too long, there are \
-                            too many statuses, or the category or rules aren't allowed.""")
+                            too many statuses, the category isn't known, a rule isn't one of the server's, or a \
+                            `violation` cites no rules.""")
             })
     @RequestBody(required = true, content = @Content(
             mediaType = MediaType.APPLICATION_JSON_VALUE, schema = @Schema(implementation = ReportBody.class)))
@@ -118,7 +120,7 @@ public class ReportsController {
                 .flatMap(actors::findById)
                 .filter(Actor::isActive)
                 .orElseThrow(RecordNotFoundException::new);
-        ReportParameters.requireNoRules(parameters);
+        var ruleIds = ReportParameters.ruleIds(parameters).orElse(List.of());
         var category = ReportParameters.category(RequestParameters.string(parameters, "category"))
                 .orElse(ReportCategory.OTHER);
         var statusIds = statusIds(parameters.get("status_ids"));
@@ -133,7 +135,7 @@ public class ReportsController {
             throw new RecordNotFoundException();
         }
         var report = reports.file(reporter.id(), target, reported, RequestParameters.string(parameters, "comment"),
-                category, RequestParameters.flag(parameters, "forward"));
+                category, ruleIds, RequestParameters.flag(parameters, "forward"));
         return ReportResponse.from(report, accounts.one(target));
     }
 
@@ -157,6 +159,8 @@ public class ReportsController {
             List<String> status_ids,
             @Schema(maxLength = Reports.MAX_COMMENT_LENGTH) String comment,
             @Schema(defaultValue = "false") Boolean forward,
-            @Schema(allowableValues = {"spam", "legal", "other"}, defaultValue = "other") String category) {
+            @Schema(allowableValues = {"spam", "legal", "violation", "other"}, defaultValue = "other") String category,
+            @Schema(description = "The server's rules that the account breaks, which make it a `violation`.")
+            List<String> rule_ids) {
     }
 }

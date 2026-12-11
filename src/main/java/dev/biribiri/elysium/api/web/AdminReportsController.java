@@ -5,7 +5,9 @@ import dev.biribiri.elysium.actor.InstanceProperties;
 import dev.biribiri.elysium.auth.TokenPrincipal;
 import dev.biribiri.elysium.content.StatusService;
 import dev.biribiri.elysium.moderation.Report;
+import dev.biribiri.elysium.moderation.Rule;
 import dev.biribiri.elysium.moderation.Reports;
+import dev.biribiri.elysium.moderation.Rules;
 import io.swagger.v3.oas.annotations.ExternalDocumentation;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
@@ -53,6 +55,7 @@ public class AdminReportsController {
     private static final long MAX_BODY_BYTES = 4 * 1024;
 
     private final Reports reports;
+    private final Rules rules;
     private final ActorService actors;
     private final StatusService statuses;
     private final StatusResponses statusResponses;
@@ -60,9 +63,11 @@ public class AdminReportsController {
     private final InstanceProperties instance;
     private final JsonBodies json;
 
-    AdminReportsController(Reports reports, ActorService actors, StatusService statuses, StatusResponses statusResponses,
-                           AdminAccountResponses accounts, InstanceProperties instance, JsonBodies json) {
+    AdminReportsController(Reports reports, Rules rules, ActorService actors, StatusService statuses,
+                           StatusResponses statusResponses, AdminAccountResponses accounts, InstanceProperties instance,
+                           JsonBodies json) {
         this.reports = reports;
+        this.rules = rules;
         this.actors = actors;
         this.statuses = statuses;
         this.statusResponses = statusResponses;
@@ -145,14 +150,21 @@ public class AdminReportsController {
             operationId = "updateAdminReport",
             summary = "Change a report's category",
             description = """
-                    Differences from Mastodon: reports can't cite rules yet, so a `category` of `violation`, or any \
-                    `rule_ids`, gets 422.""",
+                    Changes `category`, and the rules a `violation` cites. Any other category drops the rules. \
+                    `rule_ids` without a `category` makes it a `violation`, and a `violation` keeps the rules it cites \
+                    unless `rule_ids` is given.
+
+                    Differences from Mastodon: rule IDs are UUIDs. A rule that isn't one of the server's gets 422, \
+                    unless the report cites it already and it's been deleted since, as does a `violation` that would \
+                    cite no rules.""",
             externalDocs = @ExternalDocumentation(url = ApiDocs.MASTODON_DOCS + "admin/reports/#update"),
             responses = {
                     @ApiResponse(responseCode = "200", description = "The report."),
                     @ApiResponse(responseCode = "404", description = ApiDocs.NOT_FOUND),
                     @ApiResponse(responseCode = "413", description = "The body is too large."),
-                    @ApiResponse(responseCode = "422", description = "The category or rules aren't allowed.")
+                    @ApiResponse(responseCode = "422", description = """
+                            The category isn't known, a rule isn't one of the server's, or a `violation` would cite no \
+                            rules.""")
             })
     @RequestBody(content = @Content(
             mediaType = MediaType.APPLICATION_JSON_VALUE, schema = @Schema(implementation = ReportUpdateBody.class)))
@@ -227,10 +239,9 @@ public class AdminReportsController {
 
     private AdminReportResponse update(String id, Map<String, ?> parameters) {
         var reportId = parse(id);
-        ReportParameters.requireNoRules(parameters);
-        return response(ReportParameters.category(RequestParameters.string(parameters, "category"))
-                .map(category -> reports.updateCategory(reportId, category))
-                .orElseGet(() -> reports.find(reportId)));
+        var category = ReportParameters.category(RequestParameters.string(parameters, "category")).orElse(null);
+        var ruleIds = ReportParameters.ruleIds(parameters).orElse(null);
+        return response(reports.update(reportId, category, ruleIds));
     }
 
     private static UUID admin(TokenPrincipal token) {
@@ -246,7 +257,7 @@ public class AdminReportsController {
     }
 
     /**
-     * Accounts and statuses are loaded together for the whole page. A report's accounts are kept even when they're
+     * Accounts, statuses, and rules are loaded together for the whole page. A report's accounts are kept even when they're
      * suspended, which is often why it was resolved.
      */
     private List<AdminReportResponse> responses(List<Report> found) {
@@ -255,6 +266,9 @@ public class AdminReportsController {
         var statusIds = found.stream().flatMap(report -> report.statusIds().stream()).distinct().toList();
         var statusMap = statusResponses.list(statuses.findForReport(statusIds), Optional.empty(), Optional.empty()).stream()
                 .collect(Collectors.toMap(status -> UUID.fromString(status.id()), Function.identity()));
+        var ruleMap = rules.findByIds(found.stream().flatMap(report -> report.ruleIds().stream()).distinct().toList())
+                .stream()
+                .collect(Collectors.toMap(Rule::id, RuleResponse::from));
         return found.stream()
                 .filter(report -> accountMap.containsKey(report.reporterId()) && accountMap.containsKey(report.targetId()))
                 .map(report -> new AdminReportResponse(
@@ -271,7 +285,7 @@ public class AdminReportsController {
                         accountMap.get(report.assignedTo()),
                         accountMap.get(report.resolvedBy()),
                         report.statusIds().stream().map(statusMap::get).filter(Objects::nonNull).toList(),
-                        List.of()))
+                        report.ruleIds().stream().map(ruleMap::get).filter(Objects::nonNull).toList()))
                 .toList();
     }
 
@@ -280,6 +294,8 @@ public class AdminReportsController {
      */
     @Schema(name = "AdminReportUpdate")
     private record ReportUpdateBody(
-            @Schema(allowableValues = {"spam", "legal", "other"}) String category) {
+            @Schema(allowableValues = {"spam", "legal", "violation", "other"}) String category,
+            @Schema(description = "The server's rules that the account breaks, which make it a `violation`.")
+            List<String> rule_ids) {
     }
 }
