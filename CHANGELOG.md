@@ -61,6 +61,8 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 ### Fixed
 
 - Sengi can log in. Apps that send a token request's fields in both the URL and a JSON body got `invalid_client`.
+- Commands run with `./gradlew bootRun --args='...'`, such as `create-user`, run again. They started the server
+  instead.
 
 ## [0.6.0] - 2026-12-09
 

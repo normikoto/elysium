@@ -84,15 +84,22 @@ class CommandRunnerTests {
     @Test
     void runsACommandWithSpringsOptionsAndNoPorts(CapturedOutput output) throws Exception {
         var started = new AtomicReference<ConfigurableApplicationContext>();
+        var restart = new AtomicReference<String>();
 
-        var exitCode = CommandRunner.run(
-                new String[]{"--spring.application.name=from-option", "--server.port=9000", "reset-password", "nobody"},
-                springArgs -> {
-                    var application = CommandRunner.application();
-                    application.addPrimarySources(List.of(TestcontainersConfiguration.class));
-                    started.set(application.run(springArgs));
-                    return started.get();
-                });
+        int exitCode;
+        try {
+            exitCode = CommandRunner.run(
+                    new String[]{"--spring.application.name=from-option", "--server.port=9000", "reset-password", "nobody"},
+                    springArgs -> {
+                        restart.set(System.getProperty(CommandRunner.DEVTOOLS_RESTART));
+                        var application = CommandRunner.application();
+                        application.addPrimarySources(List.of(TestcontainersConfiguration.class));
+                        started.set(application.run(springArgs));
+                        return started.get();
+                    });
+        } finally {
+            System.clearProperty(CommandRunner.DEVTOOLS_RESTART);
+        }
 
         // Reaching this message means the command's dependencies were all injected.
         assertThat(exitCode).isOne();
@@ -104,6 +111,8 @@ class CommandRunnerTests {
         assertThat(environment.getProperty("elysium.jobs.worker-enabled")).isEqualTo("false");
         assertThat(environment.getProperty("spring.session.jdbc.cleanup-cron")).isEqualTo("-");
         assertThat(started.get().isActive()).isFalse();
+        // So that DevTools, under bootRun, doesn't restart it as the server.
+        assertThat(restart.get()).isEqualTo("false");
     }
 
     private static int runWithoutSpring(String... args) throws Exception {
