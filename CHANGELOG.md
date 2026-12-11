@@ -65,6 +65,9 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 ### Fixed
 
 - Sengi can log in. Apps that send a token request's fields in both the URL and a JSON body got `invalid_client`.
+- pleroma-fe and akkoma-fe can log in. Their login button opens the server's login and authorization pages, since
+  the server doesn't take passwords from apps. They ask for Pleroma's `admin` scope, which only works for admins, and
+  which the server refused before.
 - Commands run with `./gradlew bootRun --args='...'`, such as `create-user`, run again. They started the server
   instead.
 - akkoma-fe can start. NodeInfo is now also at Pleroma's `/nodeinfo/2.0.json` and `/nodeinfo/2.1.json`, and has the

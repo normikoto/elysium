@@ -18,7 +18,6 @@ import java.net.URI;
 import java.nio.file.Path;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.hamcrest.Matchers.anEmptyMap;
 import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.nullValue;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
@@ -100,7 +99,7 @@ class InstanceBackgroundIntegrationTests {
         assertThat(background.url()).isEmpty();
         assertThat(file(second)).doesNotExist();
         mockMvc.perform(get(CONFIGURATIONS))
-                .andExpect(jsonPath("$.pleroma_fe").value(anEmptyMap()));
+                .andExpect(jsonPath("$.pleroma_fe.background").doesNotExist());
         mockMvc.perform(get("/api/v1/instance"))
                 .andExpect(jsonPath("$.background_image").value(nullValue()));
 
@@ -149,7 +148,8 @@ class InstanceBackgroundIntegrationTests {
     void frontendsReadItWithoutAToken() throws Exception {
         mockMvc.perform(get(CONFIGURATIONS))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.pleroma_fe").value(anEmptyMap()));
+                .andExpect(jsonPath("$.pleroma_fe.background").doesNotExist())
+                .andExpect(jsonPath("$.pleroma_fe.loginMethod").value("token"));
     }
 
     private Path file(URI url) {

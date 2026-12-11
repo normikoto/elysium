@@ -128,6 +128,24 @@ class AdminRoleIntegrationTests {
     }
 
     @Test
+    void pleromasAdminScopeGrantsBothAdminScopesOnlyToAdmins() throws Exception {
+        var scopes = "read write follow push admin";
+        var app = registerApp(scopes);
+
+        assertThat(introspect(userToken(app, logIn(account(AccountRole.ADMIN)), scopes)).scopes())
+                .contains("admin", "admin:read", "admin:write", "admin:read:accounts", "admin:write:reports");
+
+        var user = logIn(account(AccountRole.USER));
+        mockMvc.perform(get(URI.create(authorize(app, user, scopes))).session(user))
+                .andExpect(status().isOk())
+                .andExpect(content().string(not(containsString("<code>admin</code>"))))
+                .andExpect(content().string(containsString("isn't an admin")));
+        assertThat(introspect(userToken(app, user, scopes)).scopes())
+                .contains("read", "write")
+                .noneMatch(OAuthScopes::isAdmin);
+    }
+
+    @Test
     void changingTheRoleRevokesTokensWithAdminScopes() throws Exception {
         var account = account(AccountRole.ADMIN);
         var token = userToken(registerApp("read admin:read"), logIn(account), "read admin:read");
@@ -147,6 +165,9 @@ class AdminRoleIntegrationTests {
         assertThat(scopes).contains("read");
         assertThat(scopes).noneMatch(OAuthScopes::isAdmin);
         assertThat(introspect(appToken(registerApp("admin:read"), "admin:read")).scopes()).isEqualTo(Set.of());
+        assertThat(introspect(appToken(registerApp("read admin"), "read admin")).scopes())
+                .contains("read")
+                .noneMatch(OAuthScopes::isAdmin);
     }
 
     // Consent

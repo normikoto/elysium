@@ -11,7 +11,8 @@ import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
 /**
- * Mastodon's OAuth scopes. See <a href="https://docs.joinmastodon.org/api/oauth-scopes/">the scope reference</a>.
+ * Mastodon's OAuth scopes, and Pleroma's {@code admin}, which Pleroma's frontends ask for. See
+ * <a href="https://docs.joinmastodon.org/api/oauth-scopes/">the scope reference</a>.
  */
 public final class OAuthScopes {
 
@@ -37,7 +38,8 @@ public final class OAuthScopes {
             "admin:write:reports");
 
     /**
-     * What each broad scope grants. {@code follow} is deprecated, but existing clients still request it.
+     * What each broad scope grants. {@code follow} is deprecated, but existing clients still request it. Scopes aren't
+     * expanded twice, so {@code admin} lists both levels: some endpoints need {@code admin:read} itself.
      */
     private static final Map<String, List<String>> PARENT_SCOPES = Map.of(
             "read", READ_SCOPES,
@@ -45,10 +47,13 @@ public final class OAuthScopes {
             "follow", List.of("read:blocks", "read:follows", "read:mutes", "write:blocks", "write:follows",
                     "write:mutes"),
             "admin:read", ADMIN_READ_SCOPES,
-            "admin:write", ADMIN_WRITE_SCOPES);
+            "admin:write", ADMIN_WRITE_SCOPES,
+            "admin", Stream.of(List.of("admin:read", "admin:write"), ADMIN_READ_SCOPES, ADMIN_WRITE_SCOPES)
+                    .flatMap(List::stream)
+                    .toList());
 
     private static final Set<String> SUPPORTED = Stream.of(
-                    List.of("profile", "read", "write", "follow", "push", "admin:read", "admin:write"),
+                    List.of("profile", "read", "write", "follow", "push", "admin:read", "admin:write", "admin"),
                     READ_SCOPES, WRITE_SCOPES, ADMIN_READ_SCOPES, ADMIN_WRITE_SCOPES)
             .flatMap(List::stream)
             .collect(Collectors.toCollection(LinkedHashSet::new));
@@ -94,7 +99,7 @@ public final class OAuthScopes {
      * Whether a scope gives access to admin features, so that it only works for admins.
      */
     public static boolean isAdmin(String scope) {
-        return scope.startsWith("admin:");
+        return scope.equals("admin") || scope.startsWith("admin:");
     }
 
     /**

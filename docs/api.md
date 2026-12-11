@@ -22,6 +22,8 @@ Follows [Mastodon's OAuth API](https://docs.joinmastodon.org/methods/oauth/): `P
 `/.well-known/oauth-authorization-server`.
 
 - `force_login`, `prompt`, `lang`, and `/oauth/userinfo` aren't implemented.
+- There's no `password` grant, only `authorization_code` and `client_credentials`.
+- Pleroma's `admin` scope is accepted. It grants `admin:read` and `admin:write`, and only works for admins, like them.
 - Each authorization issues a new token rather than reusing the application's existing one.
 - Revoking an unknown token succeeds, rather than returning Mastodon's 403.
 - JSON bodies for `/oauth/token` and `/oauth/revoke` have a 64 KB limit. Larger bodies get 413. Repeated keys in JSON,
@@ -211,8 +213,10 @@ A status can have text in several languages, as ActivityPub's `contentMap` allow
   of its last change, or the time the description was initialized. It uses UTC with three fractional digits.
 - Admins set the server's background on the `/admin/background` page. `GET /api/pleroma/frontend_configurations`, which
   pleroma-fe and akkoma-fe read when they start, gives its URL as `pleroma_fe.background`, and `GET /api/v1/instance`
-  gives it as Pleroma's `background_image`. Without one, `pleroma_fe` is empty, so frontends keep their own, and
-  `background_image` is null. Neither needs a token, and the endpoint has no other settings.
+  gives it as Pleroma's `background_image`. Without one, `pleroma_fe` has no `background`, so frontends keep their
+  own, and `background_image` is null. Neither needs a token.
+- `pleroma_fe.loginMethod` is always `token`, so that pleroma-fe and akkoma-fe log in through `/oauth/authorize`
+  rather than with the `password` grant. The endpoint has no other settings.
 
 ### Pins
 
