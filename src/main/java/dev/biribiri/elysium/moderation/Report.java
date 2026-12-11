@@ -20,6 +20,8 @@ import java.util.stream.Stream;
  * @param resolvedBy  the admin who resolved it, or null if it isn't resolved or that admin's account is gone
  * @param resolvedAt  null while it's open
  * @param statusIds   the target's statuses that it's about, oldest first, leaving out those that have gone since
+ * @param ruleIds     the server's rules that it cites, in their order, deleted ones included. Empty unless its category
+ *                    is {@link ReportCategory#VIOLATION}.
  */
 public record Report(
         UUID id,
@@ -34,7 +36,8 @@ public record Report(
         Instant createdAt,
         Instant updatedAt,
         @Nullable Instant resolvedAt,
-        List<UUID> statusIds) {
+        List<UUID> statusIds,
+        List<UUID> ruleIds) {
 
     public boolean isResolved() {
         return resolvedAt != null;
@@ -44,9 +47,9 @@ public record Report(
         return activityUri != null;
     }
 
-    public Report withStatusIds(List<UUID> statusIds) {
+    public Report withStatusAndRuleIds(List<UUID> statusIds, List<UUID> ruleIds) {
         return new Report(id, reporterId, targetId, comment, category, forwarded, activityUri, assignedTo, resolvedBy,
-                createdAt, updatedAt, resolvedAt, List.copyOf(statusIds));
+                createdAt, updatedAt, resolvedAt, List.copyOf(statusIds), List.copyOf(ruleIds));
     }
 
     /**

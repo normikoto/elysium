@@ -14,6 +14,7 @@ import dev.biribiri.elysium.content.StatusService;
 import dev.biribiri.elysium.content.Visibility;
 import dev.biribiri.elysium.moderation.ReportCategory;
 import dev.biribiri.elysium.moderation.Reports;
+import dev.biribiri.elysium.moderation.Rules;
 import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -91,6 +92,8 @@ class ReportsIntegrationTests {
     private RemoteStatuses remoteStatuses;
     @Autowired
     private Reports reports;
+    @Autowired
+    private Rules rules;
     @MockitoBean
     private RemoteActorResolver resolver;
 
@@ -169,6 +172,10 @@ class ReportsIntegrationTests {
     void refusesWhatThisServerCantRecord() throws Exception {
         file(form(target).param("category", "violation")).andExpect(status().isUnprocessableContent());
         file(form(target).param("rule_ids[]", "1")).andExpect(status().isUnprocessableContent());
+        file(form(target).param("rule_ids[]", UUID.randomUUID().toString())).andExpect(status().isUnprocessableContent());
+        var deleted = rules.create("Gone", null);
+        rules.delete(deleted.id());
+        file(form(target).param("rule_ids[]", deleted.id().toString())).andExpect(status().isUnprocessableContent());
         file(form(target).param("category", "nonsense")).andExpect(status().isUnprocessableContent());
         file(form(target).param("comment", "x".repeat(Reports.MAX_COMMENT_LENGTH + 1)))
                 .andExpect(status().isUnprocessableContent());
@@ -182,6 +189,34 @@ class ReportsIntegrationTests {
                 .andExpect(status().isNotFound());
 
         assertThat(reportCount()).isZero();
+    }
+
+    @Test
+    void citesTheServersRules() throws Exception {
+        var kind = rules.create("Be kind", null);
+        var spam = rules.create("No spam", null);
+
+        // Citing rules makes it a violation, whatever the category says.
+        file(form(target)
+                .param("category", "spam")
+                .param("rule_ids[]", spam.id().toString())
+                .param("rule_ids[]", kind.id().toString())
+                .param("rule_ids[]", kind.id().toString()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.category").value("violation"))
+                .andExpect(jsonPath("$.rule_ids", hasSize(2)))
+                .andExpect(jsonPath("$.rule_ids[0]").value(kind.id().toString()))
+                .andExpect(jsonPath("$.rule_ids[1]").value(spam.id().toString()));
+        mockMvc.perform(withToken(post(PATH), token(USER, "write:reports"))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"account_id": "%s", "category": "violation", "rule_ids": ["%s"]}
+                                """.formatted(target.id(), spam.id())))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.category").value("violation"))
+                .andExpect(jsonPath("$.rule_ids[0]").value(spam.id().toString()));
+        file(form(target).param("category", "spam"))
+                .andExpect(jsonPath("$.rule_ids").value(nullValue()));
     }
 
     @Test
@@ -261,7 +296,7 @@ class ReportsIntegrationTests {
     @Test
     void listsOpenReportsWithTheirStatusesEvenPrivateOnes() throws Exception {
         var hidden = publish(target, Visibility.PRIVATE, "Only for followers");
-        var report = reports.file(user.id(), target, List.of(hidden), "Look", ReportCategory.OTHER, false);
+        var report = reports.file(user.id(), target, List.of(hidden), "Look", ReportCategory.OTHER, List.of(), false);
 
         mockMvc.perform(withToken(get(ADMIN_PATH), token(ADMIN, "admin:read:reports")))
                 .andExpect(status().isOk())
@@ -298,6 +333,9 @@ class ReportsIntegrationTests {
         mockMvc.perform(withToken(put(ADMIN_PATH + "/" + id), write)
                         .contentType(MediaType.APPLICATION_JSON).content("{\"category\": \"violation\"}"))
                 .andExpect(status().isUnprocessableContent());
+        mockMvc.perform(withToken(put(ADMIN_PATH + "/" + id), write)
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"rule_ids\": [\"1\"]}"))
+                .andExpect(status().isUnprocessableContent());
         mockMvc.perform(withToken(post(ADMIN_PATH + "/" + id + "/resolve"), write))
                 .andExpect(jsonPath("$.action_taken").value(true))
                 .andExpect(jsonPath("$.action_taken_at").isString())
@@ -309,6 +347,76 @@ class ReportsIntegrationTests {
                 .andExpect(jsonPath("$.action_taken_by_account").value(nullValue()));
         mockMvc.perform(withToken(get(ADMIN_PATH + "/" + UUID.randomUUID()), token(ADMIN, "admin:read:reports")))
                 .andExpect(status().isNotFound());
+    }
+
+    @Test
+    void adminsChangeTheRulesAReportCites() throws Exception {
+        var id = fileReport();
+        var kind = rules.create("Be kind", "No harassment.");
+        var spam = rules.create("No spam", null);
+        var write = token(ADMIN, "admin:write:reports");
+
+        // Rules without a category make it a violation.
+        mockMvc.perform(withToken(put(ADMIN_PATH + "/" + id), write)
+                        .contentType(MediaType.APPLICATION_FORM_URLENCODED)
+                        .param("rule_ids[]", kind.id().toString()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.category").value("violation"))
+                .andExpect(jsonPath("$.rules", hasSize(1)))
+                .andExpect(jsonPath("$.rules[0].id").value(kind.id().toString()))
+                .andExpect(jsonPath("$.rules[0].text").value("Be kind"))
+                .andExpect(jsonPath("$.rules[0].hint").value("No harassment."));
+        // A violation keeps its rules unless others are given.
+        mockMvc.perform(withToken(put(ADMIN_PATH + "/" + id), write)
+                        .contentType(MediaType.APPLICATION_FORM_URLENCODED)
+                        .param("category", "violation"))
+                .andExpect(jsonPath("$.rules[0].id").value(kind.id().toString()));
+        mockMvc.perform(withToken(put(ADMIN_PATH + "/" + id), write)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"category": "violation", "rule_ids": ["%s", "%s"]}
+                                """.formatted(spam.id(), kind.id())))
+                .andExpect(jsonPath("$.rules", hasSize(2)))
+                .andExpect(jsonPath("$.rules[0].text").value("Be kind"))
+                .andExpect(jsonPath("$.rules[1].text").value("No spam"));
+        mockMvc.perform(withToken(put(ADMIN_PATH + "/" + id), write)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"category\": \"violation\", \"rule_ids\": []}"))
+                .andExpect(status().isUnprocessableContent());
+        mockMvc.perform(withToken(put(ADMIN_PATH + "/" + id), write)
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"category\": \"spam\"}"))
+                .andExpect(jsonPath("$.category").value("spam"))
+                .andExpect(jsonPath("$.rules", hasSize(0)));
+        assertThat(reports.find(UUID.fromString(id)).orElseThrow().ruleIds()).isEmpty();
+    }
+
+    @Test
+    void keepsARuleThatsDeletedAfterAReportCitesIt() throws Exception {
+        var rule = rules.create("Be kind", null);
+        var report = reports.file(user.id(), target, List.of(), null, ReportCategory.VIOLATION, List.of(rule.id()),
+                false);
+        rules.delete(rule.id());
+        var write = token(ADMIN, "admin:write:reports");
+
+        assertThat(rules.list()).noneMatch(current -> current.id().equals(rule.id()));
+        mockMvc.perform(withToken(get(ADMIN_PATH + "/" + report.id()), token(ADMIN, "admin:read:reports")))
+                .andExpect(jsonPath("$.rules[0].text").value("Be kind"));
+        mockMvc.perform(get(PAGE + "/" + report.id()).session(logIn(ADMIN)))
+                .andExpect(content().string(containsString("Be kind")))
+                .andExpect(content().string(containsString("(deleted since)")));
+        // It can be given again, but a deleted rule can't be added.
+        mockMvc.perform(withToken(put(ADMIN_PATH + "/" + report.id()), write)
+                        .contentType(MediaType.APPLICATION_FORM_URLENCODED)
+                        .param("rule_ids[]", rule.id().toString()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.rules[0].id").value(rule.id().toString()));
+        var gone = rules.create("Gone", null);
+        rules.delete(gone.id());
+        mockMvc.perform(withToken(put(ADMIN_PATH + "/" + report.id()), write)
+                        .contentType(MediaType.APPLICATION_FORM_URLENCODED)
+                        .param("rule_ids[]", rule.id().toString())
+                        .param("rule_ids[]", gone.id().toString()))
+                .andExpect(status().isUnprocessableContent());
     }
 
     @Test
@@ -325,7 +433,7 @@ class ReportsIntegrationTests {
     void showsReportsOnTheAdminPageWithPrivateStatuses() throws Exception {
         var hidden = publish(target, Visibility.PRIVATE, "A followers-only secret");
         var report = reports.file(user.id(), target, List.of(hidden), "Have a look",
-                ReportCategory.SPAM, false);
+                ReportCategory.SPAM, List.of(), false);
         var session = logIn(ADMIN);
 
         mockMvc.perform(get(PAGE).session(session))
@@ -353,7 +461,7 @@ class ReportsIntegrationTests {
     void showsTheServerOfATargetWhoseAddressNamesAnotherDomain() throws Exception {
         var address = "r-" + UUID.randomUUID() + "@accounts.example";
         var elsewhere = remote(address);
-        var report = reports.file(user.id(), elsewhere, List.of(), "Blocked where?", ReportCategory.SPAM, false);
+        var report = reports.file(user.id(), elsewhere, List.of(), "Blocked where?", ReportCategory.SPAM, List.of(), false);
         var session = logIn(ADMIN);
 
         mockMvc.perform(get(PAGE).session(session))

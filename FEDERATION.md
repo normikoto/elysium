@@ -1707,7 +1707,8 @@ statuses without a signature.
 A local user can ask for their report of an account on another server to be sent there. It's sent as a `Flag` signed as the
 [instance actor](#instance-actor), so that it doesn't say who reported it, to the account's own `inbox`. Its `object` is the
 account followed by those of its statuses that the report includes, and its `content` is the reporter's comment, as plain
-text, empty for none. Its `id` is `{base-url}/reports/{uuid}`, which can't be fetched.
+text, empty for none. As with Mastodon, it doesn't say which of this server's rules the report cites. Its `id` is
+`{base-url}/reports/{uuid}`, which can't be fetched.
 
 ```json
 {
