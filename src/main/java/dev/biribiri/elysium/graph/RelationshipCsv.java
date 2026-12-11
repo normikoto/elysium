@@ -28,8 +28,9 @@ import java.util.regex.Pattern;
  * a header for follows and mutes but not for blocks, and older exports and files made by hand are a column of addresses,
  * so a header is optional when reading, and only the address is needed.
  *
- * <p>Pleroma's import API takes a list of addresses separated by any whitespace, so a file without a header can also have
- * several on a line.
+ * <p>Pleroma's import API takes a list of addresses separated by any whitespace, so {@link #readList} also lets a file
+ * without a header have several on a line. Only lists from that API are read this way, since a line of words in a file
+ * made by hand would otherwise be taken for local usernames.
  */
 final class RelationshipCsv {
 
@@ -69,6 +70,20 @@ final class RelationshipCsv {
      * @throws InvalidRelationshipFileException if it isn't CSV, has an address that isn't one, or lists none or too many
      */
     static List<Row> read(RelationshipKind kind, String text) {
+        return read(kind, text, false);
+    }
+
+    /**
+     * Reads the accounts in one of Pleroma's lists, as {@link #read} does, except that a list without Mastodon's header can
+     * separate addresses with any whitespace.
+     *
+     * @throws InvalidRelationshipFileException as {@link #read} does
+     */
+    static List<Row> readList(RelationshipKind kind, String text) {
+        return read(kind, text, true);
+    }
+
+    private static List<Row> read(RelationshipKind kind, String text, boolean whitespaceSeparated) {
         if (text.startsWith("\uFEFF")) {
             text = text.substring(1);
         }
@@ -88,7 +103,7 @@ final class RelationshipCsv {
         for (var record : records) {
             var cell = record.get(0);
             // A file with Mastodon's header can't be one of Pleroma's lists.
-            var addresses = columns.isEmpty() ? WHITESPACE.split(cell) : new String[] {cell};
+            var addresses = whitespaceSeparated && columns.isEmpty() ? WHITESPACE.split(cell) : new String[] {cell};
             for (var address : addresses) {
                 if (address.isEmpty()) {
                     continue;

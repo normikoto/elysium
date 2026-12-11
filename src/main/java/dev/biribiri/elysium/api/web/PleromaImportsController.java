@@ -136,7 +136,7 @@ public class PleromaImportsController {
 
     private JsonNode start(TokenPrincipal token, RelationshipKind kind, HttpServletRequest request) throws IOException {
         var account = token.actorId().orElseThrow(InvalidRequestException::requiresUser);
-        files.start(account, kind, list(request));
+        files.startList(account, kind, list(request));
         return STARTED;
     }
 

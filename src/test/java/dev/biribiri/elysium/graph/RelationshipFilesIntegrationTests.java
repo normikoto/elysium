@@ -235,7 +235,7 @@ class RelationshipFilesIntegrationTests {
     void refusesFilesItCannotImport() throws Exception {
         var alice = signUp();
 
-        mockMvc.perform(multipart(IMPORTS).file(file("not/an/address\n")).param("kind", "follows")
+        mockMvc.perform(multipart(IMPORTS).file(file("not an address!\n")).param("kind", "follows")
                         .session(alice.session()).with(csrf()))
                 .andExpect(status().isUnprocessableContent())
                 .andExpect(content().string(containsString("isn&#39;t an address")));
@@ -257,21 +257,31 @@ class RelationshipFilesIntegrationTests {
     }
 
     @Test
-    void readsAddressesSeparatedByWhitespaceWithoutAHeader() throws Exception {
+    void onlyPleromasApiReadsAddressesSeparatedByWhitespace() throws Exception {
         var alice = signUp();
         var bob = account();
         var carol = account();
         var dave = account();
+        var token = "Bearer " + TestOAuth.userToken(mockMvc, alice.actor().username(), PASSWORD, "write:blocks");
 
-        upload(alice, "blocks", "%s %s\t@%s\n".formatted(address(bob), carol.username(), address(dave)));
+        // A line of words in a file made by hand would otherwise block whichever local accounts they name.
+        mockMvc.perform(multipart(IMPORTS).file(file("%s %s\n".formatted(bob.username(), carol.username())))
+                        .param("kind", "blocks").session(alice.session()).with(csrf()))
+                .andExpect(status().isUnprocessableContent())
+                .andExpect(content().string(containsString("isn&#39;t an address")));
+        assertThat(files.latest(alice.actor().id())).isEmpty();
+
+        mockMvc.perform(post("/api/pleroma/blocks_import").header("Authorization", token)
+                        .param("list", "%s %s\t@%s\n".formatted(address(bob), carol.username(), address(dave))))
+                .andExpect(status().isOk());
         runImport(alice.actor());
-
         assertThat(relationship(alice.actor(), bob).blocking()).isTrue();
         assertThat(relationship(alice.actor(), carol).blocking()).isTrue();
         assertThat(relationship(alice.actor(), dave).blocking()).isTrue();
-        // Mastodon's header means one address a row.
-        mockMvc.perform(multipart(IMPORTS).file(file("Account address\n%s %s\n".formatted(address(bob), address(carol))))
-                        .param("kind", "blocks").session(alice.session()).with(csrf()))
+
+        // Mastodon's header means one address a row, from the API too.
+        mockMvc.perform(post("/api/pleroma/blocks_import").header("Authorization", token)
+                        .param("list", "Account address\n%s %s\n".formatted(address(bob), address(carol))))
                 .andExpect(status().isUnprocessableContent());
     }
 

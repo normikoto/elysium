@@ -25,6 +25,7 @@ import java.io.OutputStream;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.time.Instant;
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -102,17 +103,21 @@ public class RelationshipFiles {
      */
     @Transactional
     public void start(UUID accountId, RelationshipKind kind, byte[] file) {
-        start(accountId, kind, new String(file, StandardCharsets.UTF_8));
+        start(accountId, kind, RelationshipCsv.read(kind, new String(file, StandardCharsets.UTF_8)));
     }
 
     /**
-     * Starts importing a file that's been read as text already, which replaces the account's last finished import.
+     * Starts importing one of Pleroma's lists, which can also separate addresses with spaces, or a file as {@link #start}
+     * takes. It replaces the account's last finished import.
      *
-     * @throws InvalidRelationshipFileException if the file can't be read, or the account has an import running already
+     * @throws InvalidRelationshipFileException if the list can't be read, or the account has an import running already
      */
     @Transactional
-    public void start(UUID accountId, RelationshipKind kind, String file) {
-        var rows = RelationshipCsv.read(kind, file);
+    public void startList(UUID accountId, RelationshipKind kind, String list) {
+        start(accountId, kind, RelationshipCsv.readList(kind, list));
+    }
+
+    private void start(UUID accountId, RelationshipKind kind, List<Row> rows) {
         var importId = UUID.randomUUID();
         if (!imports.insert(importId, accountId, kind, rows)) {
             throw new InvalidRelationshipFileException("Your last import is still running. Wait until it's finished");
