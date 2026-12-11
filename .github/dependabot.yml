@@ -14,7 +14,7 @@ updates:
     directory: "/"
     schedule:
       interval: "weekly"
-    open-pull-requests-limit: 5
+    open-pull-requests-limit: 10
     groups:
       # Updated together, since updating one without the other can break the build: commonmark's and Scrimage's
       # artifacts share a version, and NullAway is built against a version of Error Prone.
