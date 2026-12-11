@@ -41,7 +41,7 @@ dependencies {
     // @NullMarked and @Nullable, which NullAway checks. Spring Framework's own APIs are annotated with them too.
     implementation("org.jspecify:jspecify")
     // Spring Boot doesn't manage these versions. Both need their Spring Boot 4 artifacts, not the ones without "4" in the name.
-    implementation("com.github.kagkarlsson:db-scheduler-spring-boot-4-starter:17.0.0")
+    implementation("com.github.kagkarlsson:db-scheduler-spring-boot-4-starter:17.3.0")
     implementation("info.picocli:picocli:4.7.7")
     // Reads Mastodon's emoji packs, which are .tar.gz. Spring Boot doesn't manage its version.
     implementation("org.apache.commons:commons-compress:1.28.0")
