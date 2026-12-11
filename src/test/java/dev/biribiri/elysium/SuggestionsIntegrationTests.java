@@ -63,6 +63,9 @@ class SuggestionsIntegrationTests {
         mvc.perform(get("/api/v2/suggestions").with(token(UUID.randomUUID(), Set.of("read:statuses"))))
                 .andExpect(status().isForbidden());
         mvc.perform(get("/api/v2/suggestions")).andExpect(status().isUnauthorized());
+        mvc.perform(delete("/api/v1/suggestions/" + UUID.randomUUID())
+                        .with(token(UUID.randomUUID(), Set.of("write:accounts"))))
+                .andExpect(status().isOk());
     }
 
     private static RequestPostProcessor user() {

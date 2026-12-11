@@ -71,14 +71,16 @@ public class SuggestionsController {
     }
 
     @DeleteMapping("/api/v1/suggestions/{accountId}")
-    @PreAuthorize("hasAuthority('SCOPE_read:accounts')")
+    // Mastodon's documentation says read, though its code asks for write, so apps may hold either.
+    @PreAuthorize("hasAnyAuthority('SCOPE_read:accounts', 'SCOPE_write:accounts')")
     @Operation(
             operationId = "removeSuggestion",
             summary = "Stop suggesting an account",
             description = """
                     Does nothing, since no account is ever suggested. As on Mastodon, any ID succeeds.
 
-                    Differences from Mastodon: `read:accounts` is enough, rather than `read`.
+                    Differences from Mastodon: `read:accounts` is enough as well as `write:accounts`, since Mastodon's \
+                    documentation asks for `read`.
 
                     """ + ApiDocs.NEEDS_USER,
             externalDocs = @ExternalDocumentation(url = DOCS + "#remove"),
