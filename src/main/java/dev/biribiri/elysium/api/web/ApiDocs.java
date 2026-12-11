@@ -80,8 +80,8 @@ class ApiDocs {
      * after these. This runs after the customizer that adds the OAuth tag, which is ordered first.
      */
     private static final List<String> TAG_ORDER = List.of(
-            "Apps", "OAuth", "Accounts", "Follow requests", "Blocks", "Mutes", "Domain blocks", "Endorsements", "Imports",
-            "Featured tags", "Statuses", "Bookmarks", "Timelines",
+            "Apps", "OAuth", "Accounts", "Follow requests", "Blocks", "Mutes", "Domain blocks", "Endorsements",
+            "Suggestions", "Imports", "Featured tags", "Statuses", "Bookmarks", "Timelines",
             "Filters", "Filters (v1)", "Notifications", "Grouped notifications", "Conversations", "Markers", "Streaming",
             "Search", "Instance", "Announcements", "Admin: accounts", "Admin: domain blocks", "Admin: trends",
             "ActivityPub", "WebFinger", "NodeInfo");

@@ -65,6 +65,7 @@ import java.util.Map;
         V1FiltersController.class,
         ProfileController.class,
         SearchController.class,
+        SuggestionsController.class,
         StatusesController.class,
         TranslationsController.class,
         TagsController.class,
