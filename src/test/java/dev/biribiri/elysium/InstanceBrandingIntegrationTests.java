@@ -24,6 +24,7 @@ import java.util.List;
 import java.util.Objects;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.hamcrest.Matchers.contains;
 import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.empty;
 import static org.hamcrest.Matchers.not;
@@ -89,12 +90,14 @@ class InstanceBrandingIntegrationTests {
         mockMvc.perform(get("/api/v1/instance"))
                 .andExpect(jsonPath("$.title").value("branding.example"))
                 .andExpect(jsonPath("$.short_description").value("The long description."))
-                .andExpect(jsonPath("$.thumbnail").value(nullValue()));
+                .andExpect(jsonPath("$.thumbnail").value(nullValue()))
+                .andExpect(jsonPath("$.languages").value(contains("en")));
         mockMvc.perform(get("/api/v2/instance"))
                 .andExpect(jsonPath("$.title").value("branding.example"))
                 .andExpect(jsonPath("$.description").value("The long description."))
                 .andExpect(jsonPath("$.thumbnail").value(nullValue()))
-                .andExpect(jsonPath("$.icon").value(empty()));
+                .andExpect(jsonPath("$.icon").value(empty()))
+                .andExpect(jsonPath("$.languages").value(contains("en")));
         mockMvc.perform(get("/nodeinfo/2.1"))
                 .andExpect(jsonPath("$.metadata.nodeName").value("branding.example"))
                 .andExpect(jsonPath("$.metadata.nodeDescription").value("The long description."));

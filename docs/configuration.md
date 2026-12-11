@@ -10,6 +10,7 @@ Set these in your `application.properties`:
 |------------------------------------|---------------------------------------------------------------------------------------------------------------------------------------------------------|
 | `elysium.instance.base-url`        | Required. The server's public HTTPS URL, with no path, such as `https://social.example`. Other servers know your users by it, so don't change it after federating. |
 | `elysium.instance.account-domain`  | Optional. Domain in users’ addresses, such as `social.example`. Defaults to the base URL’s host. See [Account domain](#account-domain) for setup and WebFinger redirects. |
+| `elysium.instance.languages`       | Optional. The languages of the server and its staff, as comma-separated ISO 639-1 codes with the main one first, such as `de,en`. Defaults to `en`. Apps show them, and pleroma-fe and akkoma-fe show their interface in the first one unless the browser asks for another one listed. |
 | `elysium.registration.mode`        | Optional. Who can create an account at `/signup` or in an app: `open`, `approval`, or `closed`. Defaults to `closed`. See [Sign-ups](accounts.md#sign-ups) for what each allows and what it needs. |
 | `spring.mail.host`                 | Optional. The SMTP host for sign-up emails. Unset by default, which disables email. See [Email](#email). |
 | `elysium.mail.from`                | Required once `spring.mail.host` is set. The address that email comes from, which your SMTP server has to allow. |

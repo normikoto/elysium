@@ -59,6 +59,8 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Changed
 
+- The server's languages are set with `elysium.instance.languages`, and default to `en`. `GET /api/v1/instance` and
+  `GET /api/v2/instance` list them in `languages`, which was empty. See [Configuration](docs/configuration.md).
 - The server's pages show the text of a post that's marked sensitive but has no content warning, and hide only its
   media, as Mastodon does. Before, they hid the whole post.
 
@@ -73,6 +75,9 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 - akkoma-fe can start. NodeInfo is now also at Pleroma's `/nodeinfo/2.0.json` and `/nodeinfo/2.1.json`, and has the
   Pleroma metadata that akkoma-fe reads at startup. NodeInfo's `metadata.features` also lists `polls` and `editing`. See
   [NodeInfo](FEDERATION.md#nodeinfo).
+- pleroma-fe and akkoma-fe read the server's settings at startup, including its post length limit and its Web Push
+  key, so they can turn on push notifications. `GET /api/v1/instance` now has Pleroma's `pleroma` object, without which
+  they stopped reading it. See [Instance](docs/api.md#instance).
 
 ## [0.6.0] - 2026-12-09
 
