@@ -56,7 +56,7 @@ dependencies {
     implementation("org.commonmark:commonmark:0.33.0")
     implementation("org.commonmark:commonmark-ext-gfm-strikethrough:0.33.0")
     // Reads the pages that profile fields link to, to check that they link back.
-    implementation("org.jsoup:jsoup:1.23.2")
+    implementation("org.jsoup:jsoup:1.24.1")
     // Two-factor login: TOTP codes, and the QR code that adds an account to an authenticator app. Neither has dependencies.
     implementation("com.eatthepath:java-otp:1.0.0")
     implementation("io.nayuki:qrcodegen:1.8.0")
