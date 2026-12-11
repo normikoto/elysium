@@ -38,6 +38,7 @@ import static org.hamcrest.Matchers.not;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.httpBasic;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.options;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
@@ -371,6 +372,36 @@ class OAuthIntegrationTests {
         mockMvc.perform(tokenRequest(app, requireNonNull(parameters.getFirst("code")), REDIRECT_URI))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.error").value("invalid_grant"));
+    }
+
+    @Test
+    void completesAkkomaFesCodeFlow() throws Exception {
+        // As akkoma-fe sends them: multipart forms, Pleroma's admin scope, and no state.
+        var scopes = "read write follow push admin";
+        var registration = mockMvc.perform(multipart("/api/v1/apps")
+                        .param("client_name", "PleromaFE_abc_2026-12-11T00:00:00.000Z")
+                        .param("redirect_uris", REDIRECT_URI)
+                        .param("scopes", scopes))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.scopes[4]").value("admin"))
+                .andReturn().getResponse().getContentAsString();
+        var app = new App(JsonPath.read(registration, "$.id"), JsonPath.read(registration, "$.client_id"),
+                JsonPath.read(registration, "$.client_secret"));
+
+        var session = loggedInSession();
+        var callback = approve(app, session, authorize(app, session, scopes, null));
+
+        var token = mockMvc.perform(multipart("/oauth/token")
+                        .param("client_id", app.clientId())
+                        .param("client_secret", app.clientSecret())
+                        .param("grant_type", "authorization_code")
+                        .param("code", queryParameter(callback, "code"))
+                        .param("redirect_uri", REDIRECT_URI))
+                .andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString();
+        // This account isn't an admin, so it can't approve admin.
+        assertThat(JsonPath.<String>read(token, "$.scope").split(" "))
+                .containsExactlyInAnyOrder("read", "write", "follow", "push");
     }
 
     @Test

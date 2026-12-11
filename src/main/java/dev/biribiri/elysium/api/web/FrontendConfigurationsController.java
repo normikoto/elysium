@@ -15,7 +15,7 @@ import tools.jackson.databind.annotation.JsonNaming;
 
 /**
  * Pleroma's settings for the frontends it serves, which pleroma-fe and akkoma-fe read when they start, over their own
- * defaults.
+ * defaults. Their login form would otherwise use the password grant, which this server doesn't have.
  */
 @RestController
 @Tag(name = "Instance")
@@ -35,13 +35,16 @@ public class FrontendConfigurationsController {
                     `pleroma_fe.background` is the server's background, which admins set on the \
                     `/admin/background` page. It's left out when there isn't one, so that the frontend keeps its own.
 
+                    `pleroma_fe.loginMethod` is always `token`, so that the frontend logs in through the server's \
+                    authorization page. There's no `password` grant.
+
                     Differences from Pleroma: there are no other settings, and no other frontends' sections.""",
             externalDocs = @ExternalDocumentation(
                     url = "https://docs.akkoma.dev/stable/configuration/static_dir/#background"),
             responses = @ApiResponse(responseCode = "200", description = "The settings, by frontend."))
     public FrontendConfigurations frontendConfigurations() {
         return new FrontendConfigurations(
-                new PleromaFe(background.url().map(Object::toString).orElse(null)));
+                new PleromaFe(background.url().map(Object::toString).orElse(null), "token"));
     }
 
     @Schema(name = "FrontendConfigurations")
@@ -56,6 +59,9 @@ public class FrontendConfigurationsController {
     @Schema(name = "PleromaFeConfiguration")
     record PleromaFe(
             @Schema(description = "The URL of the server's background, if it has one.")
-            @Nullable String background) {
+            @Nullable String background,
+            @Schema(description = "How the frontend logs in. Always `token`, the authorization code flow.",
+                    allowableValues = "token")
+            String loginMethod) {
     }
 }

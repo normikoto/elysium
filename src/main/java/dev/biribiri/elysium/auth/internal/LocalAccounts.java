@@ -173,16 +173,17 @@ class LocalAccounts implements UserDetailsService, Admins {
     }
 
     private boolean revokeAdminGrants(UUID actorId) {
+        // Matches Pleroma's bare admin scope as well as admin:*. No other scope contains the word.
         var authorizations = jdbc.sql("""
                         DELETE FROM oauth2_authorization
                         WHERE principal_name = :principalName
-                          AND (authorized_scopes LIKE '%admin:%' OR access_token_scopes LIKE '%admin:%')
+                          AND (authorized_scopes LIKE '%admin%' OR access_token_scopes LIKE '%admin%')
                         """)
                 .param("principalName", actorId.toString())
                 .update();
         var consents = jdbc.sql("""
                         DELETE FROM oauth2_authorization_consent
-                        WHERE principal_name = :principalName AND authorities LIKE '%admin:%'
+                        WHERE principal_name = :principalName AND authorities LIKE '%admin%'
                         """)
                 .param("principalName", actorId.toString())
                 .update();
