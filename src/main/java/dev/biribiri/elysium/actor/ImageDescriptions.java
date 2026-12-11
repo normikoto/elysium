@@ -33,11 +33,14 @@ public record ImageDescriptions(@Nullable String avatar, @Nullable String header
             return null;
         }
         var cleaned = new StringBuilder();
-        value.strip().codePoints()
+        value.codePoints()
                 .filter(codePoint -> codePoint != 0
                         && !(codePoint >= Character.MIN_SURROGATE && codePoint <= Character.MAX_SURROGATE))
-                .limit(MAX_LENGTH)
                 .forEach(cleaned::appendCodePoint);
-        return cleaned.isEmpty() ? null : cleaned.toString();
+        var stripped = cleaned.toString().strip();
+        if (stripped.codePointCount(0, stripped.length()) > MAX_LENGTH) {
+            stripped = stripped.substring(0, stripped.offsetByCodePoints(0, MAX_LENGTH)).stripTrailing();
+        }
+        return stripped.isEmpty() ? null : stripped;
     }
 }

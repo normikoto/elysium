@@ -654,7 +654,8 @@ public class ProfileService {
             case HEADER -> "Header description";
             case BACKGROUND -> "Background description";
         };
-        var stripped = text(value.strip(), name, ImageDescriptions.MAX_LENGTH);
+        // A form sends each line break as CRLF, which the settings page's maxlength counts as one character.
+        var stripped = text(value.replace("\r\n", "\n").strip(), name, ImageDescriptions.MAX_LENGTH);
         return stripped.isEmpty() ? null : stripped;
     }
 
