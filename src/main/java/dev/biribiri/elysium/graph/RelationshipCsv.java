@@ -27,6 +27,10 @@ import java.util.regex.Pattern;
  * Reads and writes files of accounts in the columns Mastodon's exports have, so that files move both ways. Mastodon writes
  * a header for follows and mutes but not for blocks, and older exports and files made by hand are a column of addresses,
  * so a header is optional when reading, and only the address is needed.
+ *
+ * <p>Pleroma's import API takes a list of addresses separated by any whitespace, so {@link #readList} also lets a file
+ * without a header have several on a line. Only lists from that API are read this way, since a line of words in a file
+ * made by hand would otherwise be taken for local usernames.
  */
 final class RelationshipCsv {
 
@@ -55,6 +59,8 @@ final class RelationshipCsv {
      */
     private static final Pattern ADDRESS_PATTERN = Pattern.compile("([^\\s@/:?#]+)(?:@([A-Za-z0-9.-]+(?::[0-9]{1,5})?))?");
 
+    private static final Pattern WHITESPACE = Pattern.compile("\\s+");
+
     private RelationshipCsv() {
     }
 
@@ -64,6 +70,20 @@ final class RelationshipCsv {
      * @throws InvalidRelationshipFileException if it isn't CSV, has an address that isn't one, or lists none or too many
      */
     static List<Row> read(RelationshipKind kind, String text) {
+        return read(kind, text, false);
+    }
+
+    /**
+     * Reads the accounts in one of Pleroma's lists, as {@link #read} does, except that a list without Mastodon's header can
+     * separate addresses with any whitespace.
+     *
+     * @throws InvalidRelationshipFileException as {@link #read} does
+     */
+    static List<Row> readList(RelationshipKind kind, String text) {
+        return read(kind, text, true);
+    }
+
+    private static List<Row> read(RelationshipKind kind, String text, boolean whitespaceSeparated) {
         if (text.startsWith("\uFEFF")) {
             text = text.substring(1);
         }
@@ -81,30 +101,35 @@ final class RelationshipCsv {
         var rows = new ArrayList<Row>();
         var seen = new HashSet<String>();
         for (var record : records) {
-            var address = record.get(0);
-            if (address.isEmpty()) {
-                continue;
+            var cell = record.get(0);
+            // A file with Mastodon's header can't be one of Pleroma's lists.
+            var addresses = whitespaceSeparated && columns.isEmpty() ? WHITESPACE.split(cell) : new String[] {cell};
+            for (var address : addresses) {
+                if (address.isEmpty()) {
+                    continue;
+                }
+                var matcher = ADDRESS_PATTERN.matcher(stripPrefix(address));
+                if (!matcher.matches()) {
+                    throw new InvalidRelationshipFileException("\"%s\" in row %d isn't an address like alice@example.com"
+                            .formatted(address, record.getRecordNumber()));
+                }
+                var username = matcher.group(1);
+                var domain = matcher.group(2) == null ? null : matcher.group(2).toLowerCase(Locale.ROOT);
+                if (!seen.add(username.toLowerCase(Locale.ROOT) + "@" + domain)) {
+                    continue;
+                }
+                if (rows.size() == MAX_ROWS) {
+                    throw new InvalidRelationshipFileException(
+                            "A file can't list more than %,d accounts".formatted(MAX_ROWS));
+                }
+                rows.add(switch (kind) {
+                    case FOLLOWS -> new Row(rows.size(), username, domain, bool(record, columns, SHOW_BOOSTS),
+                            bool(record, columns, NOTIFY), languages(record, columns), null);
+                    case BLOCKS -> new Row(rows.size(), username, domain, null, null, null, null);
+                    case MUTES -> new Row(rows.size(), username, domain, null, null, null,
+                            bool(record, columns, HIDE_NOTIFICATIONS));
+                });
             }
-            var matcher = ADDRESS_PATTERN.matcher(stripPrefix(address));
-            if (!matcher.matches()) {
-                throw new InvalidRelationshipFileException("\"%s\" in row %d isn't an address like alice@example.com"
-                        .formatted(address, record.getRecordNumber()));
-            }
-            var username = matcher.group(1);
-            var domain = matcher.group(2) == null ? null : matcher.group(2).toLowerCase(Locale.ROOT);
-            if (!seen.add(username.toLowerCase(Locale.ROOT) + "@" + domain)) {
-                continue;
-            }
-            if (rows.size() == MAX_ROWS) {
-                throw new InvalidRelationshipFileException("A file can't list more than %,d accounts".formatted(MAX_ROWS));
-            }
-            rows.add(switch (kind) {
-                case FOLLOWS -> new Row(rows.size(), username, domain, bool(record, columns, SHOW_BOOSTS),
-                        bool(record, columns, NOTIFY), languages(record, columns), null);
-                case BLOCKS -> new Row(rows.size(), username, domain, null, null, null, null);
-                case MUTES -> new Row(rows.size(), username, domain, null, null, null,
-                        bool(record, columns, HIDE_NOTIFICATIONS));
-            });
         }
         if (rows.isEmpty()) {
             throw new InvalidRelationshipFileException("The file doesn't list any accounts");

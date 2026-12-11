@@ -9,6 +9,10 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Added
 
+- Apps made for Pleroma, such as pleroma-fe and akkoma-fe, can import follows, blocks, and mutes with Pleroma's
+  `follow_import`, `blocks_import`, and `mutes_import` APIs. They take Pleroma's lists, which can have several accounts
+  on a line, as well as Mastodon's files. See [Importing and exporting follows, blocks, and
+  mutes](docs/accounts.md#importing-and-exporting-follows-blocks-and-mutes).
 - People can describe their avatar, header, and background for those who can't see them, at `/settings` or from an
   app with Mastodon's `avatar_description` and `header_description` and Akkoma's
   `pleroma_background_image_description`. Descriptions are sent to other servers, and those from other servers are

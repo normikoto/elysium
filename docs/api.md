@@ -1230,9 +1230,26 @@ the `/settings/delete-account` page. People can also hide their followers and fo
 As on Mastodon, there's no API for automated post deletion either. It's on the `/settings/post-cleanup` page, and its
 deletions reach clients as if the author had deleted each post.
 
-There's also no API for importing or exporting follows, blocks, and mutes as CSV files, as on Mastodon. They're on the
-`/settings/imports` page, and what an import adds reaches clients as if each account had been followed, blocked, or muted
-one at a time.
+## Importing follows, blocks, and mutes
+
+Mastodon has no API for importing or exporting follows, blocks, and mutes, so imports follow
+[Pleroma's API](https://docs.akkoma.dev/stable/development/API/pleroma_api/#apipleromafollow_import), which pleroma-fe and
+akkoma-fe use. People can also import and export these on the `/settings/imports` page. There's no API for exports, so
+build them from `GET /api/v1/accounts/:id/following`, `GET /api/v1/blocks`, and `GET /api/v1/mutes`, as pleroma-fe does.
+
+- `POST /api/pleroma/follow_import` needs `write:follows`, `POST /api/pleroma/blocks_import` needs `write:blocks`, and
+  `POST /api/pleroma/mutes_import` needs `write:mutes`. `follow` grants all three.
+- `list` can be a multipart file, or a string in a form, the query, or a JSON body.
+- A `list` that starts with Mastodon's `Account address` header is read as one of Mastodon's CSV exports, with its other
+  columns. Otherwise it's addresses separated by line breaks or other whitespace, as on Pleroma. Only the first column of
+  each line is read, so a CSV file without a header works too. An address without a domain is a local account's.
+- The response is the JSON string `"jobs started"`, as on Pleroma. The import runs in the background, and the person can
+  follow it on the `/settings/imports` page. What it adds reaches clients as if each account had been followed, blocked,
+  or muted one at a time.
+- An import only adds, and accounts that can't be found or added are skipped.
+- A list can have at most 20,000 accounts, and be at most 2 MiB. One that's larger, has no accounts, or has something that
+  isn't an address gets 422, with an `error` saying why, where Pleroma would answer 500.
+- A person can only have one import running at once. Another one gets 422 until it's finished.
 
 ## Moving your account
 

@@ -357,6 +357,8 @@ there, as on Mastodon. Files exported here and from Mastodon both work, in eithe
 - An export of follows leaves out follow requests that haven't been approved yet.
 - Exports of blocks and mutes include accounts that have been suspended, so that they stay blocked or muted after a move.
 - If the person's account is suspended during an import, the import waits, and carries on if the suspension is lifted.
+- Apps made for Pleroma, such as pleroma-fe and akkoma-fe, can start imports too, with lists of accounts separated by
+  spaces or line breaks as well as these files. Their imports show on the same page, and the same limits apply.
 
 ## Deleting old posts automatically
 

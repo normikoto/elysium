@@ -18,6 +18,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.context.annotation.Import;
+import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.mock.web.MockHttpSession;
 import org.springframework.mock.web.MockMultipartFile;
@@ -47,6 +48,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.redirectedUrl;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -252,6 +254,95 @@ class RelationshipFilesIntegrationTests {
                         .session(alice.session()).with(csrf()))
                 .andExpect(status().isUnprocessableContent())
                 .andExpect(content().string(containsString("still running")));
+    }
+
+    @Test
+    void onlyPleromasApiReadsAddressesSeparatedByWhitespace() throws Exception {
+        var alice = signUp();
+        var bob = account();
+        var carol = account();
+        var dave = account();
+        var token = "Bearer " + TestOAuth.userToken(mockMvc, alice.actor().username(), PASSWORD, "write:blocks");
+
+        // A line of words in a file made by hand would otherwise block whichever local accounts they name.
+        mockMvc.perform(multipart(IMPORTS).file(file("%s %s\n".formatted(bob.username(), carol.username())))
+                        .param("kind", "blocks").session(alice.session()).with(csrf()))
+                .andExpect(status().isUnprocessableContent())
+                .andExpect(content().string(containsString("isn&#39;t an address")));
+        assertThat(files.latest(alice.actor().id())).isEmpty();
+
+        mockMvc.perform(post("/api/pleroma/blocks_import").header("Authorization", token)
+                        .param("list", "%s %s\t@%s\n".formatted(address(bob), carol.username(), address(dave))))
+                .andExpect(status().isOk());
+        runImport(alice.actor());
+        assertThat(relationship(alice.actor(), bob).blocking()).isTrue();
+        assertThat(relationship(alice.actor(), carol).blocking()).isTrue();
+        assertThat(relationship(alice.actor(), dave).blocking()).isTrue();
+
+        // Mastodon's header means one address a row, from the API too.
+        mockMvc.perform(post("/api/pleroma/blocks_import").header("Authorization", token)
+                        .param("list", "Account address\n%s %s\n".formatted(address(bob), address(carol))))
+                .andExpect(status().isUnprocessableContent());
+    }
+
+    @Test
+    void pleromasApiImportsAFileOrAString() throws Exception {
+        var alice = signUp();
+        var bob = account();
+        var carol = account();
+        var token = TestOAuth.userToken(mockMvc, alice.actor().username(), PASSWORD, "follow");
+
+        mockMvc.perform(multipart("/api/pleroma/follow_import")
+                        .file(new MockMultipartFile("list", "follows.txt", "text/plain",
+                                (address(bob) + "\n").getBytes(StandardCharsets.UTF_8)))
+                        .header("Authorization", "Bearer " + token))
+                .andExpect(status().isOk())
+                .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_JSON))
+                .andExpect(content().json("\"jobs started\""));
+        runImport(alice.actor());
+        assertThat(relationship(alice.actor(), bob).following()).isTrue();
+
+        mockMvc.perform(post("/api/pleroma/blocks_import").param("list", address(carol))
+                        .header("Authorization", "Bearer " + token))
+                .andExpect(status().isOk());
+        runImport(alice.actor());
+        assertThat(relationship(alice.actor(), carol).blocking()).isTrue();
+
+        mockMvc.perform(post("/api/pleroma/mutes_import").contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"list\": \"%s\"}".formatted(address(bob)))
+                        .header("Authorization", "Bearer " + token))
+                .andExpect(status().isOk());
+        runImport(alice.actor());
+        assertThat(relationship(alice.actor(), bob).muting()).isTrue();
+    }
+
+    @Test
+    void pleromasApiRefusesWhatItCannotImport() throws Exception {
+        var alice = signUp();
+        var token = "Bearer " + TestOAuth.userToken(mockMvc, alice.actor().username(), PASSWORD, "write:blocks");
+
+        mockMvc.perform(post("/api/pleroma/follow_import").param("list", "bob@remote.example")
+                        .header("Authorization", token))
+                .andExpect(status().isForbidden());
+        mockMvc.perform(post("/api/pleroma/blocks_import").header("Authorization", token))
+                .andExpect(status().isUnprocessableContent())
+                .andExpect(jsonPath("$.error").value("Validation failed: list is required"));
+        mockMvc.perform(post("/api/pleroma/blocks_import").param("list", "not/an address")
+                        .header("Authorization", token))
+                .andExpect(status().isUnprocessableContent())
+                .andExpect(jsonPath("$.error").value(containsString("isn't an address")));
+        mockMvc.perform(post("/api/pleroma/blocks_import").param("list", "bob@remote.example")
+                        .header("Authorization", "Bearer " + TestOAuth.appToken(mockMvc, "write:blocks")))
+                .andExpect(status().isUnprocessableContent());
+        assertThat(files.latest(alice.actor().id())).isEmpty();
+
+        mockMvc.perform(post("/api/pleroma/blocks_import").param("list", "bob@remote.example")
+                        .header("Authorization", token))
+                .andExpect(status().isOk());
+        mockMvc.perform(post("/api/pleroma/blocks_import").param("list", "carol@remote.example")
+                        .header("Authorization", token))
+                .andExpect(status().isUnprocessableContent())
+                .andExpect(jsonPath("$.error").value(containsString("still running")));
     }
 
     @Test
