@@ -110,8 +110,10 @@ class RulesIntegrationTests {
         rules.move(last.id(), true);
         assertThat(texts()).containsExactly("Last", "First");
         assertThat(rules.create("New", null).position()).isEqualTo(2);
+        // A deleted rule keeps its old position, which "First" now shares, and IDs made in the same millisecond are in
+        // no set order, so these two can come back either way round.
         assertThat(rules.findByIds(List.of(first.id(), deleted.id())))
-                .extracting(Rule::text).containsExactly("First", "Deleted");
+                .extracting(Rule::text).containsExactlyInAnyOrder("First", "Deleted");
         mockMvc.perform(get("/api/v1/instance/rules"))
                 .andExpect(jsonPath("$", hasSize(3)))
                 .andExpect(jsonPath("$[*].text", not(hasItem("Deleted"))));
