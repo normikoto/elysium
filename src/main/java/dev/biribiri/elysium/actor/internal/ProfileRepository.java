@@ -2,6 +2,7 @@ package dev.biribiri.elysium.actor.internal;
 
 import dev.biribiri.elysium.actor.ActorSql;
 import dev.biribiri.elysium.actor.FollowerApproval;
+import dev.biribiri.elysium.actor.ImageDescriptions;
 import dev.biribiri.elysium.actor.ProfileImage;
 import dev.biribiri.elysium.media.StoredImage;
 import org.jspecify.annotations.Nullable;
@@ -37,6 +38,7 @@ public class ProfileRepository {
      * @param cat        Misskey's {@code isCat}
      * @param remote null for a local account's profile
      * @param movedTo null if it hasn't moved
+     * @param descriptions what its images show. One without an image has none.
      */
     public record Row(
             UUID actorId,
@@ -53,10 +55,12 @@ public class ProfileRepository {
             @Nullable Instant updatedAt,
             @Nullable Remote remote,
             List<URI> alsoKnownAs,
-            @Nullable URI movedTo) {
+            @Nullable URI movedTo,
+            ImageDescriptions descriptions) {
 
         public Row {
             alsoKnownAs = List.copyOf(alsoKnownAs);
+            Objects.requireNonNull(descriptions);
         }
 
         public Row(
@@ -69,7 +73,7 @@ public class ProfileRepository {
                 boolean indexable,
                 @Nullable Instant updatedAt) {
             this(actorId, displayName, note, avatar, header, null, manuallyApprovesFollowers, indexable, false, false,
-                    false, updatedAt, null, List.of(), null);
+                    false, updatedAt, null, List.of(), null, ImageDescriptions.NONE);
         }
     }
 
@@ -109,7 +113,8 @@ public class ProfileRepository {
             actor_id, display_name, note, avatar, avatar_static, header, header_static, background, background_static,
             manually_approves_followers,
             indexable, updated_at, note_html, avatar_remote_url, avatar_cache_given_up, header_remote_url, header_cache_given_up,
-            background_remote_url, background_cache_given_up, url, discoverable, bot, cat, group_actor, published, also_known_as, moved_to_uri""";
+            background_remote_url, background_cache_given_up, url, discoverable, bot, cat, group_actor, published, also_known_as, moved_to_uri,
+            avatar_description, header_description, background_description""";
 
     private final JdbcClient jdbc;
 
@@ -231,6 +236,8 @@ public class ProfileRepository {
                         UPDATE profile SET display_name = :displayName, note = :note, avatar = :avatar,
                             avatar_static = :avatarStatic, header = :header, header_static = :headerStatic,
                             background = :background, background_static = :backgroundStatic,
+                            avatar_description = :avatarDescription, header_description = :headerDescription,
+                            background_description = :backgroundDescription,
                             manually_approves_followers = :manuallyApprovesFollowers, indexable = :indexable,
                             discoverable = :discoverable, bot = :bot, cat = :cat,
                             updated_at = clock_timestamp()
@@ -246,6 +253,9 @@ public class ProfileRepository {
                 .param("headerStatic", row.header() == null ? null : row.header().staticName())
                 .param("background", row.background() == null ? null : row.background().name())
                 .param("backgroundStatic", row.background() == null ? null : row.background().staticName())
+                .param("avatarDescription", row.descriptions().avatar())
+                .param("headerDescription", row.descriptions().header())
+                .param("backgroundDescription", row.descriptions().background())
                 .param("manuallyApprovesFollowers", row.manuallyApprovesFollowers())
                 .param("indexable", row.indexable())
                 .param("discoverable", row.discoverable())
@@ -282,6 +292,8 @@ public class ProfileRepository {
                         UPDATE profile SET display_name = :displayName, note = :note, avatar = :avatar,
                             avatar_static = :avatarStatic, header = :header, header_static = :headerStatic,
                             background = :background, background_static = :backgroundStatic,
+                            avatar_description = :avatarDescription, header_description = :headerDescription,
+                            background_description = :backgroundDescription,
                             manually_approves_followers = :manuallyApprovesFollowers, indexable = :indexable,
                             discoverable = :discoverable, note_html = :noteHtml,
                             avatar_remote_url = :avatarUrl, avatar_cache_given_up = :avatarGivenUp,
@@ -305,6 +317,9 @@ public class ProfileRepository {
                 .param("headerStatic", row.header() == null ? null : row.header().staticName())
                 .param("background", row.background() == null ? null : row.background().name())
                 .param("backgroundStatic", row.background() == null ? null : row.background().staticName())
+                .param("avatarDescription", row.descriptions().avatar())
+                .param("headerDescription", row.descriptions().header())
+                .param("backgroundDescription", row.descriptions().background())
                 .param("manuallyApprovesFollowers", row.manuallyApprovesFollowers())
                 .param("indexable", row.indexable())
                 .param("discoverable", row.discoverable())
@@ -625,7 +640,9 @@ public class ProfileRepository {
                 instant(rs.getObject("updated_at", OffsetDateTime.class)),
                 remote,
                 uris((String[]) rs.getArray("also_known_as").getArray()),
-                uri(rs.getString("moved_to_uri")));
+                uri(rs.getString("moved_to_uri")),
+                new ImageDescriptions(rs.getString("avatar_description"), rs.getString("header_description"),
+                        rs.getString("background_description")));
     }
 
     private static List<URI> uris(String[] values) {

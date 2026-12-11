@@ -1,6 +1,7 @@
 package dev.biribiri.elysium.api.web;
 
 import dev.biribiri.elysium.actor.ProfileChange;
+import dev.biribiri.elysium.actor.ProfileImage;
 import dev.biribiri.elysium.content.OtherQuotes;
 import dev.biribiri.elysium.content.QuotePolicy;
 import dev.biribiri.elysium.content.StatusService;
@@ -26,6 +27,7 @@ import java.util.regex.Pattern;
  * ignored, so that a client doesn't tell someone a setting was saved. An empty value counts as missing for them, because
  * form clients send fields they haven't filled in. For {@code display_name} and {@code note}, an empty value clears them,
  * as on Mastodon, and for {@code pleroma_background_image}, an empty value instead of a file removes it, as on Pleroma.
+ * An empty description, such as {@code avatar_description}, removes it too.
  * An empty {@code source[language]} removes the default language, as on Mastodon, which is also what {@code source}
  * returns when there's none.
  *
@@ -159,6 +161,10 @@ record CredentialsRequest(ProfileChange profile, @Nullable Boolean hideCollectio
                     // A JSON null leaves it as it is, as on Pleroma, rather than removing it.
                     removeBackground = value != null;
                 }
+                case "avatar_description" -> change = description(change, ProfileImage.Slot.AVATAR, key, value);
+                case "header_description" -> change = description(change, ProfileImage.Slot.HEADER, key, value);
+                case BACKGROUND + "_description" ->
+                        change = description(change, ProfileImage.Slot.BACKGROUND, key, value);
                 case "source" -> source = source(value);
                 default -> {
                     if (!isEmpty(value)) {
@@ -176,6 +182,14 @@ record CredentialsRequest(ProfileChange profile, @Nullable Boolean hideCollectio
         }
         return new CredentialsRequest(change, hide, source.quotePolicy(), source.quoteOthers(), source.sensitive(),
                 source.privacy(), source.language());
+    }
+
+    /**
+     * A JSON null leaves it as it is, and an empty value removes it.
+     */
+    private static ProfileChange description(
+            ProfileChange change, ProfileImage.Slot slot, String key, @Nullable Object value) {
+        return value == null ? change : change.withDescription(slot, text(key, value));
     }
 
     private static InvalidRequestException notFile(String key) {

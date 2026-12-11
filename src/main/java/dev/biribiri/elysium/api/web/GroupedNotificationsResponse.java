@@ -27,10 +27,10 @@ record GroupedNotificationsResponse(
     @JsonNaming(PropertyNamingStrategies.SnakeCaseStrategy.class)
     record PartialAccount(String id, String acct, boolean locked, boolean bot, String url, String avatar,
                           String avatarStatic,
-                          @Nullable String avatarDescription) {
+                          String avatarDescription) {
         static PartialAccount from(AccountResponse account) {
             return new PartialAccount(account.id(), account.acct(), account.locked(), account.bot(), account.url(),
-                    account.avatar(), account.avatarStatic(), null);
+                    account.avatar(), account.avatarStatic(), account.avatarDescription());
         }
     }
 }

@@ -9,6 +9,10 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Added
 
+- People can describe their avatar, header, and background for those who can't see them, at `/settings` or from an
+  app with Mastodon's `avatar_description` and `header_description` and Akkoma's
+  `pleroma_background_image_description`. Descriptions are sent to other servers, and those from other servers are
+  shown too. See [Profiles](docs/accounts.md#profiles).
 - Apps made for Pleroma can filter notifications with `include_types[]` and `exclude_visibilities[]`, and dismiss
   several at once with `DELETE /api/v1/notifications/destroy_multiple`. See [Notifications](docs/api.md#notifications).
 - Admins can set the server's name, short description, icon, and thumbnail at `/admin/branding`. Apps, pages, other

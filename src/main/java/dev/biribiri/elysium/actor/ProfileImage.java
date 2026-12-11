@@ -17,8 +17,10 @@ import java.util.UUID;
  * @param staticPath the first frame, for clients set not to play animations. It's {@code path} for an image that isn't
  *                   animated.
  * @param remoteUrl  where an account on another server has the image, or null for a local account's
+ * @param description what it shows, as plain text, or null if there's none
  */
-public record ProfileImage(@Nullable String path, @Nullable String staticPath, @Nullable URI remoteUrl) {
+public record ProfileImage(
+        @Nullable String path, @Nullable String staticPath, @Nullable URI remoteUrl, @Nullable String description) {
 
     /**
      * Where an account on another server's images are served from while they aren't kept here. A request for one
@@ -78,7 +80,7 @@ public record ProfileImage(@Nullable String path, @Nullable String staticPath, @
      * A local account's.
      */
     public ProfileImage(String path, String staticPath) {
-        this(path, staticPath, null);
+        this(path, staticPath, null, null);
     }
 
     /**

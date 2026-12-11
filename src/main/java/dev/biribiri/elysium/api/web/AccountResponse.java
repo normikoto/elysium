@@ -67,8 +67,12 @@ record AccountResponse(
         String uri,
         String avatar,
         String avatarStatic,
+        @Schema(description = "What the avatar shows, as plain text, or empty if it has no description.")
+        String avatarDescription,
         String header,
         String headerStatic,
+        @Schema(description = "What the header shows, as plain text, or empty if it has no description.")
+        String headerDescription,
         @Schema(description = "For an account on another server, only its followers on this server.")
         long followersCount,
         @Schema(description = "For an account on another server, only the accounts on this server that it follows.")
@@ -106,7 +110,11 @@ record AccountResponse(
             @Schema(description = """
                     The profile's background, or null if it has none. An account on another server has one when its \
                     actor document has Sharkey's `backgroundUrl`, as Sharkey and Akkoma send.""")
-            @Nullable String backgroundImage) {
+            @Nullable String backgroundImage,
+            @Schema(description = """
+                    What the background shows, as plain text, or null if it has none or no description. It's set with \
+                    `pleroma_background_image_description`.""")
+            @Nullable String backgroundImageDescription) {
     }
 
     /**
@@ -168,8 +176,10 @@ record AccountResponse(
                 actor.uri().toString(),
                 url(profile.avatar(), false, placeholder, instance),
                 url(profile.avatar(), true, placeholder, instance),
+                description(profile.avatar()),
                 url(profile.header(), false, placeholder, instance),
                 url(profile.header(), true, placeholder, instance),
+                description(profile.header()),
                 follows.followers(),
                 follows.following(),
                 stats.statusesCount(),
@@ -181,7 +191,8 @@ record AccountResponse(
                 hideCollections,
                 null,
                 limited ? Boolean.TRUE : null,
-                new Pleroma(profile.background() == null ? null : profile.background().url(instance, false).toString()));
+                new Pleroma(profile.background() == null ? null : profile.background().url(instance, false).toString(),
+                        profile.background() == null ? null : profile.background().description()));
     }
 
     /**
@@ -192,14 +203,22 @@ record AccountResponse(
         var placeholder = instance.resolve(PLACEHOLDER_IMAGE_PATH).toString();
         var uri = instance.resolve("/users/" + signUp.username()).toString();
         return new AccountResponse(signUp.id().toString(), signUp.username(), signUp.username(), "", false, false, false,
-                false, false, false, signUp.createdAt().toString(), "", uri, uri, placeholder, placeholder, placeholder,
-                placeholder, 0, 0, 0, null, List.of(), List.of(), false, null, null, new Pleroma(null));
+                false, false, false, signUp.createdAt().toString(), "", uri, uri, placeholder, placeholder, "", placeholder,
+                placeholder, "", 0, 0, 0, null, List.of(), List.of(), false, null, null, new Pleroma(null, null));
     }
 
     AccountResponse withMoved(AccountResponse moved) {
         return new AccountResponse(id, username, acct, displayName, locked, bot, group, discoverable, indexable, isCat,
-                createdAt, note, url, uri, avatar, avatarStatic, header, headerStatic, followersCount, followingCount, statusesCount,
+                createdAt, note, url, uri, avatar, avatarStatic, avatarDescription, header, headerStatic, headerDescription,
+                followersCount, followingCount, statusesCount,
                 lastStatusAt, emojis, fields, hideCollections, moved, limited, pleroma);
+    }
+
+    /**
+     * Mastodon sends an empty string rather than null.
+     */
+    private static String description(@Nullable ProfileImage image) {
+        return image == null || image.description() == null ? "" : image.description();
     }
 
     private static String url(@Nullable ProfileImage image, boolean still, String placeholder, InstanceProperties instance) {

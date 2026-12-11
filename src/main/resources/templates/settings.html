@@ -50,29 +50,51 @@
                 <input type="file" name="avatar" accept="image/png, image/jpeg, image/gif, image/webp">
             </label>
             <th:block th:if="${avatar != null}">
-                <img class="profile-avatar-preview" th:src="${avatar}" alt="Your avatar">
+                <img class="profile-avatar-preview" th:src="${avatar}"
+                     th:alt="${#strings.isEmpty(avatarDescription)} ? 'Your avatar' : ${avatarDescription}">
                 <label><input type="checkbox" name="removeAvatar" value="true"> Remove your avatar</label>
             </th:block>
+            <label>
+                Avatar description
+                <textarea name="avatarDescription" rows="2" th:maxlength="${maxImageDescription}"
+                          th:text="${avatarDescription}"></textarea>
+            </label>
             <label>
                 Header
                 <input type="file" name="header" accept="image/png, image/jpeg, image/gif, image/webp">
             </label>
             <th:block th:if="${header != null}">
-                <img class="profile-header-preview" th:src="${header}" alt="Your header">
+                <img class="profile-header-preview" th:src="${header}"
+                     th:alt="${#strings.isEmpty(headerDescription)} ? 'Your header' : ${headerDescription}">
                 <label><input type="checkbox" name="removeHeader" value="true"> Remove your header</label>
             </th:block>
+            <label>
+                Header description
+                <textarea name="headerDescription" rows="2" th:maxlength="${maxImageDescription}"
+                          th:text="${headerDescription}"></textarea>
+            </label>
             <label>
                 Background
                 <input type="file" name="background" accept="image/png, image/jpeg, image/gif, image/webp">
             </label>
             <th:block th:if="${background != null}">
-                <img class="profile-background-preview" th:src="${background}" alt="Your background">
+                <img class="profile-background-preview" th:src="${background}"
+                     th:alt="${#strings.isEmpty(backgroundDescription)} ? 'Your background' : ${backgroundDescription}">
                 <label><input type="checkbox" name="removeBackground" value="true"> Remove your background</label>
             </th:block>
+            <label>
+                Background description
+                <textarea name="backgroundDescription" rows="2" th:maxlength="${maxImageDescription}"
+                          th:text="${backgroundDescription}"></textarea>
+            </label>
             <p class="hint">
                 Images can be PNG, JPEG, GIF, or WebP. Avatars are cropped to a square, and headers to three times as wide
                 as they are tall. Backgrounds aren't cropped, and are shown behind your profile here, in apps that support
                 them, and on other servers that do, such as Sharkey and Akkoma.
+            </p>
+            <p class="hint">
+                A description says what an image shows, for people who can't see it. It stays with an image you replace,
+                and goes with one you remove.
             </p>
             <h2>Posting</h2>
             <label>

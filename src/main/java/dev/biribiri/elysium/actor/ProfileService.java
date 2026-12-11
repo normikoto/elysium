@@ -23,6 +23,7 @@ import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Collection;
+import java.util.EnumMap;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -167,7 +168,11 @@ public class ProfileService {
                 old.updatedAt(),
                 remote,
                 profile.alsoKnownAs(),
-                profile.movedTo());
+                profile.movedTo(),
+                new ImageDescriptions(
+                        remoteDescription(profile.avatarUrl(), profile.imageDescriptions().avatar()),
+                        remoteDescription(profile.headerUrl(), profile.imageDescriptions().header()),
+                        remoteDescription(profile.backgroundUrl(), profile.imageDescriptions().background())));
         if (!row.equals(old)) {
             profiles.saveRemote(row);
         }
@@ -369,6 +374,8 @@ public class ProfileService {
         var displayName = change.displayName().map(name -> singleLine(name, "Display name", MAX_DISPLAY_NAME));
         var note = change.note().map(text -> text(text.strip(), "Bio", MAX_NOTE));
         var fields = change.fields().map(this::checkFields);
+        var descriptions = new EnumMap<ProfileImage.Slot, @Nullable String>(ProfileImage.Slot.class);
+        change.descriptions().forEach((slot, value) -> descriptions.put(slot, description(slot, value)));
         if (actors.findLocalById(actorId).isEmpty()) {
             return false;
         }
@@ -393,13 +400,16 @@ public class ProfileService {
                     }
                 });
                 var removed = new ArrayList<StoredImage>();
+                var newAvatar = choose(change.avatar(), avatar, old.avatar(), removed);
+                var newHeader = choose(change.header(), header, old.header(), removed);
+                var newBackground = choose(change.background(), background, old.background(), removed);
                 var row = new ProfileRepository.Row(
                         actorId,
                         displayName.orElse(old.displayName()),
                         note.orElse(old.note()),
-                        choose(change.avatar(), avatar, old.avatar(), removed),
-                        choose(change.header(), header, old.header(), removed),
-                        choose(change.background(), background, old.background(), removed),
+                        newAvatar,
+                        newHeader,
+                        newBackground,
                         change.manuallyApprovesFollowers().orElse(old.manuallyApprovesFollowers()),
                         change.indexable().orElse(old.indexable()),
                         change.discoverable().orElse(old.discoverable()),
@@ -408,7 +418,12 @@ public class ProfileService {
                         old.updatedAt(),
                         null,
                         old.alsoKnownAs(),
-                        old.movedTo());
+                        old.movedTo(),
+                        new ImageDescriptions(
+                                chooseDescription(ProfileImage.Slot.AVATAR, newAvatar, descriptions, old.descriptions()),
+                                chooseDescription(ProfileImage.Slot.HEADER, newHeader, descriptions, old.descriptions()),
+                                chooseDescription(ProfileImage.Slot.BACKGROUND, newBackground, descriptions,
+                                        old.descriptions())));
                 var oldFields = fields.isPresent() ? profiles.findFields(List.of(actorId)) : List.<ProfileRepository.FieldRow>of();
                 var newFields = fields.map(list -> keepVerification(list, actorId, oldFields));
                 // A form sends everything each time it's saved, and other servers shouldn't hear about nothing.
@@ -617,6 +632,40 @@ public class ProfileService {
     }
 
     /**
+     * An image keeps its description when it's replaced, as on Mastodon, unless the change gives a new one.
+     *
+     * @param image the image the profile will have, or null for none
+     * @return null if there's no image, or no description for it
+     */
+    private static @Nullable String chooseDescription(ProfileImage.Slot slot, @Nullable StoredImage image,
+            Map<ProfileImage.Slot, @Nullable String> changed, ImageDescriptions old) {
+        if (image == null) {
+            return null;
+        }
+        return changed.containsKey(slot) ? changed.get(slot) : old.of(slot);
+    }
+
+    /**
+     * @return null for a blank one, which removes it
+     */
+    private static @Nullable String description(ProfileImage.Slot slot, String value) {
+        var name = switch (slot) {
+            case AVATAR -> "Avatar description";
+            case HEADER -> "Header description";
+            case BACKGROUND -> "Background description";
+        };
+        var stripped = text(value.strip(), name, ImageDescriptions.MAX_LENGTH);
+        return stripped.isEmpty() ? null : stripped;
+    }
+
+    /**
+     * @param url the image's, since one without an image has nothing to describe
+     */
+    private static @Nullable String remoteDescription(@Nullable URI url, @Nullable String value) {
+        return url == null ? null : ImageDescriptions.remote(value);
+    }
+
+    /**
      * One that isn't kept here, but can be, is served through the proxy, which downloads it, so that browsers don't fetch
      * it from its server, even after its copy has been removed to save space. With copies turned off, it's a link.
      */
@@ -626,9 +675,10 @@ public class ProfileService {
             case HEADER -> row.header();
             case BACKGROUND -> row.background();
         };
+        var description = row.descriptions().of(slot);
         var remote = row.remote();
         if (remote == null) {
-            return image(image, null);
+            return image(image, null, description);
         }
         var remoteUrl = switch (slot) {
             case AVATAR -> remote.avatarUrl();
@@ -636,20 +686,21 @@ public class ProfileService {
             case BACKGROUND -> remote.backgroundUrl();
         };
         if (image != null || remoteUrl == null || givenUp(remote, slot, remoteUrl) || !remoteCopies) {
-            return image(image, remoteUrl);
+            return image(image, remoteUrl, description);
         }
         return new ProfileImage(ProfileImage.proxyPathOf(row.actorId(), slot, false),
-                ProfileImage.proxyPathOf(row.actorId(), slot, true), remoteUrl);
+                ProfileImage.proxyPathOf(row.actorId(), slot, true), remoteUrl, description);
     }
 
     /**
      * @param remoteUrl where an account on another server has the image, or null
      */
-    private static @Nullable ProfileImage image(@Nullable StoredImage image, @Nullable URI remoteUrl) {
+    private static @Nullable ProfileImage image(
+            @Nullable StoredImage image, @Nullable URI remoteUrl, @Nullable String description) {
         if (image == null) {
-            return remoteUrl == null ? null : new ProfileImage(null, null, remoteUrl);
+            return remoteUrl == null ? null : new ProfileImage(null, null, remoteUrl, description);
         }
-        return new ProfileImage(Images.pathOf(image.name()), Images.pathOf(image.staticName()), remoteUrl);
+        return new ProfileImage(Images.pathOf(image.name()), Images.pathOf(image.staticName()), remoteUrl, description);
     }
 
     private static ProfileField field(ProfileRepository.FieldRow row) {

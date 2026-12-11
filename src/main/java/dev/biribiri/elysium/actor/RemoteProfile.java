@@ -21,6 +21,7 @@ import java.util.List;
  * @param url       its profile page, or null if the document doesn't give one
  * @param alsoKnownAs the accounts it says are also it
  * @param movedTo   the account it says it has moved to, or null
+ * @param imageDescriptions what its images show, from their {@code name}s, cleaned by {@link ImageDescriptions#remote}
  */
 public record RemoteProfile(
         String displayName,
@@ -39,7 +40,8 @@ public record RemoteProfile(
         @Nullable Instant published,
         @Nullable URI url,
         List<URI> alsoKnownAs,
-        @Nullable URI movedTo) {
+        @Nullable URI movedTo,
+        ImageDescriptions imageDescriptions) {
 
     public static final RemoteProfile EMPTY =
             new RemoteProfile("", "", "", null, null, List.of(), false, false, false, false, false, false, null, null);
@@ -57,7 +59,32 @@ public record RemoteProfile(
     }
 
     /**
-     * One that doesn't say it's moved, or is also another account, and has no background.
+     * One whose images have no descriptions.
+     */
+    public RemoteProfile(
+            String displayName,
+            String note,
+            String noteHtml,
+            @Nullable URI avatarUrl,
+            @Nullable URI headerUrl,
+            @Nullable URI backgroundUrl,
+            List<Field> fields,
+            boolean manuallyApprovesFollowers,
+            boolean indexable,
+            boolean discoverable,
+            boolean bot,
+            boolean cat,
+            boolean group,
+            @Nullable Instant published,
+            @Nullable URI url,
+            List<URI> alsoKnownAs,
+            @Nullable URI movedTo) {
+        this(displayName, note, noteHtml, avatarUrl, headerUrl, backgroundUrl, fields, manuallyApprovesFollowers,
+                indexable, discoverable, bot, cat, group, published, url, alsoKnownAs, movedTo, ImageDescriptions.NONE);
+    }
+
+    /**
+     * One that doesn't say it's moved, or is also another account, and has no background or image descriptions.
      */
     public RemoteProfile(
             String displayName,

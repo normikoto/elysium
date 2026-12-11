@@ -1,6 +1,7 @@
 package dev.biribiri.elysium.federation.inbound;
 
 import dev.biribiri.elysium.jobs.PermanentJobFailure;
+import dev.biribiri.elysium.actor.ImageDescriptions;
 import dev.biribiri.elysium.actor.RemoteProfile;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -267,6 +268,24 @@ class RemoteActorDocumentTests {
         assertThat(inArray.backgroundUrl()).hasToString("https://media.remote.test/bg.png");
         assertThat(insecure.backgroundUrl()).isNull();
         assertThat(none.backgroundUrl()).isNull();
+    }
+
+    @Test
+    void readsEachImagesDescriptionFromItsName() {
+        var long_ = "y".repeat(ImageDescriptions.MAX_LENGTH + 10);
+        var profile = RemoteActorDocument.read(ACTOR, document("""
+                ,"icon":{"type":"Image","url":"https://media.remote.test/a.png","name":"  A cat "},
+                "image":[{"type":"Image","url":"https://media.remote.test/h.png","name":"%s"}],
+                "backgroundUrl":{"type":"Image","url":"https://media.remote.test/bg.png","name":"Stars\\u0000"}""".formatted(long_)))
+                .profile();
+        var unnamed = RemoteActorDocument.read(ACTOR, document("""
+                ,"icon":"https://media.remote.test/a.png",
+                "image":{"type":"Image","url":"https://media.remote.test/h.png","name":"   "}""")).profile();
+
+        // One with a NUL character is dropped, as any text in an activity is.
+        assertThat(profile.imageDescriptions())
+                .isEqualTo(new ImageDescriptions("A cat", "y".repeat(ImageDescriptions.MAX_LENGTH), null));
+        assertThat(unnamed.imageDescriptions()).isEqualTo(ImageDescriptions.NONE);
     }
 
     @Test

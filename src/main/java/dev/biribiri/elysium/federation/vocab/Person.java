@@ -86,11 +86,20 @@ public record Person(
 
     /**
      * A profile image. They're always WebP, since every upload is re-encoded.
+     *
+     * @param name what it shows, as plain text, left out if it has no description
      */
-    public record Image(String type, String mediaType, URI url) {
+    @JsonInclude(JsonInclude.Include.NON_NULL)
+    public record Image(String type, String mediaType, URI url, @Nullable String name) {
+
+        public Image(String type, String mediaType, URI url) {
+            this(type, mediaType, url, null);
+        }
 
         static @Nullable Image of(@Nullable ProfileImage image, InstanceProperties instance) {
-            return image == null ? null : new Image("Image", "image/webp", image.url(instance, false));
+            return image == null
+                    ? null
+                    : new Image("Image", "image/webp", image.url(instance, false), image.description());
         }
     }
 

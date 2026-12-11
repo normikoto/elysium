@@ -3,6 +3,7 @@ package dev.biribiri.elysium.federation.inbound;
 import tools.jackson.databind.JsonNode;
 import dev.biribiri.elysium.content.RemoteEmoji;
 import dev.biribiri.elysium.text.Shortcodes;
+import org.jspecify.annotations.Nullable;
 
 import java.net.URI;
 import java.util.ArrayList;
@@ -63,12 +64,25 @@ final class RemoteEmojis {
      * @return the URL, if it's HTTPS
      */
     static Optional<URI> iconUrl(JsonNode icon) {
-        var image = icon.isArray() ? icon.path(0) : icon;
+        var image = firstIcon(icon);
         var url = image.isObject() ? image.path("url") : image;
         var href = url.isObject() ? ActivityJson.text(url.path("href")) : ActivityJson.text(url);
         return Optional.ofNullable(href)
                 .flatMap(ActivityObject::parseUri)
                 .filter(uri -> "https".equalsIgnoreCase(uri.getScheme()) && uri.getHost() != null)
                 .filter(uri -> InboundActivity.isStorableId(uri.toString()));
+    }
+
+    /**
+     * Reads the description of the image {@link #iconUrl} takes, from its {@code name}.
+     *
+     * @return null if it has none, as an icon that's only a URL doesn't
+     */
+    static @Nullable String iconName(JsonNode icon) {
+        return ActivityJson.text(firstIcon(icon).path("name"));
+    }
+
+    private static JsonNode firstIcon(JsonNode icon) {
+        return icon.isArray() ? icon.path(0) : icon;
     }
 }
