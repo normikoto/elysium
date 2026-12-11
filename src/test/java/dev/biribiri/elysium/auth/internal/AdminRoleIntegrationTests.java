@@ -149,11 +149,13 @@ class AdminRoleIntegrationTests {
     void changingTheRoleRevokesTokensWithAdminScopes() throws Exception {
         var account = account(AccountRole.ADMIN);
         var token = userToken(registerApp("read admin:read"), logIn(account), "read admin:read");
+        var pleromaToken = userToken(registerApp("read admin"), logIn(account), "read admin");
         var plainToken = userToken(registerApp("read"), logIn(account), "read");
 
         accounts.setRole(account.id(), AccountRole.USER);
 
         assertThatThrownBy(() -> introspect(token)).isInstanceOf(BadOpaqueTokenException.class);
+        assertThatThrownBy(() -> introspect(pleromaToken)).isInstanceOf(BadOpaqueTokenException.class);
         assertThat(introspect(plainToken).scopes()).contains("read");
     }
 
