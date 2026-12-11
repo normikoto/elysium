@@ -102,7 +102,17 @@ public class RelationshipFiles {
      */
     @Transactional
     public void start(UUID accountId, RelationshipKind kind, byte[] file) {
-        var rows = RelationshipCsv.read(kind, new String(file, StandardCharsets.UTF_8));
+        start(accountId, kind, new String(file, StandardCharsets.UTF_8));
+    }
+
+    /**
+     * Starts importing a file that's been read as text already, which replaces the account's last finished import.
+     *
+     * @throws InvalidRelationshipFileException if the file can't be read, or the account has an import running already
+     */
+    @Transactional
+    public void start(UUID accountId, RelationshipKind kind, String file) {
+        var rows = RelationshipCsv.read(kind, file);
         var importId = UUID.randomUUID();
         if (!imports.insert(importId, accountId, kind, rows)) {
             throw new InvalidRelationshipFileException("Your last import is still running. Wait until it's finished");

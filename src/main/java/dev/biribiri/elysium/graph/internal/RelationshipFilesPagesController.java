@@ -22,9 +22,9 @@ import java.util.List;
 import java.util.UUID;
 
 /**
- * Lets someone import and export the accounts they follow, block, and mute, as CSV files. There's no API for this, as
- * there isn't in Mastodon. Every page under {@code /settings} needs a login and a CSRF token, through the security
- * configuration.
+ * Lets someone import and export the accounts they follow, block, and mute, as CSV files. Apps can only import, through
+ * Pleroma's API, since Mastodon has no API for either. Every page under {@code /settings} needs a login and a CSRF token,
+ * through the security configuration.
  */
 @Controller
 class RelationshipFilesPagesController {

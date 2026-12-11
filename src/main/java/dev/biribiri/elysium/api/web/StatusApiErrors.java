@@ -10,6 +10,7 @@ import dev.biribiri.elysium.content.InvalidVoteException;
 import dev.biribiri.elysium.content.QuotedStatusNotFoundException;
 import dev.biribiri.elysium.content.ReplyParentNotFoundException;
 import dev.biribiri.elysium.graph.InvalidAccountListException;
+import dev.biribiri.elysium.graph.InvalidRelationshipFileException;
 import dev.biribiri.elysium.moderation.InvalidReportException;
 import dev.biribiri.elysium.timeline.MarkerConflictException;
 import org.springframework.http.HttpStatus;
@@ -47,6 +48,7 @@ import java.util.Map;
         ConversationsController.class,
         MarkersController.class,
         MediaController.class,
+        PleromaImportsController.class,
         PleromaNotificationsController.class,
         PollsController.class,
         PushSubscriptionController.class,
@@ -101,6 +103,12 @@ class StatusApiErrors {
 
     @ExceptionHandler
     ResponseEntity<Map<String, String>> invalidList(InvalidAccountListException e) {
+        return ResponseEntity.status(HttpStatus.UNPROCESSABLE_CONTENT)
+                .body(Map.of("error", "Validation failed: " + e.getMessage()));
+    }
+
+    @ExceptionHandler
+    ResponseEntity<Map<String, String>> invalidImport(InvalidRelationshipFileException e) {
         return ResponseEntity.status(HttpStatus.UNPROCESSABLE_CONTENT)
                 .body(Map.of("error", "Validation failed: " + e.getMessage()));
     }
