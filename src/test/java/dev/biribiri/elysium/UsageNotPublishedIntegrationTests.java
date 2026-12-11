@@ -52,5 +52,7 @@ class UsageNotPublishedIntegrationTests {
         TestAccounts.makeSureAnAccountExists(actors);
         mockMvc.perform(get("/api/v2/instance"))
                 .andExpect(jsonPath("$.usage.users.active_month").value(actors.countLocal()));
+        mockMvc.perform(get("/api/v1/instance"))
+                .andExpect(jsonPath("$.pleroma.stats.mau").value(actors.countLocal()));
     }
 }

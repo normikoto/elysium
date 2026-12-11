@@ -52,6 +52,12 @@ public class InstanceController {
      */
     private static final String VERSION = "4.0.0 (compatible; Elysium)";
 
+    /**
+     * The same as NodeInfo's {@code metadata.features}, which pleroma-fe and akkoma-fe read from either.
+     */
+    private static final List<String> PLEROMA_FEATURES =
+            List.of("pleroma_emoji_reactions", "custom_emoji_reactions", "polls", "editing");
+
     private static final int VIDEO_FRAME_RATE_LIMIT = 120;
 
     /**
@@ -77,6 +83,7 @@ public class InstanceController {
     private final boolean publishPeers;
     private final DomainBlocks domainBlocks;
     private final boolean publishDomainBlocks;
+    private final List<String> languages;
 
     InstanceController(
             InstanceProperties instance,
@@ -96,7 +103,9 @@ public class InstanceController {
             InstanceDescription description,
             DomainBlocks domainBlocks,
             @Value("${elysium.peers.publish:true}") boolean publishPeers,
-            @Value("${elysium.domain-blocks.publish:false}") boolean publishDomainBlocks) {
+            @Value("${elysium.domain-blocks.publish:false}") boolean publishDomainBlocks,
+            @Value("${elysium.instance.languages:en}") List<String> languages) {
+        this.languages = languages(languages);
         this.domainBlocks = domainBlocks;
         this.publishDomainBlocks = publishDomainBlocks;
         this.publishPeers = publishPeers;
@@ -135,7 +144,17 @@ public class InstanceController {
                     Without a name, `title` is the domain. Without a short description, `short_description` is a \
                     plain-text excerpt of the full description. `thumbnail` is a 1200 × 630 WebP image, or null.
 
-                    `description` contains the full description as HTML, and is empty when no description is set.""",
+                    `description` contains the full description as HTML, and is empty when no description is set.
+
+                    `languages` is the `elysium.instance.languages` setting, `en` by default.
+
+                    `pleroma` is Pleroma's, for pleroma-fe and akkoma-fe, which skip the rest of the response without \
+                    it. It has `vapid_public_key`, the same key as in `GET /api/v2/instance`, and `stats.mau`, the same \
+                    count as `usage.users.active_month` there. `metadata` has `account_activation_required`, which is \
+                    true when sign-ups without an invite are open, since those confirm an email address, and the same \
+                    `features` as NodeInfo. `metadata.federation` only has `enabled`, which is true. \
+                    `metadata.fields_limits` and `metadata.post_formats` are the limits and formats in \
+                    `configuration`.""",
             externalDocs = @ExternalDocumentation(url = ApiDocs.MASTODON_DOCS + "instance/#v1"),
             responses = @ApiResponse(responseCode = "200", description = "Information about the server."))
     public InstanceResponse instance() {
@@ -153,7 +172,7 @@ public class InstanceController {
                 new InstanceResponse.Urls(instance.baseUrl().toString().replaceFirst("^http", "ws")),
                 new InstanceResponse.Stats(actors.countLocal(), statuses.countLocal(), actors.countPeerDomains()),
                 thumbnail == null ? null : thumbnail.toString(),
-                List.of(),
+                languages,
                 registration.acceptsUninvited(),
                 registration.approvalRequired(),
                 // Mastodon means whether users can make invites, which only admins can, from the command line.
@@ -169,7 +188,19 @@ public class InstanceController {
                                 Poll.MAX_EXPIRATION)),
                 null,
                 rules(),
-                background.url().map(Object::toString).orElse(null));
+                background.url().map(Object::toString).orElse(null),
+                new InstanceResponse.Pleroma(
+                        new InstanceResponse.PleromaMetadata(
+                                registration.acceptsUninvited(),
+                                PLEROMA_FEATURES,
+                                // NodeInfo sends no federation policy, which akkoma-fe reads as this. It reads both at
+                                // once, and keeps whichever comes last, so they have to agree.
+                                new InstanceResponse.Federation(true),
+                                new InstanceResponse.FieldsLimits(
+                                        profiles.maxFields(), ProfileService.MAX_FIELD_NAME, ProfileService.MAX_FIELD_VALUE),
+                                CONTENT_TYPES),
+                        new InstanceResponse.PleromaStats(activeMonth()),
+                        push.serverKey()));
     }
 
     @GetMapping("/v1/instance/peers")
@@ -287,7 +318,9 @@ public class InstanceController {
                     `usage.users.active_month` counts the local accounts active in the last\s"""
                     + ActiveAccounts.MONTH_DAYS + """
                     \sdays. The count may be up to an hour old. It counts all local accounts if \
-                    `elysium.usage.publish` is off.""",
+                    `elysium.usage.publish` is off.
+
+                    `languages` is the `elysium.instance.languages` setting, `en` by default.""",
             externalDocs = @ExternalDocumentation(url = ApiDocs.MASTODON_DOCS + "instance/#v2"),
             responses = @ApiResponse(responseCode = "200", description = "Information about the server."))
     public InstanceV2Response instanceV2() {
@@ -305,7 +338,7 @@ public class InstanceController {
                 thumbnail == null ? null : InstanceV2Response.Thumbnail.of(thumbnail.toString()),
                 icon == null ? List.of() : List.of(new InstanceV2Response.Icon(
                         icon.toString(), InstanceBranding.ICON_SIZE)),
-                List.of(),
+                languages,
                 new InstanceV2Response.Configuration(
                         Map.of("streaming", instance.baseUrl().toString().replaceFirst("^http", "ws")),
                         new InstanceResponse.Accounts(FeaturedTags.MAX_PER_ACCOUNT, StatusPinService.MAX_PER_ACCOUNT, profiles.maxFields()),
@@ -324,6 +357,15 @@ public class InstanceController {
                 Map.of("mastodon", MASTODON_API_VERSION),
                 new InstanceV2Response.Contact("", null),
                 rules());
+    }
+
+    /**
+     * akkoma-fe sets its interface language to the first one, unless the browser asks for another one listed, so the
+     * list can't be empty.
+     */
+    private static List<String> languages(List<String> configured) {
+        var languages = configured.stream().map(String::strip).filter(language -> !language.isEmpty()).toList();
+        return languages.isEmpty() ? List.of("en") : languages;
     }
 
     /**

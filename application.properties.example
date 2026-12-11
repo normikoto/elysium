@@ -9,6 +9,10 @@ elysium.instance.base-url=https://example.com
 # /.well-known/webfinger here. See docs/configuration.md#account-domain.
 #elysium.instance.account-domain=social.example
 
+# Optional: the languages of this server and its staff, as ISO 639-1 codes, the main one first. pleroma-fe and akkoma-fe
+# show their interface in the first one, unless the browser asks for another one listed.
+#elysium.instance.languages=en
+
 # Required: your PostgreSQL database. Migrations run automatically on startup.
 spring.datasource.url=jdbc:postgresql://localhost:5432/elysium
 spring.datasource.username=elysium

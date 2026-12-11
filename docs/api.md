@@ -170,6 +170,17 @@ A status can have text in several languages, as ActivityPub's `contentMap` allow
   the media limits in `configuration.media_attachments`, where `video_size_limit` is the larger of the video and audio
   limits. `video_frame_rate_limit` and `video_matrix_limit` aren't enforced, since video isn't decoded.
 - `version` is a Mastodon version followed by `(compatible; Elysium)`.
+- `languages` in v1 and v2 is the `elysium.instance.languages` setting, `en` by default.
+- `GET /api/v1/instance` has Pleroma's `pleroma` object, which pleroma-fe and akkoma-fe need before they read the rest
+  of the response:
+  - `vapid_public_key` is the same key as `configuration.vapid.public_key` in v2.
+  - `stats.mau` is the same count as `usage.users.active_month` in v2.
+  - `metadata.account_activation_required` is true when anyone can sign up without an invite, since those sign-ups
+    confirm an email address first.
+  - `metadata.features` is the same as in [NodeInfo](../FEDERATION.md#nodeinfo).
+  - `metadata.federation` only has `enabled`, which is true, since Elysium has no MRF policies to describe.
+  - `metadata.fields_limits` and `metadata.post_formats` repeat the profile field limits and the formats in
+    `configuration`.
 - `invites_enabled` is always `false`, since only admins can make invites. Apps can still use an invite to [sign
   someone up](#signing-up).
 - `GET /api/v2/instance` has the same limits in `configuration`, and `api_versions.mastodon` is 7, which is what clients

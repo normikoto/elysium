@@ -122,6 +122,8 @@ class InstanceUsageIntegrationTests {
         }
         mockMvc.perform(get("/api/v2/instance"))
                 .andExpect(jsonPath("$.usage.users.active_month").value(month - 1));
+        mockMvc.perform(get("/api/v1/instance"))
+                .andExpect(jsonPath("$.pleroma.stats.mau").value(month - 1));
     }
 
     /**

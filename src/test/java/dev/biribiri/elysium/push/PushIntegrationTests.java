@@ -274,6 +274,8 @@ class PushIntegrationTests {
 
         mockMvc.perform(get("/api/v2/instance"))
                 .andExpect(jsonPath("$.configuration.vapid.public_key").value(serverKey));
+        mockMvc.perform(get("/api/v1/instance"))
+                .andExpect(jsonPath("$.pleroma.vapid_public_key").value(serverKey));
         mockMvc.perform(post("/api/v1/apps")
                         .contentType(MediaType.APPLICATION_FORM_URLENCODED)
                         .param("client_name", "Vapid")
