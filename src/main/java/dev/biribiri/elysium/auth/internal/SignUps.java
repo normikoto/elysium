@@ -164,6 +164,55 @@ class SignUps {
     }
 
     /**
+     * Emails a sign-up that's waiting for its address to be confirmed a new link, which works for a day from now, and stops
+     * the earlier one from working.
+     *
+     * @param email the address to use from now on, already checked with {@link #isValidEmail}, or null to keep its own
+     * @throws MailNotSentException if the email couldn't be sent, in which case nothing changes
+     */
+    Resent resend(UUID id, @Nullable String email) {
+        var found = pendingById(id).filter(pending -> !pending.confirmed() && pending.createdAt().isAfter(cutoff().toInstant()));
+        if (found.isEmpty()) {
+            return Resent.NOT_WAITING;
+        }
+        var pending = found.get();
+        var address = email == null ? pending.email() : email;
+        // Its own row has the address it already gave, in any case.
+        var newAddress = !address.equalsIgnoreCase(pending.email());
+        // Checked here as well, so that a taken address doesn't get an email.
+        if (newAddress && accounts.isEmailTaken(address)) {
+            return Resent.EMAIL_TAKEN;
+        }
+
+        // Sending first means a failure leaves the earlier link working. The update below can still find the sign-up gone,
+        // or the address taken, and then the new link never works, which is no worse than the earlier one expiring.
+        var token = SecretCodes.generate();
+        mailer.send(address, "Confirm your email address for " + instance.accountDomain(),
+                confirmationEmail(pending.username(), token));
+        return transaction.execute(status -> {
+            if (newAddress) {
+                accounts.lockAccountCreation();
+                accounts.removeExpiredSignUps();
+                if (accounts.isEmailTaken(address)) {
+                    return Resent.EMAIL_TAKEN;
+                }
+            }
+            // created_at is when the link was sent, which is what its expiry and cleanup count from.
+            var updated = jdbc.sql("""
+                            UPDATE pending_sign_up
+                            SET email = :email, verification_token_hash = :tokenHash, created_at = now()
+                            WHERE id = :id AND verified_at IS NULL AND created_at > :cutoff
+                            """)
+                    .param("id", id)
+                    .param("email", address)
+                    .param("tokenHash", SecretCodes.hash(token))
+                    .param("cutoff", cutoff())
+                    .update() > 0;
+            return updated ? Resent.SENT : Resent.NOT_WAITING;
+        });
+    }
+
+    /**
      * Finds the sign-up that an emailed link is for, if it still works.
      */
     Optional<Pending> findUnconfirmed(@Nullable String token) {
@@ -396,6 +445,10 @@ class SignUps {
 
     enum Requested {
         SENT, USERNAME_TAKEN, EMAIL_TAKEN
+    }
+
+    enum Resent {
+        SENT, NOT_WAITING, EMAIL_TAKEN
     }
 
     enum Confirmed {

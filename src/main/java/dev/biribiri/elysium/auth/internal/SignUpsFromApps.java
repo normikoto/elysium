@@ -1,7 +1,10 @@
 package dev.biribiri.elysium.auth.internal;
 
+import dev.biribiri.elysium.actor.ActorService;
 import dev.biribiri.elysium.actor.RegistrationProperties;
 import dev.biribiri.elysium.auth.AppSignUps;
+import dev.biribiri.elysium.auth.ConfirmationRefusedException;
+import dev.biribiri.elysium.auth.InvalidAccessTokenException;
 import dev.biribiri.elysium.auth.InvalidSignUpException;
 import dev.biribiri.elysium.auth.InvalidSignUpException.Problem;
 import dev.biribiri.elysium.auth.SignUpLimitException;
@@ -9,6 +12,13 @@ import dev.biribiri.elysium.auth.SignUpRefusedException;
 import dev.biribiri.elysium.auth.SignUpUnavailableException;
 import dev.biribiri.elysium.mail.MailNotSentException;
 import jakarta.servlet.http.HttpServletRequest;
+import org.jspecify.annotations.Nullable;
+import org.springframework.security.oauth2.core.AuthorizationGrantType;
+import org.springframework.security.oauth2.core.OAuth2AccessToken;
+import org.springframework.security.oauth2.core.OAuth2AuthenticationException;
+import org.springframework.security.oauth2.server.authorization.OAuth2AuthorizationService;
+import org.springframework.security.oauth2.server.authorization.OAuth2TokenType;
+import org.springframework.security.oauth2.server.resource.web.DefaultBearerTokenResolver;
 import org.springframework.stereotype.Service;
 
 import java.util.LinkedHashMap;
@@ -20,28 +30,38 @@ import java.util.UUID;
 /**
  * Makes sign-ups from apps as the sign-up page makes them: with an invite, the account is created straight away, and the
  * address isn't asked for, since nothing would confirm it. Without one, the sign-up waits for its address to be confirmed,
- * and for an admin if the registration mode asks for that.
+ * and for an admin if the registration mode asks for that. While it waits for its address, the app can have the email sent
+ * again.
  */
 @Service
 class SignUpsFromApps implements AppSignUps {
 
+    private static final String MAIL_FAILED = "The server couldn't send the email to confirm your address. Try again later.";
+
+    private final DefaultBearerTokenResolver bearerTokens = new DefaultBearerTokenResolver();
     private final LocalAccounts accounts;
     private final SignUps signUps;
     private final SignUpTokens tokens;
     private final RegistrationProperties registration;
     private final AuthRateLimits limits;
+    private final OAuth2AuthorizationService authorizations;
+    private final ActorService actors;
 
     SignUpsFromApps(
             LocalAccounts accounts,
             SignUps signUps,
             SignUpTokens tokens,
             RegistrationProperties registration,
-            AuthRateLimits limits) {
+            AuthRateLimits limits,
+            OAuth2AuthorizationService authorizations,
+            ActorService actors) {
         this.accounts = accounts;
         this.signUps = signUps;
         this.tokens = tokens;
         this.registration = registration;
         this.limits = limits;
+        this.authorizations = authorizations;
+        this.actors = actors;
     }
 
     @Override
@@ -89,8 +109,7 @@ class SignUpsFromApps implements AppSignUps {
             throw new SignUpUnavailableException("The server is busy. Try again in a moment.");
         } catch (MailNotSentException e) {
             limits.signUpNotCounted(request);
-            throw new SignUpUnavailableException(
-                    "The server couldn't send the email to confirm your address. Try again later.");
+            throw new SignUpUnavailableException(MAIL_FAILED);
         } catch (RuntimeException e) {
             // Such as the database being down, which shouldn't use up the attempts of people retrying.
             limits.signUpNotCounted(request);
@@ -105,6 +124,74 @@ class SignUpsFromApps implements AppSignUps {
         var token = tokens.issue(applicationId, id);
         return new SignedUp(
                 token.getTokenValue(), token.getScopes(), Objects.requireNonNull(token.getIssuedAt(), "issue() sets it"));
+    }
+
+    @Override
+    public void resendConfirmation(HttpServletRequest request, @Nullable String email) {
+        var id = signUpAwaitingConfirmation(request);
+        var address = email == null ? null : email.strip();
+        if (address != null && !SignUps.isValidEmail(address)) {
+            throw InvalidSignUpException.of("email", Problem.INVALID);
+        }
+        var wait = limits.beginConfirmationEmail(request, id);
+        if (wait.isPresent()) {
+            throw new SignUpLimitException(wait.get());
+        }
+        SignUps.Resent resent;
+        try {
+            resent = signUps.resend(id, address);
+        } catch (MailNotSentException e) {
+            limits.confirmationEmailNotCounted(request);
+            throw new SignUpUnavailableException(MAIL_FAILED);
+        } catch (RuntimeException e) {
+            limits.confirmationEmailNotCounted(request);
+            throw e;
+        }
+        switch (resent) {
+            case SENT -> {
+            }
+            case EMAIL_TAKEN -> throw InvalidSignUpException.of("email", Problem.TAKEN);
+            // It was confirmed or expired since the token was checked.
+            case NOT_WAITING -> throw ConfirmationRefusedException.notAwaitingConfirmation();
+        }
+    }
+
+    /**
+     * Reads the request's token as {@link TokenIntrospector} does, except that the sign-up it's for has to be waiting for its
+     * address to be confirmed, which is when the introspector refuses it. Only {@link SignUpTokens} issues a user token
+     * before its account exists, so the token is the one the app that made the sign-up got, as Mastodon requires.
+     */
+    private UUID signUpAwaitingConfirmation(HttpServletRequest request) {
+        String value;
+        try {
+            value = bearerTokens.resolve(request);
+        } catch (OAuth2AuthenticationException e) {
+            throw new InvalidAccessTokenException();
+        }
+        if (value == null) {
+            throw new InvalidAccessTokenException();
+        }
+        var authorization = authorizations.findByToken(value, OAuth2TokenType.ACCESS_TOKEN);
+        var token = authorization == null ? null : authorization.getToken(OAuth2AccessToken.class);
+        if (authorization == null || token == null || !token.isActive()) {
+            throw new InvalidAccessTokenException();
+        }
+        if (!AuthorizationGrantType.AUTHORIZATION_CODE.equals(authorization.getAuthorizationGrantType())) {
+            throw ConfirmationRefusedException.notSigningUpApp();
+        }
+        var id = UUID.fromString(authorization.getPrincipalName());
+        var waiting = signUps.waiting(id);
+        if (waiting.isPresent()) {
+            if (waiting.get() == SignUps.Waiting.FOR_CONFIRMATION) {
+                return id;
+            }
+            throw ConfirmationRefusedException.notAwaitingConfirmation();
+        }
+        // The sign-up may have become the account since it was read.
+        if (actors.findLocalById(id).isPresent()) {
+            throw ConfirmationRefusedException.notAwaitingConfirmation();
+        }
+        throw new InvalidAccessTokenException();
     }
 
     private static Map<String, List<Problem>> check(Form form, boolean invited) {

@@ -1,6 +1,7 @@
 package dev.biribiri.elysium;
 
 import com.eatthepath.otp.TimeBasedOneTimePasswordGenerator;
+import com.jayway.jsonpath.JsonPath;
 import dev.biribiri.elysium.actor.ActorService;
 import dev.biribiri.elysium.auth.internal.PasswordHashingBusyException;
 import org.junit.jupiter.api.BeforeEach;
@@ -199,6 +200,24 @@ class RateLimitIntegrationTests {
                 .andExpect(status().isTooManyRequests())
                 .andExpect(header().exists("Retry-After"));
         assertThat(actors.findAnyLocalByUsername("sharedlimitapp")).isEmpty();
+    }
+
+    @Test
+    void limitsConfirmationEmailsBySignUpFromAnyAddress() throws Exception {
+        var appToken = TestOAuth.appToken(mockMvc, "write");
+        var body = mockMvc.perform(from(newAddress(), TestOAuth.signUpRequest(appToken, "resendslimited", PASSWORD)))
+                .andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString();
+        String token = JsonPath.read(body, "$.access_token");
+        for (var i = 0; i < 5; i++) {
+            mockMvc.perform(from(newAddress(), post("/api/v1/emails/confirmations")
+                            .header("Authorization", "Bearer " + token)))
+                    .andExpect(status().isOk());
+        }
+
+        mockMvc.perform(from(newAddress(), post("/api/v1/emails/confirmations").header("Authorization", "Bearer " + token)))
+                .andExpect(status().isTooManyRequests())
+                .andExpect(header().exists("Retry-After"));
     }
 
     @Test

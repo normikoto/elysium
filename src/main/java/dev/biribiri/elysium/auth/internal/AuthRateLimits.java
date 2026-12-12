@@ -17,7 +17,8 @@ import java.util.UUID;
 import java.util.function.Consumer;
 
 /**
- * Limits login and sign-up attempts, which are expensive because each one hashes a password, and app registrations.
+ * Limits login and sign-up attempts, which are expensive because each one hashes a password, app registrations, and
+ * emails sent again to confirm a sign-up.
  *
  * <p>An attempt takes its slots before hashing and gets them back afterwards if it shouldn't count. Counting failures
  * only after hashing would let a burst of concurrent requests all pass the check before any failure was recorded. The
@@ -35,6 +36,8 @@ public class AuthRateLimits {
     private static final String SIGN_UP_SLOT_ATTRIBUTE = AuthRateLimits.class.getName() + ".signUpSlot";
     private static final String APP_REGISTRATION_SLOT_ATTRIBUTE =
             AuthRateLimits.class.getName() + ".appRegistrationSlot";
+    private static final String CONFIRMATION_EMAIL_SLOT_ATTRIBUTE =
+            AuthRateLimits.class.getName() + ".confirmationEmailSlot";
 
     private final boolean enabled;
     private final ClientAddresses clients;
@@ -43,6 +46,7 @@ public class AuthRateLimits {
     private final RateLimiter loginsByUsername;
     private final RateLimiter signUpsByAddress;
     private final RateLimiter appRegistrationsByAddress;
+    private final RateLimiter confirmationEmailsBySignUp;
 
     @Autowired
     AuthRateLimits(RateLimitProperties properties, ClientAddresses clients) {
@@ -58,6 +62,9 @@ public class AuthRateLimits {
         this.signUpsByAddress = new RateLimiter(5, Duration.ofHours(1), MAX_TRACKED_KEYS, ticker);
         // Some clients register a new app every time someone logs in, and several of them can share one address.
         this.appRegistrationsByAddress = new RateLimiter(30, Duration.ofHours(1), MAX_TRACKED_KEYS, ticker);
+        // By sign-up rather than address, so that one token can't be used from many addresses to fill someone's mailbox.
+        // Making more sign-ups is limited by address.
+        this.confirmationEmailsBySignUp = new RateLimiter(5, Duration.ofHours(1), MAX_TRACKED_KEYS, ticker);
     }
 
     /**
@@ -183,14 +190,34 @@ public class AuthRateLimits {
         release(request, APP_REGISTRATION_SLOT_ATTRIBUTE);
     }
 
+    /**
+     * Starts sending a sign-up's confirmation email again, which counts whether or not the address is taken, so that this
+     * can't be used to find out quickly which addresses have accounts.
+     *
+     * @return how long to wait, if the email isn't allowed
+     */
+    Optional<Duration> beginConfirmationEmail(HttpServletRequest request, UUID signUpId) {
+        return begin(request, confirmationEmailsBySignUp, signUpId.toString(), CONFIRMATION_EMAIL_SLOT_ATTRIBUTE);
+    }
+
+    /**
+     * Gives back the slot of a confirmation email that failed because of the server, such as when it couldn't be sent.
+     */
+    void confirmationEmailNotCounted(HttpServletRequest request) {
+        release(request, CONFIRMATION_EMAIL_SLOT_ATTRIBUTE);
+    }
+
     private Optional<Duration> begin(HttpServletRequest request, RateLimiter limiter, String slotAttribute) {
+        return enabled ? begin(request, limiter, clients.keyFor(request), slotAttribute) : Optional.empty();
+    }
+
+    private Optional<Duration> begin(HttpServletRequest request, RateLimiter limiter, String key, String slotAttribute) {
         if (!enabled) {
             return Optional.empty();
         }
-        var address = clients.keyFor(request);
-        var slot = limiter.tryAcquire(address);
+        var slot = limiter.tryAcquire(key);
         if (slot.isEmpty()) {
-            return Optional.of(limiter.timeUntilReset(address));
+            return Optional.of(limiter.timeUntilReset(key));
         }
         request.setAttribute(slotAttribute, slot.get());
         return Optional.empty();

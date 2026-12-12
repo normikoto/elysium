@@ -7,7 +7,8 @@ import java.time.Instant;
 import java.util.Set;
 
 /**
- * Signs people up from an app, through Mastodon's {@code POST /api/v1/accounts}. It follows the sign-up page's rules, and
+ * Signs people up from an app, through Mastodon's {@code POST /api/v1/accounts}, and sends their confirmation emails
+ * again. It follows the sign-up page's rules, and
  * answers with a token for the new account, which only starts working once the account exists: see
  * {@code SignUpTokens}.
  */
@@ -22,6 +23,21 @@ public interface AppSignUps {
      * @throws SignUpUnavailableException if the server is too busy, or couldn't send the email to confirm the address
      */
     SignedUp signUp(HttpServletRequest request, String applicationId, Form form);
+
+    /**
+     * Emails a new link to confirm a sign-up's address, through Mastodon's {@code POST /api/v1/emails/confirmations}, to a new
+     * address if one's given. The new link works for a day, and the earlier one stops working. The sign-up is the one whose
+     * token the request carries, which Spring Security doesn't check for this endpoint, since it refuses tokens of sign-ups.
+     *
+     * @param email the address to use from now on, or null to keep the one the sign-up gave
+     * @throws InvalidAccessTokenException  if the request's token doesn't work, or its sign-up expired or was removed
+     * @throws ConfirmationRefusedException if the token has no user, or its account or sign-up isn't waiting for an address
+     *                                      to be confirmed
+     * @throws InvalidSignUpException       if the address is invalid or taken
+     * @throws SignUpLimitException         if the sign-up has asked for too many emails
+     * @throws SignUpUnavailableException   if the email couldn't be sent, in which case the earlier link and address stay
+     */
+    void resendConfirmation(HttpServletRequest request, @Nullable String email);
 
     /**
      * What the person entered. Any of it can be null.

@@ -51,7 +51,8 @@ the same rules. Who can depends on
 
 People who sign up without an invite receive a confirmation link valid for one day. Until they confirm, they cannot
 log in and their account is hidden, but the sign-up reserves the username and email address. If the message never
-arrives, they can sign up again after the link expires.
+arrives, they can sign up again after the link expires. Someone who signed up from an app can have the app send a new
+link, to the same address or a corrected one, which works for another day.
 
 After sign-up, Elysium keeps confirmed addresses until the account is deleted. Admins can see them in the [admin
 API](api.md). Elysium sends only confirmation and [approval](#approving-sign-ups) emails.

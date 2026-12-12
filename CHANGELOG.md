@@ -9,6 +9,9 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Added
 
+- Apps that signed someone up can send the email that confirms their address again, to the same address or a corrected
+  one, with Mastodon's `POST /api/v1/emails/confirmations`. The new link works for a day. See [Signing
+  up](docs/api.md#signing-up).
 - Apps that ask for accounts to follow, with Mastodon's suggestions API, get an empty list rather than an error. The
   server doesn't suggest accounts.
 - Apps made for Pleroma, such as pleroma-fe and akkoma-fe, can import follows, blocks, and mutes with Pleroma's

@@ -5,7 +5,7 @@ import dev.biribiri.elysium.ratelimit.RateLimiter;
 import java.time.Duration;
 
 /**
- * Too many sign-ups came from the client's address.
+ * Too many sign-ups came from the client's address, or too many emails were asked for to confirm one.
  */
 public class SignUpLimitException extends RuntimeException {
 
