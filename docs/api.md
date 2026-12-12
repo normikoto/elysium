@@ -14,6 +14,9 @@ documentation.
 - Requests without a token are limited to 300 every 5 minutes from one address, as on Mastodon. Requests over the limit
   get 429 with a `Retry-After` header, and without Mastodon's `X-RateLimit-*` headers. Requests with a token aren't
   counted. See [Rate limits](accounts.md#rate-limits).
+- In lists paged by ID, the `Link` header of every page with results has both `next` and `prev`. Mastodon leaves `next`
+  out of a page that isn't full in some lists, such as an account's statuses. The page after the last one is empty and
+  has no `Link` header.
 
 ## OAuth
 

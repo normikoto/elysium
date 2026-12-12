@@ -58,8 +58,8 @@ class ApiDocs {
             Send a form-encoded body, multipart body, or JSON object. JSON accepts strings and booleans for flags.""";
 
     private static final String PAGE = """
-            Results are newest first unless the endpoint specifies another order. On full pages, the `Link` header \
-            includes `next` for the following page. On nonempty pages, it includes `prev` for newer results. A cursor \
+            Results are newest first unless the endpoint specifies another order. On nonempty pages, the `Link` \
+            header includes `next` for older results, which can be an empty page, and `prev` for newer ones. A cursor \
             that is not a UUID gets 422.""";
 
     private static final Map<String, String> CURSORS = Map.of(
