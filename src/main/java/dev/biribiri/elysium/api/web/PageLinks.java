@@ -19,8 +19,9 @@ final class PageLinks {
     }
 
     /**
-     * Adds the header, if there's anything to link to. Only a full page can have older results after it. Any non-empty page
-     * offers a link to newer ones, which clients use to poll for new results.
+     * Adds the header, if there's anything to link to. Any non-empty page links both ways, even when it isn't full and has
+     * nothing older after it, since akkoma-fe fails to load a page that has only one of the links. Clients use the link to
+     * newer results to poll for them.
      *
      * @param filters the request's parameters to repeat in those links, leaving out the page cursors
      * @param found   the IDs of the results on this page, newest first
@@ -41,10 +42,8 @@ final class PageLinks {
             }
         });
         var links = new ArrayList<String>();
-        if (found.size() == limit) {
-            links.add(link(base, "max_id", found.getLast(), "next"));
-        }
         if (!found.isEmpty()) {
+            links.add(link(base, "max_id", found.getLast(), "next"));
             links.add(link(base, "min_id", found.getFirst(), "prev"));
         }
         if (!links.isEmpty()) {

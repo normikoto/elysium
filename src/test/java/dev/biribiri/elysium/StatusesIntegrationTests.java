@@ -1423,9 +1423,10 @@ class StatusesIntegrationTests {
                                 + "<https://elysium.example/api/v1/timelines/public?limit=2&local=true&min_id=%s>; rel=\"prev\""
                                 .formatted(third)));
 
-        // A page that isn't full has no older statuses after it, and an empty page has nothing to link from.
-        mockMvc.perform(get(TIMELINE))
-                .andExpect(header().string("Link", not(containsString("rel=\"next\""))))
+        // akkoma-fe needs both links even on a page that isn't full. An empty page has nothing to link from.
+        mockMvc.perform(get(TIMELINE).param("since_id", second))
+                .andExpect(jsonPath("$.length()").value(1))
+                .andExpect(header().string("Link", containsString("max_id=" + third + ">; rel=\"next\"")))
                 .andExpect(header().string("Link", containsString("rel=\"prev\"")));
         mockMvc.perform(get(TIMELINE).param("min_id", third)).andExpect(header().doesNotExist("Link"));
 

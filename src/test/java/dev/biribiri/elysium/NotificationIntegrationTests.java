@@ -466,6 +466,33 @@ class NotificationIntegrationTests {
     }
 
     @Test
+    void theNextLinkOfAGroupedPageThatIsNotFullDoesNotRepeatItsGroups() throws Exception {
+        follows.follow(alice, bob);
+        settled();
+        createStatus(carol, "@inboxbob middle", PUBLIC, null);
+        settled();
+        follows.follow(carol, bob);
+        settled();
+        List<String> ids = values(get(NOTIFICATIONS).with(user(bob)), "$[*].id");
+
+        mvc.perform(get(GROUPS).with(user(bob)))
+                .andExpect(jsonPath("$.notification_groups", hasSize(2)))
+                .andExpect(jsonPath("$.notification_groups[0].page_min_id").value(ids.get(2)))
+                .andExpect(header().string("Link", containsString("max_id=" + ids.get(2) + ">; rel=\"next\"")))
+                .andExpect(header().string("Link", containsString("min_id=" + ids.get(0) + ">; rel=\"prev\"")));
+        mvc.perform(get(GROUPS).with(user(bob)).param("max_id", ids.get(2)))
+                .andExpect(jsonPath("$.notification_groups", empty()))
+                .andExpect(header().doesNotExist("Link"));
+
+        mvc.perform(get(GROUPS).with(user(bob)).param("since_id", ids.get(2)))
+                .andExpect(jsonPath("$.notification_groups", hasSize(2)))
+                .andExpect(header().string("Link", containsString("max_id=" + ids.get(1) + ">; rel=\"next\"")));
+        // A full page can have other groups after it, so it ends where its last group starts.
+        mvc.perform(get(GROUPS).with(user(bob)).param("limit", "1"))
+                .andExpect(header().string("Link", containsString("max_id=" + ids.get(0) + ">; rel=\"next\"")));
+    }
+
+    @Test
     void pleromasReadEndpointOnlyMovesTheMarkerForward() throws Exception {
         follows.follow(alice, bob);
         follows.follow(carol, bob);
