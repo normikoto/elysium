@@ -167,7 +167,7 @@ class OAuthApiDocs {
                         Open this URL in the user's browser. Elysium prompts for login and scope approval as needed. \
                         It sends the code to `redirect_uri` or displays it for `urn:ietf:wg:oauth:2.0:oob`.
 
-                        Each authorization issues a new token. `force_login`, `prompt`, and `lang` are unsupported.""")
+                        Each authorization issues a new token. `prompt` is unsupported.""")
                 .addParametersItem(query("response_type", true, "Only `code` is supported.",
                         new StringSchema()._enum(List.of("code"))))
                 .addParametersItem(query("client_id", true, "The application's `client_id`.", new StringSchema()))
@@ -181,6 +181,11 @@ class OAuthApiDocs {
                 .addParametersItem(query("code_challenge", false, "A PKCE challenge.", new StringSchema()))
                 .addParametersItem(query("code_challenge_method", false, "Only `S256` is supported.",
                         new StringSchema()._enum(List.of("S256"))))
+                .addParametersItem(query(ForceLoginFilter.PARAMETER, false, """
+                        Asks the user to log in even if they already are, so that another account can authorize the \
+                        application. Their earlier login stays if they don't. `false`, `0`, `f`, `off`, or an empty \
+                        value leave it off.""", new StringSchema()))
+                .addParametersItem(query("lang", false, "Accepted, but pages are only in English.", new StringSchema()))
                 .responses(authorizationResponses()
                         .addApiResponse("200", new ApiResponse()
                                 .description("The consent page, or the code for `urn:ietf:wg:oauth:2.0:oob`.")

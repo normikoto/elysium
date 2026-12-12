@@ -24,7 +24,10 @@ Follows [Mastodon's OAuth API](https://docs.joinmastodon.org/methods/oauth/): `P
 `GET /oauth/authorize`, `POST /oauth/token`, and `POST /oauth/revoke`, with discovery at
 `/.well-known/oauth-authorization-server`.
 
-- `force_login`, `prompt`, `lang`, and `/oauth/userinfo` aren't implemented.
+- `prompt` and `/oauth/userinfo` aren't implemented.
+- `force_login` asks the user to log in even if they already are, so that another account can authorize the app. If
+  they don't log in, they stay logged in as before.
+- `lang` is accepted, but the login and consent pages are only in English.
 - There's no `password` grant, only `authorization_code` and `client_credentials`.
 - Pleroma's `admin` scope is accepted. It grants `admin:read` and `admin:write`, and only works for admins, like them.
 - Each authorization issues a new token rather than reusing the application's existing one.

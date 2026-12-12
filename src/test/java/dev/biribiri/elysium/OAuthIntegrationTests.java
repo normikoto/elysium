@@ -71,17 +71,19 @@ class OAuthIntegrationTests {
 
     // Sign-ups are off in this class, and the code that creates accounts is internal to the auth module.
     @BeforeEach
-    void createAccount() {
-        if (actors.findLocalByUsername("oauthuser").isPresent()) {
-            return;
+    void createAccounts() {
+        for (var username : List.of("oauthuser", "otheruser")) {
+            if (actors.findLocalByUsername(username).isPresent()) {
+                continue;
+            }
+            var hash = passwordEncoder.encode(PASSWORD);
+            actors.createLocalIfAbsent(username, actor -> jdbc.sql("""
+                            INSERT INTO account_credential (actor_id, password_hash) VALUES (:actorId, :hash)
+                            """)
+                    .param("actorId", actor.id())
+                    .param("hash", hash)
+                    .update());
         }
-        var hash = passwordEncoder.encode(PASSWORD);
-        actors.createLocalIfAbsent("oauthuser", actor -> jdbc.sql("""
-                        INSERT INTO account_credential (actor_id, password_hash) VALUES (:actorId, :hash)
-                        """)
-                .param("actorId", actor.id())
-                .param("hash", hash)
-                .update());
     }
 
     // App registration
@@ -635,6 +637,60 @@ class OAuthIntegrationTests {
         mockMvc.perform(get("/actuator").session(session)).andExpect(status().isForbidden());
 
         assertThat(logIn(session, "oauthuser", PASSWORD)).contains("/oauth/authorize");
+    }
+
+    @Test
+    void forceLoginAsksALoggedInUserToLogInAgainAndThenResumesWithoutIt() throws Exception {
+        var app = registerApp("read", REDIRECT_URI);
+        var session = loggedInSession();
+        approve(app, session, authorize(app, session, "read", null));
+
+        var login = mockMvc.perform(authorizeRequest(app, session, "read", "s").queryParam("force_login", "true"))
+                .andExpect(status().is3xxRedirection())
+                .andReturn().getResponse().getRedirectedUrl();
+        assertThat(login).isEqualTo("/login");
+        // Someone who leaves the login page is still logged in as before.
+        mockMvc.perform(get("/settings").session(session)).andExpect(status().isOk());
+
+        var resumed = logIn(session, "otheruser", PASSWORD);
+        assertThat(resumed).contains("/oauth/authorize").contains("state=s").doesNotContain("force_login");
+        var consent = requireNonNull(mockMvc.perform(get(URI.create(resumed)).session(session))
+                .andReturn().getResponse().getRedirectedUrl());
+        assertThat(consent).startsWith("http://localhost/oauth/consent");
+        mockMvc.perform(get(URI.create(consent)).session(session))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString("<strong>otheruser</strong>")));
+    }
+
+    @Test
+    void forceLoginCanBeTurnedOff() throws Exception {
+        var app = registerApp("read", REDIRECT_URI);
+        var session = loggedInSession();
+        approve(app, session, authorize(app, session, "read", null));
+
+        for (var value : List.of("false", "0", "OFF", "")) {
+            assertThat(mockMvc.perform(authorizeRequest(app, session, "read", null).queryParam("force_login", value))
+                    .andReturn().getResponse().getRedirectedUrl())
+                    .as(value)
+                    .startsWith(REDIRECT_URI + "?code=");
+        }
+    }
+
+    @Test
+    void forceLoginStillRefusesAnUnregisteredUri() throws Exception {
+        var app = registerApp("read", REDIRECT_URI);
+        mockMvc.perform(authorizeRequest(app, loggedInSession(), "read", null, "https://evil.example/callback")
+                        .queryParam("force_login", "true"))
+                .andExpect(status().isBadRequest())
+                .andExpect(header().doesNotExist("Location"));
+    }
+
+    @Test
+    void acceptsLang() throws Exception {
+        var app = registerApp("read", REDIRECT_URI);
+        assertThat(mockMvc.perform(authorizeRequest(app, loggedInSession(), "read", null).queryParam("lang", "fr"))
+                .andReturn().getResponse().getRedirectedUrl())
+                .startsWith("http://localhost/oauth/consent");
     }
 
     @Test
