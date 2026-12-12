@@ -240,6 +240,8 @@ class SecurityConfig {
                 .securityMatcher(authorizationServerRequests())
                 .addFilterAfter(new ActiveAccountFilter(actors, accounts, activeAccounts), SecurityContextHolderFilter.class)
                 .addFilterBefore(new JsonTokenRequestFilter(json, responses), AbstractPreAuthenticatedProcessingFilter.class)
+                // Spring adds the authorization endpoint at the same position when the chain is built, so this runs before it.
+                .addFilterBefore(new ForceLoginFilter(), AbstractPreAuthenticatedProcessingFilter.class)
                 .cors(cors -> cors.configurationSource(clientCors()))
                 // The consent form is shown by the default chain and sent here, so both need the same tokens.
                 .csrf(csrf -> csrf.csrfTokenRepository(csrfTokens(instance)))

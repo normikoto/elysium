@@ -9,6 +9,9 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Added
 
+- Apps can let someone authorize another account from a browser that's already logged in, with Mastodon's
+  `force_login` on `/oauth/authorize`. They're asked to log in again, and stay logged in as before if they don't.
+  Mastodon's `lang` is accepted too, but the pages stay in English. See [OAuth](docs/api.md#oauth).
 - Apps that signed someone up can send the email that confirms their address again, to the same address or a corrected
   one, with Mastodon's `POST /api/v1/emails/confirmations`. The new link expires when the first one would have. See
   [Signing up](docs/api.md#signing-up).
