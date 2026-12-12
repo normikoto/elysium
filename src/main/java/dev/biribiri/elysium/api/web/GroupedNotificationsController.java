@@ -23,8 +23,11 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
+import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
+import java.util.UUID;
 
 /**
  * Mastodon's v2 notifications, which group follows, and the favourites and reblogs of the same status.
@@ -73,8 +76,22 @@ public class GroupedNotificationsController {
         var found = notifications.groups(viewer, NotificationRequests.filter(query), page, NotificationRequests.array(query, "grouped_types"));
         var response = ResponseEntity.ok();
         PageLinks.addTo(response, instance, "/api/v2/notifications", NotificationRequests.filters(query), page.limit(),
-                found.stream().map(NotificationGroup::paginationId).toList());
+                cursors(found));
         return response.body(responses.groups(viewer, found, partial));
+    }
+
+    /**
+     * The newest and oldest IDs the page's links are made from. The oldest is of any group's notifications in the page,
+     * not where the last group starts, so that a page that has everything isn't followed by its groups' older members.
+     */
+    private static List<UUID> cursors(List<NotificationGroup> found) {
+        if (found.isEmpty()) {
+            return List.of();
+        }
+        var newest = found.getFirst().paginationId();
+        var oldest = found.stream().map(NotificationGroup::pageMinId).filter(Objects::nonNull)
+                .min(Comparator.comparing(UUID::toString)).orElse(newest);
+        return List.of(newest, oldest);
     }
 
     @GetMapping("/unread_count")

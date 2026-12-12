@@ -373,7 +373,18 @@ public class NotificationRepository {
                 .filter(key -> key.startsWith("ungrouped-"))
                 .map(key -> key.substring("ungrouped-".length())).toArray(String[]::new));
         parameters.put("upper", found.getFirst().id());
-        parameters.put("lower", found.getLast().id());
+        // Nothing older is left to start another page once a page from the newest isn't full, so the page reaches down to
+        // since_id, and has every older member of its groups. Otherwise, the next page would list those groups again.
+        String inPage;
+        if (page.fromOldest() || found.size() == page.limit()) {
+            inPage = "id >= :lower";
+            parameters.put("lower", found.getLast().id());
+        } else if (page.sinceId() != null) {
+            inPage = "id > :lower";
+            parameters.put("lower", page.sinceId());
+        } else {
+            inPage = "TRUE";
+        }
         var sql = """
                 WITH eligible AS (SELECT n.*, %s AS effective_key %s AND n.id <= :upper
                     AND (n.group_key = ANY(CAST(:keys AS text[])) OR n.id = ANY(CAST(:individuals AS uuid[]))))
@@ -381,11 +392,11 @@ public class NotificationRepository {
                        max(id::text)::uuid AS latest,
                        (SELECT sample.created_at FROM eligible sample WHERE sample.effective_key = eligible.effective_key
                         ORDER BY sample.id DESC LIMIT 1) AS latest_at,
-                       min(id::text) FILTER (WHERE id >= :lower) AS page_min,
+                       min(id::text) FILTER (WHERE %s) AS page_min,
                        ARRAY(SELECT sample.sender_id FROM eligible sample WHERE sample.effective_key = eligible.effective_key
                              ORDER BY sample.id DESC LIMIT 8) AS sample
                 FROM eligible WHERE effective_key = ANY(CAST(:keys AS text[])) GROUP BY effective_key
-                """.formatted(GROUP, filtered(filter));
+                """.formatted(GROUP, filtered(filter), inPage);
         var details = new HashMap<String, Details>();
         jdbc.sql(sql).params(parameters).query((rs, n) -> {
             details.put(rs.getString("effective_key"), new Details(rs.getLong("total"),
