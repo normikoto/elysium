@@ -917,7 +917,8 @@ Only these exist:
   `:id/statuses`, `:id/followers`, `:id/following`, and `:id/featured_tags`
 - `POST /api/v1/accounts/:id/follow`, `/unfollow`, `/remove_from_followers`, `/block`, `/unblock`, `/mute`, `/unmute`,
   `/note`, `/endorse`, `/unendorse`, `/pin`, and `/unpin`
-- `POST /api/v1/accounts`, to [sign up](#signing-up)
+- `POST /api/v1/accounts`, to [sign up](#signing-up), and `POST /api/v1/emails/confirmations`, to send its email
+  again
 - `PATCH /api/v1/accounts/update_credentials`
 - `DELETE /api/v1/profile/avatar` and `/api/v1/profile/header`
 - `GET /api/v1/follow_requests`, and `POST /api/v1/follow_requests/:account_id/authorize` and `/reject`
@@ -944,8 +945,12 @@ token with `write:accounts`, including one from `client_credentials`. It follows
 - `locale`, `time_zone`, and `date_of_birth` are ignored, and emails are in English. `reason` is optional, even when
   sign-ups need approval.
 - Passwords are 8 to 128 characters, and usernames 1 to 30 letters, digits, or underscores.
-- `POST /api/v1/emails/confirmations` isn't implemented, so an app can't resend the email. Once the link expires, the
-  person can sign up again.
+- `POST /api/v1/emails/confirmations` sends a new link while the sign-up waits for its address to be confirmed, to
+  `email` if it's given, which the sign-up then uses. The earlier link stops working, and the new one expires when it
+  would have, a day after the sign-up. It takes the token from `POST /api/v1/accounts` whatever its scopes. A sign-up
+  can ask for 5 emails an hour, and a request with `email` also counts toward the limit on sign-ups from one address. An
+  invalid or taken `email` gets 422 with `details`, as signing up does, and a failure to send gets 503 and changes
+  nothing. A token whose sign-up expired gets 401, since the sign-up is gone.
 
 ### Accounts on other servers
 

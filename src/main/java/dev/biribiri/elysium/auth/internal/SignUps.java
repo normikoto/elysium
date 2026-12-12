@@ -22,6 +22,7 @@ import java.time.Duration;
 import java.time.Instant;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
+import java.time.format.DateTimeFormatter;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
@@ -54,6 +55,9 @@ class SignUps {
      */
     private static final Pattern EMAIL = Pattern.compile("%1$s+@%1$s+\\.%1$s+"
             .formatted("[^\\s\\p{Cntrl}@<>()\\[\\],;:\\\\\"]"));
+
+    private static final DateTimeFormatter EXPIRY_TIME =
+            DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm 'UTC'", Locale.ROOT).withZone(ZoneOffset.UTC);
 
     private static final Logger log = LoggerFactory.getLogger(SignUps.class);
 
@@ -154,13 +158,67 @@ class SignUps {
         }
 
         try {
-            mailer.send(email, "Confirm your email address for " + instance.accountDomain(), confirmationEmail(username, token));
+            mailer.send(email, "Confirm your email address for " + instance.accountDomain(), confirmationEmail(username, token, "The link stops working after a day."));
         } catch (RuntimeException e) {
             // Nobody can confirm it, and it would hold on to the username and address until it expired.
             jdbc.sql("DELETE FROM pending_sign_up WHERE id = :id").param("id", id).update();
             throw e;
         }
         return Requested.SENT;
+    }
+
+    /**
+     * Emails a sign-up that's waiting for its address to be confirmed a new link, and stops the earlier one from working. The
+     * new link expires when the first one would have, a day after the sign-up, so that resending can't hold on to a
+     * username or address for longer.
+     *
+     * @param email the address to use from now on, already checked with {@link #isValidEmail}, or null to keep its own
+     * @throws MailNotSentException if the email couldn't be sent, in which case nothing changes
+     */
+    Resent resend(UUID id, @Nullable String email) {
+        var found = pendingById(id).filter(pending -> !pending.confirmed() && pending.createdAt().isAfter(cutoff().toInstant()));
+        if (found.isEmpty()) {
+            return Resent.NOT_WAITING;
+        }
+        var pending = found.get();
+        var address = email == null ? pending.email() : email;
+        // Its own row has the address it already gave, in any case.
+        var newAddress = !address.equalsIgnoreCase(pending.email());
+        // Checked here as well, so that a taken address doesn't get an email. An expired sign-up stays until the next
+        // cleanup, and would otherwise still hold on to its address here.
+        if (newAddress) {
+            accounts.removeExpiredSignUps();
+            if (accounts.isEmailTaken(address)) {
+                return Resent.EMAIL_TAKEN;
+            }
+        }
+
+        // Sending first means a failure leaves the earlier link working. The update below can still find the sign-up gone,
+        // or the address taken, and then the new link never works, which is no worse than the earlier one expiring.
+        var token = SecretCodes.generate();
+        mailer.send(address, "Confirm your email address for " + instance.accountDomain(),
+                confirmationEmail(pending.username(), token, "The link stops working at %s, a day after the sign-up."
+                        .formatted(EXPIRY_TIME.format(pending.createdAt().plus(CONFIRMATION_EXPIRY)))));
+        return transaction.execute(status -> {
+            if (newAddress) {
+                accounts.lockAccountCreation();
+                accounts.removeExpiredSignUps();
+                if (accounts.isEmailTaken(address)) {
+                    return Resent.EMAIL_TAKEN;
+                }
+            }
+            var updated = jdbc.sql("""
+                            UPDATE pending_sign_up
+                            SET email = :email, verification_token_hash = :tokenHash
+                            WHERE id = :id AND verified_at IS NULL AND created_at > :cutoff
+                            """)
+                    .param("id", id)
+                    .param("email", address)
+                    .param("tokenHash", SecretCodes.hash(token))
+                    .param("cutoff", cutoff())
+                    .update() > 0;
+            return updated ? Resent.SENT : Resent.NOT_WAITING;
+        });
     }
 
     /**
@@ -348,7 +406,10 @@ class SignUps {
         }
     }
 
-    private String confirmationEmail(String username, String token) {
+    /**
+     * @param expiry when the link stops working, as a sentence
+     */
+    private String confirmationEmail(String username, String token, String expiry) {
         var link = UriComponentsBuilder.fromUri(instance.baseUrl())
                 .path(SecurityConfig.SIGNUP_VERIFY_PATH)
                 .queryParam("token", token)
@@ -363,8 +424,8 @@ class SignUps {
                 To confirm it, open this link:
                 %s
 
-                %s The link stops working after a day. If this wasn't you, ignore this email, and no account will be made.
-                """.formatted(username, instance.accountDomain(), link, next);
+                %s %s If this wasn't you, ignore this email, and no account will be made.
+                """.formatted(username, instance.accountDomain(), link, next, expiry);
     }
 
     private String loginUrl() {
@@ -396,6 +457,10 @@ class SignUps {
 
     enum Requested {
         SENT, USERNAME_TAKEN, EMAIL_TAKEN
+    }
+
+    enum Resent {
+        SENT, NOT_WAITING, EMAIL_TAKEN
     }
 
     enum Confirmed {

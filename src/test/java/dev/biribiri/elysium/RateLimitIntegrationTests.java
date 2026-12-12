@@ -1,6 +1,7 @@
 package dev.biribiri.elysium;
 
 import com.eatthepath.otp.TimeBasedOneTimePasswordGenerator;
+import com.jayway.jsonpath.JsonPath;
 import dev.biribiri.elysium.actor.ActorService;
 import dev.biribiri.elysium.auth.internal.PasswordHashingBusyException;
 import org.junit.jupiter.api.BeforeEach;
@@ -199,6 +200,46 @@ class RateLimitIntegrationTests {
                 .andExpect(status().isTooManyRequests())
                 .andExpect(header().exists("Retry-After"));
         assertThat(actors.findAnyLocalByUsername("sharedlimitapp")).isEmpty();
+    }
+
+    @Test
+    void limitsConfirmationEmailsBySignUpFromAnyAddress() throws Exception {
+        var appToken = TestOAuth.appToken(mockMvc, "write");
+        var body = mockMvc.perform(from(newAddress(), TestOAuth.signUpRequest(appToken, "resendslimited", PASSWORD)))
+                .andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString();
+        String token = JsonPath.read(body, "$.access_token");
+        for (var i = 0; i < 5; i++) {
+            mockMvc.perform(from(newAddress(), post("/api/v1/emails/confirmations")
+                            .header("Authorization", "Bearer " + token)))
+                    .andExpect(status().isOk());
+        }
+
+        mockMvc.perform(from(newAddress(), post("/api/v1/emails/confirmations").header("Authorization", "Bearer " + token)))
+                .andExpect(status().isTooManyRequests())
+                .andExpect(header().exists("Retry-After"));
+    }
+
+    @Test
+    void resendsToAnAddressShareTheSignUpLimit() throws Exception {
+        var address = newAddress();
+        var appToken = TestOAuth.appToken(mockMvc, "write");
+        var body = mockMvc.perform(from(address, TestOAuth.signUpRequest(appToken, "probesaddresses", PASSWORD)))
+                .andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString();
+        String token = JsonPath.read(body, "$.access_token");
+        for (var i = 0; i < 4; i++) {
+            mockMvc.perform(from(address, post("/api/v1/emails/confirmations")
+                            .header("Authorization", "Bearer " + token)
+                            .param("email", "probed" + i + "@mail.example")))
+                    .andExpect(status().isOk());
+        }
+
+        // The sign-up has asked for only 4 emails, so this is the address's limit.
+        mockMvc.perform(from(address, post("/api/v1/emails/confirmations")
+                        .header("Authorization", "Bearer " + token)
+                        .param("email", "probed4@mail.example")))
+                .andExpect(status().isTooManyRequests());
     }
 
     @Test

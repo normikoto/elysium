@@ -106,6 +106,12 @@ class SecurityConfig {
     static final String APP_REGISTRATION_PATH = "/api/v1/apps";
 
     /**
+     * Takes the token of a sign-up that's waiting for its address to be confirmed, which the API otherwise refuses, so it
+     * reads its token itself, in {@link SignUpsFromApps}.
+     */
+    static final String EMAIL_CONFIRMATIONS_PATH = "/api/v1/emails/confirmations";
+
+    /**
      * Pages for admins, which all go under this path so that they're covered by one rule.
      */
     private static final String ADMIN_PATHS = "/admin/**";
@@ -258,6 +264,8 @@ class SecurityConfig {
             ObjectProvider<HandlerMapping> handlerMappings) {
         // No security filter serves anything under /api, so every path that exists has a controller.
         var unmapped = new UnmappedRequests(handlerMappings, _ -> false);
+        var emailConfirmations = pathPattern(HttpMethod.POST, EMAIL_CONFIRMATIONS_PATH);
+        var tokens = new StreamingTokenResolver();
         return http
                 .securityMatcher("/api/**")
                 .addFilterBefore(new AnonymousApiLimitFilter(anonymousLimit, responses), AuthorizationFilter.class)
@@ -268,12 +276,13 @@ class SecurityConfig {
                 .authorizeHttpRequests(requests -> requests
                         .dispatcherTypeMatchers(DispatcherType.ERROR).permitAll()
                         .requestMatchers(HttpMethod.POST, APP_REGISTRATION_PATH).permitAll()
+                        .requestMatchers(emailConfirmations).permitAll()
                         .requestMatchers(HttpMethod.GET, PUBLIC_API_PATHS).permitAll()
                         .requestMatchers(HttpMethod.HEAD, PUBLIC_API_PATHS).permitAll()
                         .anyRequest().authenticated())
                 .oauth2ResourceServer(server -> server
                         .opaqueToken(token -> token.introspector(introspector))
-                        .bearerTokenResolver(new StreamingTokenResolver())
+                        .bearerTokenResolver(request -> emailConfirmations.matches(request) ? null : tokens.resolve(request))
                         .authenticationEntryPoint((request, response, failure) -> {
                             var unusable = unusableLogin(failure);
                             if (unmapped.matches(request)) {
