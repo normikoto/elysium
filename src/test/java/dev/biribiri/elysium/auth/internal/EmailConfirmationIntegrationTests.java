@@ -89,6 +89,24 @@ class EmailConfirmationIntegrationTests {
     }
 
     @Test
+    void aNewLinkExpiresWhenTheFirstWouldHave() throws Exception {
+        var token = signUp("resendsnearexpiry");
+        jdbc.sql("UPDATE pending_sign_up SET created_at = now() - interval '23 hours' WHERE username = 'resendsnearexpiry'")
+                .update();
+
+        resend(token).andExpect(status().isOk());
+
+        assertThat(jdbc.sql("""
+                        SELECT created_at < now() - interval '22 hours' FROM pending_sign_up
+                        WHERE username = 'resendsnearexpiry'
+                        """)
+                .query(Boolean.class)
+                .single()).isTrue();
+        assertThat(mailer.sentTo("resendsnearexpiry@mail.example").getLast().body())
+                .contains("a day after the sign-up");
+    }
+
+    @Test
     void theLinkCanGoToANewAddress() throws Exception {
         var token = signUp("movesaddress");
 

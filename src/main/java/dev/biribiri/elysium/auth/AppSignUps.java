@@ -26,15 +26,17 @@ public interface AppSignUps {
 
     /**
      * Emails a new link to confirm a sign-up's address, through Mastodon's {@code POST /api/v1/emails/confirmations}, to a new
-     * address if one's given. The new link works for a day, and the earlier one stops working. The sign-up is the one whose
-     * token the request carries, which Spring Security doesn't check for this endpoint, since it refuses tokens of sign-ups.
+     * address if one's given. The earlier link stops working, and the new one expires when it would have. The sign-up is
+     * the one whose token the request carries, which Spring Security doesn't check for this endpoint, since it refuses
+     * tokens of sign-ups.
      *
      * @param email the address to use from now on, or null to keep the one the sign-up gave
      * @throws InvalidAccessTokenException  if the request's token doesn't work, or its sign-up expired or was removed
      * @throws ConfirmationRefusedException if the token has no user, or its account or sign-up isn't waiting for an address
      *                                      to be confirmed
      * @throws InvalidSignUpException       if the address is invalid or taken
-     * @throws SignUpLimitException         if the sign-up has asked for too many emails
+     * @throws SignUpLimitException         if the sign-up has asked for too many emails, or, with an address, the request's
+     *                                      address has signed up too often
      * @throws SignUpUnavailableException   if the email couldn't be sent, in which case the earlier link and address stay
      */
     void resendConfirmation(HttpServletRequest request, @Nullable String email);

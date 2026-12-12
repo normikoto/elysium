@@ -59,8 +59,10 @@ class EmailConfirmationsController {
             description = """
                     Emails a new link to confirm the address of the sign-up that `POST /api/v1/accounts` returned \
                     this token for, while it waits for the address to be confirmed. With `email`, the link goes to \
-                    that address, which the sign-up uses from then on. The new link works for a day, and the earlier \
-                    one stops working. The token's scopes don't matter. Each sign-up can ask for 5 emails an hour.
+                    that address, which the sign-up uses from then on. The earlier link stops working, and the new one \
+                    expires when it would have, a day after the sign-up. The token's scopes don't matter. Each \
+                    sign-up can ask for 5 emails an hour, and a request with `email` also counts toward the limit \
+                    of 5 sign-ups an hour from one address.
 
                     Differences from Mastodon: a sign-up whose link expired is gone, so its token gets 401, a \
                     failure to send gets 503, and emails are in English.""",
@@ -76,7 +78,9 @@ class EmailConfirmationsController {
                     @ApiResponse(responseCode = "413", description = "The body is too large."),
                     @ApiResponse(responseCode = "422", description = """
                             `email` is invalid or taken. `details` says which, with Mastodon's codes."""),
-                    @ApiResponse(responseCode = "429", description = "The sign-up has asked for too many emails.",
+                    @ApiResponse(responseCode = "429", description = """
+                            The sign-up has asked for too many emails, or, with `email`, too many sign-ups came from \
+                            this address.""",
                             headers = @Header(name = "Retry-After", description = "Seconds before retrying.",
                                     schema = @Schema(type = "integer"))),
                     @ApiResponse(responseCode = "503", description = """

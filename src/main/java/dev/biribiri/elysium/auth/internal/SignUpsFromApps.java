@@ -137,23 +137,43 @@ class SignUpsFromApps implements AppSignUps {
         if (wait.isPresent()) {
             throw new SignUpLimitException(wait.get());
         }
+        // An address can be tried as often as by signing up, which would otherwise let each sign-up from one client
+        // check five more addresses for accounts.
+        if (address != null) {
+            var signUpWait = limits.beginSignUp(request);
+            if (signUpWait.isPresent()) {
+                limits.confirmationEmailNotCounted(request);
+                throw new SignUpLimitException(signUpWait.get());
+            }
+        }
         SignUps.Resent resent;
         try {
             resent = signUps.resend(id, address);
         } catch (MailNotSentException e) {
-            limits.confirmationEmailNotCounted(request);
+            notCounted(request);
             throw new SignUpUnavailableException(MAIL_FAILED);
         } catch (RuntimeException e) {
-            limits.confirmationEmailNotCounted(request);
+            notCounted(request);
             throw e;
         }
         switch (resent) {
             case SENT -> {
             }
             case EMAIL_TAKEN -> throw InvalidSignUpException.of("email", Problem.TAKEN);
-            // It was confirmed or expired since the token was checked.
-            case NOT_WAITING -> throw ConfirmationRefusedException.notAwaitingConfirmation();
+            // It was confirmed or expired since the token was checked. An expired one is gone, as when it's found expired
+            // before sending.
+            case NOT_WAITING -> {
+                if (signUps.waiting(id).isPresent() || actors.findLocalById(id).isPresent()) {
+                    throw ConfirmationRefusedException.notAwaitingConfirmation();
+                }
+                throw new InvalidAccessTokenException();
+            }
         }
+    }
+
+    private void notCounted(HttpServletRequest request) {
+        limits.confirmationEmailNotCounted(request);
+        limits.signUpNotCounted(request);
     }
 
     /**

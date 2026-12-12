@@ -221,6 +221,28 @@ class RateLimitIntegrationTests {
     }
 
     @Test
+    void resendsToAnAddressShareTheSignUpLimit() throws Exception {
+        var address = newAddress();
+        var appToken = TestOAuth.appToken(mockMvc, "write");
+        var body = mockMvc.perform(from(address, TestOAuth.signUpRequest(appToken, "probesaddresses", PASSWORD)))
+                .andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString();
+        String token = JsonPath.read(body, "$.access_token");
+        for (var i = 0; i < 4; i++) {
+            mockMvc.perform(from(address, post("/api/v1/emails/confirmations")
+                            .header("Authorization", "Bearer " + token)
+                            .param("email", "probed" + i + "@mail.example")))
+                    .andExpect(status().isOk());
+        }
+
+        // The sign-up has asked for only 4 emails, so this is the address's limit.
+        mockMvc.perform(from(address, post("/api/v1/emails/confirmations")
+                        .header("Authorization", "Bearer " + token)
+                        .param("email", "probed4@mail.example")))
+                .andExpect(status().isTooManyRequests());
+    }
+
+    @Test
     void takenUsernamesCountAsSignUpAttempts() throws Exception {
         createAccount("probedname");
         var address = newAddress();

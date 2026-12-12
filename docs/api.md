@@ -943,8 +943,9 @@ token with `write:accounts`, including one from `client_credentials`. It follows
   sign-ups need approval.
 - Passwords are 8 to 128 characters, and usernames 1 to 30 letters, digits, or underscores.
 - `POST /api/v1/emails/confirmations` sends a new link while the sign-up waits for its address to be confirmed, to
-  `email` if it's given, which the sign-up then uses. The new link works for a day, and the earlier one stops working.
-  It takes the token from `POST /api/v1/accounts` whatever its scopes. A sign-up can ask for 5 emails an hour. An
+  `email` if it's given, which the sign-up then uses. The earlier link stops working, and the new one expires when it
+  would have, a day after the sign-up. It takes the token from `POST /api/v1/accounts` whatever its scopes. A sign-up
+  can ask for 5 emails an hour, and a request with `email` also counts toward the limit on sign-ups from one address. An
   invalid or taken `email` gets 422 with `details`, as signing up does, and a failure to send gets 503 and changes
   nothing. A token whose sign-up expired gets 401, since the sign-up is gone.
 

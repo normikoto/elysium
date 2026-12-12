@@ -191,8 +191,8 @@ public class AuthRateLimits {
     }
 
     /**
-     * Starts sending a sign-up's confirmation email again, which counts whether or not the address is taken, so that this
-     * can't be used to find out quickly which addresses have accounts.
+     * Starts sending a sign-up's confirmation email again, which counts whether or not it's sent. One that gives an address
+     * also has to begin as a sign-up does, since it can find out whether the address has an account.
      *
      * @return how long to wait, if the email isn't allowed
      */
