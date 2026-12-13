@@ -191,7 +191,7 @@ class PagesController {
     String home(@Nullable Principal principal, Model model) {
         var descriptionHtml = description.get().html();
         var site = branding.current();
-        var metaDescription = site.shortDescription(descriptionHtml);
+        var metaDescription = InstanceDescription.shortText(descriptionHtml);
         // Only the front page describes the server, so link previews of other pages don't show its description.
         model.addAttribute("metaDescription", metaDescription.isEmpty() ? null : metaDescription);
         model.addAttribute("metaImage", site.thumbnailUrl());

@@ -17,8 +17,8 @@ import java.util.Objects;
 import java.util.Optional;
 
 /**
- * The server's name, short description, icon, and thumbnail, which admins set, and apps, pages, and other servers show.
- * What isn't set falls back to the domain, or to an excerpt of the extended description.
+ * The server's name, description, icon, and thumbnail, which admins set, and apps, pages, and other servers show.
+ * Without a name, the server shows its domain.
  *
  * <p>Images are limited to the size of a profile's images, which the upload limits already allow on any page. Their
  * URLs are to the first frame, since favicons and link previews shouldn't move.
@@ -27,21 +27,23 @@ import java.util.Optional;
 public class InstanceBranding {
 
     public static final int MAX_NAME_LENGTH = 100;
-    public static final int MAX_SHORT_DESCRIPTION_LENGTH = 500;
+    public static final int MAX_DESCRIPTION_LENGTH = 5000;
     /**
      * The icon's width and height, written as Mastodon's API and web app manifests write them.
      */
     public static final String ICON_SIZE = ImageKind.ICON.width() + "x" + ImageKind.ICON.height();
 
     private final InstanceBrandingRepository branding;
+    private final InstanceDescription description;
     private final Images images;
     private final ProfileProperties profiles;
     private final InstanceProperties instance;
     private final TransactionTemplate transaction;
 
-    InstanceBranding(InstanceBrandingRepository branding, Images images, ProfileProperties profiles,
-                     InstanceProperties instance, PlatformTransactionManager transactionManager) {
+    InstanceBranding(InstanceBrandingRepository branding, InstanceDescription description, Images images,
+                     ProfileProperties profiles, InstanceProperties instance, PlatformTransactionManager transactionManager) {
         this.branding = branding;
+        this.description = description;
         this.images = images;
         this.profiles = profiles;
         this.instance = instance;
@@ -51,20 +53,10 @@ public class InstanceBranding {
     /**
      * What's set, with images as URLs, read at once so a page doesn't query for each.
      *
-     * @param name             the server's name, or its domain if none is set
-     * @param savedName        the name as saved, empty if none is set
-     * @param shortDescription the short description as saved, empty if none is set. {@link #shortDescription} gives
-     *                         what to show
+     * @param name      the server's name, or its domain if none is set
+     * @param savedName the name as saved, empty if none is set
      */
-    public record Current(String name, String savedName, String shortDescription,
-                          @Nullable URI iconUrl, @Nullable URI thumbnailUrl) {
-
-        /**
-         * @param descriptionHtml the extended description, whose excerpt is shown when there's no short description
-         */
-        public String shortDescription(String descriptionHtml) {
-            return shortDescription.isEmpty() ? InstanceDescription.shortText(descriptionHtml) : shortDescription;
-        }
+    public record Current(String name, String savedName, @Nullable URI iconUrl, @Nullable URI thumbnailUrl) {
     }
 
     public Current current() {
@@ -72,7 +64,6 @@ public class InstanceBranding {
         return new Current(
                 saved.name().isEmpty() ? instance.accountDomain() : saved.name(),
                 saved.name(),
-                saved.shortDescription(),
                 url(saved.icon()),
                 url(saved.thumbnail()));
     }
@@ -80,19 +71,29 @@ public class InstanceBranding {
     /**
      * Blank text clears either.
      *
-     * @throws InvalidBrandingException if either is too long, and then neither is saved
+     * @param text the description, or null to keep the saved one
+     * @throws InvalidBrandingException if either is invalid, and then neither is saved
      */
-    public void saveText(String name, String shortDescription) {
+    public void saveText(String name, @Nullable String text) {
         var strippedName = name.strip();
-        var strippedDescription = shortDescription.strip();
         if (strippedName.codePointCount(0, strippedName.length()) > MAX_NAME_LENGTH) {
             throw new InvalidBrandingException("The name can be at most " + MAX_NAME_LENGTH + " characters");
         }
-        if (strippedDescription.codePointCount(0, strippedDescription.length()) > MAX_SHORT_DESCRIPTION_LENGTH) {
-            throw new InvalidBrandingException(
-                    "The short description can be at most " + MAX_SHORT_DESCRIPTION_LENGTH + " characters");
+        if (text == null) {
+            branding.saveName(strippedName, Instant.now());
+            return;
         }
-        branding.saveText(strippedName, strippedDescription, Instant.now());
+        if (text.length() > MAX_DESCRIPTION_LENGTH) {
+            throw new InvalidBrandingException(
+                    "The description can't be longer than %d characters.".formatted(MAX_DESCRIPTION_LENGTH));
+        }
+        if (text.indexOf(0) >= 0) {
+            throw new InvalidBrandingException("The description contains invalid characters.");
+        }
+        transaction.executeWithoutResult(_ -> {
+            branding.saveName(strippedName, Instant.now());
+            description.save(text);
+        });
     }
 
     /**

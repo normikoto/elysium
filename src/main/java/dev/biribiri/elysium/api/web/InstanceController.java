@@ -140,9 +140,9 @@ public class InstanceController {
                     background, which admins set on the `/admin/background` page, or null. `stats.domain_count` counts \
                     the domains `GET /api/v1/instance/peers` lists, even if `elysium.peers.publish` is off.
 
-                    `title`, `short_description`, and `thumbnail` are what admins set on the `/admin/branding` page. \
-                    Without a name, `title` is the domain. Without a short description, `short_description` is a \
-                    plain-text excerpt of the full description. `thumbnail` is a 1200 × 630 WebP image, or null.
+                    `title` is the server's name or its domain. `short_description` is a plain-text excerpt of up to \
+                    200 characters from the description admins set at `/admin/branding`, or empty. `thumbnail` is a \
+                    1200 × 630 WebP image, or null.
 
                     `description` contains the full description as HTML, and is empty when no description is set.
 
@@ -165,7 +165,7 @@ public class InstanceController {
         return new InstanceResponse(
                 instance.accountDomain(),
                 current.name(),
-                current.shortDescription(descriptionHtml),
+                InstanceDescription.shortText(descriptionHtml),
                 descriptionHtml,
                 "",
                 VERSION,
@@ -260,7 +260,7 @@ public class InstanceController {
             operationId = "getInstanceExtendedDescription",
             summary = "View the server's extended description",
             description = """
-                    Admins set the description on the `/admin/description` page. `content` is Markdown rendered as HTML, \
+                    Admins set the description on the `/admin/branding` page. `content` is Markdown rendered as HTML, \
                     with raw HTML escaped. It is empty when no description is set. `updated_at` records the latest change, \
                     or the time the description was initialized if it has never changed.""",
             externalDocs = @ExternalDocumentation(url = ApiDocs.MASTODON_DOCS + "instance/#extended-description"),
@@ -309,10 +309,9 @@ public class InstanceController {
                     , which is when Mastodon added quotes, though some of what Mastodon added in the versions before it \
                     isn't here, as `docs/api.md` lists. Elysium omits the contact account.
 
-                    `title`, `description`, `thumbnail`, and `icon` are what admins set on the `/admin/branding` page. \
-                    Without a name, `title` is the domain. Without a short description, `description` is a plain-text \
+                    `title` is the server's name or its domain. `description` is a plain-text \
                     excerpt of up to\s""" + InstanceDescription.MAX_SHORT_LENGTH + """
-                    \scharacters of the full description, and it's empty when neither is set. The thumbnail has only \
+                    \scharacters of the description set at `/admin/branding`, or empty. The thumbnail has only \
                     `@1x`, at 1200 × 630, and no blurhash. `icon` has one 512 × 512 WebP image, or is empty.
 
                     `usage.users.active_month` counts the local accounts active in the last\s"""
@@ -333,7 +332,7 @@ public class InstanceController {
                 current.name(),
                 VERSION,
                 "https://github.com/normikoto/elysium",
-                current.shortDescription(description.get().html()),
+                InstanceDescription.shortText(description.get().html()),
                 new InstanceV2Response.Usage(new InstanceV2Response.Users(activeMonth())),
                 thumbnail == null ? null : InstanceV2Response.Thumbnail.of(thumbnail.toString()),
                 icon == null ? List.of() : List.of(new InstanceV2Response.Icon(

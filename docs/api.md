@@ -197,11 +197,10 @@ A status can have text in several languages, as ActivityPub's `contentMap` allow
   `usage.users.active_month` counts the local accounts that used the server in the last 30 days, through an app or a
   login session, and can be up to an hour old. If the admin has turned that off with `elysium.usage.publish`, it counts
   every local account.
-- Admins set the server's name, short description, icon, and thumbnail on the `/admin/branding` page.
+- Admins set the server's name, description, icon, and thumbnail on the `/admin/branding` page.
   - `title` is the name, or the domain when there's none. `uri` in v1 and `domain` in v2 are always the domain.
-  - `short_description` in v1 and `description` in v2 are the short description. Without one, they're a plain-text
-    excerpt of the full description, up to 200 characters including an ellipsis when shortened. They're empty when
-    neither is set.
+  - `short_description` in v1 and `description` in v2 are a plain-text excerpt of the description, up to 200 characters
+    including an ellipsis when shortened. They're empty when no description is set.
   - `thumbnail` is a 1200 × 630 WebP image, or null. In v2 it has no `blurhash` and only the `@1x` version.
   - `icon` in v2 has one 512 × 512 WebP image, or is empty.
 - `description` on `GET /api/v1/instance` contains the full description as HTML, and is empty when it's unset or

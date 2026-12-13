@@ -23,8 +23,7 @@ record InstanceV2Response(
         String version,
         String sourceUrl,
         @Schema(description = """
-                The short description admins set, or a plain-text excerpt of the full description if there's none. \
-                It's an empty string if neither is set.""")
+                A plain-text excerpt of up to 200 characters, or an empty string if no description is set.""")
         String description,
         Usage usage,
         @Schema(description = "The server's thumbnail, or null if admins haven't set one.")

@@ -33,7 +33,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @AutoConfigureMockMvc
 class InstanceDescriptionIntegrationTests {
 
-    private static final String PAGE = "/admin/description";
+    private static final String PAGE = "/admin/branding";
     private static final String API = "/api/v1/instance/extended_description";
     private static final String INSTANCE_V1 = "/api/v1/instance";
     private static final String INSTANCE_V2 = "/api/v2/instance";
@@ -69,8 +69,10 @@ class InstanceDescriptionIntegrationTests {
         mockMvc.perform(get(API))
                 .andExpect(jsonPath("$.updated_at").value(initialTimestamp));
 
+        mockMvc.perform(get("/admin/description").session(admin)).andExpect(redirectedUrl(PAGE));
         var source = "\nWelcome to **our server**.\n\n<script>alert(1)</script>";
-        mockMvc.perform(post(PAGE).session(admin).with(csrf()).param("text", source))
+        mockMvc.perform(post(PAGE).session(admin).with(csrf())
+                        .param("name", "").param("description", source))
                 .andExpect(redirectedUrl(PAGE));
         mockMvc.perform(get(PAGE).session(admin))
                 .andExpect(status().isOk())
@@ -83,7 +85,8 @@ class InstanceDescriptionIntegrationTests {
                 .andExpect(jsonPath("$.content").value(not(containsString("<script"))))
                 .andExpect(jsonPath("$.updated_at").value(matchesPattern(TIMESTAMP)))
                 .andReturn().getResponse().getContentAsString(), "$.updated_at");
-        mockMvc.perform(post(PAGE).session(admin).with(csrf()).param("text", source.replace("\n", "\r\n")))
+        mockMvc.perform(post(PAGE).session(admin).with(csrf())
+                        .param("name", "New name").param("description", source.replace("\n", "\r\n")))
                 .andExpect(redirectedUrl(PAGE));
         mockMvc.perform(get(API)).andExpect(jsonPath("$.updated_at").value(publishedAt));
         mockMvc.perform(get("/"))
@@ -96,7 +99,8 @@ class InstanceDescriptionIntegrationTests {
                 .andExpect(jsonPath("$.description").value(startsWith("Welcome to our server.")));
 
         var edited = "New **description**\n\n- News & updates\n- [Guides](https://guide.example)";
-        mockMvc.perform(post(PAGE).session(admin).with(csrf()).param("text", edited))
+        mockMvc.perform(post(PAGE).session(admin).with(csrf())
+                        .param("name", "").param("description", edited))
                 .andExpect(redirectedUrl(PAGE));
         var editedResponse = mockMvc.perform(get(API))
                 .andExpect(status().isOk())
@@ -113,16 +117,19 @@ class InstanceDescriptionIntegrationTests {
 
         var excerpt = "x".repeat(198) + "😺";
         var paragraph = excerpt + "x".repeat(4999 - excerpt.length());
-        mockMvc.perform(post(PAGE).session(admin).with(csrf()).param("text", "\r\n" + paragraph))
+        mockMvc.perform(post(PAGE).session(admin).with(csrf())
+                        .param("name", "").param("description", "\r\n" + paragraph))
                 .andExpect(redirectedUrl(PAGE));
         expectInstanceDescriptions(excerpt + "…", "<p>" + paragraph + "</p>");
 
-        mockMvc.perform(post(PAGE).session(admin).with(csrf()).param("text", "x".repeat(5001)))
+        mockMvc.perform(post(PAGE).session(admin).with(csrf())
+                        .param("name", "").param("description", "x".repeat(5001)))
                 .andExpect(status().isUnprocessableContent())
                 .andExpect(content().string(containsString("longer than 5000 characters.")));
         mockMvc.perform(get(API)).andExpect(jsonPath("$.content").value("<p>" + paragraph + "</p>"));
 
-        mockMvc.perform(post(PAGE).session(admin).with(csrf()).param("text", ""))
+        mockMvc.perform(post(PAGE).session(admin).with(csrf())
+                        .param("name", "").param("description", ""))
                 .andExpect(redirectedUrl(PAGE));
         mockMvc.perform(get(API))
                 .andExpect(status().isOk())
@@ -139,11 +146,12 @@ class InstanceDescriptionIntegrationTests {
         signUp("descriptionuser");
         var session = TestOAuth.logIn(mockMvc, "descriptionuser", PASSWORD);
         mockMvc.perform(get(PAGE).session(session)).andExpect(status().isForbidden());
-        mockMvc.perform(post(PAGE).session(session).with(csrf()).param("text", "Unauthorized"))
+        mockMvc.perform(post(PAGE).session(session).with(csrf())
+                        .param("name", "").param("description", "Unauthorized"))
                 .andExpect(status().isForbidden());
 
         TestAccounts.makeAdmin(jdbc, actors.findLocalByUsername("descriptionuser").orElseThrow().id());
-        mockMvc.perform(post(PAGE).session(session).param("text", "Missing token"))
+        mockMvc.perform(post(PAGE).session(session).param("name", "").param("description", "Missing token"))
                 .andExpect(status().isForbidden());
     }
 

@@ -21,8 +21,7 @@ record InstanceResponse(
         @Schema(description = "The name admins set, or the domain if there's none.")
         String title,
         @Schema(description = """
-                The short description admins set, or a plain-text excerpt of the full description if there's none. \
-                It's an empty string if neither is set.""")
+                A plain-text excerpt of up to 200 characters, or an empty string if no description is set.""")
         String shortDescription,
         @Schema(description = "The full description as HTML, or an empty string if it is unset.")
         String description,
