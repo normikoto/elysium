@@ -13,7 +13,7 @@ import java.time.ZoneOffset;
 import java.util.Optional;
 
 /**
- * The server's name, short description, icon, and thumbnail, in the one row of {@code instance_branding}.
+ * The server's name, icon, and thumbnail, in the one row of {@code instance_branding}.
  */
 @Repository
 public class InstanceBrandingRepository {
@@ -35,11 +35,10 @@ public class InstanceBrandingRepository {
     }
 
     /**
-     * @param name             empty if it isn't set
-     * @param shortDescription empty if it isn't set
+     * @param name empty if it isn't set
      */
     public record Branding(
-            String name, String shortDescription, @Nullable StoredImage icon, @Nullable StoredImage thumbnail) {
+            String name, @Nullable StoredImage icon, @Nullable StoredImage thumbnail) {
     }
 
     private final JdbcClient jdbc;
@@ -50,13 +49,12 @@ public class InstanceBrandingRepository {
 
     public Branding find() {
         return jdbc.sql("""
-                        SELECT name, short_description, icon_name, icon_static_name, thumbnail_name,
+                        SELECT name, icon_name, icon_static_name, thumbnail_name,
                                thumbnail_static_name
                         FROM instance_branding
                         """)
                 .query((rs, _) -> new Branding(
                         rs.getString("name"),
-                        rs.getString("short_description"),
                         image(rs, Slot.ICON).orElse(null),
                         image(rs, Slot.THUMBNAIL).orElse(null)))
                 .single();
@@ -65,13 +63,11 @@ public class InstanceBrandingRepository {
     /**
      * @throws IllegalStateException if the table's row is missing
      */
-    public void saveText(String name, String shortDescription, Instant at) {
+    public void saveName(String name, Instant at) {
         var updated = jdbc.sql("""
-                        UPDATE instance_branding SET name = :name, short_description = :shortDescription,
-                                                     updated_at = :at
+                        UPDATE instance_branding SET name = :name, updated_at = :at
                         """)
                 .param("name", name)
-                .param("shortDescription", shortDescription)
                 .param("at", OffsetDateTime.ofInstant(at, ZoneOffset.UTC))
                 .update();
         checkUpdated(updated);

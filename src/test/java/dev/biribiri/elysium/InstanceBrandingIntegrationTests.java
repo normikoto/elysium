@@ -39,7 +39,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 /**
- * The server's name, short description, icon, and thumbnail: the admin page that sets them, and where apps, pages, and
+ * The server's name, description, icon, and thumbnail: the admin page that sets them, and where apps, pages, and
  * other servers read them.
  */
 @Import(TestcontainersConfiguration.class)
@@ -76,7 +76,6 @@ class InstanceBrandingIntegrationTests {
         branding.saveText("", "");
         branding.removeIcon();
         branding.removeThumbnail();
-        description.save("");
         TestAccounts.makeSureAnAccountExists(actors);
         ensureAccount(ADMIN);
         ensureAccount(USER);
@@ -84,7 +83,7 @@ class InstanceBrandingIntegrationTests {
     }
 
     @Test
-    void withNothingSetTheDomainAndTheDescriptionsExcerptAreShown() throws Exception {
+    void withoutANameTheDomainAndTheDescriptionsExcerptAreShown() throws Exception {
         description.save("The **long** description.");
 
         mockMvc.perform(get("/api/v1/instance"))
@@ -110,13 +109,13 @@ class InstanceBrandingIntegrationTests {
     }
 
     @Test
-    void anAdminSetsTheNameAndShortDescription() throws Exception {
+    void anAdminSetsTheNameAndDescription() throws Exception {
         var session = logIn(ADMIN);
         description.save("The long description.");
 
         mockMvc.perform(post(PAGE).session(session).with(csrf())
                         .param("name", "  Branding Social  ")
-                        .param("shortDescription", "A place for <testing>."))
+                        .param("description", "A place for <testing>."))
                 .andExpect(redirectedUrl(PAGE));
 
         mockMvc.perform(get(PAGE).session(session))
@@ -126,7 +125,7 @@ class InstanceBrandingIntegrationTests {
                 .andExpect(jsonPath("$.uri").value("branding.example"))
                 .andExpect(jsonPath("$.title").value("Branding Social"))
                 .andExpect(jsonPath("$.short_description").value("A place for <testing>."))
-                .andExpect(jsonPath("$.description").value("<p>The long description.</p>"));
+                .andExpect(jsonPath("$.description").value("<p>A place for &lt;testing&gt;.</p>"));
         mockMvc.perform(get("/api/v2/instance"))
                 .andExpect(jsonPath("$.domain").value("branding.example"))
                 .andExpect(jsonPath("$.title").value("Branding Social"))
@@ -146,27 +145,31 @@ class InstanceBrandingIntegrationTests {
                 .andExpect(content().string(containsString("- Branding Social</title>")));
 
         // Blank text clears both, and the fallbacks are shown again.
-        mockMvc.perform(post(PAGE).session(session).with(csrf()).param("name", " ").param("shortDescription", ""))
+        mockMvc.perform(post(PAGE).session(session).with(csrf()).param("name", " ").param("description", ""))
                 .andExpect(redirectedUrl(PAGE));
         mockMvc.perform(get("/api/v2/instance"))
                 .andExpect(jsonPath("$.title").value("branding.example"))
-                .andExpect(jsonPath("$.description").value("The long description."));
+                .andExpect(jsonPath("$.description").value(""));
     }
 
     @Test
     void refusesTextThatsTooLongAndKeepsWhatWasTyped() throws Exception {
         var session = logIn(ADMIN);
-        branding.saveText("Kept", "");
+        branding.saveText("Kept", "Original");
         var tooLong = "x".repeat(InstanceBranding.MAX_NAME_LENGTH + 1);
 
-        mockMvc.perform(post(PAGE).session(session).with(csrf()).param("name", tooLong))
+        mockMvc.perform(post(PAGE).session(session).with(csrf()).param("name", tooLong)
+                        .param("description", "Draft"))
+                .andExpect(content().string(containsString(">Draft</textarea>")))
                 .andExpect(status().isUnprocessableContent())
                 .andExpect(content().string(containsString("value=\"" + tooLong + "\"")));
         mockMvc.perform(post(PAGE).session(session).with(csrf())
-                        .param("shortDescription", "x".repeat(InstanceBranding.MAX_SHORT_DESCRIPTION_LENGTH + 1)))
+                        .param("name", "Changed")
+                        .param("description", "x".repeat(InstanceBranding.MAX_DESCRIPTION_LENGTH + 1)))
                 .andExpect(status().isUnprocessableContent());
 
         assertThat(branding.current().name()).isEqualTo("Kept");
+        assertThat(description.get().text()).isEqualTo("Original");
     }
 
     @Test

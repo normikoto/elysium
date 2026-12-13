@@ -413,20 +413,14 @@ other servers.
 - People can react with Unicode emoji and this server's custom emoji, up to 8 different ones on each announcement.
 - Removing an announcement can't be undone, and removes its reactions.
 
-## Instance description
-Admins can edit the server's description at `/admin/description`. Use Markdown to format it. The editor accepts up to
-5,000 characters. Save a blank description to clear it. It appears on the server's front page, and apps can show it
-on the server's about page.
-See [Using the API](api.md#instance).
-
-## Name and icon
-Admins set the server's name, short description, icon, and thumbnail at `/admin/branding`.
+## Name, description, and icon
+Admins set the server's name, description, icon, and thumbnail at `/admin/branding`.
 
 - The name appears at the top of every page, on browser tabs, in apps, and to other servers. Without one, they show the
   domain. It can be up to 100 characters.
-- Apps show the short description in server listings, and sites show it in previews of links to the front page. It's
-  plain text of up to 500 characters. Without one, they show the start of the [instance
-  description](#instance-description).
+- The description appears on the front page and in apps. Use Markdown to format up to 5,000 characters. Leave it
+  blank to clear it. Server listings and link previews show the start of the description as plain text, up to
+  200 characters including the ellipsis. See [Using the API](api.md#instance).
 - Browsers show the icon on tabs and bookmarks, and apps show it beside the name. It's cropped to a 512-pixel square.
 - Apps show the thumbnail in server listings, and sites show it in previews of links to the front page. It's cropped to
   1200 × 630 pixels.

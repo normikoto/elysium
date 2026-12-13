@@ -60,8 +60,8 @@ public class NodeInfoController {
 
             `metadata.features` lists Pleroma's `pleroma_emoji_reactions` and `custom_emoji_reactions` for clients \
             that check before offering reactions, and `polls` and `editing`. `metadata.nodeName` is the name admins \
-            set, or the domain, and `metadata.nodeDescription` is the short description, or an excerpt of the full \
-            one, or empty.
+            set, or the domain, and `metadata.nodeDescription` is a plain-text excerpt of up to 200 characters \
+            from the server's description, or empty.
 
             The rest of `metadata` is what Pleroma frontends such as akkoma-fe read at startup: `uploadLimits` in \
             bytes, `pollLimits`, `fieldsLimits`, `postFormats`, `publicTimelineVisibility`, \
@@ -195,7 +195,7 @@ public class NodeInfoController {
         return Map.ofEntries(
                 Map.entry("features", FEATURES),
                 Map.entry("nodeName", current.name()),
-                Map.entry("nodeDescription", current.shortDescription(description.get().html())),
+                Map.entry("nodeDescription", InstanceDescription.shortText(description.get().html())),
                 Map.entry("uploadLimits", Map.of(
                         "general", attachments.largest().toBytes(),
                         "avatar", profileImage,

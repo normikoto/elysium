@@ -30,9 +30,12 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   that cite it.
 - Apps made for Pleroma can filter notifications with `include_types[]` and `exclude_visibilities[]`, and dismiss
   several at once with `DELETE /api/v1/notifications/destroy_multiple`. See [Notifications](docs/api.md#notifications).
-- Admins can set the server's name, short description, icon, and thumbnail at `/admin/branding`. Apps, pages, other
-  servers, and server listings show them in place of the domain and an excerpt of the description. See
-  [Name and icon](docs/accounts.md#name-and-icon).
+- Admins can set the server's name, icon, and thumbnail alongside its Markdown description at `/admin/branding`.
+  Server listings and link previews show up to 200 characters from the description. See
+  [Name, description, and icon](docs/accounts.md#name-description-and-icon).
+  **Warning:** If you set both descriptions on an unreleased build, upgrading discards the short one. Copy any text
+  you want to keep into the Markdown description first. If the Markdown description is blank, the short one becomes
+  the description.
 - Admins can turn on allowlist mode at `/admin/domain-allows`, so that this server federates only with the servers they
   allow, as with Mastodon's limited federation mode. The allowed servers can be managed there or with Mastodon's admin
   domain allows API. Turning the mode on removes what's stored from every server that isn't allowed, as a suspension

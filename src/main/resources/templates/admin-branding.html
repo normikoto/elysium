@@ -1,20 +1,22 @@
 <!doctype html>
-<html xmlns:th="http://www.thymeleaf.org" th:replace="~{layout :: page('Name and icon', ~{::content})}">
+<html xmlns:th="http://www.thymeleaf.org" th:replace="~{layout :: page('Name, description, and icon', ~{::content})}">
 <th:block th:fragment="content">
     <div class="wide">
         <p class="notice" role="alert" th:if="${error != null}" th:text="${error}"></p>
-        <h2>Name and short description</h2>
+        <h2>Name and description</h2>
         <p>
             Apps, other servers, and the top of every page show the name. Leave it blank to show
-            <span th:text="${domain}">example.com</span>. Apps show the short description in server listings. Leave it
-            blank to show the start of the <a href="/admin/description">instance description</a>.
+            <span th:text="${domain}">example.com</span>. The description appears on the front page and in apps.
+            Server listings and link previews show up to 200 characters as plain text.
         </p>
         <form method="post" th:action="@{/admin/branding}">
             <label for="name">Name</label>
             <input type="text" id="name" name="name" th:maxlength="${maxNameLength}" th:value="${name}">
-            <label for="shortDescription">Short description</label>
-            <textarea id="shortDescription" name="shortDescription" rows="4" th:maxlength="${maxShortDescriptionLength}"
-                      th:text="${shortDescription}"></textarea>
+            <label for="description">Description</label>
+            <p>Use Markdown to format up to <span th:text="${maxDescriptionLength}">5000</span> characters.
+                Leave it blank to clear it.</p>
+            <textarea id="description" name="description" rows="12" th:maxlength="${maxDescriptionLength}"
+                      th:text="${description}"></textarea>
             <button type="submit">Save</button>
         </form>
         <p>
