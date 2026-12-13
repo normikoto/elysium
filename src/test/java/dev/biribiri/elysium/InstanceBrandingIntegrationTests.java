@@ -173,6 +173,49 @@ class InstanceBrandingIntegrationTests {
     }
 
     @Test
+    void savingOnlyTheNameKeepsADescriptionSavedSinceThePageLoaded() throws Exception {
+        var session = logIn(ADMIN);
+        branding.saveText("", "Line one\nLine two");
+        mockMvc.perform(get(PAGE).session(session))
+                .andExpect(content().string(containsString(
+                        "name=\"loadedDescription\" value=\"Line one\nLine two\"")));
+
+        // Another admin saves a new description, after this page loaded. Browsers submit its line breaks as CRLF.
+        description.save("Newer");
+        mockMvc.perform(post(PAGE).session(session).with(csrf())
+                        .param("name", "Renamed")
+                        .param("description", "Line one\r\nLine two")
+                        .param("loadedDescription", "Line one\r\nLine two"))
+                .andExpect(redirectedUrl(PAGE));
+
+        assertThat(branding.current().name()).isEqualTo("Renamed");
+        assertThat(description.get().text()).isEqualTo("Newer");
+
+        // A description that was changed is saved, even over a newer one.
+        mockMvc.perform(post(PAGE).session(session).with(csrf())
+                        .param("name", "Renamed")
+                        .param("description", "Edited")
+                        .param("loadedDescription", "Line one\r\nLine two"))
+                .andExpect(redirectedUrl(PAGE));
+
+        assertThat(description.get().text()).isEqualTo("Edited");
+    }
+
+    @Test
+    void aRefusedSaveKeepsWhatThePageFirstLoaded() throws Exception {
+        var session = logIn(ADMIN);
+        branding.saveText("", "Loaded");
+        description.save("Newer");
+
+        mockMvc.perform(post(PAGE).session(session).with(csrf())
+                        .param("name", "x".repeat(InstanceBranding.MAX_NAME_LENGTH + 1))
+                        .param("description", "Draft")
+                        .param("loadedDescription", "Loaded"))
+                .andExpect(status().isUnprocessableContent())
+                .andExpect(content().string(containsString("name=\"loadedDescription\" value=\"Loaded\"")));
+    }
+
+    @Test
     void anAdminSetsReplacesAndRemovesTheIcon() throws Exception {
         var session = logIn(ADMIN);
 

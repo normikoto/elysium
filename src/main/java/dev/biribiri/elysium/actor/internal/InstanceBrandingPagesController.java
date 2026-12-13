@@ -43,24 +43,37 @@ class InstanceBrandingPagesController {
     @GetMapping(PATH)
     String show(Model model) {
         var current = branding.current();
-        return page(model, current.savedName(), description.get().text());
+        var text = description.get().text();
+        return page(model, current.savedName(), text, text);
     }
 
     @PostMapping(PATH)
     String saveText(
             @RequestParam String name,
             @RequestParam("description") String submittedText,
+            @RequestParam(required = false) @Nullable String loadedDescription,
             Model model,
             HttpServletResponse response) {
-        // Browsers submit CRLF even though the textarea counts each line break as one character.
-        var text = submittedText.replace("\r\n", "\n").replace('\r', '\n');
+        var text = normalizeLineBreaks(submittedText);
+        var loaded = loadedDescription == null ? null : normalizeLineBreaks(loadedDescription);
         try {
-            branding.saveText(name, text);
+            // An admin who only changed the name would otherwise put back what another admin replaced since the page
+            // loaded.
+            branding.saveText(name, text.equals(loaded) ? null : text);
             return "redirect:" + PATH;
         } catch (InvalidBrandingException e) {
-            // What the admin typed is kept, so they can shorten it rather than type it again.
-            return invalid(e, model, response, name, text.replace("\u0000", ""));
+            // What the admin typed is kept, so they can shorten it rather than type it again. What the page first
+            // loaded is kept too, so the next save still compares with it.
+            return invalid(e, model, response, name, text.replace("\u0000", ""),
+                    loaded == null ? description.get().text() : loaded.replace("\u0000", ""));
         }
+    }
+
+    /**
+     * Browsers submit CRLF even though the textarea counts each line break as one character.
+     */
+    private static String normalizeLineBreaks(String text) {
+        return text.replace("\r\n", "\n").replace('\r', '\n');
     }
 
     @PostMapping(PATH + "/icon")
@@ -112,22 +125,24 @@ class InstanceBrandingPagesController {
 
     private String invalid(InvalidBrandingException e, Model model, HttpServletResponse response) {
         var current = branding.current();
-        return invalid(e, model, response, current.savedName(), description.get().text());
+        var text = description.get().text();
+        return invalid(e, model, response, current.savedName(), text, text);
     }
 
     private String invalid(InvalidBrandingException e, Model model, HttpServletResponse response,
-                           String name, String text) {
+                           String name, String text, String loadedText) {
         response.setStatus(HttpStatus.UNPROCESSABLE_CONTENT.value());
         model.addAttribute("error", e.getMessage());
-        return page(model, name, text);
+        return page(model, name, text, loadedText);
     }
 
-    private String page(Model model, String name, String text) {
+    private String page(Model model, String name, String text, String loadedText) {
         var current = branding.current();
         model.addAttribute("domain", instance.accountDomain());
         model.addAttribute("name", name);
         // HTML parsers discard one newline immediately after the opening textarea tag.
         model.addAttribute("description", text.startsWith("\n") ? "\n" + text : text);
+        model.addAttribute("loadedDescription", loadedText);
         model.addAttribute("iconUrl", current.iconUrl());
         model.addAttribute("thumbnailUrl", current.thumbnailUrl());
         model.addAttribute("maxNameLength", InstanceBranding.MAX_NAME_LENGTH);

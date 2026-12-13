@@ -17,6 +17,7 @@
                 Leave it blank to clear it.</p>
             <textarea id="description" name="description" rows="12" th:maxlength="${maxDescriptionLength}"
                       th:text="${description}"></textarea>
+            <input type="hidden" name="loadedDescription" th:value="${loadedDescription}">
             <button type="submit">Save</button>
         </form>
         <p>

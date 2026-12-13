@@ -71,12 +71,17 @@ public class InstanceBranding {
     /**
      * Blank text clears either.
      *
+     * @param text the description, or null to keep the saved one
      * @throws InvalidBrandingException if either is invalid, and then neither is saved
      */
-    public void saveText(String name, String text) {
+    public void saveText(String name, @Nullable String text) {
         var strippedName = name.strip();
         if (strippedName.codePointCount(0, strippedName.length()) > MAX_NAME_LENGTH) {
             throw new InvalidBrandingException("The name can be at most " + MAX_NAME_LENGTH + " characters");
+        }
+        if (text == null) {
+            branding.saveName(strippedName, Instant.now());
+            return;
         }
         if (text.length() > MAX_DESCRIPTION_LENGTH) {
             throw new InvalidBrandingException(
