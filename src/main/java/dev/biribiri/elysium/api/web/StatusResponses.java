@@ -36,6 +36,7 @@ import org.jspecify.annotations.Nullable;
 import org.springframework.http.ResponseEntity;
 import org.springframework.stereotype.Component;
 
+import java.nio.charset.StandardCharsets;
 import java.time.Instant;
 import java.util.Arrays;
 import java.util.HashMap;
@@ -47,6 +48,7 @@ import java.util.function.Function;
 import java.util.stream.Collectors;
 import java.util.stream.IntStream;
 import java.util.stream.Stream;
+import java.util.zip.CRC32;
 
 /**
  * Builds status responses, loading the accounts they embed together rather than one query per status.
@@ -250,6 +252,7 @@ class StatusResponses {
         var pinned = pins.pinnedIds(all, viewer);
         var bookmarked = bookmarks.bookmarkedIds(ids, viewer);
         var muted = threadMutes.mutedIds(ids, viewer);
+        var threadIds = statuses.findThreadIds(ids);
         var shownParents = shownParents(all, viewer);
         var matcher = viewer.map(filters::matcher).orElse(PostFilterMatcher.NONE);
         var byId = all.stream().collect(Collectors.toMap(Status::id, Function.identity(), (a, b) -> a));
@@ -303,6 +306,8 @@ class StatusResponses {
                 status.isReblog() ? List.of() : reactionsById.getOrDefault(status.id(), List.of()).stream()
                         .map(summary -> ReactionResponse.of(summary, instance, null))
                         .toList(),
+                // A boost keeps its own, since pleroma-fe would show it as another post in the boosted status's thread.
+                conversationId(threadIds.get(status.id())),
                 translationLanguages.getOrDefault(status.id(), List.of()));
         // A status that's quoted only shows what it quotes in turn by ID, as on Mastodon, so that quotes don't nest.
         Function<Status, StatusResponse> nested = status -> basic.apply(status, null,
@@ -344,6 +349,18 @@ class StatusResponses {
         var parentIds = all.stream().map(Status::inReplyToId).filter(Objects::nonNull).distinct().toList();
         if (parentIds.isEmpty()) return Set.of();
         return visible(parentIds, viewer).stream().map(Status::id).collect(Collectors.toUnmodifiableSet());
+    }
+
+    /**
+     * Pleroma's number for a thread, which it makes from a checksum too. Clients written in Java and Kotlin read it as a
+     * signed 32-bit integer, so it can't be negative or use the top bit. The thread's own ID would give away the ID of its
+     * first status, which the viewer might not be allowed to see.
+     */
+    private static @Nullable Integer conversationId(@Nullable UUID threadId) {
+        if (threadId == null) return null;
+        var checksum = new CRC32();
+        checksum.update(threadId.toString().getBytes(StandardCharsets.US_ASCII));
+        return (int) (checksum.getValue() & Integer.MAX_VALUE);
     }
 
     private List<Status> visible(List<UUID> ids, Optional<UUID> viewer) {

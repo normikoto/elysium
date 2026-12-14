@@ -1006,6 +1006,28 @@ class StatusesIntegrationTests {
                 .andExpect(jsonPath("$", empty()));
     }
 
+    /**
+     * pleroma-fe only shows the statuses in a thread that share one, and shows nothing without it.
+     */
+    @Test
+    void givesEveryStatusInAThreadTheSameConversationId() throws Exception {
+        var parent = create(alice(), "Parent");
+        var conversation = conversationId(parent);
+        assertThat(conversation).isNotNegative();
+
+        var reply = create(bob(), "Reply", "public", parent);
+        mockMvc.perform(get(context(parent)))
+                .andExpect(jsonPath("$.descendants[0].id").value(reply))
+                .andExpect(jsonPath("$.descendants[0].pleroma.conversation_id").value(conversation));
+        assertThat(conversationId(create(alice(), "Nested", "public", reply))).isEqualTo(conversation);
+        assertThat(conversationId(create(alice(), "Another thread"))).isNotEqualTo(conversation);
+
+        var boost = expectCreated(withToken(post("/api/v1/statuses/" + parent + "/reblog"), bob()));
+        assertThat(conversationId(boost)).as("a boost's own").isNotEqualTo(conversation);
+        mockMvc.perform(get("/api/v1/statuses/" + boost))
+                .andExpect(jsonPath("$.reblog.pleroma.conversation_id").value(conversation));
+    }
+
     @Test
     void cannotReplyToAStatusTheAuthorCannotSee() throws Exception {
         var hidden = create(alice(), "Secret", "private");
@@ -1703,6 +1725,12 @@ class StatusesIntegrationTests {
 
     private MockHttpServletRequestBuilder jsonCreateRequest(String token, String body) {
         return withToken(post("/api/v1/statuses"), token).contentType(MediaType.APPLICATION_JSON).content(body);
+    }
+
+    private int conversationId(String id) throws Exception {
+        var body = mockMvc.perform(get("/api/v1/statuses/" + id)).andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString();
+        return JsonPath.<Integer>read(body, "$.pleroma.conversation_id");
     }
 
     private static String context(String id) {

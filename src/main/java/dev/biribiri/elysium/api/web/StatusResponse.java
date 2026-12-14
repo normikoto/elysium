@@ -86,8 +86,10 @@ record StatusResponse(
                 viewer's own statuses never match. Left out without a user.""")
         @JsonInclude(JsonInclude.Include.NON_NULL) @Nullable List<FilterResponse.ResultResponse> filtered,
         @Schema(description = """
-                Pleroma's extensions, which only have `emoji_reactions`, the status's reactions in the order each emoji \
-                was first used. A boost has none of its own.""")
+                Pleroma's extensions, which only have these two. `conversation_id` is a number that the statuses in a \
+                thread share, and can change when the server learns that two threads are one. A boost has its own, and \
+                a deleted status has null. `emoji_reactions` has the status's reactions in the order each emoji was \
+                first used. A boost has none of its own.""")
         ReactionResponse.Pleroma pleroma
 ) {
 
@@ -126,6 +128,7 @@ record StatusResponse(
      * @param bookmarked whether the viewer bookmarked it
      * @param muted whether the viewer muted its thread
      * @param filtered the viewer's filters that it matches, or null if there's no viewer
+     * @param conversationId a number that identifies its thread, or null if it's been deleted
      * @param translationLanguages the languages it has text in besides its own
      */
     static StatusResponse from(
@@ -134,7 +137,7 @@ record StatusResponse(
             boolean includeText, LikeStats likes, BoostStats boosts, @Nullable StatusResponse reblog, @Nullable Object quote,
             QuoteApprovalResponse quoteApproval, long quotesCount, @Nullable PollResponse poll, boolean pinned,
             boolean bookmarked, boolean muted, @Nullable List<FilterResponse.ResultResponse> filtered,
-            List<ReactionResponse> reactions, List<String> translationLanguages) {
+            List<ReactionResponse> reactions, @Nullable Integer conversationId, List<String> translationLanguages) {
         return new StatusResponse(
                 status.id().toString(),
                 ApiTimestamps.format(status.publishedAt()),
@@ -173,7 +176,7 @@ record StatusResponse(
                 quoteApproval,
                 quotesCount,
                 filtered,
-                new ReactionResponse.Pleroma(reactions));
+                new ReactionResponse.Pleroma(conversationId, reactions));
     }
 
     private static @Nullable String pageUrl(Status status) {

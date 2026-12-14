@@ -10,9 +10,12 @@ import org.springframework.stereotype.Repository;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.net.URI;
+import java.util.Collection;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
+import java.util.stream.Collectors;
 
 /**
  * Which thread each status is in. A reply can arrive before the status it replies to, so threads are joined by URI,
@@ -61,6 +64,18 @@ public class StatusThreads {
                         UPDATE status SET thread_id = (SELECT thread_id FROM status_thread_alias WHERE uri = :uri)
                         WHERE id = :id
                         """).param("uri", status.uri().toString()).param("id", status.id()).update();
+    }
+
+    /**
+     * @return the thread of each status that's stored
+     */
+    public Map<UUID, UUID> findAll(Collection<UUID> statusIds) {
+        if (statusIds.isEmpty()) return Map.of();
+        return jdbc.sql("SELECT id, thread_id FROM status WHERE id IN (:ids)")
+                .param("ids", statusIds)
+                .query((rs, _) -> Map.entry(rs.getObject("id", UUID.class), rs.getObject("thread_id", UUID.class)))
+                .list().stream()
+                .collect(Collectors.toUnmodifiableMap(Map.Entry::getKey, Map.Entry::getValue));
     }
 
     public boolean isInThreadOf(URI uri, UUID statusId) {

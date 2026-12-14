@@ -315,6 +315,9 @@ A status can have text in several languages, as ActivityPub's `contentMap` allow
   `result_count` counts parents as well as replies.
 - It lists up to 40 ancestors, and up to 60 descendants at most 20 replies deep, the limits Mastodon uses without a
   token, whoever asks. Statuses the user can't see are left out after those limits apply, so fewer can be listed.
+- Every status has Pleroma's `pleroma.conversation_id`, a number that the statuses in a thread share, which pleroma-fe
+  and akkoma-fe group them by. It can change when the server learns that two threads are one. A boost has its own, and
+  the response to deleting a status has null.
 
 `GET /api/v1_alpha/async_refreshes/:id` reports only context refreshes.
 
@@ -1031,6 +1034,14 @@ token with `write:accounts`, including one from `client_credentials`. It follows
   `pleroma.background_image_description`, which is null then.
 - Every account has Pleroma's `pleroma.background_image`, its background's URL, or null. Backgrounds are sent to and
   read from other servers as Sharkey and Akkoma do, so an account on one of those can have one too.
+- Pleroma's `pleroma_settings_store` keeps apps' own settings with the account, as pleroma-fe does. It's an object with
+  a value for each app, such as `{"pleroma-fe": {…}}`, and can only be sent as JSON. Each value replaces that app's,
+  null removes it, and other apps' are kept.
+  - All of an account's app settings can be 256 KB of JSON in total, and each app's can be 100 objects and lists deep.
+    More gets a 422, and nothing is changed.
+  - They're returned in `pleroma.settings_store`, only from the endpoints that return the user's own account with
+    `source`. Any app with `read:accounts` or `write:accounts` can read every app's. `verify_credentials` leaves them
+    out for a token that only has `profile`.
 - Turning `locked` off approves the requests that are waiting, as on Mastodon, but in the background, so they can still
   be listed just after the response. Turning it on keeps the account's followers.
 
