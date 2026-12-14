@@ -1037,7 +1037,8 @@ token with `write:accounts`, including one from `client_credentials`. It follows
 - Pleroma's `pleroma_settings_store` keeps apps' own settings with the account, as pleroma-fe does. It's an object with
   a value for each app, such as `{"pleroma-fe": {…}}`, and can only be sent as JSON. Each value replaces that app's,
   null removes it, and other apps' are kept.
-  - All of an account's app settings can be 256 KB of JSON in total. More gets a 422, and nothing is changed.
+  - All of an account's app settings can be 256 KB of JSON in total, and each app's can be 100 objects and lists deep.
+    More gets a 422, and nothing is changed.
   - They're returned in `pleroma.settings_store`, only from the endpoints that return the user's own account with
     `source`. Any app with `read:accounts` or `write:accounts` can read every app's. `verify_credentials` leaves them
     out for a token that only has `profile`.

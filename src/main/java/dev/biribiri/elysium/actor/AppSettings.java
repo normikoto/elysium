@@ -8,6 +8,7 @@ import tools.jackson.core.type.TypeReference;
 import tools.jackson.databind.json.JsonMapper;
 
 import java.nio.charset.StandardCharsets;
+import java.util.Collection;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.UUID;
@@ -25,6 +26,13 @@ public class AppSettings {
      * of up to 500 changes in its own, which is most of their size.
      */
     public static final int MAX_BYTES = 256 * 1024;
+
+    /**
+     * How many objects and lists deep one app's settings can be. Jackson reads and writes at most 500 levels, and a
+     * response nests settings deeper than the request that sent them, so without a lower limit some could be saved that
+     * the account then couldn't be shown with.
+     */
+    private static final int MAX_DEPTH = 100;
 
     private final AppSettingsRepository repository;
     private final JsonMapper json;
@@ -57,7 +65,8 @@ public class AppSettings {
      * Replaces the settings of each app that's named, or removes them if they're null, and keeps every other app's.
      *
      * @return false if there's no such local account
-     * @throws InvalidAppSettingsException if the account's settings would be too large, and then nothing is changed
+     * @throws InvalidAppSettingsException if the account's settings would be too large or nested too deeply, and then
+     *                                     nothing is changed
      */
     @Transactional
     public boolean update(UUID actorId, Map<String, @Nullable Object> changes) {
@@ -77,6 +86,8 @@ public class AppSettings {
         changes.forEach((app, settings) -> {
             if (settings == null) {
                 merged.remove(app);
+            } else if (isDeeperThan(MAX_DEPTH, settings)) {
+                throw new InvalidAppSettingsException("App settings can be at most " + MAX_DEPTH + " levels deep");
             } else {
                 merged.put(app, settings);
             }
@@ -86,5 +97,14 @@ public class AppSettings {
             throw new InvalidAppSettingsException("App settings can be at most " + MAX_BYTES / 1024 + " KB in total");
         }
         return written;
+    }
+
+    private static boolean isDeeperThan(int levels, @Nullable Object value) {
+        Collection<?> inner = switch (value) {
+            case Map<?, ?> object -> object.values();
+            case Collection<?> list -> list;
+            case null, default -> null;
+        };
+        return inner != null && (levels == 0 || inner.stream().anyMatch(each -> isDeeperThan(levels - 1, each)));
     }
 }

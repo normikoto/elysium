@@ -284,7 +284,8 @@ public class AccountsController {
                     Pleroma's `pleroma_settings_store` keeps apps' own settings with the account. It's an object with \
                     a value for each app, such as `{"pleroma-fe": {}}`, and can only be sent as JSON. Each value \
                     replaces that app's, null removes it, and other apps' are kept. They're returned in \
-                    `pleroma.settings_store`, only to the user, and can be 256 KB in total.
+                    `pleroma.settings_store`, only to the user, and can be 256 KB in total, \
+                    with each app's at most 100 levels deep.
 
                     Turning `locked` off approves the requests to follow the user that are still waiting, as on \
                     Mastodon. They're approved in the background, so they can still be waiting just after the \

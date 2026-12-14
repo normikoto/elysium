@@ -1291,6 +1291,23 @@ class ProfileIntegrationTests {
                 .andExpect(jsonPath("$.pleroma.settings_store.second").doesNotExist());
     }
 
+    /**
+     * Settings as deep as a request can be would be too deep for the response, so the account could no longer be loaded.
+     */
+    @Test
+    void refusesAppSettingsThatAreNestedTooDeeplyToShow() throws Exception {
+        var bearer = "Bearer " + token("settingsdepth");
+        updateSettings(bearer, "{\"app\": " + "[".repeat(100) + "]".repeat(100) + "}").andExpect(status().isOk());
+        for (var depth : List.of(101, 498)) {
+            updateSettings(bearer, "{\"deep\": " + "[".repeat(depth) + "]".repeat(depth) + "}")
+                    .andExpect(status().isUnprocessableContent());
+        }
+        mockMvc.perform(get(VERIFY).header("Authorization", bearer))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.pleroma.settings_store.app").exists())
+                .andExpect(jsonPath("$.pleroma.settings_store.deep").doesNotExist());
+    }
+
     private ResultActions updateSettings(String bearer, String settings) throws Exception {
         return mockMvc.perform(patch(UPDATE).header("Authorization", bearer).contentType(MediaType.APPLICATION_JSON)
                 .content("{\"pleroma_settings_store\": " + settings + "}"));
