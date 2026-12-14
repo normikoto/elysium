@@ -87,6 +87,17 @@ public class TimelineService {
     }
 
     /**
+     * Lists what {@link #publicTimeline} would from this server and the related servers admins have chosen, as Akkoma's
+     * bubble timeline does.
+     *
+     * @param onlyMedia whether to only list statuses with attachments
+     * @param viewer    who's looking, from whom what they've blocked or muted is left out
+     */
+    public List<Status> bubbleTimeline(IdPage page, boolean onlyMedia, Optional<UUID> viewer) {
+        return load(timelines.findBubble(page, onlyMedia, viewer.orElse(null)));
+    }
+
+    /**
      * Lists public statuses with these hashtags, including replies.
      *
      * @param onlyMedia whether to only list statuses with attachments

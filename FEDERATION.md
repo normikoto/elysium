@@ -2241,9 +2241,10 @@ login session in the last 30 and 180 days. The counts can be up to an hour old a
 
 `openRegistrations` is `true` when anyone can request an account, including when approval is required.
 `metadata.features` advertises Pleroma’s `pleroma_emoji_reactions` and `custom_emoji_reactions` for clients that check
-before offering [emoji reactions](#emoji-reactions), and `polls` and `editing`. `metadata.nodeName` is the server's
-name or, without one, its domain. `metadata.nodeDescription` is a plain-text excerpt of the server's description,
-up to 200 characters including an ellipsis when shortened, or empty if no description is set.
+before offering [emoji reactions](#emoji-reactions), `polls` and `editing`, and Akkoma's `bubble_timeline` while
+`localBubbleInstances` isn't empty. `metadata.nodeName` is the server's name or, without one, its domain.
+`metadata.nodeDescription` is a plain-text excerpt of the server's description, up to 200 characters including an
+ellipsis when shortened, or empty if no description is set.
 
 The rest of `metadata` is Pleroma's, for Pleroma frontends such as akkoma-fe, which doesn't start without it:
 
@@ -2251,9 +2252,11 @@ The rest of `metadata` is Pleroma's, for Pleroma frontends such as akkoma-fe, wh
   `banner`, and `background`, in bytes.
 - `pollLimits`, `fieldsLimits`, and `postFormats` are the limits and formats that the client API's instance endpoint
   gives.
-- `publicTimelineVisibility` says the local and federated timelines can be read without logging in, and
+- `publicTimelineVisibility` says the local, federated, and bubble timelines can be read without logging in, and
   `federatedTimelineAvailable` is `true`.
-- `localBubbleInstances` and `staffAccounts` are empty, and `suggestions.enabled` is `false`.
+- `localBubbleInstances` has the domains of the servers that admins have chosen for the [bubble
+  timeline](docs/accounts.md#bubble-timeline), without this server's own. Each is only that domain, not its subdomains.
+- `staffAccounts` is empty, and `suggestions.enabled` is `false`.
 
 ## Additional documentation
 

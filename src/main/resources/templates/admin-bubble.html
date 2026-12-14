@@ -1,0 +1,34 @@
+<!doctype html>
+<html xmlns:th="http://www.thymeleaf.org" th:replace="~{layout :: page('Bubble timeline', ~{::content})}">
+<th:block th:fragment="content">
+    <div class="wide">
+        <p>
+            The bubble timeline shows public posts from this server and the servers listed here, in apps that support it,
+            such as akkoma-fe. It only has posts that already reach this server, so adding a server doesn't fetch
+            anything from it.
+        </p>
+        <p>
+            A domain doesn't include its subdomains, so add each one you want. Anyone can see this list.
+        </p>
+
+        <h2>Servers in the bubble</h2>
+        <p class="notice" role="alert" th:if="${error != null}" th:text="${error}"></p>
+        <form method="post" th:action="@{/admin/bubble}">
+            <label for="domain">Domain</label>
+            <input type="text" id="domain" name="domain" th:value="${domain}" placeholder="example.com" required>
+            <button type="submit">Add</button>
+        </form>
+        <p th:if="${servers.isEmpty()}">No other servers are in the bubble.</p>
+        <div class="status" th:each="server : ${servers}">
+            <p class="status-meta">
+                <strong th:text="${server.domain()}"></strong>
+                <time th:datetime="${server.createdAt()}" th:text="${server.createdAt()}"></time>
+            </p>
+            <form class="actions" method="post" th:action="@{/admin/bubble/{id}/delete(id=${server.id()})}">
+                <button type="submit">Remove</button>
+            </form>
+        </div>
+        <p><a href="/admin">Back to admin</a></p>
+    </div>
+</th:block>
+</html>

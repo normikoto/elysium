@@ -28,7 +28,7 @@ import java.util.Map;
 import java.util.Optional;
 
 /**
- * Mastodon's timelines: the home, list, direct, public, and hashtag feeds.
+ * Mastodon's timelines: the home, list, direct, public, and hashtag feeds. The bubble timeline is Akkoma's.
  */
 @RestController
 @RequestMapping("/api/v1/timelines")
@@ -37,6 +37,7 @@ import java.util.Optional;
 public class TimelinesController {
 
     private static final String PUBLIC_PATH = "/api/v1/timelines/public";
+    private static final String BUBBLE_PATH = "/api/v1/timelines/bubble";
     private static final String HOME_PATH = "/api/v1/timelines/home";
     private static final String TAG_PATH = "/api/v1/timelines/tag/";
     private static final String LIST_PATH = "/api/v1/timelines/list/";
@@ -227,6 +228,47 @@ public class TimelinesController {
         }
         return responses.page(PUBLIC_PATH, filters, page, found, RequestParameters.viewer(token),
                 Optional.of(PostFilter.Context.PUBLIC));
+    }
+
+    @GetMapping("/bubble")
+    @PreAuthorize("isAnonymous() or hasAuthority('SCOPE_read:statuses')")
+    @Operation(
+            operationId = "getBubbleTimeline",
+            summary = "View public statuses from this server and related ones",
+            description = """
+                    Akkoma's bubble timeline: what the public timeline would list, but only from this server and the \
+                    servers admins have chosen on the `/admin/bubble` page. NodeInfo's \
+                    `metadata.localBubbleInstances` lists those servers. While there are none, this only has this \
+                    server's statuses, and `bubble_timeline` is missing from `metadata.features`.
+
+                    Differences from Akkoma: replies to other accounts are left out, as in the public timeline, and \
+                    `remote`, `with_muted`, and `reply_visibility` have no effect. No token is required. Accounts \
+                    are matched by the domain in their address as well as their server's.
+
+                    There's no stream for this timeline, as on Akkoma.""",
+            externalDocs = @ExternalDocumentation(
+                    url = "https://docs.akkoma.dev/stable/development/API/akkoma_api/#apiv1timelinesbubble"),
+            parameters = {
+                    @Parameter(name = "limit", description = "Maximum number of results. Values outside 1 to "
+                            + PageLimits.MAX_STATUSES + " are clamped to them.",
+                            schema = @Schema(type = "integer", defaultValue = "" + PageLimits.STATUSES)),
+                    @Parameter(name = "only_media", description = "Only list statuses with media. " + ApiDocs.FLAG)
+            },
+            responses = {
+                    @ApiResponse(responseCode = "200", description = "The statuses, newest first.")
+            })
+    public ResponseEntity<List<StatusResponse>> bubbleTimeline(
+            @AuthenticationPrincipal @Nullable TokenPrincipal token,
+            @RequestParam(required = false) String limit,
+            @RequestParam(name = "max_id", required = false) String maxId,
+            @RequestParam(name = "since_id", required = false) String sinceId,
+            @RequestParam(name = "min_id", required = false) String minId,
+            @RequestParam(name = "only_media", required = false) String onlyMedia) {
+        var page = RequestParameters.page(limit, maxId, sinceId, minId);
+        var media = RequestParameters.flag(onlyMedia);
+        var viewer = RequestParameters.viewer(token);
+        return responses.page(BUBBLE_PATH, media ? Map.of("only_media", "true") : Map.of(), page,
+                timelines.bubbleTimeline(page, media, viewer), viewer, Optional.of(PostFilter.Context.PUBLIC));
     }
 
     /**

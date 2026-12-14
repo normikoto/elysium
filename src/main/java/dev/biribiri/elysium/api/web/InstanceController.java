@@ -17,6 +17,7 @@ import dev.biribiri.elysium.content.Poll;
 import dev.biribiri.elysium.content.StatusPinService;
 import dev.biribiri.elysium.content.StatusProperties;
 import dev.biribiri.elysium.content.StatusService;
+import dev.biribiri.elysium.moderation.BubbleDomains;
 import dev.biribiri.elysium.moderation.DomainBlocks;
 import dev.biribiri.elysium.moderation.Rules;
 import dev.biribiri.elysium.push.PushSubscriptions;
@@ -33,6 +34,7 @@ import org.springframework.web.bind.annotation.RestController;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
+import java.util.stream.Stream;
 
 /**
  * Mastodon's API for information about the server, which clients also read to decide which features to use.
@@ -53,10 +55,16 @@ public class InstanceController {
     private static final String VERSION = "4.0.0 (compatible; Elysium)";
 
     /**
-     * The same as NodeInfo's {@code metadata.features}, which pleroma-fe and akkoma-fe read from either.
+     * The same as NodeInfo's {@code metadata.features}, which pleroma-fe and akkoma-fe read from either, apart from
+     * {@link #BUBBLE_FEATURE}.
      */
     private static final List<String> PLEROMA_FEATURES =
             List.of("pleroma_emoji_reactions", "custom_emoji_reactions", "polls", "editing");
+
+    /**
+     * Only listed while there are servers in the bubble, as on Akkoma and in NodeInfo.
+     */
+    private static final String BUBBLE_FEATURE = "bubble_timeline";
 
     private static final int VIDEO_FRAME_RATE_LIMIT = 120;
 
@@ -82,6 +90,7 @@ public class InstanceController {
     private final InstanceDescription description;
     private final boolean publishPeers;
     private final DomainBlocks domainBlocks;
+    private final BubbleDomains bubble;
     private final boolean publishDomainBlocks;
     private final List<String> languages;
 
@@ -102,11 +111,13 @@ public class InstanceController {
             InstanceBranding branding,
             InstanceDescription description,
             DomainBlocks domainBlocks,
+            BubbleDomains bubble,
             @Value("${elysium.peers.publish:true}") boolean publishPeers,
             @Value("${elysium.domain-blocks.publish:false}") boolean publishDomainBlocks,
             @Value("${elysium.instance.languages:en}") List<String> languages) {
         this.languages = languages(languages);
         this.domainBlocks = domainBlocks;
+        this.bubble = bubble;
         this.publishDomainBlocks = publishDomainBlocks;
         this.publishPeers = publishPeers;
         this.background = background;
@@ -192,7 +203,7 @@ public class InstanceController {
                 new InstanceResponse.Pleroma(
                         new InstanceResponse.PleromaMetadata(
                                 registration.acceptsUninvited(),
-                                PLEROMA_FEATURES,
+                                pleromaFeatures(),
                                 // NodeInfo sends no federation policy, which akkoma-fe reads as this. It reads both at
                                 // once, and keeps whichever comes last, so they have to agree.
                                 new InstanceResponse.Federation(true),
@@ -356,6 +367,11 @@ public class InstanceController {
                 Map.of("mastodon", MASTODON_API_VERSION),
                 new InstanceV2Response.Contact("", null),
                 rules());
+    }
+
+    private List<String> pleromaFeatures() {
+        return bubble.list().isEmpty()
+                ? PLEROMA_FEATURES : Stream.concat(PLEROMA_FEATURES.stream(), Stream.of(BUBBLE_FEATURE)).toList();
     }
 
     /**

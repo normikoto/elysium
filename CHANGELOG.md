@@ -9,6 +9,9 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Added
 
+- Admins can choose related servers at `/admin/bubble` for a bubble timeline, as on Akkoma, which shows public posts from
+  this server and the servers on the list. Apps that support it, such as akkoma-fe, show it once the list has a server.
+  The list is public. See [Bubble timeline](docs/accounts.md#bubble-timeline).
 - Apps can let someone authorize another account from a browser that's already logged in, with Mastodon's
   `force_login` on `/oauth/authorize`. They're asked to log in again, and stay logged in as before if they don't.
   Mastodon's `lang` is accepted too, but the pages stay in English. See [OAuth](docs/api.md#oauth).

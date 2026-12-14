@@ -372,7 +372,7 @@ class DiscoveryIntegrationTests {
                     .andExpect(jsonPath("$.metadata.postFormats", hasItems("text/plain", "text/markdown")))
                     .andExpect(jsonPath("$.metadata.publicTimelineVisibility.local").value(true))
                     .andExpect(jsonPath("$.metadata.publicTimelineVisibility.federated").value(true))
-                    .andExpect(jsonPath("$.metadata.publicTimelineVisibility.bubble").value(false))
+                    .andExpect(jsonPath("$.metadata.publicTimelineVisibility.bubble").value(true))
                     .andExpect(jsonPath("$.metadata.federatedTimelineAvailable").value(true))
                     .andExpect(jsonPath("$.metadata.localBubbleInstances").isArray())
                     .andExpect(jsonPath("$.metadata.suggestions.enabled").value(false))
