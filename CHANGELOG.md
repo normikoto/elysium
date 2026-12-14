@@ -73,6 +73,11 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Changed
 
+- Authorized fetch is on by default, so other servers have to sign their requests to read your users' profiles, posts,
+  and follower lists. Blocked servers and suspended accounts on other servers can't read them, and neither can servers
+  that never sign their requests. Web pages stay public. When upgrading, set
+  `elysium.federation.authorized-fetch=false` to keep the previous behavior. See [Authorized
+  fetch](docs/configuration.md#authorized-fetch).
 - The server's languages are set with `elysium.instance.languages`, and default to `en`. `GET /api/v1/instance` and
   `GET /api/v2/instance` list them in `languages`, which was empty. See [Configuration](docs/configuration.md).
 - The server's pages show the text of a post that's marked sensitive but has no content warning, and hide only its

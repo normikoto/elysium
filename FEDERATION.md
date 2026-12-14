@@ -1860,8 +1860,8 @@ same `id` is ignored. Nothing is sent back, and this server never says whether a
   though Mastodon would serve it to any current follower.
 - A local user's boost of a status that's removed with its author's account, or with a blocked domain's statuses, goes
   without an `Undo`.
-- Fetches only need a signature if an admin [requires one](#authorized-fetch), which is off by default. Otherwise only
-  fetches of `Note`s, `featured` collections, and quote approvals check one, and any signature on other fetches is ignored.
+- Fetches need a signature [by default](#authorized-fetch), while Mastodon's `AUTHORIZED_FETCH` is off by default. If
+  an admin turns that off, only fetches of `Note`s, `featured` collections, and quote approvals check one, and any signature on other fetches is ignored.
 - Backfill only reads the first page of an outbox, and only its `Create`s.
 - A `featured` collection lists followers-only pins only to a signer that could fetch them as `Note`s, and embeds them.
   Mastodon lists them by ID to any follower's signed fetch.
@@ -2037,7 +2037,7 @@ on that domain gets one regardless of where it came from. Mastodon and GoToSocia
 The server supports [draft-cavage-http-signatures-12](https://datatracker.ietf.org/doc/html/draft-cavage-http-signatures-12)
 and [RFC 9421](https://www.rfc-editor.org/rfc/rfc9421) HTTP Message Signatures, including RFC 9421 signatures made
 with Ed25519 or with post-quantum ML-DSA-44, as [httpsig-pq v1.0.1](https://c2sp.org/httpsig-pq@v1.0.1) defines it. Inboxes require signatures, fetches of
-`Note`s check one if it's sent, and fetches of other documents can be made to [require one](#authorized-fetch). This server signs its fetches of keys, actors, collections, activities, statuses, and quote approvals, and its
+`Note`s check one if it's sent, and fetches of most documents [require one](#authorized-fetch) unless an admin turns that off. This server signs its fetches of keys, actors, collections, activities, statuses, and quote approvals, and its
 deliveries of the activities that [Activity support](#activity-support) lists as sent. Its WebFinger lookups, downloads
 of attachments, profile images, and custom emoji, and [checks of profile links](#actors) aren't signed.
 
@@ -2143,8 +2143,8 @@ when it cannot verify a proof.
 
 ### Authorized fetch
 
-An admin can [require signed fetches](docs/configuration.md#authorized-fetch), as Mastodon's `AUTHORIZED_FETCH` does. It's
-off by default, and always on in [allowlist mode](#domain-blocks). When it's on, a `GET` or `HEAD` of these needs a signature, in either [format](#http-signatures):
+Signed fetches are required by default, as they are on Mastodon when `AUTHORIZED_FETCH` is on. An admin can [turn this
+off](docs/configuration.md#authorized-fetch), except in [allowlist mode](#domain-blocks), where it's always on. When it's on, a `GET` or `HEAD` of these needs a signature, in either [format](#http-signatures):
 
 - A user's actor document, and their `followers`, `following`, `outbox`, `featured`, and `featuredTags` collections and
   their pages.

@@ -45,7 +45,7 @@ Set these in your `application.properties`:
 | `elysium.federation.inbox-limits.exempt-domains` | Optional. Comma-separated domains, such as `mastodon.social`, exempt from delivery limits along with their subdomains. Use bare domains without schemes, wildcards, or public suffixes such as `co.uk`. Defaults to an empty list. |
 | `elysium.federation.inbox-limits.refused-per-minute` | Optional. How many requests to the inboxes each address can have refused a minute, for being unsigned, having a signature that's wrong, or being too large. Defaults to `60`. |
 | `elysium.federation.send-blocks` | Optional. Set to `false` to stop sending user blocks to other servers. Defaults to `true`. See the effects in [Blocks and mutes](accounts.md#blocks-and-mutes). |
-| `elysium.federation.authorized-fetch` | Optional. Set to `true` to make other servers sign their requests to read your users' profiles, posts, and follower lists. Defaults to `false`. See [Authorized fetch](#authorized-fetch). |
+| `elysium.federation.authorized-fetch` | Optional. Set to `false` to let other servers read your users' profiles, posts, and follower lists without signing their requests. Defaults to `true`. See [Authorized fetch](#authorized-fetch). |
 | `elysium.federation.ml-dsa-proofs` | Optional. Set to `true` to publish each account's post-quantum ML-DSA-44 key and add an integrity proof made with it to every activity sent. Defaults to `false`. Breaks federation with Fedify servers. See [ML-DSA proofs](#ml-dsa-proofs). |
 | `elysium.federation.allowed-private-networks` | Optional, and should not normally be set. A comma-separated list of private networks, such as `172.30.0.0/24`, that requests to other servers may reach. Anyone can make the server send requests, so this would let them reach anything on these networks. Only for testing with servers on a private network. |
 | `db-scheduler.polling-strategy` | Optional, and experimental. Set to `LOCK_AND_FETCH` to change how background jobs are picked up, which may help with more than one copy of the server. Defaults to `FETCH`. See [Background jobs](#background-jobs). |
@@ -180,14 +180,17 @@ proxy](#reverse-proxies). For a public server, Elysium skips this limit on reque
 network, where the address may belong to a proxy shared by many clients.
 
 ## Authorized fetch
-By default, public posts, profiles, and follower lists are available as unsigned ActivityPub documents. Set
-`elysium.federation.authorized-fetch=true` to require signed requests, as with Mastodon’s `AUTHORIZED_FETCH`. They're
-always required in [allowlist mode](accounts.md#allowlist-mode). Elysium
-then rejects requests signed by [blocked servers](accounts.md#domain-blocks) or suspended remote accounts.
+By default, other servers have to sign their requests to read your users' profiles, posts, and follower lists as
+ActivityPub documents, as with Mastodon’s `AUTHORIZED_FETCH`. Elysium rejects requests signed by [blocked
+servers](accounts.md#domain-blocks) or suspended remote accounts.
 
 Public web pages stay accessible to anyone, including blocked servers. A blocked server can also have an account on
 another server sign the request. Servers that never sign requests can still follow your users and receive posts, but
 they cannot fetch posts or follower lists. Mastodon, GoToSocial, and Misskey sign their requests.
+
+To let servers that never sign requests read these documents, set `elysium.federation.authorized-fetch=false`. Anyone
+can then read public ones, including blocked servers and suspended remote accounts. Signed requests are always required
+in [allowlist mode](accounts.md#allowlist-mode), whatever this setting is.
 
 ## ML-DSA proofs
 Every activity Elysium sends carries an [integrity proof](../FEDERATION.md#integrity-proofs) made with the sender's

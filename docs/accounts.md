@@ -522,8 +522,8 @@ the account, as on Mastodon, and so do users' own server blocks. For such an acc
 `/admin/reports` show the server that hosts it next to its address, as in "On social.example".
 
 - **Suspending** a server permanently removes its follows and posts and stops deliveries in both directions. If you
-  lift the suspension or ease it, users on that server have to follow again. The server can still fetch
-  public ActivityPub documents unless you enable [authorized fetch](configuration.md#authorized-fetch). See the other
+  lift the suspension or ease it, users on that server have to follow again. The server can't fetch
+  your users' profiles and posts as ActivityPub documents unless you turn off [authorized fetch](configuration.md#authorized-fetch). See the other
   effects in the [federation reference](../FEDERATION.md#domain-blocks).
 - **Limiting** a server [limits each of its accounts](#limiting-accounts), as limiting one account does. It federates as
   usual, and nothing is removed.
@@ -546,7 +546,7 @@ An allow also covers subdomains, so allowing `example.com` allows `social.exampl
 turning the mode on. While it's on:
 
 - Every server that isn't allowed is treated as [suspended](#domain-blocks), with the same effects.
-- Other servers have to sign their requests to fetch ActivityPub documents, as with
+- Other servers have to sign their requests to fetch ActivityPub documents, even if you turned off
   [authorized fetch](configuration.md#authorized-fetch).
 - Domain blocks still apply to allowed servers.
 - Attachments and custom emoji from allowed servers are still downloaded when they're kept on another domain, and
