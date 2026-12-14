@@ -17,6 +17,7 @@ import java.util.stream.Stream;
 import dev.biribiri.elysium.TestcontainersConfiguration;
 import dev.biribiri.elysium.actor.Actor;
 import dev.biribiri.elysium.actor.ActorService;
+import dev.biribiri.elysium.actor.AppSettings;
 import dev.biribiri.elysium.actor.RemoteActorProfile;
 import dev.biribiri.elysium.content.NewStatus;
 import dev.biribiri.elysium.content.BoostService;
@@ -92,6 +93,8 @@ class AccountCleanupIntegrationTests {
     private AccountLists lists;
     @Autowired
     private ScheduledStatusService scheduled;
+    @Autowired
+    private AppSettings appSettings;
 
     private Actor local;
 
@@ -129,6 +132,16 @@ class AccountCleanupIntegrationTests {
 
         await().atMost(WAIT).until(() -> count("SELECT count(*) FROM scheduled_status WHERE actor_id = :id", local.id()) == 0);
         await().atMost(WAIT).until(() -> !Files.exists(file));
+    }
+
+    @Test
+    void deletingAnAccountRemovesItsAppSettings() {
+        assertThat(appSettings.update(local.id(), Map.of("pleroma-fe", Map.of("muted", "spoilers")))).isTrue();
+
+        actors.markDeleted(local.id());
+
+        await().atMost(WAIT).until(() -> count("SELECT count(*) FROM app_settings WHERE actor_id = :id", local.id()) == 0);
+        assertThat(appSettings.update(local.id(), Map.of("pleroma-fe", 1))).isFalse();
     }
 
     private MediaAttachment upload() throws IOException {

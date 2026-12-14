@@ -40,10 +40,12 @@ import java.util.regex.Pattern;
  *                           {@link Visibility#DIRECT}, or null to leave it as it is
  * @param language           the language code of new statuses when the client doesn't say, empty to remove it, or null
  *                           to leave it as it is
+ * @param appSettings        what to change in Pleroma's settings store, by app, with null to remove an app's. Empty to
+ *                           leave it as it is
  */
 record CredentialsRequest(ProfileChange profile, @Nullable Boolean hideCollections, @Nullable QuotePolicy quotePolicy,
                           @Nullable OtherQuotes quoteOthers, @Nullable Boolean sensitive, @Nullable Visibility privacy,
-                          @Nullable String language) {
+                          @Nullable String language, Map<String, @Nullable Object> appSettings) {
 
     /**
      * @param discoverable null to leave it as it is. It's read here too, since {@code source} returns it, and a client
@@ -112,6 +114,7 @@ record CredentialsRequest(ProfileChange profile, @Nullable Boolean hideCollectio
         Boolean hide = null;
         var source = Source.NONE;
         var removeBackground = false;
+        Map<String, @Nullable Object> appSettings = Map.of();
         for (var entry : values.entrySet()) {
             var key = entry.getKey();
             var value = entry.getValue();
@@ -166,6 +169,7 @@ record CredentialsRequest(ProfileChange profile, @Nullable Boolean hideCollectio
                 case BACKGROUND + "_description" ->
                         change = description(change, ProfileImage.Slot.BACKGROUND, key, value);
                 case "source" -> source = source(value);
+                case "pleroma_settings_store" -> appSettings = appSettings(key, value);
                 default -> {
                     if (!isEmpty(value)) {
                         throw new InvalidRequestException("Validation failed: " + key + " can't be changed yet");
@@ -181,7 +185,22 @@ record CredentialsRequest(ProfileChange profile, @Nullable Boolean hideCollectio
             change = change.withDiscoverable(source.discoverable());
         }
         return new CredentialsRequest(change, hide, source.quotePolicy(), source.quoteOthers(), source.sensitive(),
-                source.privacy(), source.language());
+                source.privacy(), source.language(), appSettings);
+    }
+
+    /**
+     * Only JSON can give it, since a form's values are all text.
+     */
+    private static Map<String, @Nullable Object> appSettings(String key, @Nullable Object value) {
+        if (isEmpty(value)) {
+            return Map.of();
+        }
+        if (!(value instanceof Map<?, ?> settings)) {
+            throw new InvalidRequestException("Validation failed: " + key + " must be an object in a JSON body");
+        }
+        var changes = new LinkedHashMap<String, @Nullable Object>();
+        settings.forEach((app, each) -> changes.put(String.valueOf(app), each));
+        return changes;
     }
 
     /**

@@ -5,7 +5,7 @@ import org.springframework.stereotype.Component;
 import java.util.UUID;
 
 /**
- * Removes the profiles, moves, and days of use that this module keeps about deleted actors and blocked servers.
+ * Removes the profiles, moves, app settings, and days of use that this module keeps about deleted actors and blocked servers.
  */
 @Component
 class ActorRemoval implements ActorDataRemoval {
@@ -13,11 +13,14 @@ class ActorRemoval implements ActorDataRemoval {
     private final ProfileService profiles;
     private final AccountMigrations migrations;
     private final ActiveAccounts activeAccounts;
+    private final AppSettings appSettings;
 
-    ActorRemoval(ProfileService profiles, AccountMigrations migrations, ActiveAccounts activeAccounts) {
+    ActorRemoval(ProfileService profiles, AccountMigrations migrations, ActiveAccounts activeAccounts,
+                 AppSettings appSettings) {
         this.profiles = profiles;
         this.migrations = migrations;
         this.activeAccounts = activeAccounts;
+        this.appSettings = appSettings;
     }
 
     @Override
@@ -25,6 +28,7 @@ class ActorRemoval implements ActorDataRemoval {
         profiles.removeAll(actorId);
         migrations.removeForActor(actorId);
         activeAccounts.removeForActor(actorId);
+        appSettings.removeForActor(actorId);
     }
 
     @Override

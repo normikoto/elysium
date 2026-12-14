@@ -2,6 +2,7 @@ package dev.biribiri.elysium.api.web;
 
 import dev.biribiri.elysium.actor.Actor;
 import dev.biribiri.elysium.actor.ActorService;
+import dev.biribiri.elysium.actor.AppSettings;
 import dev.biribiri.elysium.actor.InstanceProperties;
 import dev.biribiri.elysium.actor.Profile;
 import dev.biribiri.elysium.actor.ProfileService;
@@ -37,6 +38,7 @@ class AccountResponses {
     private final PostingDefaults postingDefaults;
     private final CustomEmojis emojis;
     private final DomainBlocks domainBlocks;
+    private final AppSettings appSettings;
 
     AccountResponses(
             ActorService actors,
@@ -46,7 +48,9 @@ class AccountResponses {
             ProfileService profiles,
             PostingDefaults postingDefaults,
             CustomEmojis emojis,
-            DomainBlocks domainBlocks) {
+            DomainBlocks domainBlocks,
+            AppSettings appSettings) {
+        this.appSettings = appSettings;
         this.domainBlocks = domainBlocks;
         this.postingDefaults = postingDefaults;
         this.emojis = emojis;
@@ -65,9 +69,17 @@ class AccountResponses {
      * The account as its owner sees it, which is only ever a local one.
      */
     CredentialAccountResponse credential(Actor actor) {
+        return credential(actor, true);
+    }
+
+    /**
+     * @param withAppSettings whether to include the settings that apps keep with the account
+     */
+    CredentialAccountResponse credential(Actor actor, boolean withAppSettings) {
         var profile = profiles.find(actor.id());
         var account = Objects.requireNonNull(byId(List.of(actor), Map.of(actor.id(), profile), true).get(actor.id()));
-        return CredentialAccountResponse.from(account, profile, follows.countRequests(actor.id()),
+        return CredentialAccountResponse.from(
+                withAppSettings ? account.withSettingsStore(appSettings.find(actor.id())) : account, profile, follows.countRequests(actor.id()),
                 postingDefaults.quotePolicy(actor.id()), postingDefaults.quoteOthers(actor.id()),
                 postingDefaults.sensitive(actor.id()), postingDefaults.visibility(actor.id()),
                 postingDefaults.language(actor.id()));

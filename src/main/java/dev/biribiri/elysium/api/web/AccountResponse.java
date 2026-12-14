@@ -17,6 +17,7 @@ import tools.jackson.databind.annotation.JsonNaming;
 import java.time.LocalDate;
 import java.time.ZoneOffset;
 import java.util.List;
+import java.util.Map;
 
 /**
  * Mastodon's Account entity. Clients need real image URLs, so a missing image is a bundled placeholder. Build these with
@@ -103,6 +104,7 @@ record AccountResponse(
      * Pleroma's extensions.
      *
      * @param backgroundImage null if there isn't one
+     * @param settingsStore   null unless it's being shown to the account itself
      */
     @Schema(name = "AccountPleroma", description = "Pleroma's extensions.")
     @JsonNaming(PropertyNamingStrategies.SnakeCaseStrategy.class)
@@ -114,7 +116,11 @@ record AccountResponse(
             @Schema(description = """
                     What the background shows, as plain text, or null if it has none or no description. It's set with \
                     `pleroma_background_image_description`.""")
-            @Nullable String backgroundImageDescription) {
+            @Nullable String backgroundImageDescription,
+            @Schema(description = """
+                    The settings that apps keep with the account, by app. Only for the user's own account, from \
+                    `verify_credentials` with `read:accounts` and from changing the profile, and left out otherwise.""")
+            @JsonInclude(JsonInclude.Include.NON_NULL) @Nullable Map<String, Object> settingsStore) {
     }
 
     /**
@@ -192,7 +198,7 @@ record AccountResponse(
                 null,
                 limited ? Boolean.TRUE : null,
                 new Pleroma(profile.background() == null ? null : profile.background().url(instance, false).toString(),
-                        profile.background() == null ? null : profile.background().description()));
+                        profile.background() == null ? null : profile.background().description(), null));
     }
 
     /**
@@ -204,7 +210,7 @@ record AccountResponse(
         var uri = instance.resolve("/users/" + signUp.username()).toString();
         return new AccountResponse(signUp.id().toString(), signUp.username(), signUp.username(), "", false, false, false,
                 false, false, false, signUp.createdAt().toString(), "", uri, uri, placeholder, placeholder, "", placeholder,
-                placeholder, "", 0, 0, 0, null, List.of(), List.of(), false, null, null, new Pleroma(null, null));
+                placeholder, "", 0, 0, 0, null, List.of(), List.of(), false, null, null, new Pleroma(null, null, null));
     }
 
     AccountResponse withMoved(AccountResponse moved) {
@@ -212,6 +218,17 @@ record AccountResponse(
                 createdAt, note, url, uri, avatar, avatarStatic, avatarDescription, header, headerStatic, headerDescription,
                 followersCount, followingCount, statusesCount,
                 lastStatusAt, emojis, fields, hideCollections, moved, limited, pleroma);
+    }
+
+    /**
+     * Only for a response to the account itself, since its settings are private.
+     */
+    AccountResponse withSettingsStore(Map<String, Object> settings) {
+        return new AccountResponse(id, username, acct, displayName, locked, bot, group, discoverable, indexable, isCat,
+                createdAt, note, url, uri, avatar, avatarStatic, avatarDescription, header, headerStatic, headerDescription,
+                followersCount, followingCount, statusesCount,
+                lastStatusAt, emojis, fields, hideCollections, moved, limited,
+                new Pleroma(pleroma.backgroundImage(), pleroma.backgroundImageDescription(), settings));
     }
 
     /**

@@ -3,6 +3,7 @@ package dev.biribiri.elysium.api.web;
 import dev.biribiri.elysium.actor.AccountFilter;
 import dev.biribiri.elysium.actor.Actor;
 import dev.biribiri.elysium.actor.ActorService;
+import dev.biribiri.elysium.actor.AppSettings;
 import dev.biribiri.elysium.actor.IdPage;
 import dev.biribiri.elysium.actor.ImageDescriptions;
 import dev.biribiri.elysium.actor.InstanceProperties;
@@ -82,7 +83,11 @@ public class AccountsController {
      */
     private static final int DEFAULT_SEARCH_LIMIT = 40;
     private static final int MAX_SEARCH_LIMIT = 80;
-    private static final long MAX_CREDENTIALS_BODY_BYTES = 64 * 1024;
+
+    /**
+     * Room for the most app settings an account can have, and for everything else.
+     */
+    private static final long MAX_CREDENTIALS_BODY_BYTES = AppSettings.MAX_BYTES + 64 * 1024;
 
     private static final String FOLLOWS = """
             Differences from Mastodon: pages are by when each follow was made, so a cursor from a follow that's \
@@ -137,6 +142,7 @@ public class AccountsController {
     private final AccountLists lists;
     private final AccountMemos memos;
     private final AccountEndorsements endorsements;
+    private final AppSettings appSettings;
 
     AccountsController(
             ActorService actors,
@@ -156,7 +162,9 @@ public class AccountsController {
             StatusPinService pins,
             AccountLists lists,
             AccountMemos memos,
-            AccountEndorsements endorsements) {
+            AccountEndorsements endorsements,
+            AppSettings appSettings) {
+        this.appSettings = appSettings;
         this.memos = memos;
         this.endorsements = endorsements;
         this.lists = lists;
@@ -182,7 +190,11 @@ public class AccountsController {
     @Operation(
             operationId = "verifyAccountCredentials",
             summary = "Get the user's own account",
-            description = ApiDocs.NEEDS_USER,
+            description = """
+                    Includes Pleroma's `pleroma.settings_store`, unless the token only has `profile`, since the \
+                    settings can have things such as muted words.
+
+                    """ + ApiDocs.NEEDS_USER,
             externalDocs = @ExternalDocumentation(url = ApiDocs.MASTODON_DOCS + "accounts/#verify_credentials"),
             responses = {
                     @ApiResponse(responseCode = "200", description = "The user's account."),
@@ -191,7 +203,7 @@ public class AccountsController {
     public ResponseEntity<CredentialAccountResponse> verifyCredentials(@AuthenticationPrincipal TokenPrincipal token) {
         var actorId = token.actorId().orElseThrow(InvalidRequestException::requiresUser);
         return ResponseEntity.of(actors.findLocalById(actorId)
-                .map(accounts::credential));
+                .map(actor -> accounts.credential(actor, token.scopes().contains("read:accounts"))));
     }
 
     /**
@@ -269,6 +281,11 @@ public class AccountsController {
                     `source[sensitive]` marks the media in every new or edited status the user posts as sensitive, \
                     whatever the client asks for, rather than only being a default for clients to offer.
 
+                    Pleroma's `pleroma_settings_store` keeps apps' own settings with the account. It's an object with \
+                    a value for each app, such as `{"pleroma-fe": {}}`, and can only be sent as JSON. Each value \
+                    replaces that app's, null removes it, and other apps' are kept. They're returned in \
+                    `pleroma.settings_store`, only to the user, and can be 256 KB in total.
+
                     Turning `locked` off approves the requests to follow the user that are still waiting, as on \
                     Mastodon. They're approved in the background, so they can still be waiting just after the \
                     response.
@@ -290,11 +307,18 @@ public class AccountsController {
     }
 
     /**
-     * The profile goes first, since it's what can be refused once the request has been read.
+     * The profile goes first, since it's what can be refused once the request has been read. App settings can be too, so
+     * they're checked before it.
      */
     private CredentialAccountResponse updateCredentials(TokenPrincipal token, CredentialsRequest request) {
         var actorId = token.actorId().orElseThrow(InvalidRequestException::requiresUser);
+        if (!request.appSettings().isEmpty()) {
+            appSettings.check(actorId, request.appSettings());
+        }
         if (!profiles.update(actorId, request.profile())) {
+            throw new RecordNotFoundException();
+        }
+        if (!request.appSettings().isEmpty() && !appSettings.update(actorId, request.appSettings())) {
             throw new RecordNotFoundException();
         }
         if (request.hideCollections() != null) {
@@ -1212,7 +1236,11 @@ public class AccountsController {
             @Schema(description = """
                     Posting settings. Only `privacy`, `language`, `quote_policy`, `quote_others`, `sensitive`, and \
                     `discoverable` can be changed.""")
-            SourceBody source) {
+            SourceBody source,
+            @Schema(description = """
+                    Pleroma's settings store: a value for each app, by a name it chooses. Null removes an app's, and \
+                    apps that aren't named keep theirs.""")
+            Map<String, Object> pleroma_settings_store) {
     }
 
     @Schema(name = "AccountCredentialsSource")

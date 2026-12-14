@@ -29,6 +29,7 @@ import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.test.context.event.ApplicationEvents;
 import org.springframework.test.context.event.RecordApplicationEvents;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.ResultActions;
 import org.springframework.test.web.servlet.request.AbstractMockHttpServletRequestBuilder;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
@@ -46,6 +47,7 @@ import java.util.function.Function;
 
 import static java.util.Objects.requireNonNull;
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.hamcrest.Matchers.anEmptyMap;
 import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.endsWith;
 import static org.hamcrest.Matchers.hasSize;
@@ -80,6 +82,7 @@ class ProfileIntegrationTests {
 
     private static final String PASSWORD = "correct horse battery staple";
     private static final String UPDATE = "/api/v1/accounts/update_credentials";
+    private static final String VERIFY = "/api/v1/accounts/verify_credentials";
 
     /**
      * Logging in is slow because of Argon2, so each account's token is only created once.
@@ -1229,6 +1232,68 @@ class ProfileIntegrationTests {
                 .andExpect(content().string(containsString("Bio is too long")))
                 .andExpect(content().string(containsString("value=\"Typed\"")));
         assertThat(profiles.find(account("alice").id()).displayName()).isEmpty();
+    }
+
+    // App settings
+
+    @Test
+    void keepsEachAppsSettingsAndShowsThemOnlyToTheAccount() throws Exception {
+        var bearer = "Bearer " + token("settings");
+        mockMvc.perform(get(VERIFY).header("Authorization", bearer))
+                .andExpect(jsonPath("$.pleroma.settings_store").value(anEmptyMap()));
+
+        // PostgreSQL's JSONB would refuse the NUL.
+        updateSettings(bearer, """
+                {"pleroma-fe": {"_timestamp": 1, "prefsStorage": {"muted": "a\\u0000b"}}, "user_highlight": {"a": [1, null]}}""")
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.pleroma.settings_store.pleroma-fe._timestamp").value(1));
+        updateSettings(bearer, "{\"pleroma-fe\": {\"_timestamp\": 2, \"prefsStorage\": {\"muted\": \"a\\u0000b\"}}}")
+                .andExpect(status().isOk());
+        mockMvc.perform(get(VERIFY).header("Authorization", bearer))
+                .andExpect(jsonPath("$.pleroma.settings_store.pleroma-fe._timestamp").value(2))
+                .andExpect(jsonPath("$.pleroma.settings_store.pleroma-fe.prefsStorage.muted").value("a\0b"))
+                .andExpect(jsonPath("$.pleroma.settings_store.user_highlight.a", hasSize(2)));
+
+        var id = account("settings").id();
+        for (var request : List.of(get("/api/v1/accounts/" + id), get("/api/v1/accounts/" + id).header("Authorization", bearer))) {
+            mockMvc.perform(request).andExpect(status().isOk())
+                    .andExpect(jsonPath("$.pleroma.settings_store").doesNotExist());
+        }
+        var identityOnly = TestOAuth.userToken(mockMvc, "settings", PASSWORD, "profile");
+        mockMvc.perform(get(VERIFY).header("Authorization", "Bearer " + identityOnly))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.pleroma.settings_store").doesNotExist());
+
+        updateSettings(bearer, "{\"pleroma-fe\": null}")
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.pleroma.settings_store.pleroma-fe").doesNotExist())
+                .andExpect(jsonPath("$.pleroma.settings_store.user_highlight").exists());
+    }
+
+    @Test
+    void refusesAppSettingsThatAreTooLargeOrNotAnObjectWithoutChangingAnything() throws Exception {
+        var bearer = "Bearer " + token("settingslimit");
+        // Larger than other bodies to this endpoint need to be, as pleroma-fe's can get.
+        updateSettings(bearer, "{\"first\": \"" + "x".repeat(200 * 1024) + "\"}").andExpect(status().isOk());
+
+        var second = "{\"second\": \"" + "x".repeat(60 * 1024) + "\"}";
+        for (var settings : List.of(second, "\"text\"", "[]")) {
+            mockMvc.perform(patch(UPDATE).header("Authorization", bearer).contentType(MediaType.APPLICATION_JSON)
+                            .content("{\"display_name\": \"Changed\", \"pleroma_settings_store\": " + settings + "}"))
+                    .andExpect(status().isUnprocessableContent());
+        }
+        mockMvc.perform(patch(UPDATE).header("Authorization", bearer)
+                        .contentType(MediaType.APPLICATION_FORM_URLENCODED)
+                        .param("pleroma_settings_store", "{}"))
+                .andExpect(status().isUnprocessableContent());
+        mockMvc.perform(get(VERIFY).header("Authorization", bearer))
+                .andExpect(jsonPath("$.display_name").value(""))
+                .andExpect(jsonPath("$.pleroma.settings_store.second").doesNotExist());
+    }
+
+    private ResultActions updateSettings(String bearer, String settings) throws Exception {
+        return mockMvc.perform(patch(UPDATE).header("Authorization", bearer).contentType(MediaType.APPLICATION_JSON)
+                .content("{\"pleroma_settings_store\": " + settings + "}"));
     }
 
     private String uploadAvatar(byte[] image) throws Exception {
