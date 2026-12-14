@@ -147,7 +147,7 @@ public final class ActorSql {
      */
     public static String inBubble(String actor) {
         return "(" + actor + ".is_local OR EXISTS (SELECT 1 FROM bubble_domain bd WHERE bd.domain IN ("
-                + withoutPort(actor + ".domain") + ", " + addressDomain(actor) + ")))";
+                + withoutPort(actor + ".domain") + ", " + withoutPort(addressDomain(actor)) + ")))";
     }
 
     private static String withoutPort(String domainColumn) {

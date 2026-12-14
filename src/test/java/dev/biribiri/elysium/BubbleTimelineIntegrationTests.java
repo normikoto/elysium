@@ -61,6 +61,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @Import(TestcontainersConfiguration.class)
 @SpringBootTest(properties = {
         "elysium.instance.base-url=https://elysium.example",
+        "elysium.instance.account-domain=accounts.example",
         "elysium.jobs.worker-enabled=false"
 })
 @AutoConfigureMockMvc
@@ -157,7 +158,9 @@ class BubbleTimelineIntegrationTests {
         var addressed = publish(remote("social.friends.example", "Friends.example"));
         publish(remote("social.friends.example", "social.friends.example"));
 
-        expect(get(TIMELINE), addressed);
+        var withPort = publish(remote("social.friends.example", "friends.example:8443"));
+
+        expect(get(TIMELINE), withPort, addressed);
     }
 
     @Test
@@ -274,6 +277,15 @@ class BubbleTimelineIntegrationTests {
         mvc.perform(post(PAGE).session(logInAdmin()).with(csrf()).param("domain", domain))
                 .andExpect(status().isUnprocessableContent())
                 .andExpect(content().string(containsString("role=\"alert\"")));
+        assertThat(bubble.list()).isEmpty();
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"elysium.example", "Accounts.example."})
+    void refusesThisServersOwnDomain(String domain) throws Exception {
+        mvc.perform(post(PAGE).session(logInAdmin()).with(csrf()).param("domain", domain))
+                .andExpect(status().isUnprocessableContent())
+                .andExpect(content().string(containsString("This server is always in its own bubble.")));
         assertThat(bubble.list()).isEmpty();
     }
 

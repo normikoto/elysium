@@ -562,7 +562,8 @@ on servers that aren't allowed.
 ## Bubble timeline
 The bubble timeline shows public posts from this server and from related servers that admins choose, as Akkoma's does.
 It sits between the local timeline and the federated one, in apps that support it, such as akkoma-fe. Admins choose the
-servers at `/admin/bubble`. While there are none, those apps don't show the timeline.
+servers at `/admin/bubble`. While there are none, those apps don't show the timeline. This server is always included, so
+its own domain can't be added.
 
 - A domain doesn't include its subdomains, unlike in domain blocks and allowlist mode. Add each one you want, such as
   both `example.com` and `social.example.com`.

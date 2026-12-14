@@ -1,6 +1,7 @@
 package dev.biribiri.elysium.moderation;
 
 import dev.biribiri.elysium.actor.Ids;
+import dev.biribiri.elysium.actor.InstanceProperties;
 import dev.biribiri.elysium.moderation.internal.BubbleDomainRepository;
 import org.jspecify.annotations.Nullable;
 import org.springframework.stereotype.Service;
@@ -20,18 +21,25 @@ import java.util.UUID;
 public class BubbleDomains {
 
     private final BubbleDomainRepository domains;
+    private final InstanceProperties instance;
 
-    BubbleDomains(BubbleDomainRepository domains) {
+    BubbleDomains(BubbleDomainRepository domains, InstanceProperties instance) {
         this.domains = domains;
+        this.instance = instance;
     }
 
     /**
      * Adds a domain to the bubble, without its subdomains. Adding one that's already there changes nothing.
      *
-     * @throws InvalidDomainBlockException if it isn't a domain, with a message that can be shown to the admin
+     * @throws InvalidDomainBlockException if it isn't a domain, or is this server's own, with a message that can be shown
+     *                                     to the admin
      */
     public void add(@Nullable String domain) {
         var name = DomainName.parse(domain);
+        // Clients show the timeline once the list has a server, which has to mean one other than this.
+        if (DomainName.isOwn(name, instance)) {
+            throw new InvalidDomainBlockException("This server is always in its own bubble.");
+        }
         var now = Instant.now();
         domains.insert(new BubbleDomain(Ids.timeOrdered(now), name, now));
     }

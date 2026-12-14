@@ -281,14 +281,8 @@ public class DomainBlocks {
         }
         var allowed = covered(hosts, allows::findAllowed);
         return hosts.stream()
-                .filter(host -> !allowed.contains(host) && !isOwn(host))
+                .filter(host -> !allowed.contains(host) && !DomainName.isOwn(host, instance))
                 .collect(Collectors.toSet());
-    }
-
-    private boolean isOwn(String host) {
-        var name = DomainName.normalizeHost(host);
-        return name.isPresent() && (name.equals(DomainName.normalizeHost(instance.baseUrl().getHost()))
-                || name.equals(DomainName.normalizeHost(instance.accountDomain())));
     }
 
     private static Set<String> covered(Collection<String> hosts, Function<Set<String>, Set<String>> find) {

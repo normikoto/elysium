@@ -1,5 +1,6 @@
 package dev.biribiri.elysium.moderation;
 
+import dev.biribiri.elysium.actor.InstanceProperties;
 import org.jspecify.annotations.Nullable;
 
 import java.net.IDN;
@@ -107,6 +108,15 @@ public final class DomainName {
         }
         var last = ascii.substring(ascii.lastIndexOf('.') + 1);
         return last.isEmpty() || NUMERIC_LABEL.matcher(last).matches() ? Optional.empty() : Optional.of(ascii);
+    }
+
+    /**
+     * Whether a host is this server's, or the domain in its accounts' addresses, whatever the port.
+     */
+    static boolean isOwn(String host, InstanceProperties instance) {
+        var name = normalizeHost(host);
+        return name.isPresent() && (name.equals(normalizeHost(instance.baseUrl().getHost()))
+                || name.equals(normalizeHost(instance.accountDomain())));
     }
 
     /**
