@@ -315,6 +315,9 @@ A status can have text in several languages, as ActivityPub's `contentMap` allow
   `result_count` counts parents as well as replies.
 - It lists up to 40 ancestors, and up to 60 descendants at most 20 replies deep, the limits Mastodon uses without a
   token, whoever asks. Statuses the user can't see are left out after those limits apply, so fewer can be listed.
+- Every status has Pleroma's `pleroma.conversation_id`, a number that the statuses in a thread share, which pleroma-fe
+  and akkoma-fe group them by. It can change when the server learns that two threads are one. A boost has its own, and
+  the response to deleting a status has null.
 
 `GET /api/v1_alpha/async_refreshes/:id` reports only context refreshes.
 

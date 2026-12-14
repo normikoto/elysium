@@ -99,6 +99,8 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   they stopped reading it. See [Instance](docs/api.md#instance).
 - akkoma-fe can load timelines, profiles, and other lists that have less than a page of posts to show. It showed "Error
   fetching timeline" instead.
+- pleroma-fe shows a post and its replies when someone opens it. The page was blank, since posts didn't have Pleroma's
+  `conversation_id`. See [Context](docs/api.md#context).
 
 ## [0.6.0] - 2026-12-09
 

@@ -1463,6 +1463,16 @@ public class StatusService {
     }
 
     /**
+     * The thread that each status is in. Its ID can be that of the thread's first status, which a viewer might not be
+     * allowed to see, so it shouldn't be shown to them as it is. It changes if the thread is joined to an older one.
+     *
+     * @return nothing for a status that isn't stored
+     */
+    public Map<UUID, UUID> findThreadIds(Collection<UUID> statusIds) {
+        return threads.findAll(statusIds);
+    }
+
+    /**
      * The names of each status's hashtags, in no particular order.
      *
      * @return an entry for each status that has any

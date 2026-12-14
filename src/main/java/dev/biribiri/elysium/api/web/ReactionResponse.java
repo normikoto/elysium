@@ -47,6 +47,6 @@ record ReactionResponse(
      */
     @Schema(name = "PleromaStatus")
     @JsonNaming(PropertyNamingStrategies.SnakeCaseStrategy.class)
-    record Pleroma(List<ReactionResponse> emojiReactions) {
+    record Pleroma(@Nullable Integer conversationId, List<ReactionResponse> emojiReactions) {
     }
 }
