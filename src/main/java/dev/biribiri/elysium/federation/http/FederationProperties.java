@@ -25,6 +25,6 @@ import java.util.List;
 public record FederationProperties(
         @DefaultValue List<String> allowedPrivateNetworks,
         @DefaultValue("true") boolean sendBlocks,
-        @DefaultValue("false") boolean authorizedFetch,
+        @DefaultValue("true") boolean authorizedFetch,
         @DefaultValue("false") boolean mlDsaProofs) {
 }
