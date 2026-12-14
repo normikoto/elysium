@@ -31,7 +31,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @SpringBootTest
 @AutoConfigureMockMvc
 class ApiDocsIntegrationTests {
-    private static final Set<String> PLEROMA_PATHS = Set.of("/api/v1/notifications/destroy_multiple");
+    private static final Set<String> PLEROMA_PATHS = Set.of(
+            "/api/v1/notifications/destroy_multiple", "/api/v1/timelines/bubble");
 
     @Autowired
     private MockMvc mockMvc;
@@ -56,6 +57,7 @@ class ApiDocsIntegrationTests {
                 .andExpect(jsonPath("$.paths['/api/v1/statuses']").exists())
                 .andExpect(jsonPath("$.paths['/api/v1/statuses/{id}']").exists())
                 .andExpect(jsonPath("$.paths['/api/v1/timelines/public']").exists())
+                .andExpect(jsonPath("$.paths['/api/v1/timelines/bubble']").exists())
                 .andExpect(jsonPath("$.paths['/api/v1/timelines/tag/{hashtag}']").exists())
                 .andExpect(jsonPath("$.paths['/api/v1/tags/{id}']").exists())
                 .andExpect(jsonPath("$.paths['/api/v1/trends/tags'].get").exists())

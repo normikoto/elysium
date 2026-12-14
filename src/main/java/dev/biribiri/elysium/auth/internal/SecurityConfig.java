@@ -147,7 +147,7 @@ class SecurityConfig {
             "/api/pleroma/emoji.json",
             "/api/v1/pleroma/statuses/*/reactions", "/api/v1/pleroma/statuses/*/reactions/*",
             "/api/v1/accounts/*/statuses",
-            "/api/v1/timelines/public", "/api/v1/timelines/tag/*", "/api/v1/tags/*",
+            "/api/v1/timelines/public", "/api/v1/timelines/bubble", "/api/v1/timelines/tag/*", "/api/v1/tags/*",
             "/api/v1/accounts/{id:[0-9a-fA-F-]+}", "/api/v1/accounts/{id:[0-9a-fA-F-]+}/followers",
             "/api/v1/accounts/{id:[0-9a-fA-F-]+}/following", "/api/v1/accounts/{id:[0-9a-fA-F-]+}/featured_tags",
             "/api/v1/accounts/lookup", "/api/v1/accounts/search",

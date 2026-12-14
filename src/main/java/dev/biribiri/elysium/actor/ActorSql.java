@@ -12,7 +12,8 @@ import java.util.Locale;
  * say, such as rejecting media, so each one says which blocks count.
  *
  * <p>They read {@code domain_allow} and {@code allowlist_mode} for the same reason: while allowlist mode is on, a server
- * that no allow covers counts as suspended.
+ * that no allow covers counts as suspended. {@code bubble_domain} is {@code moderation}'s too, and is only about which
+ * servers the bubble timeline lists.
  */
 public final class ActorSql {
 
@@ -135,8 +136,21 @@ public final class ActorSql {
      * @param domainColumn a column holding a domain as actors have it, which can have a port
      */
     public static String domainCovers(String blockDomain, String domainColumn) {
-        var host = "regexp_replace(" + domainColumn + ", ':[0-9]+$', '')";
+        var host = withoutPort(domainColumn);
         return "(" + host + " = " + blockDomain + " OR right(" + host + ", length(" + blockDomain + ") + 1) = '.' || "
                 + blockDomain + ")";
+    }
+
+    /**
+     * Whether the bubble timeline lists the actor's statuses: it's local, or its own domain or its address's domain is in
+     * the bubble. Only the same domain counts, whatever the port, and not its subdomains, as on Akkoma.
+     */
+    public static String inBubble(String actor) {
+        return "(" + actor + ".is_local OR EXISTS (SELECT 1 FROM bubble_domain bd WHERE bd.domain IN ("
+                + withoutPort(actor + ".domain") + ", " + withoutPort(addressDomain(actor)) + ")))";
+    }
+
+    private static String withoutPort(String domainColumn) {
+        return "regexp_replace(" + domainColumn + ", ':[0-9]+$', '')";
     }
 }

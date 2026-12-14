@@ -1,5 +1,6 @@
 package dev.biribiri.elysium.timeline.internal;
 
+import dev.biribiri.elysium.actor.ActorSql;
 import dev.biribiri.elysium.actor.IdPage;
 import dev.biribiri.elysium.content.StatusOrigin;
 import dev.biribiri.elysium.content.TagFilter;
@@ -49,18 +50,28 @@ public class TimelineRepository {
      * @param viewer who's looking, from whom what they've hidden is left out, or null
      */
     public List<UUID> findPublic(StatusOrigin origin, IdPage page, boolean onlyMedia, @Nullable UUID viewer) {
-        return findPage(publicFilter(origin, onlyMedia, viewer), page);
+        return findPage(publicFilter(origin(origin), onlyMedia, viewer), page);
+    }
+
+    /**
+     * Lists what {@link #findPublic} would from this server and the servers in its bubble.
+     */
+    public List<UUID> findBubble(IdPage page, boolean onlyMedia, @Nullable UUID viewer) {
+        return findPage(publicFilter(" AND " + ActorSql.inBubble("author"), onlyMedia, viewer), page);
     }
 
     /**
      * Whether {@link #findPublic} would list this status, so that a stream shows what the timeline does.
      */
     public boolean inPublic(UUID statusId, StatusOrigin origin, boolean onlyMedia, @Nullable UUID viewer) {
-        return matches(publicFilter(origin, onlyMedia, viewer), statusId);
+        return matches(publicFilter(origin(origin), onlyMedia, viewer), statusId);
     }
 
-    private static Filter publicFilter(StatusOrigin origin, boolean onlyMedia, @Nullable UUID viewer) {
-        var filter = "s.visibility = 'public' AND s.reblog_of_id IS NULL AND " + NOT_A_REPLY_TO_OTHERS + origin(origin)
+    /**
+     * @param from the condition on which servers' statuses to list, as SQL that starts with {@code AND}, or empty for all
+     */
+    private static Filter publicFilter(String from, boolean onlyMedia, @Nullable UUID viewer) {
+        var filter = "s.visibility = 'public' AND s.reblog_of_id IS NULL AND " + NOT_A_REPLY_TO_OTHERS + from
                 + NOT_LIMITED + (onlyMedia ? HAS_MEDIA : "") + (viewer == null ? NOT_LOCAL_ONLY : NOT_HIDDEN);
         return new Filter(filter, viewer == null ? Map.of() : Map.of("viewer", viewer));
     }

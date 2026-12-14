@@ -559,6 +559,24 @@ again, doesn't bring that data back.
 Allowlist mode doesn't hide this server's public web pages or its public API from anonymous visitors, including people
 on servers that aren't allowed.
 
+## Bubble timeline
+The bubble timeline shows public posts from this server and from related servers that admins choose, as Akkoma's does.
+It sits between the local timeline and the federated one, in apps that support it, such as akkoma-fe. Admins choose the
+servers at `/admin/bubble`. While there are none, those apps don't show the timeline. This server is always included, so
+its own domain can't be added.
+
+- A domain doesn't include its subdomains, unlike in domain blocks and allowlist mode. Add each one you want, such as
+  both `example.com` and `social.example.com`.
+- A domain covers accounts on that server and accounts with that domain in their address. Adding `example.com` shows
+  `@alice@example.com` even if their server runs at `social.example.com`.
+- It only has posts that already reach this server, such as those from accounts people here follow. Adding a server
+  doesn't fetch its posts or follow anyone.
+- Like the federated timeline, it leaves out boosts, replies to other people, and posts from
+  [limited accounts](#limiting-accounts) and limited servers, and anyone can read it without logging in.
+- The list of servers is public. Apps can show it, and other servers can read it.
+
+Removing a server only takes its posts out of this timeline.
+
 ## Job queue
 Admins can inspect the job queue at `/admin/db-scheduler`. It shows when work such as federation deliveries or account
 cleanup will run. **History** shows failures and skips runs that only waited, such as for a busy server. Job records

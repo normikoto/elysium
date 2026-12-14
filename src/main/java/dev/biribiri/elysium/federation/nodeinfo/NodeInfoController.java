@@ -15,6 +15,8 @@ import dev.biribiri.elysium.content.AttachmentProperties;
 import dev.biribiri.elysium.content.ContentType;
 import dev.biribiri.elysium.content.Poll;
 import dev.biribiri.elysium.content.StatusService;
+import dev.biribiri.elysium.moderation.BubbleDomain;
+import dev.biribiri.elysium.moderation.BubbleDomains;
 import io.swagger.v3.oas.annotations.ExternalDocumentation;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
@@ -31,6 +33,7 @@ import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.stream.Stream;
 
 /**
  * NodeInfo 2.0 and 2.1, which other servers and crawlers read to learn the server's software and usage, and the
@@ -59,14 +62,15 @@ public class NodeInfoController {
             \sdays. Counts may be up to an hour old. Elysium omits them when `elysium.usage.publish` is off.
 
             `metadata.features` lists Pleroma's `pleroma_emoji_reactions` and `custom_emoji_reactions` for clients \
-            that check before offering reactions, and `polls` and `editing`. `metadata.nodeName` is the name admins \
-            set, or the domain, and `metadata.nodeDescription` is a plain-text excerpt of up to 200 characters \
-            from the server's description, or empty.
+            that check before offering reactions, `polls` and `editing`, and Akkoma's `bubble_timeline` while \
+            admins have servers in the bubble timeline. `metadata.nodeName` is the name admins set, or the domain, \
+            and `metadata.nodeDescription` is a plain-text excerpt of up to 200 characters from the server's \
+            description, or empty.
 
             The rest of `metadata` is what Pleroma frontends such as akkoma-fe read at startup: `uploadLimits` in \
             bytes, `pollLimits`, `fieldsLimits`, `postFormats`, `publicTimelineVisibility`, \
-            `federatedTimelineAvailable`, `localBubbleInstances`, `suggestions`, and `staffAccounts`, which is \
-            empty.""";
+            `federatedTimelineAvailable`, `localBubbleInstances`, which lists the servers in the bubble timeline \
+            other than this one, `suggestions`, and `staffAccounts`, which is empty.""";
     private static final String JSON_PATH = """
             The same document at Pleroma's path, with a suffix, which Pleroma frontends such as akkoma-fe read.""";
 
@@ -83,6 +87,7 @@ public class NodeInfoController {
     private final InstanceDescription description;
     private final ProfileProperties profiles;
     private final AttachmentProperties attachments;
+    private final BubbleDomains bubble;
 
     NodeInfoController(
             ActorService actors,
@@ -95,9 +100,11 @@ public class NodeInfoController {
             InstanceBranding branding,
             InstanceDescription description,
             ProfileProperties profiles,
-            AttachmentProperties attachments) {
+            AttachmentProperties attachments,
+            BubbleDomains bubble) {
         this.profiles = profiles;
         this.attachments = attachments;
+        this.bubble = bubble;
         this.branding = branding;
         this.description = description;
         this.actors = actors;
@@ -192,8 +199,9 @@ public class NodeInfoController {
     private Map<String, Object> metadata() {
         var current = branding.current();
         var profileImage = profiles.maxImageSize().toBytes();
+        var bubbleDomains = bubble.list().stream().map(BubbleDomain::domain).toList();
         return Map.ofEntries(
-                Map.entry("features", FEATURES),
+                Map.entry("features", features(bubbleDomains)),
                 Map.entry("nodeName", current.name()),
                 Map.entry("nodeDescription", InstanceDescription.shortText(description.get().html())),
                 Map.entry("uploadLimits", Map.of(
@@ -211,14 +219,21 @@ public class NodeInfoController {
                         "nameLength", ProfileService.MAX_FIELD_NAME,
                         "valueLength", ProfileService.MAX_FIELD_VALUE)),
                 Map.entry("postFormats", POST_FORMATS),
-                // Anyone can read the public timelines, and there's no bubble timeline.
-                Map.entry("publicTimelineVisibility", Map.of("local", true, "federated", true, "bubble", false)),
+                // Anyone can read the public timelines. akkoma-fe still only shows the bubble when it has servers.
+                Map.entry("publicTimelineVisibility", Map.of("local", true, "federated", true, "bubble", true)),
                 Map.entry("federatedTimelineAvailable", true),
-                Map.entry("localBubbleInstances", List.of()),
+                Map.entry("localBubbleInstances", bubbleDomains),
                 // Pleroma's suggestions come from a service of its own, which Elysium doesn't have.
                 Map.entry("suggestions", Map.of("enabled", false)),
                 // Elysium doesn't name its staff, as the instance API leaves out the contact account.
                 Map.entry("staffAccounts", List.of()));
+    }
+
+    /**
+     * As on Akkoma, the bubble timeline is only a feature while there are other servers in it.
+     */
+    private static List<String> features(List<String> bubbleDomains) {
+        return bubbleDomains.isEmpty() ? FEATURES : Stream.concat(FEATURES.stream(), Stream.of(BUBBLE_FEATURE)).toList();
     }
 
     private NodeInfo.Users users() {
@@ -236,6 +251,8 @@ public class NodeInfoController {
      */
     private static final List<String> FEATURES =
             List.of("pleroma_emoji_reactions", "custom_emoji_reactions", "polls", "editing");
+
+    private static final String BUBBLE_FEATURE = "bubble_timeline";
 
     private static final List<String> POST_FORMATS = Arrays.stream(ContentType.values()).map(ContentType::value).toList();
 }

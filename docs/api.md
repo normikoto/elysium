@@ -342,6 +342,15 @@ A status can have text in several languages, as ActivityPub's `contentMap` allow
   - It lists every boost from the accounts the user follows, even of a status that's already there.
 - `GET /api/v1/timelines/public` lists public statuses from other servers too, as on Mastodon. With both `local` and
   `remote`, `local` wins. Boosts aren't listed there, as on Mastodon.
+- `GET /api/v1/timelines/bubble` is [Akkoma's bubble
+  timeline](https://docs.akkoma.dev/stable/development/API/akkoma_api/#apiv1timelinesbubble). It lists what the public
+  timeline would from this server and the servers [admins have chosen](accounts.md#bubble-timeline), which are in
+  `metadata.localBubbleInstances` in [NodeInfo](../FEDERATION.md#nodeinfo).
+  - While there are no such servers, it only lists this server's statuses, and `metadata.features` doesn't have
+    `bubble_timeline`.
+  - It works without a token. With one, it needs `read:statuses`.
+  - Replies to other accounts are left out, as in the public timeline, where Akkoma lists them.
+  - `only_media` works, but Akkoma's `remote`, `with_muted`, and `reply_visibility` have no effect.
 - `GET /api/v1/timelines/tag/:hashtag` lists public statuses with the tag, replies included, from this server and
   others, as on Mastodon, with the same `local`, `remote`, and `only_media` as the public timeline.
   - `any[]`, `all[]`, and `none[]` each use their first 4 names, as on Mastodon.
@@ -351,8 +360,8 @@ A status can have text in several languages, as ActivityPub's `contentMap` allow
   follow, unlike the home timeline. Statuses from accounts the user has blocked or muted, or whose server they've
   blocked, are left out. Filters don't apply, as with conversations, and Pleroma's extra parameters aren't supported.
   It pages like the home timeline.
-- `only_media` works on the public and hashtag timelines and on `GET /api/v1/accounts/:id/statuses`, and leaves out
-  boosts.
+- `only_media` works on the public, bubble, and hashtag timelines and on `GET /api/v1/accounts/:id/statuses`, and
+  leaves out boosts.
 
 ### Tags
 
@@ -885,6 +894,7 @@ Follows [Mastodon's streaming API](https://docs.joinmastodon.org/methods/streami
   stores them.
 - `public`, `public:local`, `public:remote`, their `:media` forms, `hashtag`, and `hashtag:local` work without a token,
   as their timelines do. With one, they need `read:statuses`.
+- The bubble timeline has no stream, as on Akkoma.
 - `user`, `direct`, and `list` need `read:statuses`, as on Mastodon, though a list's timeline needs `read:lists`.
 - `user:notification` needs `read:notifications`, with a user token, and `user` only has notifications if the token can
   read them.
