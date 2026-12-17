@@ -24,4 +24,6 @@ share the same retry and parking behavior. Recurring tasks use db-scheduler's `T
 - Throw `jobs.TemporaryJobFailure` for an expected failure worth retrying, such as a server that can't be reached, and
   `jobs.PermanentJobFailure` for one that isn't. Both are logged as one line, as an `IOException` is, while anything
   else is logged with its stack trace as a possible bug.
+- Being too busy isn't a failure. Throw `jobs.BusyException`, or return `Jobs.waitForHost` if the job has to keep a turn
+  it was given, and the job soon runs again without moving closer to being given up on.
 - Rerun `./gradlew loadTest` after changing how jobs wait, such as `HostGate` or `federation.http.HostRequests`.
