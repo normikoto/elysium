@@ -28,10 +28,12 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
 import java.util.UUID;
+import java.util.concurrent.atomic.AtomicReference;
 import java.util.regex.Pattern;
 
 /**
- * Sign-ups from the sign-up page. One with an invite creates an account straight away. One without waits in
+ * Sign-ups from the sign-up page. One with an invite creates an account straight away, and an address it gives waits in
+ * {@link InvitedAddresses} until it's confirmed. One without waits in
  * {@code pending_sign_up} until its email address is confirmed, and then until an admin approves it if the registration mode
  * asks for that. A pending sign-up has no actor, so nothing else on the server can see it, and it can't log in.
  */
@@ -64,6 +66,7 @@ class SignUps {
     private final LocalAccounts accounts;
     private final ActorService actors;
     private final Invites invites;
+    private final InvitedAddresses invitedAddresses;
     private final Mailer mailer;
     private final JdbcClient jdbc;
     private final TransactionTemplate transaction;
@@ -74,6 +77,7 @@ class SignUps {
             LocalAccounts accounts,
             ActorService actors,
             Invites invites,
+            InvitedAddresses invitedAddresses,
             Mailer mailer,
             JdbcClient jdbc,
             TransactionTemplate transaction,
@@ -82,6 +86,7 @@ class SignUps {
         this.accounts = accounts;
         this.actors = actors;
         this.invites = invites;
+        this.invitedAddresses = invitedAddresses;
         this.mailer = mailer;
         this.jdbc = jdbc;
         this.transaction = transaction;
@@ -94,23 +99,61 @@ class SignUps {
     }
 
     /**
-     * Creates an account with an invite.
+     * Whether an invited sign-up can give an address, which needs an SMTP server to confirm it.
+     */
+    boolean invitesTakeEmail() {
+        return mailer.isConfigured();
+    }
+
+    /**
+     * Creates an account with an invite. An address is emailed a link, and only kept once that's opened.
      *
-     * @return whether it was created, which it won't be if the username is taken
+     * @param email the address it gives, already checked with {@link #isValidEmail}, or null for none. It's ignored
+     *              unless {@link #invitesTakeEmail}.
      * @throws InviteUnusableException      if the invite doesn't work, in which case nothing is created
      * @throws FirstAccountRefusedException if no other account exists yet
      * @throws PasswordHashingBusyException if too many passwords are being hashed already
      */
-    boolean signUpWithInvite(String invite, String username, String password) {
-        return signUpWithInvite(UUID.randomUUID(), invite, username, password);
+    Invited signUpWithInvite(String invite, String username, String password, @Nullable String email) {
+        return signUpWithInvite(UUID.randomUUID(), invite, username, password, email);
     }
 
     /**
      * Creates an account with an invite, under an ID chosen beforehand: see {@link LocalAccounts#create}.
      */
-    boolean signUpWithInvite(UUID actorId, String invite, String username, String password) {
+    Invited signUpWithInvite(UUID actorId, String invite, String username, String password, @Nullable String email) {
         var hash = accounts.hash(password);
-        return accounts.create(actorId, username, hash, null, false, () -> invites.use(invite)).isPresent();
+        var address = invitesTakeEmail() ? email : null;
+        var token = new AtomicReference<@Nullable String>();
+        try {
+            var created = accounts.create(actorId, username, hash, null, false, () -> {
+                invites.use(invite);
+                if (address != null) {
+                    if (accounts.isEmailTaken(address)) {
+                        throw new EmailTakenException();
+                    }
+                    token.set(invitedAddresses.hold(actorId, address));
+                }
+            });
+            if (created.isEmpty()) {
+                return Invited.USERNAME_TAKEN;
+            }
+        } catch (EmailTakenException e) {
+            return Invited.EMAIL_TAKEN;
+        }
+
+        var code = token.get();
+        if (address == null || code == null) {
+            return Invited.CREATED;
+        }
+        try {
+            invitedAddresses.send(actorId, username, address, code);
+        } catch (RuntimeException e) {
+            // The account has been committed, so it stays, without an address.
+            log.warn("Couldn't email an invited account the link to confirm its address", e);
+            return Invited.CREATED_EMAIL_NOT_SENT;
+        }
+        return Invited.CREATED;
     }
 
     /**
@@ -453,6 +496,26 @@ class SignUps {
         AlreadyHandledException() {
             super(null, null, false, false);
         }
+    }
+
+    /**
+     * Thrown inside the transaction, to undo creating the account.
+     */
+    private static final class EmailTakenException extends RuntimeException {
+
+        EmailTakenException() {
+            super(null, null, false, false);
+        }
+    }
+
+    enum Invited {
+        CREATED,
+        /**
+         * The account was created, but without the address it gave, since the link to confirm it couldn't be sent.
+         */
+        CREATED_EMAIL_NOT_SENT,
+        USERNAME_TAKEN,
+        EMAIL_TAKEN
     }
 
     enum Requested {

@@ -9,9 +9,9 @@ import org.springframework.context.annotation.Configuration;
 import java.time.Duration;
 
 /**
- * Removes the email addresses and password hashes of sign-ups whose links have expired. Account creation already frees
- * their usernames and addresses, but a server that stops taking sign-ups would otherwise keep them forever. It's a recurring
- * job, so only one node runs it at a time.
+ * Removes the email addresses and password hashes of sign-ups whose links have expired, and the addresses that invited
+ * accounts never confirmed. Account creation already frees their usernames and addresses, but a server that stops taking
+ * sign-ups would otherwise keep them forever. It's a recurring job, so only one node runs it at a time.
  */
 @Configuration(proxyBeanMethods = false)
 class SignUpCleanupTask {

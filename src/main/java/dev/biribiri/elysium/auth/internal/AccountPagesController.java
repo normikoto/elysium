@@ -27,6 +27,7 @@ class AccountPagesController {
 
     private final LocalAccounts accounts;
     private final SignUps signUps;
+    private final InvitedAddresses invitedAddresses;
     private final Invites invites;
     private final RegistrationProperties registration;
     private final AuthRateLimits limits;
@@ -35,12 +36,14 @@ class AccountPagesController {
     AccountPagesController(
             LocalAccounts accounts,
             SignUps signUps,
+            InvitedAddresses invitedAddresses,
             Invites invites,
             RegistrationProperties registration,
             AuthRateLimits limits,
             Rules rules) {
         this.accounts = accounts;
         this.signUps = signUps;
+        this.invitedAddresses = invitedAddresses;
         this.invites = invites;
         this.registration = registration;
         this.limits = limits;
@@ -55,6 +58,8 @@ class AccountPagesController {
             @RequestParam(required = false) @Nullable String busy,
             @RequestParam(required = false) @Nullable String deleted,
             @RequestParam(required = false) @Nullable String disabled,
+            @RequestParam(required = false) @Nullable String confirmEmail,
+            @RequestParam(required = false) @Nullable String emailNotSent,
             CsrfToken csrf,
             Model model) {
         addCsrf(model, csrf);
@@ -64,6 +69,8 @@ class AccountPagesController {
         model.addAttribute("registered", registered != null);
         model.addAttribute("deleted", deleted != null);
         model.addAttribute("disabled", disabled != null);
+        model.addAttribute("confirmEmail", confirmEmail != null);
+        model.addAttribute("emailNotSent", emailNotSent != null);
         model.addAttribute("registrationEnabled", registration.acceptsUninvited());
         return "login";
     }
@@ -127,7 +134,11 @@ class AccountPagesController {
         }
 
         var status = HttpStatus.UNPROCESSABLE_CONTENT;
-        var error = validate(username, password, confirmPassword, invited, email, reason);
+        // Without an SMTP server, nothing could confirm an invited sign-up's address, so it isn't asked for or checked.
+        var address = email != null && !email.isBlank() && (!invited || signUps.invitesTakeEmail())
+                ? email.strip()
+                : null;
+        var error = validate(username, password, confirmPassword, invited, address, reason);
         if (error == null) {
             // This comes after validating, so that a mistyped password doesn't use up an attempt.
             var wait = limits.beginSignUp(request);
@@ -138,14 +149,22 @@ class AccountPagesController {
             } else {
                 try {
                     if (code != null) {
-                        if (!signUps.signUpWithInvite(code, username, password)) {
-                            error = "That username is taken.";
+                        switch (signUps.signUpWithInvite(code, username, password, address)) {
+                            case CREATED -> {
+                                return "redirect:" + SecurityConfig.LOGIN_PATH + "?registered"
+                                        + (address == null ? "" : "&confirmEmail");
+                            }
+                            case CREATED_EMAIL_NOT_SENT -> {
+                                return "redirect:" + SecurityConfig.LOGIN_PATH + "?registered&emailNotSent";
+                            }
+                            case USERNAME_TAKEN -> error = "That username is taken.";
+                            case EMAIL_TAKEN -> error = "That email address is already in use.";
                         }
                     } else {
-                        var address = Objects.requireNonNull(email, "Only an invite does without an address").strip();
-                        switch (signUps.request(username, address, password, reason)) {
+                        var to = Objects.requireNonNull(address, "Only an invite does without an address");
+                        switch (signUps.request(username, to, password, reason)) {
                             case SENT -> {
-                                model.addAttribute("email", address);
+                                model.addAttribute("email", to);
                                 return "signup-sent";
                             }
                             case USERNAME_TAKEN -> error = "That username is taken.";
@@ -190,10 +209,20 @@ class AccountPagesController {
             CsrfToken csrf,
             Model model,
             HttpServletResponse response) {
-        requireUninvitedSignUps();
+        // Invited accounts' addresses are confirmed whatever the registration mode.
+        var invited = invitedAddresses.findUnconfirmed(token);
+        if (invited.isPresent()) {
+            addCsrf(model, csrf);
+            model.addAttribute("token", token);
+            model.addAttribute("username", invited.get());
+            return "email-confirm";
+        }
+        if (!registration.acceptsUninvited()) {
+            return linkExpired(response, model);
+        }
         var pending = signUps.findUnconfirmed(token);
         if (pending.isEmpty()) {
-            return linkExpired(response);
+            return linkExpired(response, model);
         }
         addCsrf(model, csrf);
         model.addAttribute("token", token);
@@ -203,13 +232,19 @@ class AccountPagesController {
     }
 
     @PostMapping(SecurityConfig.SIGNUP_VERIFY_PATH)
-    String confirm(@RequestParam(required = false) @Nullable String token, HttpServletResponse response) {
-        requireUninvitedSignUps();
+    String confirm(
+            @RequestParam(required = false) @Nullable String token, Model model, HttpServletResponse response) {
+        if (invitedAddresses.confirm(token)) {
+            return "email-confirmed";
+        }
+        if (!registration.acceptsUninvited()) {
+            return linkExpired(response, model);
+        }
         try {
             return switch (signUps.confirm(token)) {
                 case CREATED -> "redirect:" + SecurityConfig.LOGIN_PATH + "?registered";
                 case AWAITING_APPROVAL -> "signup-awaiting-approval";
-                case NOT_FOUND -> linkExpired(response);
+                case NOT_FOUND -> linkExpired(response, model);
             };
         } catch (FirstAccountRefusedException e) {
             return signupUnavailable(response);
@@ -228,6 +263,7 @@ class AccountPagesController {
         model.addAttribute("username", username);
         model.addAttribute("email", email == null ? "" : email);
         model.addAttribute("reason", reason == null ? "" : reason);
+        model.addAttribute("askForEmail", invite == null || signUps.invitesTakeEmail());
         model.addAttribute("askForReason", invite == null && registration.approvalRequired());
         model.addAttribute("maxReasonLength", SignUps.MAX_REASON_LENGTH);
         model.addAttribute("rules", rules.list());
@@ -275,8 +311,9 @@ class AccountPagesController {
         return "signup-invite-unusable";
     }
 
-    private static String linkExpired(HttpServletResponse response) {
+    private String linkExpired(HttpServletResponse response, Model model) {
         response.setStatus(HttpStatus.NOT_FOUND.value());
+        model.addAttribute("signUpOpen", registration.acceptsUninvited());
         return "signup-link-expired";
     }
 

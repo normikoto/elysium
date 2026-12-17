@@ -25,6 +25,12 @@
             <label for="email">Email address</label>
             <input type="email" id="email" name="email" th:value="${email}" autocomplete="email" maxlength="254" required>
         </th:block>
+        <th:block th:if="${invite != null && askForEmail}">
+            <label for="email">Email address (optional)</label>
+            <p id="email-hint">We'll email you a link to confirm it. It's only kept once you open the link.</p>
+            <input type="email" id="email" name="email" th:value="${email}" autocomplete="email" maxlength="254"
+                   aria-describedby="email-hint">
+        </th:block>
         <label for="password">Password</label>
         <input type="password" id="password" name="password" autocomplete="new-password" minlength="8" maxlength="128"
                required>

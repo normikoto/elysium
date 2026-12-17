@@ -76,7 +76,9 @@ class SignUpController {
 
                     Differences from Mastodon:
 
-                    - With `invite_code`, the account is created straight away, and `email` isn't needed or kept.
+                    - With `invite_code`, the account is created straight away, and `email` is optional. If the \
+                    server can send email, an address is emailed a link, and kept once that's opened. Otherwise it's \
+                    ignored.
                     - Without one, the token gets 403 with "Your login is missing a confirmed e-mail address" until \
                     the emailed link is opened and confirmed, and then with "Your login is currently pending approval" \
                     until an admin approves the account, if the server asks for that. If the link expires or the \
@@ -165,7 +167,8 @@ class SignUpController {
             @Schema(requiredMode = Schema.RequiredMode.REQUIRED,
                     description = "1 to 30 letters, digits, or underscores.")
             String username,
-            @Schema(description = "Required without `invite_code`, which is where the link to confirm it is sent.")
+            @Schema(description = "Where the link to confirm it is sent. Required without `invite_code`, and optional "
+                    + "with it.")
             String email,
             @Schema(requiredMode = Schema.RequiredMode.REQUIRED, description = "8 to 128 characters.")
             String password,
