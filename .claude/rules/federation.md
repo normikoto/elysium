@@ -15,7 +15,8 @@ The rules that reach into other modules, such as account state and cleanup, are 
 - Who an activity is for comes from the activity, never from the inbox's URL.
 - Checks on who's speaking for an `id` run before `InboundActivities.accept`, where the first activity stored under an ID
   wins.
-- Each activity type has one `InboundActivityHandler`, and another type of `Undo` extends `UndoHandler`.
+- Each activity type has one `InboundActivityHandler`. `UndoHandler` handles every `Undo`, so undoing another type is
+  added there.
 - Anything a handler reads from a body and then stores hasn't been through the inbox's checks, and a handler has to check
   any actor or object it fetches or stores other than the activity's actor.
 - Recipients come from `LocalRecipients`, and parsing goes through `ActivityJson` and the parsers that use it.

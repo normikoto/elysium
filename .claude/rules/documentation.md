@@ -73,6 +73,6 @@ The rest of this file is written for the admin docs. Warnings, examples, and con
 
 ## Avoid
 
-- Notes on which version added or changed something, until there are releases to refer to. `CHANGELOG.md` holds that.
+- Notes on which version added or changed something. `CHANGELOG.md` holds that.
 - Pasting a command's `--help` output, which goes out of date and repeats itself.
 - Jokes and capitals for emphasis.
