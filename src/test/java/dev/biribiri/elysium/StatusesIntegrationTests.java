@@ -2,6 +2,9 @@ package dev.biribiri.elysium;
 
 import com.jayway.jsonpath.JsonPath;
 import org.hamcrest.Matcher;
+import dev.biribiri.elysium.content.CustomEmojis;
+import dev.biribiri.elysium.content.StatusPublished;
+import dev.biribiri.elysium.content.StatusStored;
 import dev.biribiri.elysium.actor.Actor;
 import dev.biribiri.elysium.actor.ActorService;
 import dev.biribiri.elysium.actor.IdPage;
@@ -119,6 +122,8 @@ class StatusesIntegrationTests {
 
     @Autowired
     private StatusService statuses;
+    @Autowired
+    private CustomEmojis emojis;
     @Autowired
     private RemoteStatuses remoteStatuses;
     @Autowired
@@ -1516,6 +1521,86 @@ class StatusesIntegrationTests {
 
         jdbc.sql("UPDATE idempotency_key SET created_at = now() - interval '61 minutes'").update();
         assertThat(expectCreated(createRequest(alice(), "Hello").header("Idempotency-Key", key))).isNotEqualTo(first);
+    }
+
+    // Previews
+
+    @Test
+    void aPreviewIsShownButNotPosted() throws Exception {
+        bob();
+        mockMvc.perform(createRequest(alice(), "Hello @bob #cats").param("preview", "true"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.id").isString())
+                .andExpect(jsonPath("$.content").value(containsString("<p>Hello ")))
+                .andExpect(jsonPath("$.account.username").value("alice"))
+                .andExpect(jsonPath("$.mentions[0].username").value("bob"))
+                .andExpect(jsonPath("$.tags[0].name").value("cats"))
+                .andExpect(jsonPath("$.pleroma.conversation_id").value(nullValue()));
+        mockMvc.perform(jsonCreateRequest(alice(), "{\"status\": \"Hello\", \"preview\": true}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.content").value("<p>Hello</p>"));
+
+        expectNoStatuses();
+        assertThat(events.stream(StatusStored.class)).isEmpty();
+        assertThat(events.stream(StatusPublished.class)).isEmpty();
+
+        expectCreated(createRequest(alice(), "Hello").param("preview", "false"));
+        assertThat(jdbc.sql("SELECT count(*) FROM status").query(Long.class).single()).isEqualTo(1);
+    }
+
+    @Test
+    void aPreviewLooksLikeTheStatusItWouldPost() throws Exception {
+        bob();
+        var zebra = emojis.addLocal("zebra" + System.nanoTime(), TestImages.png(64, 64), null).shortcode();
+        var ant = emojis.addLocal("ant" + System.nanoTime(), TestImages.png(64, 64), null).shortcode();
+        var parent = create(bob(), "Parent");
+        var text = "**Hi** @bob and @alice #zoo #cats :%s: :%s:".formatted(zebra, ant);
+        var previewed = withoutIds(createRequest(alice(), text).param("preview", "true")
+                .param("content_type", "text/markdown").param("spoiler_text", "Careful").param("language", "en")
+                .param("in_reply_to_id", parent).param("visibility", "unlisted"));
+        mockMvc.perform(get("/api/v1/statuses/" + parent)).andExpect(jsonPath("$.replies_count").value(0));
+        var posted = withoutIds(createRequest(alice(), text)
+                .param("content_type", "text/markdown").param("spoiler_text", "Careful").param("language", "en")
+                .param("in_reply_to_id", parent).param("visibility", "unlisted"));
+
+        assertThat(previewed).isEqualTo(posted).containsEntry("in_reply_to_id", parent);
+    }
+
+    private Map<String, Object> withoutIds(MockHttpServletRequestBuilder request) throws Exception {
+        var body = mockMvc.perform(request).andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+        var status = new HashMap<>(JsonPath.<Map<String, Object>>read(body, "$"));
+        // The account counts its statuses, and only a stored status is in a thread.
+        status.keySet().removeAll(List.of("id", "uri", "url", "created_at", "account", "pleroma"));
+        return status;
+    }
+
+    @Test
+    void aPreviewIgnoresIdempotencyKeys() throws Exception {
+        var key = UUID.randomUUID().toString();
+        mockMvc.perform(createRequest(alice(), "Draft").param("preview", "true").header("Idempotency-Key", key))
+                .andExpect(status().isOk());
+        var posted = expectCreated(createRequest(alice(), "Hello").header("Idempotency-Key", key));
+        mockMvc.perform(get("/api/v1/statuses/" + posted)).andExpect(jsonPath("$.content").value("<p>Hello</p>"));
+
+        mockMvc.perform(createRequest(alice(), "Draft").param("preview", "true").header("Idempotency-Key", key))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.id").value(not(equalTo(posted))))
+                .andExpect(jsonPath("$.content").value("<p>Draft</p>"));
+    }
+
+    @Test
+    void aPreviewGetsTheSameErrorsAsPosting() throws Exception {
+        var hidden = create(bob(), "Secret", "direct");
+        mockMvc.perform(createRequest(alice(), "Reply").param("preview", "true").param("in_reply_to_id", hidden))
+                .andExpect(status().isNotFound());
+        for (var text : List.of(" ", "a".repeat(5001))) {
+            mockMvc.perform(createRequest(alice(), text).param("preview", "true"))
+                    .andExpect(status().isUnprocessableContent());
+        }
+    }
+
+    private void expectNoStatuses() {
+        assertThat(jdbc.sql("SELECT count(*) FROM status").query(Long.class).single()).isZero();
     }
 
     @Test

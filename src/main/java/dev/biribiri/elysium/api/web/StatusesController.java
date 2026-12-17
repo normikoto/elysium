@@ -251,12 +251,17 @@ public class StatusesController {
                     shows: headings are bold paragraphs, images are links, rules are dropped, tables stay as text, \
                     and HTML is shown as text. A mention or hashtag in code or in a link's text isn't linked, and \
                     doesn't notify anyone or tag the status.
+                    - `preview`, as on Pleroma, checks the status and returns it as it would look, without posting or \
+                    scheduling it. Its `id`, `uri`, and `url` lead nowhere, and `pleroma.conversation_id` is null. A \
+                    mention of an account on another server that isn't stored here stays as text, though posting the \
+                    status would look it up.
 
                     """ + ApiDocs.NEEDS_USER,
             externalDocs = @ExternalDocumentation(url = ApiDocs.MASTODON_DOCS + "statuses/#create"),
             responses = {
                     @ApiResponse(responseCode = "200", description = """
-                            The new status, or the scheduled status if `scheduled_at` was given.""",
+                            The new status, the scheduled status if `scheduled_at` was given, or what the status would \
+                            look like if `preview` was true.""",
                             content = @Content(mediaType = MediaType.APPLICATION_JSON_VALUE, schema = @Schema(
                                     oneOf = {StatusResponse.class, ScheduledStatusResponse.class}))),
                     @ApiResponse(responseCode = "404", description = """
@@ -278,7 +283,7 @@ public class StatusesController {
                     but one that arrives while the first is still posting is checked before it waits. If what the \
                     first made has been deleted, posted from being scheduled, or cancelled, or the first request was \
                     scheduled and this one isn't, or the other way round, it gets 404. A request that fails doesn't \
-                    use up the key.""")
+                    use up the key, and one with `preview` ignores it.""")
             @RequestHeader(name = IDEMPOTENCY_KEY, required = false) @Nullable String idempotencyKey)
             throws IOException {
         var body = json.read(request, maxBodyBytes());
@@ -1014,7 +1019,7 @@ public class StatusesController {
 
     /**
      * @param idempotencyKey null or empty to post the status whatever was posted before
-     * @return the status, or the scheduled status if it's to be posted later
+     * @return the status, the scheduled status if it's to be posted later, or the status as it would be for a preview
      */
     private Object create(TokenPrincipal token, Map<String, ?> parameters, @Nullable String idempotencyKey) {
         var author = requireUser(token);
@@ -1034,6 +1039,10 @@ public class StatusesController {
                 Objects.requireNonNullElse(contentType(parameters), ContentType.PLAIN),
                 quoteOthers(parameters),
                 Objects.requireNonNullElse(TranslationParameters.read(parameters.get("translations")), List.of()));
+        // Before the key and the time are used, since a preview with either still mustn't post, or stop the real one.
+        if (RequestParameters.flag(parameters, "preview")) {
+            return responses.preview(statuses.preview(author, draft), RequestParameters.viewer(token));
+        }
         var key = idempotencyKey == null || idempotencyKey.isEmpty() ? null : idempotencyKey;
         // A time that's passed posts the status now, as on Mastodon, so a client whose clock is a little ahead still posts.
         if (scheduledAt != null && scheduledAt.isAfter(Instant.now())) {
@@ -1351,6 +1360,10 @@ public class StatusesController {
                     What the text is written in. Markdown keeps only what Mastodon shows, and HTML in it is shown as \
                     text.""")
             String content_type,
+            @Schema(description = """
+                    Not in Mastodon. Whether to only return what the status would look like, without posting or \
+                    scheduling it.""", defaultValue = "false")
+            Boolean preview,
             @Schema(description = """
                     Not in Mastodon. The status's text in up to 8 other languages, keyed by language code, in the \
                     order they're to be sent in. Needs `language`, and each can't be longer than the status can.""")
