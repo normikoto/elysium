@@ -268,6 +268,27 @@ class MediaIntegrationTests {
     }
 
     @Test
+    void aPreviewShowsUploadsWithoutAttachingThem() throws Exception {
+        var first = uploadImage("mia");
+        var second = uploadImage("mia");
+        var ids = "\"media_ids\":[\"" + second + "\",\"" + first + "\"]";
+        // Twice, since it's asked for again as someone types.
+        for (var i = 0; i < 2; i++) {
+            mockMvc.perform(withToken(post("/api/v1/statuses"), "mia").contentType(MediaType.APPLICATION_JSON)
+                            .content("{\"preview\":true," + ids + "}"))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.media_attachments", hasSize(2)))
+                    .andExpect(jsonPath("$.media_attachments[0].id").value(second))
+                    .andExpect(jsonPath("$.media_attachments[1].id").value(first));
+        }
+        postStatus("mia", "{" + ids + "}");
+
+        mockMvc.perform(withToken(post("/api/v1/statuses"), "mia").contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"preview\":true," + ids + "}"))
+                .andExpect(status().isUnprocessableContent());
+    }
+
+    @Test
     void aStatusWithMediaCanHaveNoText() throws Exception {
         var id = uploadImage("mia");
 

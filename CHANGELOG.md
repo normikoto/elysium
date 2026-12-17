@@ -97,6 +97,8 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 - pleroma-fe and akkoma-fe read the server's settings at startup, including its post length limit and its Web Push
   key, so they can turn on push notifications. `GET /api/v1/instance` now has Pleroma's `pleroma` object, without which
   they stopped reading it. See [Instance](docs/api.md#instance).
+- Previewing a post in pleroma-fe or akkoma-fe no longer publishes it. Each pause in typing could publish the draft
+  again. See [Posting](docs/api.md#posting).
 - akkoma-fe can load timelines, profiles, and other lists that have less than a page of posts to show. It showed "Error
   fetching timeline" instead.
 - pleroma-fe shows a post and its replies when someone opens it. The page was blank, since posts didn't have Pleroma's

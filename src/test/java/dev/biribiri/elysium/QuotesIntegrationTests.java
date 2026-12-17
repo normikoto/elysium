@@ -14,6 +14,7 @@ import dev.biribiri.elysium.content.RemoteStatus;
 import dev.biribiri.elysium.content.RemoteStatuses;
 import dev.biribiri.elysium.content.Visibility;
 import dev.biribiri.elysium.graph.BlockService;
+import org.springframework.test.web.servlet.ResultActions;
 import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -437,6 +438,34 @@ class QuotesIntegrationTests {
                 .isAfter(Instant.parse(JsonPath.<String>read(update, "$.object.published")));
         assertThat(deliveryInboxes(JsonPath.read(update, "$.id")))
                 .contains(requireNonNull(remote.sharedInboxUri()).toString());
+    }
+
+    @Test
+    void aPreviewShowsItsQuoteWithoutAskingForApproval() throws Exception {
+        account("qbob");
+        var local = createStatus("qbob", Map.of("status", "original"));
+        var remote = storeRemote(remote(), new QuoteApproval(Set.of(QuoteApproval.Audience.PUBLIC), Set.of())).toString();
+        var refused = createStatus("qbob", Map.of("status", "mine", "quote_approval_policy", "nobody"));
+
+        preview(local).andExpect(status().isOk())
+                .andExpect(jsonPath("$.quote.state").value("accepted"))
+                .andExpect(jsonPath("$.quote.quoted_status.id").value(local))
+                .andExpect(jsonPath("$.mentions").isEmpty());
+        preview(remote).andExpect(status().isOk())
+                .andExpect(jsonPath("$.quote.state").value("pending"))
+                .andExpect(jsonPath("$.quote.quoted_status").isEmpty());
+        preview(refused).andExpect(status().isUnprocessableContent());
+
+        assertThat(jdbc.sql("SELECT count(*) FROM status WHERE text = 'a quote preview'").query(Long.class).single())
+                .isZero();
+        mockMvc.perform(withToken(get("/api/v1/statuses/" + local), token("qalice")))
+                .andExpect(jsonPath("$.quotes_count").value(0));
+    }
+
+    private ResultActions preview(String quoted) throws Exception {
+        return mockMvc.perform(withToken(post("/api/v1/statuses"), token("qalice"))
+                .contentType(MediaType.APPLICATION_FORM_URLENCODED)
+                .param("status", "a quote preview").param("quoted_status_id", quoted).param("preview", "true"));
     }
 
     @Test

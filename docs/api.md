@@ -50,6 +50,14 @@ Follows [Mastodon's statuses API](https://docs.joinmastodon.org/methods/statuses
   [Scheduled statuses](#scheduled-statuses).
 - `Idempotency-Key` posts a status only once within an hour, as on Mastodon. A retry that arrives while the first
   request is still posting waits for it, rather than posting a duplicate.
+- `preview=true`, as on Pleroma, returns the status as it would look, without posting it. It gets the same errors as
+  posting would.
+  - `scheduled_at` doesn't schedule a preview, and `Idempotency-Key` is ignored, so the same key can still post the
+    status.
+  - Its `id`, `uri`, and `url` lead nowhere, and `pleroma.conversation_id` is null.
+  - A mention of an account on another server stays as text if this server doesn't know the account yet, though posting
+    the status would look it up.
+  - `media_ids` and `poll` are shown. The uploads stay unattached.
 - When `visibility` is omitted, it's the user's `source[privacy]`, as on Mastodon, which is `public` until they change
   it. Empty or repeated values and `visibility[]` are rejected.
 - When `language` is omitted or empty, it's the user's `source[language]`, as on Mastodon. Without one, the status has

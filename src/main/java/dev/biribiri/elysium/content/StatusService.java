@@ -38,6 +38,7 @@ import java.time.LocalDate;
 import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.Collection;
+import java.util.Comparator;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
@@ -233,31 +234,11 @@ public class StatusService {
     private Optional<Status> create(UUID authorId, NewStatus draft, Function<List<UUID>, Optional<List<UUID>>> claim,
                                     @Nullable String idempotencyKey) {
         var prepared = prepare(authorId, draft);
-        var text = prepared.text();
-        var spoilerText = prepared.spoilerText();
-        var language = prepared.language();
         var mediaIds = prepared.mediaIds();
         var poll = prepared.poll();
         var author = prepared.author();
         var quoting = prepared.quoting();
-        var localOnly = prepared.localOnly();
-        var translated = prepared.translations();
-        // Quoting a followers-only status, which only its author can, keeps the quote among the same followers.
-        var visibility = quoting != null && quoting.status().visibility() == Visibility.PRIVATE && draft.visibility().isOpen()
-                ? Visibility.PRIVATE : draft.visibility();
-        var quotePolicy = !visibility.isOpen() ? QuotePolicy.NOBODY
-                : draft.quotePolicy() != null ? draft.quotePolicy() : postingDefaults.quotePolicy(authorId);
-        var quoteOthers = !visibility.isOpen() ? OtherQuotes.REJECT
-                : draft.quoteOthers() != null ? draft.quoteOthers() : postingDefaults.quoteOthers(authorId);
-        var contentType = draft.contentType();
-        var linkable = linkable(text, contentType);
-        var mentioned = resolveMentions(author, linkable);
-        BinaryOperator<String> fallback = quoting == null ? StatusService::withoutQuote
-                : quoteFallback(quoting.status().link(), quoting.status().uri());
-        var content = fallback.apply(render(text, contentType, mentioned), text);
-        var renderedTranslations = renderTranslations(translated, contentType, mentioned, fallback);
-        var localEmojis = localEmojiIds(
-                text, spoilerText, otherTexts(poll == null ? List.of() : poll.options(), translated));
+        var rendered = render(prepared, draft, match -> lookUpMention(author, match));
 
         return transaction.execute(tx -> {
             // First, so that a request with the same key that got this far too waits here, rather than failing to claim
@@ -284,45 +265,22 @@ public class StatusService {
             // PostgreSQL stores microseconds, so this matches what a later read returns.
             var publishedAt = Instant.now().truncatedTo(ChronoUnit.MICROS);
             var id = StatusIds.next(statuses, publishedAt);
-            var uri = instance.resolve("/users/" + author.username() + "/statuses/" + id);
-            var status = new Status(
-                    id,
-                    uri,
-                    authorId,
-                    text,
-                    content,
-                    spoilerText,
-                    language,
-                    visibility,
-                    draft.sensitive() || !spoilerText.isEmpty() || (!mediaIds.isEmpty() && forcesSensitive(authorId)),
-                    parent.isPresent(),
-                    parent.map(Status::id).orElse(null),
-                    parent.map(Status::actorId).orElse(null),
-                    null,
-                    null,
-                    publishedAt,
-                    null,
-                    null,
-                    0,
-                    quotePolicy.approval(quoteOthers),
-                    null,
-                    localOnly,
-                    contentType);
+            var status = newStatus(id, publishedAt, draft, prepared, rendered, parent.orElse(null));
             statuses.insert(status);
             media.attach(id, authorId, claimed);
             if (poll != null) {
                 insertLocalPoll(id, poll, publishedAt);
             }
             var mentions = new HashMap<UUID, Boolean>();
-            mentionedIds(mentioned, authorId).forEach(mentionedId -> mentions.put(mentionedId, false));
+            mentionedIds(rendered.mentioned(), authorId).forEach(mentionedId -> mentions.put(mentionedId, false));
             // A silent mention lets the quoted author see a followers-only quote, and its server be sent it.
             if (quoted != null && !quoted.actorId().equals(authorId)) {
                 mentions.putIfAbsent(quoted.actorId(), true);
             }
             statuses.insertMentions(id, mentions);
-            statuses.insertTags(id, Hashtags.names(linkable));
-            emojis.insertForStatus(id, localEmojis);
-            translations.insert(id, renderedTranslations);
+            statuses.insertTags(id, Hashtags.names(rendered.linkable()));
+            emojis.insertForStatus(id, rendered.emojis().stream().map(CustomEmoji::id).toList());
+            translations.insert(id, rendered.translations());
             threads.assign(status, parent.map(Status::uri).orElse(null));
             if (quoted != null) {
                 insertLocalQuote(status, quoted, Objects.requireNonNull(quoting).local(),
@@ -338,11 +296,128 @@ public class StatusService {
     }
 
     /**
+     * Shows what {@link #create} would post, without storing or publishing anything, or keeping the draft's media from
+     * being attached. Clients ask for this again as someone types, so it takes no locks. It only links mentions of
+     * accounts on other servers that are stored already, because looking up each half-typed one would use up the author's
+     * {@link RemoteActorResolver#LOOKUPS_PER_MINUTE} before they post.
+     *
+     * @throws InvalidStatusException       if the status breaks a validation rule
+     * @throws ReplyParentNotFoundException if the status being replied to doesn't exist or the author can't see it
+     * @throws QuotedStatusNotFoundException if the status to quote doesn't exist or the author can't see it
+     */
+    public StatusPreview preview(UUID authorId, NewStatus draft) {
+        var prepared = prepare(authorId, draft);
+        var attached = prepared.mediaIds().stream()
+                .flatMap(mediaId -> media.findAttachable(mediaId, authorId).stream())
+                .toList();
+        checkAttachable(prepared.mediaIds(), attached);
+        var rendered = render(prepared, draft, this::findStoredMention);
+        var publishedAt = Instant.now().truncatedTo(ChronoUnit.MICROS);
+        var id = Ids.timeOrdered(publishedAt);
+        var status = newStatus(id, publishedAt, draft, prepared, rendered, prepared.replyingTo());
+        // In the order that they're listed in once they're stored.
+        var mentions = rendered.mentioned().values().stream()
+                .filter(actor -> !actor.id().equals(authorId))
+                .distinct()
+                .sorted(Comparator.comparing(Actor::username).thenComparing(Actor::domain))
+                .toList();
+        var poll = prepared.poll() == null ? null : new Poll(id, true, prepared.poll().multiple(),
+                prepared.poll().hideTotals(), publishedAt.plusSeconds(prepared.poll().expiresIn()), null,
+                prepared.poll().options().stream().map(title -> new Poll.Option(title, 0)).toList(), 0, null, List.of());
+        return new StatusPreview(
+                status,
+                mentions,
+                Hashtags.names(rendered.linkable()).stream().sorted().toList(),
+                rendered.emojis().stream().sorted(Comparator.comparing(CustomEmoji::shortcode)).toList(),
+                attached,
+                rendered.translations().stream().map(StatusTranslation::language).toList(),
+                poll,
+                prepared.quoting() == null ? null : previewQuote(id, authorId, prepared.quoting()));
+    }
+
+    private StatusQuote previewQuote(UUID id, UUID authorId, Quoting quoting) {
+        var quoted = quoting.status();
+        return new StatusQuote(id, quoted.uri(), quoted.id(), quoted.actorId(), true,
+                firstQuoteState(quoted, quoting.local(), authorId), false, null, null, null, null, null);
+    }
+
+    /**
+     * @param parent the status it replies to, or null if it isn't a reply
+     */
+    private Status newStatus(UUID id, Instant publishedAt, NewStatus draft, Prepared prepared, Rendered rendered,
+                             @Nullable Status parent) {
+        var author = prepared.author();
+        return new Status(
+                id,
+                instance.resolve("/users/" + author.username() + "/statuses/" + id),
+                author.id(),
+                prepared.text(),
+                rendered.content(),
+                prepared.spoilerText(),
+                prepared.language(),
+                rendered.visibility(),
+                draft.sensitive() || !prepared.spoilerText().isEmpty()
+                        || (!prepared.mediaIds().isEmpty() && forcesSensitive(author.id())),
+                parent != null,
+                parent == null ? null : parent.id(),
+                parent == null ? null : parent.actorId(),
+                null,
+                null,
+                publishedAt,
+                null,
+                null,
+                0,
+                rendered.quoteApproval(),
+                null,
+                prepared.localOnly(),
+                draft.contentType());
+    }
+
+    /**
+     * What's worked out from a checked draft before anything is stored.
+     *
+     * @param linkable  the text that mentions and hashtags are found in
+     * @param mentioned the accounts it mentions, under {@link #acct}
+     */
+    private record Rendered(Visibility visibility, QuoteApproval quoteApproval, String linkable,
+                            Map<String, Actor> mentioned, String content, List<StatusTranslation> translations,
+                            List<CustomEmoji> emojis) {
+    }
+
+    private Rendered render(Prepared prepared, NewStatus draft, Function<Mentions.Match, Optional<Actor>> findRemote) {
+        var authorId = prepared.author().id();
+        var text = prepared.text();
+        var quoting = prepared.quoting();
+        var poll = prepared.poll();
+        // Quoting a followers-only status, which only its author can, keeps the quote among the same followers.
+        var visibility = quoting != null && quoting.status().visibility() == Visibility.PRIVATE && draft.visibility().isOpen()
+                ? Visibility.PRIVATE : draft.visibility();
+        var quotePolicy = !visibility.isOpen() ? QuotePolicy.NOBODY
+                : draft.quotePolicy() != null ? draft.quotePolicy() : postingDefaults.quotePolicy(authorId);
+        var quoteOthers = !visibility.isOpen() ? OtherQuotes.REJECT
+                : draft.quoteOthers() != null ? draft.quoteOthers() : postingDefaults.quoteOthers(authorId);
+        var contentType = draft.contentType();
+        var linkable = linkable(text, contentType);
+        var mentioned = resolveMentions(linkable, findRemote);
+        BinaryOperator<String> fallback = quoting == null ? StatusService::withoutQuote
+                : quoteFallback(quoting.status().link(), quoting.status().uri());
+        return new Rendered(
+                visibility,
+                quotePolicy.approval(quoteOthers),
+                linkable,
+                mentioned,
+                fallback.apply(render(text, contentType, mentioned), text),
+                renderTranslations(prepared.translations(), contentType, mentioned, fallback),
+                localEmojis(text, prepared.spoilerText(),
+                        otherTexts(poll == null ? List.of() : poll.options(), prepared.translations())));
+    }
+
+    /**
      * What a draft has once it's been checked, before mentions are looked up.
      */
     private record Prepared(String text, String spoilerText, @Nullable String language, List<UUID> mediaIds,
-                            @Nullable NewPoll poll, Actor author, @Nullable Quoting quoting, boolean localOnly,
-                            List<NewTranslation> translations) {
+                            @Nullable NewPoll poll, Actor author, @Nullable Status replyingTo,
+                            @Nullable Quoting quoting, boolean localOnly, List<NewTranslation> translations) {
     }
 
     private Prepared prepare(UUID authorId, NewStatus draft) {
@@ -378,7 +453,8 @@ public class StatusService {
         if (localOnly && quoting != null && !quoting.local()) {
             throw new InvalidStatusException(LOCAL_ONLY_REMOTE_QUOTE);
         }
-        return new Prepared(text, spoilerText, language, mediaIds, poll, author, quoting, localOnly, translated);
+        return new Prepared(text, spoilerText, language, mediaIds, poll, author, replyingTo, quoting, localOnly,
+                translated);
     }
 
     /**
@@ -425,7 +501,7 @@ public class StatusService {
         var requoting = quoteChange == null || quoteChange.quotedStatusId() == null ? null
                 : requotable(editable.get(), quoteChange.quotedStatusId(), authorId);
         var linkable = linkable(text, contentType);
-        var mentioned = resolveMentions(author, linkable);
+        var mentioned = resolveMentions(linkable, match -> lookUpMention(author, match));
         var rendered = render(text, contentType, mentioned);
         // Kept ones are rendered again too, since they link the same mentions, and the text can now be in another format.
         var translated = givenTranslations != null ? givenTranslations : translations.find(id).stream()
@@ -735,22 +811,34 @@ public class StatusService {
     private void insertLocalQuote(Status status, Status quoted, boolean local, URI requestUri) {
         var self = quoted.actorId().equals(status.actorId());
         var target = Optional.of(new StatusRepository.Parent(quoted.id(), quoted.actorId()));
-        if (local && !self
-                && quoteRules.decide(quoted, quoted.quoteApproval(), true, status.actorId()) == QuoteDecision.MANUAL) {
-            quotes.insert(status.id(), quoted.uri(), target, QuoteState.PENDING, false, null, null, null, Instant.now());
+        var state = firstQuoteState(quoted, local, status.actorId());
+        if (local && state == QuoteState.PENDING) {
+            quotes.insert(status.id(), quoted.uri(), target, state, false, null, null, null, Instant.now());
             events.publishEvent(new QuoteReviewRequested(status.id(), status.actorId(), quoted.actorId()));
             return;
         }
         if (local || self) {
-            quotes.insert(status.id(), quoted.uri(), target, QuoteState.ACCEPTED, false, null,
+            quotes.insert(status.id(), quoted.uri(), target, state, false, null,
                     self ? null : Ids.timeOrdered(Instant.now()), null, null);
             publishQuoteAccepted(status, quoted.actorId());
             return;
         }
         var legacy = quoted.quoteApproval() == null;
-        quotes.insert(status.id(), quoted.uri(), target, legacy ? QuoteState.ACCEPTED : QuoteState.PENDING, legacy, null,
-                null, requestUri, Instant.now());
+        quotes.insert(status.id(), quoted.uri(), target, state, legacy, null, null, requestUri, Instant.now());
         events.publishEvent(new QuoteRequested(status.id(), status.actorId()));
+    }
+
+    /**
+     * @param local whether the quoted status's author is this server's
+     */
+    private QuoteState firstQuoteState(Status quoted, boolean local, UUID authorId) {
+        if (quoted.actorId().equals(authorId)) {
+            return QuoteState.ACCEPTED;
+        }
+        var waits = local
+                ? quoteRules.decide(quoted, quoted.quoteApproval(), true, authorId) == QuoteDecision.MANUAL
+                : quoted.quoteApproval() != null;
+        return waits ? QuoteState.PENDING : QuoteState.ACCEPTED;
     }
 
     /**
@@ -829,12 +917,18 @@ public class StatusService {
         if (ids.isEmpty()) {
             return ids;
         }
-        var found = media.findAttachableAndLock(ids, authorId);
+        checkAttachable(ids, media.findAttachableAndLock(ids, authorId));
+        return ids;
+    }
+
+    /**
+     * @param found which of the IDs are uploads that the author can attach
+     */
+    private static void checkAttachable(List<UUID> ids, List<MediaAttachment> found) {
         if (found.size() != ids.size()) {
             throw new InvalidStatusException("Media can't be found, or is already attached to a status");
         }
         checkMediaTypes(found.stream().map(MediaAttachment::type).toList());
-        return ids;
     }
 
     /**
@@ -935,28 +1029,38 @@ public class StatusService {
     /**
      * Finds the account each mention in a status names. Each address is looked up once, however often it's mentioned.
      *
+     * @param findRemote finds an account on another server
      * @return the accounts found, under {@link #acct}
      */
-    private Map<String, Actor> resolveMentions(Actor author, String text) {
+    private Map<String, Actor> resolveMentions(String text, Function<Mentions.Match, Optional<Actor>> findRemote) {
         var found = new LinkedHashMap<String, Optional<Actor>>();
         for (var match : Mentions.find(text)) {
-            found.computeIfAbsent(acct(match), key -> resolveMention(author, match));
+            found.computeIfAbsent(acct(match), key -> isLocal(match)
+                    ? actors.findLocalByUsername(match.username()) : findRemote.apply(match));
         }
         var resolved = new LinkedHashMap<String, Actor>();
         found.forEach((key, actor) -> actor.ifPresent(value -> resolved.put(key, value)));
         return resolved;
     }
 
-    private Optional<Actor> resolveMention(Actor author, Mentions.Match match) {
-        var domain = match.domain() == null ? null : match.domain().toLowerCase(Locale.ROOT);
-        if (domain == null || instance.isLocalDomain(domain)) {
-            return actors.findLocalByUsername(match.username());
-        }
+    private Optional<Actor> lookUpMention(Actor author, Mentions.Match match) {
         try {
-            return resolver.resolveAcct(author.id(), match.username(), domain);
+            return resolver.resolveAcct(author.id(), match.username(), remoteDomain(match));
         } catch (RemoteActorResolver.ResolveLimitException e) {
-            return resolver.findStored(match.username(), domain);
+            return findStoredMention(match);
         }
+    }
+
+    private Optional<Actor> findStoredMention(Mentions.Match match) {
+        return resolver.findStored(match.username(), remoteDomain(match));
+    }
+
+    private boolean isLocal(Mentions.Match match) {
+        return match.domain() == null || instance.isLocalDomain(match.domain());
+    }
+
+    private static String remoteDomain(Mentions.Match match) {
+        return Objects.requireNonNull(match.domain(), "Only a local mention has no domain").toLowerCase(Locale.ROOT);
     }
 
     /**
@@ -1486,12 +1590,16 @@ public class StatusService {
      *
      * @param others its poll's options, and its translations' text and content warnings
      */
-    private List<UUID> localEmojiIds(String text, String spoilerText, List<String> others) {
+    private List<CustomEmoji> localEmojis(String text, String spoilerText, List<String> others) {
         var texts = new ArrayList<String>();
         texts.add(text);
         texts.add(spoilerText);
         texts.addAll(others);
-        return emojis.findLocalIn(texts).values().stream().map(CustomEmoji::id).toList();
+        return List.copyOf(emojis.findLocalIn(texts).values());
+    }
+
+    private List<UUID> localEmojiIds(String text, String spoilerText, List<String> others) {
+        return localEmojis(text, spoilerText, others).stream().map(CustomEmoji::id).toList();
     }
 
     /**

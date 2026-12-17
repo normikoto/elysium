@@ -229,6 +229,21 @@ class StatusServiceTests {
     }
 
     @Test
+    void aPreviewOnlyLinksRemoteAccountsThatAreStored() {
+        var carol = actor("c", "r.example");
+        when(resolver.findStored("c", "r.example")).thenReturn(Optional.of(carol));
+        when(resolver.findStored("d", "r.example")).thenReturn(Optional.empty());
+
+        var preview = service.preview(AUTHOR, draft("@c@r.example @d@r.example", null));
+
+        assertThat(preview.status().content()).contains("class=\"u-url mention\"").contains("@d@r.example");
+        assertThat(preview.mentions()).containsExactly(carol);
+        verify(resolver, never()).resolveAcct(any(), anyString(), anyString());
+        verify(repository, never()).insert(any());
+        verify(repository, never()).lockIdAssignment();
+    }
+
+    @Test
     void checksTheParentBeforeLookingUpMentions() {
         var draft = new NewStatus("@c@r.example hi", null, null, Visibility.PUBLIC, false, UUID.randomUUID());
 

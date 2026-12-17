@@ -13,6 +13,7 @@ import dev.biribiri.elysium.content.LikeService;
 import dev.biribiri.elysium.content.LikeStats;
 import dev.biribiri.elysium.content.MediaAttachment;
 import dev.biribiri.elysium.content.MediaAttachments;
+import dev.biribiri.elysium.content.Poll;
 import dev.biribiri.elysium.content.PollService;
 import dev.biribiri.elysium.content.PostFilter;
 import dev.biribiri.elysium.content.PostFilterMatch;
@@ -25,6 +26,7 @@ import dev.biribiri.elysium.content.QuoteState;
 import dev.biribiri.elysium.content.ReactionService;
 import dev.biribiri.elysium.content.Status;
 import dev.biribiri.elysium.content.StatusPinService;
+import dev.biribiri.elysium.content.StatusPreview;
 import dev.biribiri.elysium.content.StatusQuote;
 import dev.biribiri.elysium.content.StatusService;
 import dev.biribiri.elysium.content.StatusVersion;
@@ -100,14 +102,14 @@ class StatusResponses {
      * @throws RecordNotFoundException if the status's author can't be loaded
      */
     StatusResponse one(Status status, Optional<UUID> viewer) {
-        return only(build(List.of(status), false, viewer, Map.of()));
+        return only(build(List.of(status), false, viewer, Unstored.NONE));
     }
 
     /**
      * @return empty if the status's author can't be loaded
      */
     Optional<StreamPayloads.StreamedStatus> streamed(Status status, Optional<UUID> viewer) {
-        return build(List.of(status), false, viewer, Map.of()).stream().findFirst()
+        return build(List.of(status), false, viewer, Unstored.NONE).stream().findFirst()
                 .map(built -> new StreamPayloads.StreamedStatus(built.response(), Arrays.stream(PostFilter.Context.values())
                         .filter(built::hiddenIn).collect(Collectors.toUnmodifiableSet())));
     }
@@ -116,7 +118,7 @@ class StatusResponses {
      * @throws RecordNotFoundException if the status's author can't be loaded
      */
     StatusResponse oneWithText(Status status, Optional<UUID> viewer) {
-        return only(build(List.of(status), true, viewer, Map.of()));
+        return only(build(List.of(status), true, viewer, Unstored.NONE));
     }
 
     /**
@@ -125,7 +127,11 @@ class StatusResponses {
      * @param media its attachments, from before it was deleted
      */
     StatusResponse deleted(Status status, Optional<UUID> viewer, List<MediaAttachment> media) {
-        return only(build(List.of(status), true, viewer, Map.of(status.id(), media)));
+        return only(build(List.of(status), true, viewer, Unstored.media(status.id(), media)));
+    }
+
+    StatusResponse preview(StatusPreview preview, Optional<UUID> viewer) {
+        return only(build(List.of(preview.status()), false, viewer, Unstored.of(preview)));
     }
 
     /**
@@ -142,7 +148,7 @@ class StatusResponses {
      *                leave none out for that
      */
     List<StatusResponse> list(List<Status> found, Optional<UUID> viewer, Optional<PostFilter.Context> context) {
-        return shown(build(found, false, viewer, Map.of()), context);
+        return shown(build(found, false, viewer, Unstored.NONE), context);
     }
 
     /**
@@ -184,6 +190,34 @@ class StatusResponses {
     }
 
     /**
+     * What's known about statuses that can't be found by their IDs, because they're deleted or were never stored. Each is
+     * keyed by status.
+     */
+    private record Unstored(
+            Map<UUID, List<MediaAttachment>> media, Map<UUID, List<Actor>> mentions, Map<UUID, List<String>> tags,
+            Map<UUID, List<CustomEmoji>> emojis, Map<UUID, List<String>> translationLanguages, Map<UUID, Poll> polls,
+            Map<UUID, StatusQuote> quotes) {
+
+        static final Unstored NONE = media(Map.of());
+
+        static Unstored media(UUID statusId, List<MediaAttachment> media) {
+            return media(Map.of(statusId, media));
+        }
+
+        private static Unstored media(Map<UUID, List<MediaAttachment>> media) {
+            return new Unstored(media, Map.of(), Map.of(), Map.of(), Map.of(), Map.of(), Map.of());
+        }
+
+        static Unstored of(StatusPreview preview) {
+            var id = preview.status().id();
+            return new Unstored(Map.of(id, preview.media()), Map.of(id, preview.mentions()), Map.of(id, preview.tags()),
+                    Map.of(id, preview.emojis()), Map.of(id, preview.translationLanguages()),
+                    preview.poll() == null ? Map.of() : Map.of(id, preview.poll()),
+                    preview.quote() == null ? Map.of() : Map.of(id, preview.quote()));
+        }
+    }
+
+    /**
      * Builds a page of statuses, with a {@code Link} header pointing to the pages around it. The links come from every
      * status found, so paging still works if {@link #build} leaves some out.
      *
@@ -195,7 +229,7 @@ class StatusResponses {
             Optional<PostFilter.Context> context) {
         var response = ResponseEntity.ok();
         PageLinks.addTo(response, instance, path, parameters, page.limit(), found.stream().map(Status::id).toList());
-        return response.body(shown(build(found, false, viewer, Map.of()), context));
+        return response.body(shown(build(found, false, viewer, Unstored.NONE), context));
     }
 
     /**
@@ -207,7 +241,7 @@ class StatusResponses {
             String path, IdPage page, List<UUID> cursors, List<Status> found, Optional<UUID> viewer) {
         var response = ResponseEntity.ok();
         PageLinks.addTo(response, instance, path, Map.of(), page.limit(), cursors);
-        return response.body(shown(build(found, false, viewer, Map.of()), Optional.empty()));
+        return response.body(shown(build(found, false, viewer, Unstored.NONE), Optional.empty()));
     }
 
     /**
@@ -215,16 +249,17 @@ class StatusResponses {
      * statuses were read, so that one of them doesn't fail the whole response. A boost is left out the same way when the
      * status it boosts can't be shown to the viewer.
      *
-     * @param knownMedia attachments to use for statuses that can't be found by them any more
+     * @param unstored used over what's found for the same statuses
      */
     private List<Built> build(
-            List<Status> found, boolean includeText, Optional<UUID> viewer, Map<UUID, List<MediaAttachment>> knownMedia) {
+            List<Status> found, boolean includeText, Optional<UUID> viewer, Unstored unstored) {
         var originalIds = found.stream().filter(Status::isReblog).map(Status::reblogOfId).distinct().toList();
         var originals = visible(originalIds, viewer).stream()
                 .collect(Collectors.toMap(Status::id, Function.identity()));
         var shown = Stream.concat(found.stream(), originals.values().stream()).filter(status -> !status.isReblog())
                 .map(Status::id).distinct().toList();
         var quoteRows = new HashMap<>(quotes.findAll(shown));
+        quoteRows.putAll(unstored.quotes());
         var quotedIds = quoteRows.values().stream().map(StatusQuote::quotedStatusId).filter(Objects::nonNull)
                 .distinct().toList();
         var quoted = visible(quotedIds, viewer).stream().collect(Collectors.toMap(Status::id, Function.identity()));
@@ -237,18 +272,24 @@ class StatusResponses {
                 .collect(Collectors.toMap(Actor::id, Function.identity()));
         var accountResponses = accounts.byId(authors.values());
         var ids = all.stream().map(Status::id).distinct().toList();
-        var mentions = statuses.findMentions(ids);
-        var tags = statuses.findTags(ids);
-        var translationLanguages = statuses.findTranslatedLanguages(ids);
+        var mentions = new HashMap<>(statuses.findMentions(ids));
+        mentions.putAll(unstored.mentions());
+        var tags = new HashMap<>(statuses.findTags(ids));
+        tags.putAll(unstored.tags());
+        var translationLanguages = new HashMap<>(statuses.findTranslatedLanguages(ids));
+        translationLanguages.putAll(unstored.translationLanguages());
         var emojisById = new HashMap<UUID, List<CustomEmojiResponse>>();
-        emojis.findForStatuses(ids).forEach((id, used) -> emojisById.put(id, CustomEmojiResponse.of(used, instance)));
+        var usedEmojis = new HashMap<>(emojis.findForStatuses(ids));
+        usedEmojis.putAll(unstored.emojis());
+        usedEmojis.forEach((id, used) -> emojisById.put(id, CustomEmojiResponse.of(used, instance)));
         var media = new HashMap<>(attachments.findByStatuses(ids));
-        media.putAll(knownMedia);
+        media.putAll(unstored.media());
         var likeStats = likes.stats(ids, viewer);
         var reactionsById = reactions.summaries(ids, viewer);
         var boostStats = boosts.stats(ids, viewer);
         var quoteCounts = quotes.acceptedCounts(ids);
-        var pollsById = polls.findAll(ids, viewer);
+        var pollsById = new HashMap<>(polls.findAll(ids, viewer));
+        pollsById.putAll(unstored.polls());
         var pinned = pins.pinnedIds(all, viewer);
         var bookmarked = bookmarks.bookmarkedIds(ids, viewer);
         var muted = threadMutes.mutedIds(ids, viewer);

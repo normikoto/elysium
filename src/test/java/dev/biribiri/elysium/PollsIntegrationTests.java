@@ -106,6 +106,21 @@ class PollsIntegrationTests {
     }
 
     @Test
+    void aPreviewShowsItsPollWithoutCreatingIt() throws Exception {
+        var body = mockMvc.perform(json(post("/api/v1/statuses"), alice(), """
+                        {"status": "Which?", "preview": true, "poll": {"options": ["Tea", "Coffee"], "expires_in": 3600}}
+                        """))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.poll.options[1].title").value("Coffee"))
+                .andExpect(jsonPath("$.poll.options[1].votes_count").value(0))
+                .andExpect(jsonPath("$.poll.expired").value(false))
+                .andExpect(jsonPath("$.poll.voted").value(false))
+                .andReturn().getResponse().getContentAsString();
+        mockMvc.perform(withToken(get("/api/v1/polls/" + JsonPath.<String>read(body, "$.poll.id")), alice()))
+                .andExpect(status().isNotFound());
+    }
+
+    @Test
     void refusesPollsThatBreakItsLimits() throws Exception {
         for (var poll : List.of(
                 "{\"options\": [\"Only\"], \"expires_in\": 600}",

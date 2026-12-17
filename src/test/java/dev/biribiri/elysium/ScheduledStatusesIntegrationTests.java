@@ -151,6 +151,15 @@ class ScheduledStatusesIntegrationTests {
     }
 
     @Test
+    void doesNotScheduleAPreview() throws Exception {
+        mockMvc.perform(schedule("alice", "Previewed", later()).param("preview", "true"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.content").value("<p>Previewed</p>"));
+        assertThat(count("SELECT count(*) FROM scheduled_status")).isZero();
+        assertThat(count("SELECT count(*) FROM status WHERE text = 'Previewed'")).isZero();
+    }
+
+    @Test
     void checksTheStatusWhenItIsScheduled() throws Exception {
         mockMvc.perform(schedule("alice", "", later()))
                 .andExpect(status().isUnprocessableContent());
