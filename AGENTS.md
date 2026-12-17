@@ -152,6 +152,10 @@ that applies before changing an area from somewhere it doesn't load:
   PostgreSQL. One container serves the whole run, and each Spring context gets an empty database of its own in it.
 - `src/test/resources/config/application.properties` turns the login and sign-up rate limits off, because test classes
   share contexts and one address. `RateLimitIntegrationTests` turns them back on.
+- The same file turns authorized fetch off, so a test passes even if it fetches an ActivityPub document without the
+  signature a real server would need. `AuthorizedFetchIntegrationTests` turns it back on.
+- It also raises the inbox's limits on activities, data, and refused requests too high to reach.
+  `InboxLimitIntegrationTests` sets its own.
 - The inbox's limit on key fetches is always on, so tests that make an inbox fetch keys should set their own address, as
   `InboxIntegrationTests` does.
 - The sign-up page refuses to create the first account, and a test class's database can start empty. Call
