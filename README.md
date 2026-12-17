@@ -1,8 +1,3 @@
-> [!NOTE]
-> This project is archived. While it was fun to experiment with LLM tools for coding, I do think I'd rather work on something that I'm better able to comprehend without the need to fire up some agent.
->
-> I encourage anyone attempting a similar project to learn about their stack by doing at least some parts without LLM tooling and learn more about software engineering best practices. 
-
 # Elysium
 
 Elysium is an experimental ActivityPub server built with Java and Spring Boot. It aims to work with Mastodon and other
