@@ -315,11 +315,13 @@ public class StatusService {
         var publishedAt = Instant.now().truncatedTo(ChronoUnit.MICROS);
         var id = Ids.timeOrdered(publishedAt);
         var status = newStatus(id, publishedAt, draft, prepared, rendered, prepared.replyingTo());
-        // In the order that they're listed in once they're stored.
+        // In the order that they're listed in once they're stored. The database sorts text without regard to case, so
+        // these do too, or a capitalized name would come first here but not once it's posted.
         var mentions = rendered.mentioned().values().stream()
                 .filter(actor -> !actor.id().equals(authorId))
                 .distinct()
-                .sorted(Comparator.comparing(Actor::username).thenComparing(Actor::domain))
+                .sorted(Comparator.comparing(Actor::username, String.CASE_INSENSITIVE_ORDER)
+                        .thenComparing(Actor::domain, String.CASE_INSENSITIVE_ORDER))
                 .toList();
         var poll = prepared.poll() == null ? null : new Poll(id, true, prepared.poll().multiple(),
                 prepared.poll().hideTotals(), publishedAt.plusSeconds(prepared.poll().expiresIn()), null,
@@ -328,7 +330,8 @@ public class StatusService {
                 status,
                 mentions,
                 Hashtags.names(rendered.linkable()).stream().sorted().toList(),
-                rendered.emojis().stream().sorted(Comparator.comparing(CustomEmoji::shortcode)).toList(),
+                rendered.emojis().stream()
+                        .sorted(Comparator.comparing(CustomEmoji::shortcode, String.CASE_INSENSITIVE_ORDER)).toList(),
                 attached,
                 rendered.translations().stream().map(StatusTranslation::language).toList(),
                 poll,

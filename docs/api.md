@@ -51,7 +51,7 @@ Follows [Mastodon's statuses API](https://docs.joinmastodon.org/methods/statuses
 - `Idempotency-Key` posts a status only once within an hour, as on Mastodon. A retry that arrives while the first
   request is still posting waits for it, rather than posting a duplicate.
 - `preview=true`, as on Pleroma, returns the status as it would look, without posting it. It gets the same errors as
-  posting would.
+  posting would, except that `scheduled_at` is only checked to be a time.
   - `scheduled_at` doesn't schedule a preview, and `Idempotency-Key` is ignored, so the same key can still post the
     status.
   - Its `id`, `uri`, and `url` lead nowhere, and `pleroma.conversation_id` is null.
