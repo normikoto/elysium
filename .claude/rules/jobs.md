@@ -3,6 +3,11 @@ paths:
   - "src/main/java/dev/biribiri/elysium/federation/**"
   - "src/main/java/dev/biribiri/elysium/jobs/**"
   - "src/main/java/dev/biribiri/elysium/**/*Task.java"
+  - "src/main/java/dev/biribiri/elysium/**/*Job.java"
+  - "src/main/java/dev/biribiri/elysium/actor/AccountCleanups.java"
+  - "src/main/java/dev/biribiri/elysium/graph/RelationshipFiles.java"
+  - "src/main/java/dev/biribiri/elysium/moderation/DomainBlockCleanup.java"
+  - "src/main/java/dev/biribiri/elysium/push/internal/PushDeliveries.java"
   - "src/main/java/dev/biribiri/elysium/graph/FollowService.java"
 ---
 
@@ -17,6 +22,6 @@ share the same retry and parking behavior. Recurring tasks use db-scheduler's `T
 - Jobs have no order, so a handler can run before the job for an earlier activity. `FollowService` shows how to cope.
 - Job data only holds IDs. The admin UI at `/admin/db-scheduler` shows it, and failures are logged with it.
 - Throw `jobs.TemporaryJobFailure` for an expected failure worth retrying, such as a server that can't be reached, and
-  `jobs.PermanentJobFailure` for one that isn't. Both are logged as one line, while anything else is logged with its
-  stack trace as a possible bug.
+  `jobs.PermanentJobFailure` for one that isn't. Both are logged as one line, as an `IOException` is, while anything
+  else is logged with its stack trace as a possible bug.
 - Rerun `./gradlew loadTest` after changing how jobs wait, such as `HostGate` or `federation.http.HostRequests`.
