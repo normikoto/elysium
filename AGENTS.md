@@ -25,8 +25,9 @@ don't fit this codebase are turned off in `build.gradle.kts`, which says why. Tu
 `package-info.java` is marked `@NullMarked`. Mark a package once its nulls are annotated with JSpecify's `@Nullable`.
 Its test classes are checked too, since they share the package.
 
-CI runs `./gradlew test`, and the federation smoke  tests. See `federation/README.md` for the lab and for debugging its
-failures.
+CI runs `./gradlew test`, and the GoToSocial smoke test when a change touches the server or the lab. The Mastodon and
+Misskey smoke tests only run nightly, on request, and on pull requests with the `federation` label. See
+`federation/README.md` for the lab and for debugging its failures.
 
 Publishing a GitHub release runs `.github/workflows/release.yml`, which attaches the JAR and config files to the release
 and pushes the images to `ghcr.io`. It fails unless `version` in `build.gradle.kts` matches the tag, so the release pull
@@ -45,7 +46,7 @@ boundaries. Allowed dependencies are declared in each module's `package-info.jav
 |---------------|--------------------------------------------|------------------------------------------------|
 | `media`       | Uploaded files, kept on disk               | nothing                                        |
 | `mail`        | Sending email over SMTP                    | nothing                                        |
-| `text`        | Rendering plain text as HTML               | nothing                                        |
+| `text`        | Rendering plain text and Markdown as HTML, and making remote HTML safe | nothing                                        |
 | `jobs`        | Background jobs, and retrying event listeners | nothing                                     |
 | `http`        | Requests to untrusted servers that can't reach private addresses | nothing                     |
 | `actor`       | Local and remote actors, profiles, keys, and the server's background | `jobs`, `media`, `text`                        |
@@ -65,8 +66,8 @@ boundaries. Allowed dependencies are declared in each module's `package-info.jav
 - Only a module's base package is visible to other modules. Subpackages such as `content.internal` and `api.web` aren't.
 - `actor.signing` exposes private keys as a named interface, so a module has to ask for it explicitly. Only `federation`
   does.
-- Core modules never depend on `federation`, and ActivityStreams types stay inside it. The intended design is that inbound
-  activities call into the core modules, and outbound activities are built from events those modules publish.
+- Core modules never depend on `federation`, and ActivityStreams types stay inside it. Inbound activities
+  call into the core modules, and outbound activities are built from events those modules publish.
 - A new module also has to be added to the list in `ModularityTests.detectsEveryModule`.
 - Outside `federation`, don't name a module, class, or table with a word that ActivityPub uses for something else, such
   as inbox, outbox, activity, or collection. `federation` uses both vocabularies, so a clash there reads as 
@@ -92,9 +93,11 @@ These reach beyond `federation`, and a change can break them without a test noti
 - **Cleanup:** each module that stores data by or about actors implements `actor.ActorDataRemoval` once, and a new
   table's data has to be removed there: remote data when its server is blocked, and remote or account data when its
   actor is deleted, including files in the media directory. The account and domain block cleanup jobs call every
-  implementation.
+  implementation. Suspending a remote actor keeps most of its data, and `removeForSuspendedRemote` removes the rest, such
+  as its follows.
 - **Domain blocks:** a block suspends a server, limits it (`silence`), or only rejects what it says (`noop`), so
-  `DomainBlocks.isBlocked` means suspended. SQL outside `moderation` reads `domain_block` only through `actor.ActorSql`,
+  `DomainBlocks.isBlocked` means suspended, or not allowed while allowlist mode is on. `isSuspended` leaves allowlist mode
+  out, for fetching a file or a web page. SQL outside `moderation` reads `domain_block` only through `actor.ActorSql`,
   which says which blocks count.
 - **Limits:** an actor is limited by an admin or by a limit on its server, and `actor.ActorSql.limited` is the one
   condition for it. Each place that hides limited actors decides whether a viewer's follow brings them back.
