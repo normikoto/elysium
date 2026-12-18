@@ -356,7 +356,7 @@ class DiscoveryIntegrationTests {
     }
 
     /**
-     * akkoma-fe reads these at startup, and doesn't start if one it reads from is missing.
+     * akkoma-fe and pleroma-fe read these at startup, and skip the rest if one they read from is missing.
      */
     @Test
     void nodeInfoHasTheMetadataAkkomaFeReads() throws Exception {
@@ -374,6 +374,8 @@ class DiscoveryIntegrationTests {
                     .andExpect(jsonPath("$.metadata.publicTimelineVisibility.federated").value(true))
                     .andExpect(jsonPath("$.metadata.publicTimelineVisibility.bubble").value(true))
                     .andExpect(jsonPath("$.metadata.federatedTimelineAvailable").value(true))
+                    .andExpect(jsonPath("$.metadata.federation.enabled").value(true))
+                    .andExpect(jsonPath("$.metadata.accountActivationRequired").isBoolean())
                     .andExpect(jsonPath("$.metadata.localBubbleInstances").isArray())
                     .andExpect(jsonPath("$.metadata.suggestions.enabled").value(false))
                     .andExpect(jsonPath("$.metadata.staffAccounts").isArray());
