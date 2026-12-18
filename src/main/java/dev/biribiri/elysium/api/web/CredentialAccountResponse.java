@@ -21,16 +21,17 @@ import java.util.Optional;
 record CredentialAccountResponse(@JsonUnwrapped AccountResponse account, Source source) {
 
     /**
+     * @param showRole       whether the user chose to show their role, whatever it is
      * @param followRequests how many requests to follow the account are waiting for it
      */
     static CredentialAccountResponse from(
-            AccountResponse account, Profile profile, long followRequests, QuotePolicy quotePolicy,
+            AccountResponse account, Profile profile, boolean showRole, long followRequests, QuotePolicy quotePolicy,
             OtherQuotes quoteOthers, boolean sensitive, Visibility privacy, Optional<String> language) {
         var fields = profile.fields().stream().map(field -> AccountResponse.Field.of(field, field.value())).toList();
         return new CredentialAccountResponse(
                 account, new Source(privacy.value(), sensitive, language.orElse(""), profile.note(), fields, followRequests, profile.discoverable(),
                 quotePolicy.value(), quoteOthers.value(),
-                new SourcePleroma(false, false, profile.discoverable(), profile.bot() ? "Service" : "Person", "en")));
+                new SourcePleroma(showRole, false, profile.discoverable(), profile.bot() ? "Service" : "Person", "en")));
     }
 
     /**
@@ -73,7 +74,9 @@ record CredentialAccountResponse(@JsonUnwrapped AccountResponse account, Source 
     @Schema(name = "SourcePleroma", description = "Pleroma's settings in `source`.")
     @JsonNaming(PropertyNamingStrategies.SnakeCaseStrategy.class)
     record SourcePleroma(
-            @Schema(description = "Always false, since accounts show no role.")
+            @Schema(description = """
+                    Whether the user chose to show their role on their profile. It's kept whatever the role is, and \
+                    only an admin's is shown.""")
             boolean showRole,
             @Schema(description = "Always false, since the formatting of statuses is always kept.")
             boolean noRichText,

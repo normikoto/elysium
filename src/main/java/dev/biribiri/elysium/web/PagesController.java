@@ -11,6 +11,7 @@ import dev.biribiri.elysium.actor.Profile;
 import dev.biribiri.elysium.actor.ProfileService;
 import dev.biribiri.elysium.actor.RegistrationProperties;
 import dev.biribiri.elysium.auth.Admins;
+import dev.biribiri.elysium.auth.RoleBadges;
 import dev.biribiri.elysium.content.AccountSearch;
 import dev.biribiri.elysium.content.BoostService;
 import dev.biribiri.elysium.content.BoostStats;
@@ -122,6 +123,7 @@ class PagesController {
     private final CustomEmojis emojis;
     private final LocalEmojiUrls emojiUrls;
     private final Admins admins;
+    private final RoleBadges roleBadges;
     private final FollowService follows;
     private final LikeService likes;
     private final BoostService boosts;
@@ -158,8 +160,10 @@ class PagesController {
             AccountSearch accountSearch,
             StatusSearch statusSearch,
             ClientAddresses clients,
-            ReadingPreferences readingPreferences) {
+            ReadingPreferences readingPreferences,
+            RoleBadges roleBadges) {
         this.readingPreferences = readingPreferences;
+        this.roleBadges = roleBadges;
         this.timelines = timelines;
         this.quotes = quotes;
         this.blocks = blocks;
@@ -370,6 +374,7 @@ class PagesController {
                 profile.background() == null ? null : profile.background().url(instance, false));
         model.addAttribute("bot", profile.bot());
         model.addAttribute("cat", profile.cat());
+        model.addAttribute("adminBadge", roleBadges.shownAmong(List.of(actor.id())).contains(actor.id()));
         model.addAttribute("joined", JOINED.format(LocalDate.ofInstant(actor.createdAt(), ZoneOffset.UTC)));
         // Above the first page only, and still in their place below, as on Mastodon.
         model.addAttribute("pinned", maxId == null && tab == ProfileTab.POSTS

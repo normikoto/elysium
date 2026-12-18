@@ -28,6 +28,7 @@ import java.util.Map;
  * @param hideCollections whether a local account hides its followers and following, or null for a remote account, whose
  *                        server decides
  * @param moved           the account this one moved to, without its own {@code moved}, or null
+ * @param roles           the admin role, if the account is an admin that shows it, and otherwise empty
  */
 @Schema(name = "Account", description = """
         Mastodon's Account entity. Remote profiles reflect the last fetched actor document. When an account has no \
@@ -95,10 +96,31 @@ record AccountResponse(
                 True when an admin has limited the account or its server, and left out otherwise, as on Mastodon. \
                 Clients hide a limited account's profile until the user asks to see it.""")
         @JsonInclude(JsonInclude.Include.NON_NULL) @Nullable Boolean limited,
+        @Schema(description = """
+                The roles shown on the profile, as Mastodon's highlighted roles are. Only an admin has one, `Admin`, \
+                and only once its user has chosen to show it, with `show_role` or at `/settings`. Empty for an \
+                account on another server, since servers don't send roles.""")
+        List<Role> roles,
         Pleroma pleroma
 ) {
 
+
     private static final String PLACEHOLDER_IMAGE_PATH = "/images/missing.png";
+
+    /**
+     * Mastodon's AccountRole entity, for a role shown on a profile.
+     */
+    @Schema(name = "AccountRole", description = "A role shown on the account's profile.")
+    record Role(
+            @Schema(description = "Always `admin`, since only the admin role is shown.")
+            String id,
+            @Schema(description = "Always `Admin`.")
+            String name,
+            @Schema(description = "Always empty, since roles have no color.")
+            String color) {
+
+        static final Role ADMIN = new Role("admin", "Admin", "");
+    }
 
     /**
      * Pleroma's extensions.
@@ -106,9 +128,11 @@ record AccountResponse(
      * @param backgroundImage null if there isn't one
      * @param settingsStore   null unless it's being shown to the account itself
      * @param hideFollows     the same as {@code hide_collections}, since Elysium hides both lists or neither
-     * @param hideFollowsCount null unless it's being shown to the account itself, as are the settings after it. They say
-     *                         what Elysium always does, so that Pleroma's clients show them and send them back as they
-     *                         are
+     * @param hideFollowsCount null unless it's being shown to the account itself, as are the settings after it up to
+     *                         {@code showBirthday}. They say what Elysium always does, so that Pleroma's clients show
+     *                         them and send them back as they are
+     * @param isAdmin          null unless the account shows its role, or it's being shown to the account itself
+     * @param isModerator      null whenever {@code isAdmin} is
      */
     @Schema(name = "AccountPleroma", description = "Pleroma's extensions.")
     @JsonNaming(PropertyNamingStrategies.SnakeCaseStrategy.class)
@@ -147,9 +171,16 @@ record AccountResponse(
             @Schema(description = "Always false, since there are no chats. Only for the user's own account.")
             @JsonInclude(JsonInclude.Include.NON_NULL) @Nullable Boolean acceptsChatMessages,
             @Schema(description = "Always false, since accounts have no birthday. Only for the user's own account.")
-            @JsonInclude(JsonInclude.Include.NON_NULL) @Nullable Boolean showBirthday) {
+            @JsonInclude(JsonInclude.Include.NON_NULL) @Nullable Boolean showBirthday,
+            @Schema(description = """
+                    Whether the account is an admin. Only true for an admin that shows its role, as `roles` does, and \
+                    left out for other accounts, except the user's own.""")
+            @JsonInclude(JsonInclude.Include.NON_NULL) @Nullable Boolean isAdmin,
+            @Schema(description = """
+                    Always false, since there's no moderator role. Left out whenever `is_admin` is.""")
+            @JsonInclude(JsonInclude.Include.NON_NULL) @Nullable Boolean isModerator) {
 
-        static final Pleroma NONE = new Pleroma(null, null, null, null, null, null, null, null, null, null, null);
+        static final Pleroma NONE = new Pleroma(null, null, null, null, null, null, null, null, null, null, null, null, null);
     }
 
     /**
@@ -178,6 +209,7 @@ record AccountResponse(
      * @param acct    the username for a local account, and the address for a remote one
      * @param emojis  the custom emoji the profile names
      * @param limited whether an admin has limited the account or its server
+     * @param showsAdmin whether the account is an admin that shows its role
      */
     static AccountResponse from(
             Actor actor,
@@ -189,6 +221,7 @@ record AccountResponse(
             @Nullable Boolean hideCollections,
             List<CustomEmojiResponse> emojis,
             boolean limited,
+            boolean showsAdmin,
             InstanceProperties instance) {
         var placeholder = instance.resolve(PLACEHOLDER_IMAGE_PATH).toString();
         var remote = profile.remote();
@@ -226,9 +259,11 @@ record AccountResponse(
                 hideCollections,
                 null,
                 limited ? Boolean.TRUE : null,
+                showsAdmin ? List.of(Role.ADMIN) : List.of(),
                 new Pleroma(profile.background() == null ? null : profile.background().url(instance, false).toString(),
                         profile.background() == null ? null : profile.background().description(), null,
-                        hideCollections, hideCollections, null, null, null, null, null, null));
+                        hideCollections, hideCollections, null, null, null, null, null, null,
+                        showsAdmin ? Boolean.TRUE : null, showsAdmin ? Boolean.FALSE : null));
     }
 
     /**
@@ -240,28 +275,30 @@ record AccountResponse(
         var uri = instance.resolve("/users/" + signUp.username()).toString();
         return new AccountResponse(signUp.id().toString(), signUp.username(), signUp.username(), "", false, false, false,
                 false, false, false, signUp.createdAt().toString(), "", uri, uri, placeholder, placeholder, "", placeholder,
-                placeholder, "", 0, 0, 0, null, List.of(), List.of(), false, null, null, Pleroma.NONE);
+                placeholder, "", 0, 0, 0, null, List.of(), List.of(), false, null, null, List.of(), Pleroma.NONE);
     }
 
     AccountResponse withMoved(AccountResponse moved) {
         return new AccountResponse(id, username, acct, displayName, locked, bot, group, discoverable, indexable, isCat,
                 createdAt, note, url, uri, avatar, avatarStatic, avatarDescription, header, headerStatic, headerDescription,
                 followersCount, followingCount, statusesCount,
-                lastStatusAt, emojis, fields, hideCollections, moved, limited, pleroma);
+                lastStatusAt, emojis, fields, hideCollections, moved, limited, roles, pleroma);
     }
 
     /**
      * Only for a response to the account itself, since its settings are private.
      *
      * @param settings what apps keep with the account, or null to leave them out
+     * @param admin    whether the account is an admin, which its user sees whether or not they show it
      */
-    AccountResponse asOwn(@Nullable Map<String, Object> settings) {
+    AccountResponse asOwn(@Nullable Map<String, Object> settings, boolean admin) {
         return new AccountResponse(id, username, acct, displayName, locked, bot, group, discoverable, indexable, isCat,
                 createdAt, note, url, uri, avatar, avatarStatic, avatarDescription, header, headerStatic, headerDescription,
                 followersCount, followingCount, statusesCount,
-                lastStatusAt, emojis, fields, hideCollections, moved, limited,
+                lastStatusAt, emojis, fields, hideCollections, moved, limited, roles,
                 new Pleroma(pleroma.backgroundImage(), pleroma.backgroundImageDescription(), settings,
-                        pleroma.hideFollows(), pleroma.hideFollowers(), false, false, true, true, false, false));
+                        pleroma.hideFollows(), pleroma.hideFollowers(), false, false, true, true, false, false,
+                        admin, false));
     }
 
     /**
