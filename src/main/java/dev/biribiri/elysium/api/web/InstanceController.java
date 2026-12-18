@@ -204,8 +204,8 @@ public class InstanceController {
                         new InstanceResponse.PleromaMetadata(
                                 registration.acceptsUninvited(),
                                 pleromaFeatures(),
-                                // NodeInfo sends no federation policy, which akkoma-fe reads as this. It reads both at
-                                // once, and keeps whichever comes last, so they have to agree.
+                                // The same as NodeInfo's. akkoma-fe reads both at once, and keeps whichever comes last,
+                                // so they have to agree.
                                 new InstanceResponse.Federation(true),
                                 new InstanceResponse.FieldsLimits(
                                         profiles.maxFields(), ProfileService.MAX_FIELD_NAME, ProfileService.MAX_FIELD_VALUE),
