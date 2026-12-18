@@ -23,7 +23,8 @@ spring.datasource.password=
 # need the SMTP server below. The first account has to come from the create-user command, and becomes an admin.
 #elysium.registration.mode=closed
 
-# The SMTP server that sends email, such as the links that confirm a sign-up's address. Without a host, no email is sent.
+# The SMTP server that sends email, such as the links that confirm a sign-up's address or reset a password. Without a
+# host, no email is sent.
 #spring.mail.host=
 #spring.mail.port=587
 #spring.mail.username=

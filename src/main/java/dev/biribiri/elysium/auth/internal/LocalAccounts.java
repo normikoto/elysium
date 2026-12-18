@@ -317,20 +317,34 @@ class LocalAccounts implements UserDetailsService, Admins {
      */
     void resetPassword(UUID actorId, @Nullable String password) {
         // Hashing is slow, so it happens before the transaction takes a database connection.
-        var hash = passwordEncoder.encode(requireValidPassword(password));
-        transaction.executeWithoutResult(status -> {
-            jdbc.sql("""
-                            INSERT INTO account_credential (actor_id, password_hash)
-                            VALUES (:actorId, :hash)
-                            ON CONFLICT (actor_id) DO UPDATE
-                            SET password_hash = EXCLUDED.password_hash, updated_at = now()
-                            """)
-                    .param("actorId", actorId)
-                    .param("hash", hash)
-                    .update();
-            endSessions(actorId);
-            revokeGrants(actorId);
-        });
+        var hash = hash(password);
+        transaction.executeWithoutResult(status -> replacePassword(actorId, hash));
+    }
+
+    /**
+     * Does what {@link #resetPassword} does, in the caller's transaction, with a hash from {@link #hash}.
+     */
+    void replacePassword(UUID actorId, String passwordHash) {
+        jdbc.sql("""
+                        INSERT INTO account_credential (actor_id, password_hash)
+                        VALUES (:actorId, :hash)
+                        ON CONFLICT (actor_id) DO UPDATE
+                        SET password_hash = EXCLUDED.password_hash, updated_at = now()
+                        """)
+                .param("actorId", actorId)
+                .param("hash", passwordHash)
+                .update();
+        endSessions(actorId);
+        revokeGrants(actorId);
+        removePasswordResets(actorId);
+    }
+
+    /**
+     * Stops the account's emailed password reset link from working once its password has changed, since whoever can read
+     * that mailbox may be who the change was meant to keep out.
+     */
+    private void removePasswordResets(UUID actorId) {
+        jdbc.sql("DELETE FROM password_reset WHERE actor_id = :actorId").param("actorId", actorId).update();
     }
 
     /**
@@ -364,6 +378,7 @@ class LocalAccounts implements UserDetailsService, Admins {
             }
             var generation = endSessions(actorId);
             revokeGrants(actorId);
+            removePasswordResets(actorId);
             return generation;
         });
     }

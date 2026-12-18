@@ -79,6 +79,13 @@ class SecurityConfig {
     static final String LOGIN_PATH = "/login";
     static final String SIGNUP_PATH = "/signup";
     static final String SIGNUP_VERIFY_PATH = SIGNUP_PATH + "/verify";
+    static final String PASSWORD_RESET_PATH = "/password-reset";
+    static final String PASSWORD_RESET_VERIFY_PATH = PASSWORD_RESET_PATH + "/verify";
+
+    /**
+     * Pleroma's endpoint for asking for a password reset email, which pleroma-fe calls with no CSRF token.
+     */
+    static final String PASSWORD_RESET_REQUEST_PATH = "/auth/password";
     static final String DELETE_ACCOUNT_PATH = "/settings/delete-account";
     static final String SETTINGS_PATH = "/settings";
     static final String CHANGE_PASSWORD_PATH = SETTINGS_PATH + "/password";
@@ -409,7 +416,9 @@ class SecurityConfig {
                 }))
                 .csrf(csrf -> csrf
                         .csrfTokenRepository(csrfTokens(instance))
-                        .ignoringRequestMatchers(sameOriginJobApiRequests(instance)))
+                        .ignoringRequestMatchers(sameOriginJobApiRequests(instance))
+                        // It needs no login, and answers the same whatever it's sent, so another site gains nothing.
+                        .ignoringRequestMatchers(pathPattern(HttpMethod.POST, PASSWORD_RESET_REQUEST_PATH)))
                 .authorizeHttpRequests(requests -> requests
                         // Lets Spring's error handling keep its original status instead of turning it into a 403.
                         .dispatcherTypeMatchers(DispatcherType.ERROR).permitAll()
@@ -417,6 +426,9 @@ class SecurityConfig {
                         .requestMatchers(HttpMethod.HEAD, PUBLIC_PATHS).permitAll()
                         .requestMatchers(HttpMethod.GET, SIGNUP_PATH, SIGNUP_VERIFY_PATH).permitAll()
                         .requestMatchers(HttpMethod.POST, SIGNUP_PATH, SIGNUP_VERIFY_PATH).permitAll()
+                        .requestMatchers(HttpMethod.GET, PASSWORD_RESET_PATH, PASSWORD_RESET_VERIFY_PATH).permitAll()
+                        .requestMatchers(HttpMethod.POST, PASSWORD_RESET_PATH, PASSWORD_RESET_VERIFY_PATH,
+                                PASSWORD_RESET_REQUEST_PATH).permitAll()
                         // Submitting it is handled by TwoFactorLoginFilter, before this.
                         .requestMatchers(HttpMethod.GET, TWO_FACTOR_LOGIN_PATH).permitAll()
                         .requestMatchers(HttpMethod.GET, CONSENT_PATH).authenticated()

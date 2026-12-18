@@ -17,8 +17,8 @@ import java.util.UUID;
 import java.util.function.Consumer;
 
 /**
- * Limits login and sign-up attempts, which are expensive because each one hashes a password, app registrations, and
- * emails sent again to confirm a sign-up.
+ * Limits login and sign-up attempts, which are expensive because each one hashes a password, app registrations, emails
+ * sent again to confirm a sign-up, and password reset emails.
  *
  * <p>An attempt takes its slots before hashing and gets them back afterwards if it shouldn't count. Counting failures
  * only after hashing would let a burst of concurrent requests all pass the check before any failure was recorded. The
@@ -38,6 +38,7 @@ public class AuthRateLimits {
             AuthRateLimits.class.getName() + ".appRegistrationSlot";
     private static final String CONFIRMATION_EMAIL_SLOT_ATTRIBUTE =
             AuthRateLimits.class.getName() + ".confirmationEmailSlot";
+    private static final String PASSWORD_RESET_SLOT_ATTRIBUTE = AuthRateLimits.class.getName() + ".passwordResetSlot";
 
     private final boolean enabled;
     private final ClientAddresses clients;
@@ -47,6 +48,8 @@ public class AuthRateLimits {
     private final RateLimiter signUpsByAddress;
     private final RateLimiter appRegistrationsByAddress;
     private final RateLimiter confirmationEmailsBySignUp;
+    private final RateLimiter passwordResetsByAddress;
+    private final RateLimiter passwordResetEmailsByAccount;
 
     @Autowired
     AuthRateLimits(RateLimitProperties properties, ClientAddresses clients) {
@@ -65,6 +68,9 @@ public class AuthRateLimits {
         // By sign-up rather than address, so that one token can't be used from many addresses to fill someone's mailbox.
         // Making more sign-ups is limited by address.
         this.confirmationEmailsBySignUp = new RateLimiter(5, Duration.ofHours(1), MAX_TRACKED_KEYS, ticker);
+        this.passwordResetsByAddress = new RateLimiter(5, Duration.ofHours(1), MAX_TRACKED_KEYS, ticker);
+        // By account as well, so that asking from many addresses can't fill someone's mailbox.
+        this.passwordResetEmailsByAccount = new RateLimiter(3, Duration.ofHours(1), MAX_TRACKED_KEYS, ticker);
     }
 
     /**
@@ -205,6 +211,33 @@ public class AuthRateLimits {
      */
     void confirmationEmailNotCounted(HttpServletRequest request) {
         release(request, CONFIRMATION_EMAIL_SLOT_ATTRIBUTE);
+    }
+
+    /**
+     * Starts asking for a password reset email, which counts whether or not the address has an account, so that the
+     * answer is the same either way.
+     *
+     * @return how long to wait, if the request isn't allowed
+     */
+    Optional<Duration> beginPasswordReset(HttpServletRequest request) {
+        return begin(request, passwordResetsByAddress, PASSWORD_RESET_SLOT_ATTRIBUTE);
+    }
+
+    /**
+     * Gives back the slot of a password reset request that failed because of the server.
+     */
+    void passwordResetNotCounted(HttpServletRequest request) {
+        release(request, PASSWORD_RESET_SLOT_ATTRIBUTE);
+    }
+
+    /**
+     * Counts a password reset email to an account. Being refused mustn't change the answer to the request, or it would
+     * say that the address has an account.
+     *
+     * @return whether the email may be sent
+     */
+    boolean tryPasswordResetEmail(UUID actorId) {
+        return !enabled || passwordResetEmailsByAccount.tryAcquire(actorId.toString()).isPresent();
     }
 
     private Optional<Duration> begin(HttpServletRequest request, RateLimiter limiter, String slotAttribute) {

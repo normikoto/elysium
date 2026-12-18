@@ -423,6 +423,31 @@ class RateLimitIntegrationTests {
         mockMvc.perform(from(newAddress(), get("/users/feedreader.rss"))).andExpect(status().isOk());
     }
 
+    @Test
+    void limitsPasswordResetsPerAddress() throws Exception {
+        var address = newAddress();
+        // Both ways of asking count toward the one limit, whether or not the address has an account.
+        for (var i = 0; i < 5; i++) {
+            var email = "reset" + i + "@mail.example";
+            if (i % 2 == 0) {
+                mockMvc.perform(from(address, post("/auth/password")).param("email", email))
+                        .andExpect(status().isNoContent());
+            } else {
+                mockMvc.perform(from(address, post("/password-reset")).with(csrf()).param("email", email))
+                        .andExpect(status().isOk());
+            }
+        }
+
+        mockMvc.perform(from(address, post("/auth/password")).param("email", "reset@mail.example"))
+                .andExpect(status().isTooManyRequests())
+                .andExpect(header().exists(HttpHeaders.RETRY_AFTER));
+        mockMvc.perform(from(address, post("/password-reset")).with(csrf()).param("email", "reset@mail.example"))
+                .andExpect(status().isTooManyRequests())
+                .andExpect(content().string(containsString("Too many attempts")));
+        mockMvc.perform(from(newAddress(), post("/auth/password")).param("email", "reset@mail.example"))
+                .andExpect(status().isNoContent());
+    }
+
     private void createAccount(String username) throws Exception {
         signUp(username, PASSWORD, newAddress()).andExpect(redirectedUrl("/login?registered"));
     }

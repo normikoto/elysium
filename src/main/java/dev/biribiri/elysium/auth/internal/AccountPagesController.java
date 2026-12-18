@@ -32,6 +32,7 @@ class AccountPagesController {
     private final RegistrationProperties registration;
     private final AuthRateLimits limits;
     private final Rules rules;
+    private final PasswordResets passwordResets;
 
     AccountPagesController(
             LocalAccounts accounts,
@@ -40,7 +41,8 @@ class AccountPagesController {
             Invites invites,
             RegistrationProperties registration,
             AuthRateLimits limits,
-            Rules rules) {
+            Rules rules,
+            PasswordResets passwordResets) {
         this.accounts = accounts;
         this.signUps = signUps;
         this.invitedAddresses = invitedAddresses;
@@ -48,6 +50,7 @@ class AccountPagesController {
         this.registration = registration;
         this.limits = limits;
         this.rules = rules;
+        this.passwordResets = passwordResets;
     }
 
     @GetMapping(SecurityConfig.LOGIN_PATH)
@@ -60,6 +63,7 @@ class AccountPagesController {
             @RequestParam(required = false) @Nullable String disabled,
             @RequestParam(required = false) @Nullable String confirmEmail,
             @RequestParam(required = false) @Nullable String emailNotSent,
+            @RequestParam(required = false) @Nullable String passwordReset,
             CsrfToken csrf,
             Model model) {
         addCsrf(model, csrf);
@@ -71,6 +75,8 @@ class AccountPagesController {
         model.addAttribute("disabled", disabled != null);
         model.addAttribute("confirmEmail", confirmEmail != null);
         model.addAttribute("emailNotSent", emailNotSent != null);
+        model.addAttribute("passwordReset", passwordReset != null);
+        model.addAttribute("passwordResetAvailable", passwordResets.isAvailable());
         model.addAttribute("registrationEnabled", registration.acceptsUninvited());
         return "login";
     }

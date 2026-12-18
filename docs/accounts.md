@@ -31,9 +31,23 @@ systemd-run --pty --wait --collect --uid=elysium --gid=elysium \
 
 Docker Compose may print JVM startup messages before or after the command output.
 
+## Passwords
+
 People can change their password at `/settings/password` by entering their current password. This signs out every
 other browser and revokes app access until they authorize the apps again. Admins can run `reset-password alice` to
 replace the password, revoke app access, and sign out every browser.
+
+If the server can send [email](configuration.md#email), people who forget their password can follow "Forgot your
+password?" on the login page, or the same form in pleroma-fe, and enter their account's email address. They're emailed
+a link that works once, for an hour, to choose a new password, which signs out every browser and revokes app access in
+the same way. Asking again replaces the earlier link, and changing the password any other way stops it working.
+
+- Only an account's confirmed address gets a link. Accounts made with `create-user`, and invited accounts that gave no
+  address or never confirmed it, have none, so an admin has to run `reset-password` for them.
+- Suspended accounts, and accounts whose login is disabled, aren't sent a link.
+- The page answers the same whether or not an account has the address. One address can ask 5 times an hour, and an
+  account is sent at most 3 links an hour.
+- Two-factor login stays on, so a new password alone doesn't log in to an account that has it.
 
 ## Sign-ups
 Once the first account exists, people can create their own at `/signup`, or in apps that offer sign-up, which follow

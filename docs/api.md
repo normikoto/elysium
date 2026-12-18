@@ -946,6 +946,7 @@ Only these exist:
   `/note`, `/endorse`, `/unendorse`, `/pin`, and `/unpin`
 - `POST /api/v1/accounts`, to [sign up](#signing-up), and `POST /api/v1/emails/confirmations`, to send its email
   again
+- Pleroma's `POST /auth/password`, to [reset a password](#resetting-a-password)
 - `PATCH /api/v1/accounts/update_credentials`
 - `DELETE /api/v1/profile/avatar` and `/api/v1/profile/header`
 - `GET /api/v1/follow_requests`, and `POST /api/v1/follow_requests/:account_id/authorize` and `/reject`
@@ -980,6 +981,19 @@ token with `write:accounts`, including one from `client_credentials`. It follows
   can ask for 5 emails an hour, and a request with `email` also counts toward the limit on sign-ups from one address. An
   invalid or taken `email` gets 422 with `details`, as signing up does, and a failure to send gets 503 and changes
   nothing. A token whose sign-up expired gets 401, since the sign-up is gone.
+
+### Resetting a password
+
+Pleroma's `POST /auth/password` emails a link to choose a new password to the account whose confirmed address is
+`email`, given in the query or a form body. It needs no token or CSRF token, and allows any origin.
+
+- It always answers 204 with no body, whether or not an account has the address, the address is valid, or the server can
+  send email. Nothing is sent to a suspended account or one whose login is disabled.
+- One address can ask 5 times an hour, and gets 429 with `Retry-After` after that. An account is sent at most 3 links an
+  hour, and further requests still get 204.
+- Pleroma's `nickname` isn't accepted.
+- The link works once, for an hour, and opens a page on this server. NodeInfo's `metadata.mailerEnabled` is true when
+  the server can send email.
 
 ### Accounts on other servers
 

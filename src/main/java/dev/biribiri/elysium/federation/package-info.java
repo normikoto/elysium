@@ -7,7 +7,7 @@
  * others. The other subpackages are ActivityPub's, apart from {@code http}, which every request to another server goes
  * through, and {@code media} and {@code links}, which download other servers' files and verify the links on profiles.
  */
-@ApplicationModule(allowedDependencies = {"actor", "actor::signing", "content", "graph", "http", "jobs", "moderation", "ratelimit", "text"})
+@ApplicationModule(allowedDependencies = {"actor", "actor::signing", "content", "graph", "http", "jobs", "mail", "moderation", "ratelimit", "text"})
 package dev.biribiri.elysium.federation;
 
 import org.springframework.modulith.ApplicationModule;

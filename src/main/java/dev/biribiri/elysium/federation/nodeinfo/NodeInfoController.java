@@ -15,6 +15,7 @@ import dev.biribiri.elysium.content.AttachmentProperties;
 import dev.biribiri.elysium.content.ContentType;
 import dev.biribiri.elysium.content.Poll;
 import dev.biribiri.elysium.content.StatusService;
+import dev.biribiri.elysium.mail.Mailer;
 import dev.biribiri.elysium.moderation.BubbleDomain;
 import dev.biribiri.elysium.moderation.BubbleDomains;
 import io.swagger.v3.oas.annotations.ExternalDocumentation;
@@ -70,7 +71,8 @@ public class NodeInfoController {
             The rest of `metadata` is what Pleroma frontends such as akkoma-fe read at startup: `uploadLimits` in \
             bytes, `pollLimits`, `fieldsLimits`, `postFormats`, `publicTimelineVisibility`, \
             `federatedTimelineAvailable`, `localBubbleInstances`, which lists the servers in the bubble timeline \
-            other than this one, `suggestions`, and `staffAccounts`, which is empty.""";
+            other than this one, `suggestions`, `staffAccounts`, which is empty, and `mailerEnabled`, which says \
+            whether the server can send email, such as to reset a password.""";
     private static final String JSON_PATH = """
             The same document at Pleroma's path, with a suffix, which Pleroma frontends such as akkoma-fe read.""";
 
@@ -88,6 +90,7 @@ public class NodeInfoController {
     private final ProfileProperties profiles;
     private final AttachmentProperties attachments;
     private final BubbleDomains bubble;
+    private final Mailer mailer;
 
     NodeInfoController(
             ActorService actors,
@@ -101,7 +104,9 @@ public class NodeInfoController {
             InstanceDescription description,
             ProfileProperties profiles,
             AttachmentProperties attachments,
-            BubbleDomains bubble) {
+            BubbleDomains bubble,
+            Mailer mailer) {
+        this.mailer = mailer;
         this.profiles = profiles;
         this.attachments = attachments;
         this.bubble = bubble;
@@ -226,7 +231,9 @@ public class NodeInfoController {
                 // Pleroma's suggestions come from a service of its own, which Elysium doesn't have.
                 Map.entry("suggestions", Map.of("enabled", false)),
                 // Elysium doesn't name its staff, as the instance API leaves out the contact account.
-                Map.entry("staffAccounts", List.of()));
+                Map.entry("staffAccounts", List.of()),
+                // pleroma-fe only offers to reset a forgotten password when this is true.
+                Map.entry("mailerEnabled", mailer.isConfigured()));
     }
 
     /**
