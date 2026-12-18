@@ -245,12 +245,12 @@ public class NodeInfoController {
     }
 
     /**
-     * Pleroma's names for what it supports, which clients read to decide whether to offer emoji reactions, polls, and
-     * editing. {@code api.web.InstanceController} repeats them in {@code GET /api/v1/instance}, since akkoma-fe reads
-     * both at startup and keeps whichever comes last, so a change here has to be made there too.
+     * Pleroma's names for what it supports, which clients read to decide whether to offer emoji reactions, polls,
+     * editing, and quotes. {@code api.web.InstanceController} repeats them in {@code GET /api/v1/instance}, since
+     * akkoma-fe reads both at startup and keeps whichever comes last, so a change here has to be made there too.
      */
     private static final List<String> FEATURES =
-            List.of("pleroma_emoji_reactions", "custom_emoji_reactions", "polls", "editing");
+            List.of("pleroma_emoji_reactions", "custom_emoji_reactions", "polls", "editing", "quote_posting");
 
     private static final String BUBBLE_FEATURE = "bubble_timeline";
 

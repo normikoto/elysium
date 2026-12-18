@@ -86,10 +86,11 @@ record StatusResponse(
                 viewer's own statuses never match. Left out without a user.""")
         @JsonInclude(JsonInclude.Include.NON_NULL) @Nullable List<FilterResponse.ResultResponse> filtered,
         @Schema(description = """
-                Pleroma's extensions, which only have these two. `conversation_id` is a number that the statuses in a \
-                thread share, and can change when the server learns that two threads are one. A boost has its own, and \
-                a deleted status has null. `emoji_reactions` has the status's reactions in the order each emoji was \
-                first used. A boost has none of its own.""")
+                Pleroma's extensions, which only have these three. `conversation_id` is a number that the statuses \
+                in a thread share, and can change when the server learns that two threads are one. A boost has its \
+                own, and a deleted status has null. `emoji_reactions` has the status's reactions in the order each \
+                emoji was first used. A boost has none of its own. `quotes_count` is the same as the status's \
+                `quotes_count`, which pleroma-fe reads only from here.""")
         ReactionResponse.Pleroma pleroma
 ) {
 
@@ -176,7 +177,7 @@ record StatusResponse(
                 quoteApproval,
                 quotesCount,
                 filtered,
-                new ReactionResponse.Pleroma(conversationId, reactions));
+                new ReactionResponse.Pleroma(conversationId, reactions, quotesCount));
     }
 
     private static @Nullable String pageUrl(Status status) {
