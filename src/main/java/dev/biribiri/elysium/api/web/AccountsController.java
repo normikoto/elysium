@@ -242,7 +242,8 @@ public class AccountsController {
                     Differences from Mastodon: `display_name`, `note`, `fields_attributes`, `avatar`, `header`, \
                     `avatar_description`, `header_description`, Pleroma's `pleroma_background_image` and \
                     `pleroma_background_image_description`, `locked`, `bot`, `discoverable`, `indexable`, \
-                    `hide_collections`, Elysium's `is_cat`, `source[privacy]`, `source[language]`, \
+                    `hide_collections`, Pleroma's settings below, Elysium's `is_cat`, `source[privacy]`, \
+                    `source[language]`, \
                     `source[quote_policy]`, `source[quote_others]`, and `source[sensitive]` can be changed. Any other \
                     field with a value, or an invalid value, gets 422 naming it. Then nothing is changed. Empty values \
                     are ignored, except that an empty `display_name`, `note`, `source[language]`, or description \
@@ -286,6 +287,18 @@ public class AccountsController {
                     replaces that app's, null removes it, and other apps' are kept. They're returned in \
                     `pleroma.settings_store`, only to the user, and can be 256 KB in total, \
                     with each app's at most 100 levels deep.
+
+                    Pleroma's `hide_follows` and `hide_followers` both change `hide_collections`, since an account \
+                    hides both lists or neither, and are returned in `pleroma`. `actor_type` changes `bot`: \
+                    `Service` is a bot, `Person` isn't, and `Group` isn't accepted. Settings in one request that \
+                    disagree get 422.
+
+                    Pleroma's settings for what Elysium always does are accepted only with that value: \
+                    `hide_follows_count`, `hide_followers_count`, `accepts_chat_messages`, `show_birthday`, \
+                    `show_role`, and `no_rich_text` false, `hide_favorites` and `allow_following_move` true, and \
+                    `birthday` empty. `language`, the language of emails, is a list that has to start with English, \
+                    such as `en,ja`, since emails are only in English. These are returned in `pleroma` and \
+                    `source.pleroma`.
 
                     Turning `locked` off approves the requests to follow the user that are still waiting, as on \
                     Mastodon. They're approved in the background, so they can still be waiting just after the \
@@ -1234,6 +1247,36 @@ public class AccountsController {
                     Whether to hide who's in the user's followers and following from everyone else. The counts are \
                     still shown.""")
             Boolean hide_collections,
+            @Schema(description = "Pleroma's, which changes `hide_collections`.")
+            Boolean hide_follows,
+            @Schema(description = "Pleroma's, which changes `hide_collections`.")
+            Boolean hide_followers,
+            @Schema(allowableValues = {"Person", "Service"}, description = """
+                    Pleroma's, which changes `bot`. `Service` is a bot.""")
+            String actor_type,
+            @Schema(description = "Pleroma's. Only false, since the counts are always shown.")
+            Boolean hide_follows_count,
+            @Schema(description = "Pleroma's. Only false, since the counts are always shown.")
+            Boolean hide_followers_count,
+            @Schema(description = "Pleroma's. Only true, since only the user sees what they've favourited.")
+            Boolean hide_favorites,
+            @Schema(description = """
+                    Pleroma's. Only true, since the user follows the account that someone they follow moves to.""")
+            Boolean allow_following_move,
+            @Schema(description = "Pleroma's. Only false, since there are no chats.")
+            Boolean accepts_chat_messages,
+            @Schema(description = "Pleroma's. Only false, since the formatting of statuses is always kept.")
+            Boolean no_rich_text,
+            @Schema(description = "Pleroma's. Only false, since accounts show no role.")
+            Boolean show_role,
+            @Schema(description = "Pleroma's. Only false, since accounts have no birthday.")
+            Boolean show_birthday,
+            @Schema(description = "Pleroma's. Only empty, since accounts have no birthday.")
+            String birthday,
+            @Schema(description = """
+                    Pleroma's language of emails, as a list such as `en,ja`. It has to start with English, since \
+                    emails are only in English.""")
+            String language,
             @Schema(description = """
                     Posting settings. Only `privacy`, `language`, `quote_policy`, `quote_others`, `sensitive`, and \
                     `discoverable` can be changed.""")

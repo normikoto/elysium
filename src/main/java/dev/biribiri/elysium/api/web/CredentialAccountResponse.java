@@ -29,7 +29,8 @@ record CredentialAccountResponse(@JsonUnwrapped AccountResponse account, Source 
         var fields = profile.fields().stream().map(field -> AccountResponse.Field.of(field, field.value())).toList();
         return new CredentialAccountResponse(
                 account, new Source(privacy.value(), sensitive, language.orElse(""), profile.note(), fields, followRequests, profile.discoverable(),
-                quotePolicy.value(), quoteOthers.value()));
+                quotePolicy.value(), quoteOthers.value(),
+                new SourcePleroma(false, false, profile.discoverable(), profile.bot() ? "Service" : "Person", "en")));
     }
 
     /**
@@ -61,7 +62,26 @@ record CredentialAccountResponse(@JsonUnwrapped AccountResponse account, Source 
             @Schema(allowableValues = {"reject", "review"}, description = """
                     Not in Mastodon. Whether the quotes of the account's new statuses that aren't approved \
                     automatically are rejected, or wait for it to review them, when the client doesn't say.""")
-            String quoteOthers
+            String quoteOthers,
+            SourcePleroma pleroma
     ) {
+    }
+
+    /**
+     * Pleroma's settings in {@code source}, which its clients read to show the user's settings and send back.
+     */
+    @Schema(name = "SourcePleroma", description = "Pleroma's settings in `source`.")
+    @JsonNaming(PropertyNamingStrategies.SnakeCaseStrategy.class)
+    record SourcePleroma(
+            @Schema(description = "Always false, since accounts show no role.")
+            boolean showRole,
+            @Schema(description = "Always false, since the formatting of statuses is always kept.")
+            boolean noRichText,
+            @Schema(description = "The same as `discoverable`.")
+            boolean discoverable,
+            @Schema(allowableValues = {"Person", "Service"}, description = "`Service` for a bot, and `Person` otherwise.")
+            String actorType,
+            @Schema(description = "The language of emails, which is always `en`.")
+            String language) {
     }
 }

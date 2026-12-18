@@ -97,6 +97,10 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 
+- pleroma-fe can save the profile, and its profile settings, rather than getting an error for the Pleroma settings it
+  sends. `hide_follows` and `hide_followers` both hide the two lists, as `hide_collections` does, and `actor_type`
+  sets whether the account is a bot. The settings for what Elysium always does, such as `hide_favorites`, are accepted
+  with that value only. See [Profile](docs/api.md#profile).
 - Sengi can log in. Apps that send a token request's fields in both the URL and a JSON body got `invalid_client`.
 - pleroma-fe and akkoma-fe can log in. Their login button opens the server's login and authorization pages, since
   the server doesn't take passwords from apps. They ask for Pleroma's `admin` scope, which only works for admins, and

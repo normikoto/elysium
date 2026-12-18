@@ -105,6 +105,10 @@ record AccountResponse(
      *
      * @param backgroundImage null if there isn't one
      * @param settingsStore   null unless it's being shown to the account itself
+     * @param hideFollows     the same as {@code hide_collections}, since Elysium hides both lists or neither
+     * @param hideFollowsCount null unless it's being shown to the account itself, as are the settings after it. They say
+     *                         what Elysium always does, so that Pleroma's clients show them and send them back as they
+     *                         are
      */
     @Schema(name = "AccountPleroma", description = "Pleroma's extensions.")
     @JsonNaming(PropertyNamingStrategies.SnakeCaseStrategy.class)
@@ -120,7 +124,32 @@ record AccountResponse(
             @Schema(description = """
                     The settings that apps keep with the account, by app. Only for the user's own account, from \
                     `verify_credentials` with `read:accounts` and from changing the profile, and left out otherwise.""")
-            @JsonInclude(JsonInclude.Include.NON_NULL) @Nullable Map<String, Object> settingsStore) {
+            @JsonInclude(JsonInclude.Include.NON_NULL) @Nullable Map<String, Object> settingsStore,
+            @Schema(description = """
+                    The same as `hide_collections`, since an account hides both its followers and its following, or \
+                    neither. Left out for an account on another server.""")
+            @JsonInclude(JsonInclude.Include.NON_NULL) @Nullable Boolean hideFollows,
+            @Schema(description = "The same as `hide_follows`.")
+            @JsonInclude(JsonInclude.Include.NON_NULL) @Nullable Boolean hideFollowers,
+            @Schema(description = """
+                    Always false, since the counts are always shown. Only for the user's own account.""")
+            @JsonInclude(JsonInclude.Include.NON_NULL) @Nullable Boolean hideFollowsCount,
+            @Schema(description = "Always false, as `hide_follows_count` is. Only for the user's own account.")
+            @JsonInclude(JsonInclude.Include.NON_NULL) @Nullable Boolean hideFollowersCount,
+            @Schema(description = """
+                    Always true, since only the user can see what they've favourited. Only for the user's own \
+                    account.""")
+            @JsonInclude(JsonInclude.Include.NON_NULL) @Nullable Boolean hideFavorites,
+            @Schema(description = """
+                    Always true, since the user follows the account that someone they follow moves to. Only for the \
+                    user's own account.""")
+            @JsonInclude(JsonInclude.Include.NON_NULL) @Nullable Boolean allowFollowingMove,
+            @Schema(description = "Always false, since there are no chats. Only for the user's own account.")
+            @JsonInclude(JsonInclude.Include.NON_NULL) @Nullable Boolean acceptsChatMessages,
+            @Schema(description = "Always false, since accounts have no birthday. Only for the user's own account.")
+            @JsonInclude(JsonInclude.Include.NON_NULL) @Nullable Boolean showBirthday) {
+
+        static final Pleroma NONE = new Pleroma(null, null, null, null, null, null, null, null, null, null, null);
     }
 
     /**
@@ -198,7 +227,8 @@ record AccountResponse(
                 null,
                 limited ? Boolean.TRUE : null,
                 new Pleroma(profile.background() == null ? null : profile.background().url(instance, false).toString(),
-                        profile.background() == null ? null : profile.background().description(), null));
+                        profile.background() == null ? null : profile.background().description(), null,
+                        hideCollections, hideCollections, null, null, null, null, null, null));
     }
 
     /**
@@ -210,7 +240,7 @@ record AccountResponse(
         var uri = instance.resolve("/users/" + signUp.username()).toString();
         return new AccountResponse(signUp.id().toString(), signUp.username(), signUp.username(), "", false, false, false,
                 false, false, false, signUp.createdAt().toString(), "", uri, uri, placeholder, placeholder, "", placeholder,
-                placeholder, "", 0, 0, 0, null, List.of(), List.of(), false, null, null, new Pleroma(null, null, null));
+                placeholder, "", 0, 0, 0, null, List.of(), List.of(), false, null, null, Pleroma.NONE);
     }
 
     AccountResponse withMoved(AccountResponse moved) {
@@ -222,13 +252,16 @@ record AccountResponse(
 
     /**
      * Only for a response to the account itself, since its settings are private.
+     *
+     * @param settings what apps keep with the account, or null to leave them out
      */
-    AccountResponse withSettingsStore(Map<String, Object> settings) {
+    AccountResponse asOwn(@Nullable Map<String, Object> settings) {
         return new AccountResponse(id, username, acct, displayName, locked, bot, group, discoverable, indexable, isCat,
                 createdAt, note, url, uri, avatar, avatarStatic, avatarDescription, header, headerStatic, headerDescription,
                 followersCount, followingCount, statusesCount,
                 lastStatusAt, emojis, fields, hideCollections, moved, limited,
-                new Pleroma(pleroma.backgroundImage(), pleroma.backgroundImageDescription(), settings));
+                new Pleroma(pleroma.backgroundImage(), pleroma.backgroundImageDescription(), settings,
+                        pleroma.hideFollows(), pleroma.hideFollowers(), false, false, true, true, false, false));
     }
 
     /**

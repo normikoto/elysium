@@ -234,6 +234,127 @@ class ProfileIntegrationTests {
                 .andExpect(jsonPath("$.note").value(""));
     }
 
+    /**
+     * What pleroma-fe's profile editor sends at {@code 1b1a2219d8}, with the values it reads back from the account.
+     */
+    @Test
+    void savesPleromaFesProfileEditor() throws Exception {
+        var bearer = "Bearer " + token("pleromafe");
+        mockMvc.perform(get(VERIFY).header("Authorization", bearer))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.source.pleroma.show_role").value(false))
+                .andExpect(jsonPath("$.source.pleroma.no_rich_text").value(false))
+                .andExpect(jsonPath("$.source.pleroma.discoverable").value(false))
+                .andExpect(jsonPath("$.source.pleroma.actor_type").value("Person"))
+                .andExpect(jsonPath("$.source.pleroma.language").value("en"))
+                .andExpect(jsonPath("$.pleroma.show_birthday").value(false))
+                .andExpect(jsonPath("$.pleroma.hide_follows").value(false))
+                .andExpect(jsonPath("$.pleroma.hide_followers").value(false))
+                .andExpect(jsonPath("$.pleroma.hide_follows_count").value(false))
+                .andExpect(jsonPath("$.pleroma.hide_followers_count").value(false))
+                .andExpect(jsonPath("$.pleroma.hide_favorites").value(true))
+                .andExpect(jsonPath("$.pleroma.allow_following_move").value(true))
+                .andExpect(jsonPath("$.pleroma.accepts_chat_messages").value(false));
+
+        mockMvc.perform(multipart(HttpMethod.PATCH, UPDATE).header("Authorization", bearer)
+                        .param("note", "Hello")
+                        .param("display_name", "Pleroma FE")
+                        .param("fields_attributes[0][name]", "Site")
+                        .param("fields_attributes[0][value]", "example")
+                        .param("show_role", "false")
+                        .param("birthday", "")
+                        .param("show_birthday", "false")
+                        .param("actor_type", "Service"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.display_name").value("Pleroma FE"))
+                .andExpect(jsonPath("$.fields[0].name").value("Site"))
+                .andExpect(jsonPath("$.bot").value(true))
+                .andExpect(jsonPath("$.source.pleroma.actor_type").value("Service"));
+
+        mockMvc.perform(patch(UPDATE).header("Authorization", bearer).contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"actor_type\":\"Person\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.bot").value(false));
+    }
+
+    @Test
+    void hidingFollowersOrFollowsHidesBoth() throws Exception {
+        var bearer = "Bearer " + token("pleromahide");
+        mockMvc.perform(patch(UPDATE).header("Authorization", bearer).contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"hide_followers\":true}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.hide_collections").value(true))
+                .andExpect(jsonPath("$.pleroma.hide_follows").value(true))
+                .andExpect(jsonPath("$.pleroma.hide_followers").value(true));
+        mockMvc.perform(get("/api/v1/accounts/" + account("pleromahide").id()))
+                .andExpect(jsonPath("$.pleroma.hide_follows").value(true))
+                .andExpect(jsonPath("$.pleroma.hide_followers").value(true))
+                .andExpect(jsonPath("$.pleroma.hide_favorites").doesNotExist())
+                .andExpect(jsonPath("$.pleroma.show_birthday").doesNotExist());
+
+        mockMvc.perform(patch(UPDATE).header("Authorization", bearer).contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"hide_follows\":false}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.hide_collections").value(false));
+
+        mockMvc.perform(patch(UPDATE).header("Authorization", bearer).contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"hide_follows\":true,\"hide_followers\":false}"))
+                .andExpect(status().isUnprocessableContent())
+                .andExpect(jsonPath("$.error").value(containsString("hide_followers")));
+        assertThat(actors.hidesCollections(account("pleromahide").id())).isFalse();
+    }
+
+    @Test
+    void acceptsPleromasSettingsOnlyWithWhatElysiumDoes() throws Exception {
+        var bearer = "Bearer " + token("pleromafixed");
+        var fixed = Map.of(
+                "hide_follows_count", false,
+                "hide_followers_count", false,
+                "hide_favorites", true,
+                "allow_following_move", true,
+                "accepts_chat_messages", false,
+                "no_rich_text", false,
+                "show_role", false,
+                "show_birthday", false);
+        for (var setting : fixed.entrySet()) {
+            mockMvc.perform(patch(UPDATE).header("Authorization", bearer).contentType(MediaType.APPLICATION_JSON)
+                            .content("{\"" + setting.getKey() + "\":" + setting.getValue() + "}"))
+                    .andExpect(status().isOk());
+            mockMvc.perform(patch(UPDATE).header("Authorization", bearer).contentType(MediaType.APPLICATION_JSON)
+                            .content("{\"display_name\":\"Changed\",\"" + setting.getKey() + "\":"
+                                    + !setting.getValue() + "}"))
+                    .andExpect(status().isUnprocessableContent())
+                    .andExpect(jsonPath("$.error").value(containsString(setting.getKey())));
+        }
+
+        for (var language : List.of("en", "en,ja", "en_US", "")) {
+            mockMvc.perform(patch(UPDATE).header("Authorization", bearer).contentType(MediaType.APPLICATION_JSON)
+                            .content("{\"language\":\"" + language + "\"}"))
+                    .andExpect(status().isOk());
+        }
+        mockMvc.perform(patch(UPDATE).header("Authorization", bearer).contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"display_name\":\"Changed\",\"language\":\"ja,en\"}"))
+                .andExpect(status().isUnprocessableContent())
+                .andExpect(jsonPath("$.error").value(containsString("language")));
+
+        mockMvc.perform(patch(UPDATE).header("Authorization", bearer).contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"display_name\":\"Changed\",\"birthday\":\"2000-01-01\"}"))
+                .andExpect(status().isUnprocessableContent())
+                .andExpect(jsonPath("$.error").value(containsString("birthday")));
+        mockMvc.perform(patch(UPDATE).header("Authorization", bearer).contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"display_name\":\"Changed\",\"actor_type\":\"Group\"}"))
+                .andExpect(status().isUnprocessableContent())
+                .andExpect(jsonPath("$.error").value(containsString("actor_type")));
+        mockMvc.perform(patch(UPDATE).header("Authorization", bearer).contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"actor_type\":\"Service\",\"bot\":false}"))
+                .andExpect(status().isUnprocessableContent())
+                .andExpect(jsonPath("$.error").value(containsString("actor_type")));
+
+        var profile = profiles.find(account("pleromafixed").id());
+        assertThat(profile.displayName()).isNotEqualTo("Changed");
+        assertThat(profile.bot()).isFalse();
+    }
+
     @Test
     void refusesWhatBreaksALimitAndChangesNothing() throws Exception {
         mockMvc.perform(withToken(patch(UPDATE)).contentType(MediaType.APPLICATION_FORM_URLENCODED)
