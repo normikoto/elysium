@@ -1011,11 +1011,12 @@ public class StatusesController {
 
     /**
      * A new status's quote, which Pleroma's clients send as {@code quote_id}. Both names with different statuses are
-     * refused, rather than quietly posting the status with only one of them.
+     * refused, rather than quietly posting the status with only one of them. They're compared once resolved, so a
+     * boost's ID and the ID of the status it boosts are the same status.
      */
-    private static @Nullable String quotedStatusId(Map<String, ?> parameters) {
-        var mastodon = RequestParameters.string(parameters, "quoted_status_id");
-        var pleroma = RequestParameters.string(parameters, "quote_id");
+    private @Nullable UUID quotedStatus(Map<String, ?> parameters) {
+        var mastodon = quoted(RequestParameters.string(parameters, "quoted_status_id"));
+        var pleroma = quoted(RequestParameters.string(parameters, "quote_id"));
         if (mastodon != null && pleroma != null && !mastodon.equals(pleroma)) {
             throw new InvalidRequestException(
                     "Validation failed: quoted_status_id and quote_id must be the same status");
@@ -1046,7 +1047,7 @@ public class StatusesController {
                 RequestParameters.flag(parameters, "sensitive"),
                 replyParent(RequestParameters.string(parameters, "in_reply_to_id")),
                 mediaIds(parameters.get("media_ids")),
-                quoted(quotedStatusId(parameters)),
+                quotedStatus(parameters),
                 quotePolicy(parameters),
                 poll(parameters.get("poll")),
                 RequestParameters.flag(parameters, "local_only"),

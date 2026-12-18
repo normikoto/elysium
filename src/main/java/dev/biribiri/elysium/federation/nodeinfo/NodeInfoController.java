@@ -62,10 +62,10 @@ public class NodeInfoController {
             \sdays. Counts may be up to an hour old. Elysium omits them when `elysium.usage.publish` is off.
 
             `metadata.features` lists Pleroma's `pleroma_emoji_reactions` and `custom_emoji_reactions` for clients \
-            that check before offering reactions, `polls` and `editing`, and Akkoma's `bubble_timeline` while \
-            admins have servers in the bubble timeline. `metadata.nodeName` is the name admins set, or the domain, \
-            and `metadata.nodeDescription` is a plain-text excerpt of up to 200 characters from the server's \
-            description, or empty.
+            that check before offering reactions, `polls`, `editing`, and `quote_posting`, and Akkoma's \
+            `bubble_timeline` while admins have servers in the bubble timeline. `metadata.nodeName` is the name \
+            admins set, or the domain, and `metadata.nodeDescription` is a plain-text excerpt of up to 200 \
+            characters from the server's description, or empty.
 
             The rest of `metadata` is what Pleroma frontends such as akkoma-fe read at startup: `uploadLimits` in \
             bytes, `pollLimits`, `fieldsLimits`, `postFormats`, `publicTimelineVisibility`, \

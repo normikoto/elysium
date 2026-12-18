@@ -287,6 +287,14 @@ class QuotesIntegrationTests {
                         .param("quoted_status_id", quoted)
                         .param("quote_id", other))
                 .andExpect(status().isUnprocessableContent());
+        var boost = JsonPath.<String>read(mockMvc.perform(withToken(post("/api/v1/statuses/" + quoted + "/reblog"),
+                        token("qalice")))
+                .andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString(), "$.id");
+        var viaBoost = createStatus("qalice", Map.of("status", "the same one", "quoted_status_id", boost,
+                "quote_id", quoted));
+        mockMvc.perform(withToken(get("/api/v1/statuses/" + viaBoost), token("qalice")))
+                .andExpect(jsonPath("$.quote.quoted_status.id").value(quoted));
         mockMvc.perform(withToken(post("/api/v1/statuses"), token("qalice"))
                         .contentType(MediaType.APPLICATION_FORM_URLENCODED)
                         .param("status", "nothing to see")
