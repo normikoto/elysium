@@ -31,6 +31,11 @@ import java.util.regex.Pattern;
  * An empty {@code source[language]} removes the default language, as on Mastodon, which is also what {@code source}
  * returns when there's none.
  *
+ * <p>Pleroma's clients send its settings too. {@code hide_follows} and {@code hide_followers} both change
+ * {@code hide_collections}, since an account hides both lists or neither, and {@code actor_type} changes {@code bot}.
+ * Those that say what Elysium always does, such as {@code hide_favorites}, are only accepted with that value. So is
+ * {@code language}, the language of emails, which are only in English.
+ *
  * @param hideCollections null to leave it as it is
  * @param quotePolicy        the default for new statuses, or null to leave it as it is
  * @param quoteOthers        what happens to the quotes of new statuses that aren't approved automatically, or null to
@@ -67,6 +72,24 @@ record CredentialsRequest(ProfileChange profile, @Nullable Boolean hideCollectio
      */
     private static final Pattern FORM_FIELD = Pattern.compile("fields_attributes\\[(\\d*)]\\[(name|value)]");
     private static final Pattern FORM_SOURCE = Pattern.compile("source\\[(\\w+)]");
+
+    /**
+     * Pleroma's settings for what Elysium always does, with the only value each can have.
+     */
+    private static final Map<String, Boolean> FIXED_SETTINGS = Map.of(
+            "hide_follows_count", false,
+            "hide_followers_count", false,
+            "hide_favorites", true,
+            "allow_following_move", true,
+            "accepts_chat_messages", false,
+            "no_rich_text", false,
+            "show_role", false,
+            "show_birthday", false);
+
+    /**
+     * A language tag's first subtag, from Pleroma's {@code en_US} as well as {@code en-US}.
+     */
+    private static final Pattern LANGUAGE_SEPARATOR = Pattern.compile("[-_]");
 
     /**
      * A form's fields and {@code source} settings are each sent as several keys, which are gathered up the way they'd be
@@ -112,6 +135,8 @@ record CredentialsRequest(ProfileChange profile, @Nullable Boolean hideCollectio
     private static CredentialsRequest read(Map<String, ?> values, Map<String, MultipartFile> files) {
         var change = ProfileChange.NONE;
         Boolean hide = null;
+        String hideKey = null;
+        String actorType = null;
         var source = Source.NONE;
         var removeBackground = false;
         Map<String, @Nullable Object> appSettings = Map.of();
@@ -122,9 +147,25 @@ record CredentialsRequest(ProfileChange profile, @Nullable Boolean hideCollectio
                 case "display_name" -> change = change.withDisplayName(text(key, value));
                 case "note" -> change = change.withNote(text(key, value));
                 case FIELDS -> change = change.withFields(fields(value));
-                case "hide_collections" -> {
+                case "hide_collections", "hide_follows", "hide_followers" -> {
                     if (!isEmpty(value)) {
-                        hide = RequestParameters.flag(values, key);
+                        var each = RequestParameters.flag(values, key);
+                        if (hide != null && hide != each) {
+                            throw new InvalidRequestException(
+                                    "Validation failed: " + key + " has to be the same as " + hideKey);
+                        }
+                        hide = each;
+                        hideKey = key;
+                    }
+                }
+                case "actor_type" -> {
+                    if (!isEmpty(value)) {
+                        actorType = text(key, value);
+                    }
+                }
+                case "language" -> {
+                    if (!isEmpty(value)) {
+                        emailLanguage(key, value);
                     }
                 }
                 case "locked" -> {
@@ -171,11 +212,19 @@ record CredentialsRequest(ProfileChange profile, @Nullable Boolean hideCollectio
                 case "source" -> source = source(value);
                 case "pleroma_settings_store" -> appSettings = appSettings(key, value);
                 default -> {
-                    if (!isEmpty(value)) {
+                    var fixed = FIXED_SETTINGS.get(key);
+                    if (fixed != null && !isEmpty(value)) {
+                        if (RequestParameters.flag(values, key) != fixed) {
+                            throw new InvalidRequestException("Validation failed: " + key + " can only be " + fixed);
+                        }
+                    } else if (!isEmpty(value)) {
                         throw new InvalidRequestException("Validation failed: " + key + " can't be changed yet");
                     }
                 }
             }
+        }
+        if (actorType != null) {
+            change = actorType(change, actorType);
         }
         change = change.withAvatar(image(files.get("avatar"))).withHeader(image(files.get("header")));
         var background = image(files.get(BACKGROUND));
@@ -186,6 +235,31 @@ record CredentialsRequest(ProfileChange profile, @Nullable Boolean hideCollectio
         }
         return new CredentialsRequest(change, hide, source.quotePolicy(), source.quoteOthers(), source.sensitive(),
                 source.privacy(), source.language(), appSettings);
+    }
+
+    /**
+     * {@code bot} and {@code actor_type} can come in either order, so they're compared once both have been read.
+     */
+    private static ProfileChange actorType(ProfileChange change, String actorType) {
+        var bot = switch (actorType) {
+            case "Person" -> false;
+            case "Service" -> true;
+            default -> throw new InvalidRequestException("Validation failed: actor_type must be Person or Service");
+        };
+        if (change.bot().isPresent() && change.bot().get() != bot) {
+            throw new InvalidRequestException("Validation failed: actor_type has to agree with bot");
+        }
+        return change.withBot(bot);
+    }
+
+    /**
+     * Pleroma's list of languages for emails, such as {@code en,ja}, is accepted when emails would be in the first one.
+     */
+    private static void emailLanguage(String key, @Nullable Object value) {
+        var first = text(key, value).split(",", -1)[0].strip();
+        if (!LANGUAGE_SEPARATOR.split(first, -1)[0].equalsIgnoreCase("en")) {
+            throw new InvalidRequestException("Validation failed: " + key + " can only be en, since emails are in English");
+        }
     }
 
     /**

@@ -1021,7 +1021,8 @@ Pleroma's `POST /auth/password` emails a link to choose a new password to the ac
 
 - `update_credentials` can change `display_name`, `note`, `fields_attributes`, `avatar`, `header`, `locked`, `bot`,
   `discoverable`, `indexable`, `hide_collections`, `is_cat`, `source[privacy]`, `source[language]`,
-  `source[quote_policy]`, `source[sensitive]`, and `source[quote_others]`, which Mastodon doesn't have, and which `source` has too. `source` also has `discoverable`, and
+  `source[quote_policy]`, `source[sensitive]`, and `source[quote_others]`, which Mastodon doesn't have, and which `source` has too.
+  It accepts Pleroma's settings too, which this section describes further down. `source` also has `discoverable`, and
   `source[discoverable]` changes it as `discoverable` does, so that a client can send back the `source` it was given.
   - `source[sensitive]` isn't only a default for clients. While it's true, every status with media the user posts or
     edits is marked sensitive, even when `sensitive` is false. Statuses without media aren't affected.
@@ -1070,6 +1071,20 @@ Pleroma's `POST /auth/password` emails a link to choose a new password to the ac
   - They're returned in `pleroma.settings_store`, only from the endpoints that return the user's own account with
     `source`. Any app with `read:accounts` or `write:accounts` can read every app's. `verify_credentials` leaves them
     out for a token that only has `profile`.
+- Pleroma's settings are accepted too, so that pleroma-fe can save the profile and its settings:
+  - `hide_follows` and `hide_followers` both change `hide_collections`, since an account hides both lists or neither.
+    Every local account has both in `pleroma`, with the same value. If one request gives them different values, it
+    gets a 422.
+  - `actor_type` changes `bot`. `Service` is a bot, `Person` isn't, and `Group` gets a 422, as does an `actor_type` that
+    disagrees with `bot` in the same request. `source.pleroma.actor_type` returns it.
+  - The others only say what Elysium always does, so only that value is accepted, and any other gets a 422.
+    `hide_follows_count`, `hide_followers_count`, `accepts_chat_messages`, `show_birthday`, `show_role`, and
+    `no_rich_text` can only be false, and `hide_favorites` and `allow_following_move` only true. `birthday` can only be
+    empty, since accounts have none.
+  - `language`, the language of emails, can be a list such as `en,ja`, but only one that starts with English, as
+    emails are only in English. It isn't `source[language]`.
+  - The fixed values are in `pleroma`, and `show_role`, `no_rich_text`, and `language` in `source.pleroma`, only for the
+    user's own account. pleroma-fe reads them there, and would otherwise send `show_role` as true.
 - Turning `locked` off approves the requests that are waiting, as on Mastodon, but in the background, so they can still
   be listed just after the response. Turning it on keeps the account's followers.
 

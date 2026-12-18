@@ -79,7 +79,7 @@ class AccountResponses {
         var profile = profiles.find(actor.id());
         var account = Objects.requireNonNull(byId(List.of(actor), Map.of(actor.id(), profile), true).get(actor.id()));
         return CredentialAccountResponse.from(
-                withAppSettings ? account.withSettingsStore(appSettings.find(actor.id())) : account, profile, follows.countRequests(actor.id()),
+                account.asOwn(withAppSettings ? appSettings.find(actor.id()) : null), profile, follows.countRequests(actor.id()),
                 postingDefaults.quotePolicy(actor.id()), postingDefaults.quoteOthers(actor.id()),
                 postingDefaults.sensitive(actor.id()), postingDefaults.visibility(actor.id()),
                 postingDefaults.language(actor.id()));
