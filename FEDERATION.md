@@ -2255,6 +2255,11 @@ The rest of `metadata` is Pleroma's, for Pleroma frontends such as akkoma-fe, wh
   gives.
 - `publicTimelineVisibility` says the local, federated, and bubble timelines can be read without logging in, and
   `federatedTimelineAvailable` is `true`.
+- `federation.enabled` is `true`, as in the client API's instance endpoint. Without it, pleroma-fe treats the server
+  as not federating and hides the federated and bubble timelines.
+- `accountActivationRequired` is `true` when anyone can sign up without an invite, since they confirm an email address,
+  so the sign-up form asks for one.
+- `mailerEnabled` is `true` when the server can send email, so that pleroma-fe offers to reset a forgotten password.
 - `localBubbleInstances` has the domains of the servers that admins have chosen for the [bubble
   timeline](docs/accounts.md#bubble-timeline), without this server's own. Each is only that domain, not its subdomains.
 - `staffAccounts` is empty, and `suggestions.enabled` is `false`.

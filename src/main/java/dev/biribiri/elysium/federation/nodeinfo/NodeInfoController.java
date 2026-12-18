@@ -70,7 +70,9 @@ public class NodeInfoController {
 
             The rest of `metadata` is what Pleroma frontends such as akkoma-fe read at startup: `uploadLimits` in \
             bytes, `pollLimits`, `fieldsLimits`, `postFormats`, `publicTimelineVisibility`, \
-            `federatedTimelineAvailable`, `localBubbleInstances`, which lists the servers in the bubble timeline \
+            `federatedTimelineAvailable`, `federation.enabled`, which is true, \
+            `accountActivationRequired`, which is true when sign-ups without an invite are open, since those confirm \
+            an email address, `localBubbleInstances`, which lists the servers in the bubble timeline \
             other than this one, `suggestions`, `staffAccounts`, which is empty, and `mailerEnabled`, which says \
             whether the server can send email, such as to reset a password.""";
     private static final String JSON_PATH = """
@@ -227,6 +229,12 @@ public class NodeInfoController {
                 // Anyone can read the public timelines. akkoma-fe still only shows the bubble when it has servers.
                 Map.entry("publicTimelineVisibility", Map.of("local", true, "federated", true, "bubble", true)),
                 Map.entry("federatedTimelineAvailable", true),
+                // pleroma-fe reads this before the rest of the metadata, and treats the server as not federating
+                // without it. akkoma-fe keeps whichever of this and the instance API's it reads last, so
+                // api.web.InstanceController has to send the same.
+                Map.entry("federation", Map.of("enabled", true)),
+                // Sign-ups without an invite confirm an email address, so the sign-up form has to ask for one.
+                Map.entry("accountActivationRequired", registration.acceptsUninvited()),
                 Map.entry("localBubbleInstances", bubbleDomains),
                 // Pleroma's suggestions come from a service of its own, which Elysium doesn't have.
                 Map.entry("suggestions", Map.of("enabled", false)),

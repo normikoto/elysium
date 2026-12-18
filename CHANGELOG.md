@@ -106,6 +106,10 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 - akkoma-fe can start. NodeInfo is now also at Pleroma's `/nodeinfo/2.0.json` and `/nodeinfo/2.1.json`, and has the
   Pleroma metadata that akkoma-fe reads at startup. NodeInfo's `metadata.features` also lists `polls` and `editing`. See
   [NodeInfo](FEDERATION.md#nodeinfo).
+- pleroma-fe shows the federated and bubble timelines in its menus, and asks for an email address when signing up
+  without an invite. NodeInfo now has Pleroma's `metadata.federation` and `metadata.accountActivationRequired`, without
+  which pleroma-fe skipped the rest of NodeInfo and treated the server as not federating. See
+  [NodeInfo](FEDERATION.md#nodeinfo).
 - pleroma-fe and akkoma-fe read the server's settings at startup, including its post length limit and its Web Push
   key, so they can turn on push notifications. `GET /api/v1/instance` now has Pleroma's `pleroma` object, without which
   they stopped reading it. See [Instance](docs/api.md#instance).
