@@ -28,8 +28,8 @@ import java.util.Objects;
 import java.util.UUID;
 
 /**
- * Makes sign-ups from apps as the sign-up page makes them: with an invite, the account is created straight away, and the
- * address isn't asked for, since nothing would confirm it. Without one, the sign-up waits for its address to be confirmed,
+ * Makes sign-ups from apps as the sign-up page makes them: with an invite, the account is created straight away, and an
+ * address it gives is kept once confirmed, if the server can send email. Without one, the sign-up waits for its address to be confirmed,
  * and for an admin if the registration mode asks for that. While it waits for its address, the app can have the email sent
  * again.
  */
@@ -71,7 +71,11 @@ class SignUpsFromApps implements AppSignUps {
         if ((!invited && !registration.acceptsUninvited()) || accounts.hasNoAccounts()) {
             throw new SignUpRefusedException();
         }
-        var invalid = check(form, invited);
+        // Without an SMTP server, nothing could confirm an invited sign-up's address, so it's ignored, as Mastodon apps
+        // may send one with every sign-up.
+        var given = form.email();
+        var email = given != null && !given.isBlank() && (!invited || signUps.invitesTakeEmail()) ? given.strip() : null;
+        var invalid = check(form, invited, email);
         if (!invalid.isEmpty()) {
             throw new InvalidSignUpException(invalid);
         }
@@ -88,12 +92,15 @@ class SignUpsFromApps implements AppSignUps {
         InvalidSignUpException taken = null;
         try {
             if (invite != null) {
-                if (!signUps.signUpWithInvite(id, invite, username, password)) {
-                    taken = InvalidSignUpException.of("username", Problem.TAKEN);
-                }
+                taken = switch (signUps.signUpWithInvite(id, invite, username, password, email)) {
+                    // Without the email, the account is still there for the token to use, only without an address.
+                    case CREATED, CREATED_EMAIL_NOT_SENT -> null;
+                    case USERNAME_TAKEN -> InvalidSignUpException.of("username", Problem.TAKEN);
+                    case EMAIL_TAKEN -> InvalidSignUpException.of("email", Problem.TAKEN);
+                };
             } else {
-                var email = Objects.requireNonNull(form.email(), "check() turns away a missing address").strip();
-                taken = switch (signUps.request(id, username, email, password, form.reason())) {
+                var address = Objects.requireNonNull(email, "check() turns away a missing address");
+                taken = switch (signUps.request(id, username, address, password, form.reason())) {
                     case SENT -> null;
                     case USERNAME_TAKEN -> InvalidSignUpException.of("username", Problem.TAKEN);
                     case EMAIL_TAKEN -> InvalidSignUpException.of("email", Problem.TAKEN);
@@ -214,9 +221,9 @@ class SignUpsFromApps implements AppSignUps {
         throw new InvalidAccessTokenException();
     }
 
-    private static Map<String, List<Problem>> check(Form form, boolean invited) {
+    private static Map<String, List<Problem>> check(Form form, boolean invited, @Nullable String email) {
         var details = new LinkedHashMap<String, List<Problem>>();
-        for (var problem : SignUpFields.check(form.username(), form.password(), invited, form.email(), form.reason())) {
+        for (var problem : SignUpFields.check(form.username(), form.password(), invited, email, form.reason())) {
             switch (problem) {
                 case USERNAME_BLANK -> details.put("username", List.of(Problem.BLANK));
                 case USERNAME_INVALID -> details.put("username", List.of(new Problem("ERR_INVALID",

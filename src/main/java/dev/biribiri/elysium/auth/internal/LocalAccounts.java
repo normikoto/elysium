@@ -257,29 +257,33 @@ class LocalAccounts implements UserDetailsService, Admins {
     }
 
     /**
-     * Frees the usernames and addresses of sign-ups whose links have expired. Callers that then check those hold
+     * Frees the usernames and addresses of sign-ups whose links have expired, and the addresses that invited accounts gave
+     * and never confirmed in time: see {@link InvitedAddresses}. Callers that then check those hold
      * {@link #lockAccountCreation}, so that the answer is current. {@link SignUpCleanupTask} doesn't need it, since removing
      * expired sign-ups can only free a name, never take one. Tokens that apps were given for them go too: see
      * {@link #REMOVE_SIGN_UP_TOKENS}.
      */
     void removeExpiredSignUps() {
+        var cutoff = Instant.now().minus(SignUps.CONFIRMATION_EXPIRY).atOffset(ZoneOffset.UTC);
         jdbc.sql("""
                         WITH removed AS (
                             DELETE FROM pending_sign_up WHERE verified_at IS NULL AND created_at <= :cutoff RETURNING id
                         )
                         """ + REMOVE_SIGN_UP_TOKENS)
-                .param("cutoff", Instant.now().minus(SignUps.CONFIRMATION_EXPIRY).atOffset(ZoneOffset.UTC))
+                .param("cutoff", cutoff)
                 .update();
+        jdbc.sql("DELETE FROM unconfirmed_email WHERE created_at <= :cutoff").param("cutoff", cutoff).update();
     }
 
     /**
-     * Whether an account or a pending sign-up has this email address. Only {@link #lockAccountCreation} keeps the answer
-     * true until the transaction ends.
+     * Whether an account, a pending sign-up, or an invited account's unconfirmed address has this email address. Only
+     * {@link #lockAccountCreation} keeps the answer true until the transaction ends.
      */
     boolean isEmailTaken(String email) {
         return jdbc.sql("""
                         SELECT EXISTS (SELECT 1 FROM account_credential WHERE lower(email) = lower(:email))
                             OR EXISTS (SELECT 1 FROM pending_sign_up WHERE lower(email) = lower(:email))
+                            OR EXISTS (SELECT 1 FROM unconfirmed_email WHERE lower(email) = lower(:email))
                         """)
                 .param("email", email)
                 .query(Boolean.class)

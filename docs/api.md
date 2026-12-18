@@ -957,7 +957,9 @@ Only these exist:
 token with `write:accounts`, including one from `client_credentials`. It follows the server's sign-up mode, as the
 `/signup` page does, and shares its limit of 5 sign-ups an hour from one address.
 
-- With `invite_code`, the account is created straight away, and `email` isn't needed or kept. Without one, sign-ups on
+- With `invite_code`, the account is created straight away, and `email` is optional. If the server can send email, the
+  address is emailed a link, and kept once that's opened. A taken or invalid one gets 422, and no account is made. If
+  the server can't send email, `email` is ignored. Without `invite_code`, sign-ups on
   a server that only takes invites get 403 `This action is not allowed`. So do all sign-ups while the server has no
   accounts.
 - The returned token is like Mastodon's for an account that's waiting. Until the person opens the emailed link and
@@ -1248,8 +1250,8 @@ with the `admin:read:accounts` and `admin:write:accounts` scopes.
   - `domain` is the host of a remote account's actor URL. It can differ from the domain in `account.acct`, which uses
     the account's verified WebFinger address. [Domain blocks](#admin-domain-blocks) cover both, but `by_domain` only
     matches `domain`.
-  - `email` is null for a remote account, and for a local one that signed up with an invite or was made from the command
-    line.
+  - `email` is null for a remote account, for a local one made from the command line, and for one that signed up with
+    an invite and didn't give an address, or hasn't confirmed it yet.
 - `type` has to be `suspend`, `silence`, `disable`, or `sensitive`, and other values, including `none`, get a 422,
   rather than doing more or less than an admin meant. Other parameters are ignored, so no warning is sent or recorded.
 - `sensitive` marks the media in the account's new and edited statuses sensitive, and `unsensitive` stops it. Statuses

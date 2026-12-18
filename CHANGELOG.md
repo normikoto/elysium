@@ -9,6 +9,9 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Added
 
+- People signing up with an invite can give an email address, on `/signup` or from an app, if the server has an SMTP
+  server. Their account is ready straight away, and the address is kept once they open the link emailed to it. See
+  [Invites](docs/accounts.md#invites).
 - Admins can choose related servers at `/admin/bubble` for a bubble timeline, as on Akkoma, which shows public posts from
   this server and the servers on the list. Apps that support it, such as akkoma-fe, show it once the list has a server.
   The list is public. See [Bubble timeline](docs/accounts.md#bubble-timeline).

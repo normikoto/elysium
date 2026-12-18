@@ -65,7 +65,7 @@ Changing to `closed` stops links that haven't been opened yet from working, but 
 in the list.
 
 ### Invites
-Invites let someone sign up in any mode, without giving an email address, confirming one, or waiting for approval. So with
+Invites let someone sign up in any mode, without having to give an email address, or waiting for approval. So with
 `closed`, the server doesn't need an SMTP server at all. Only admins can make them, at `/admin/invites` or with a command:
 ```shell
 java -jar elysium.jar create-invite                                 # Works for any number of accounts, forever
@@ -77,7 +77,11 @@ java -jar elysium.jar revoke-invite 5f0c6c1e-...                    # By the ID 
 Copy the `/signup` link from the page or `create-invite` when you create it. The server only shows it once. Anyone
 with the link can use it, so share it only with the intended recipients.
 
-Revoking an invite leaves existing accounts in place. Accounts created by invite have no email address.
+Revoking an invite leaves existing accounts in place.
+
+If the server has an SMTP server, people signing up with an invite can also give an email address. Their account is
+ready straight away, and the address is kept once they open the link emailed to it, within a day. Until then, it can't
+be used for another sign-up. Without an SMTP server, the sign-up form doesn't ask for one.
 
 ### Approving sign-ups
 In `approval` mode, the sign-up form asks why the person wants to join. After email confirmation, the request and

@@ -16,7 +16,7 @@ final class SignUpFields {
     }
 
     /**
-     * @param invited whether an invite is used, in which case there's no address to confirm
+     * @param invited whether an invite is used, in which case the address is optional
      * @return what's wrong, in the order the fields are shown, or nothing
      */
     static List<Problem> check(
@@ -38,12 +38,12 @@ final class SignUpFields {
         } else if (password.length() > LocalAccounts.MAX_PASSWORD_LENGTH) {
             problems.add(Problem.PASSWORD_TOO_LONG);
         }
-        if (!invited) {
-            if (email == null || email.isBlank()) {
+        if (email == null || email.isBlank()) {
+            if (!invited) {
                 problems.add(Problem.EMAIL_BLANK);
-            } else if (!SignUps.isValidEmail(email.strip())) {
-                problems.add(Problem.EMAIL_INVALID);
             }
+        } else if (!SignUps.isValidEmail(email.strip())) {
+            problems.add(Problem.EMAIL_INVALID);
         }
         if (reason != null && reason.length() > SignUps.MAX_REASON_LENGTH) {
             problems.add(Problem.REASON_TOO_LONG);

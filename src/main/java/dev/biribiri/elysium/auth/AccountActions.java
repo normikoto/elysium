@@ -110,8 +110,8 @@ public interface AccountActions {
     Set<UUID> activeAdmins();
 
     /**
-     * @return the email addresses of those of these accounts that have one, which only accounts that signed up without an
-     * invite do
+     * @return the confirmed email addresses of those of these accounts that have one. Accounts made from the command
+     * line have none, and accounts that signed up with an invite only have one if they gave and confirmed it.
      */
     Map<UUID, String> emailsOf(Collection<UUID> accountIds);
 }

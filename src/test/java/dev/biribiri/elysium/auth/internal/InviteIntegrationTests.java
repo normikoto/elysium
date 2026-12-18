@@ -1,10 +1,12 @@
 package dev.biribiri.elysium.auth.internal;
 
+import dev.biribiri.elysium.RecordingMailer;
 import dev.biribiri.elysium.TestAccounts;
 import dev.biribiri.elysium.TestOAuth;
 import dev.biribiri.elysium.TestcontainersConfiguration;
 import dev.biribiri.elysium.actor.ActorService;
 import org.junit.jupiter.api.BeforeEach;
+import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -62,6 +64,9 @@ class InviteIntegrationTests {
     @Autowired
     private JdbcClient jdbc;
 
+    @Autowired
+    private RecordingMailer mailer;
+
     @BeforeEach
     void makeSureAnAccountExists() {
         TestAccounts.makeSureAnAccountExists(actors);
@@ -100,7 +105,7 @@ class InviteIntegrationTests {
         mockMvc.perform(get("/signup").param("invite", invite.code()))
                 .andExpect(status().isOk())
                 .andExpect(content().string(containsString("name=\"invite\"")))
-                .andExpect(content().string(not(containsString("name=\"email\""))));
+                .andExpect(content().string(containsString("Email address (optional)")));
         signUp(invite.code(), "invited").andExpect(redirectedUrl("/login?registered"));
 
         var actor = actors.findLocalByUsername("invited").orElseThrow();
@@ -108,6 +113,105 @@ class InviteIntegrationTests {
         assertThat(accounts.isAdmin(actor.id())).isFalse();
         assertThat(invites.list().stream().filter(found -> found.id().equals(invite.id())).findFirst().orElseThrow().uses())
                 .isOne();
+    }
+
+    @Test
+    void anInvitedAccountKeepsItsAddressOnceConfirmed() throws Exception {
+        var invite = invites.create(null, null);
+        signUp(invite.code(), "invitedemail", "Invited.Email@mail.example")
+                .andExpect(redirectedUrl("/login?registered&confirmEmail"));
+        mockMvc.perform(get("/login").param("registered", "").param("confirmEmail", ""))
+                .andExpect(content().string(containsString("emailed you a link")));
+
+        var actor = actors.findLocalByUsername("invitedemail").orElseThrow();
+        assertThat(accounts.emailsOf(List.of(actor.id()))).as("before confirming").isEmpty();
+        var message = mailer.sentTo("invited.email@mail.example").getLast();
+        assertThat(message.body()).contains("@invitedemail", "https://elysium.example/signup/verify?token=");
+        var token = mailer.lastTokenSentTo("invited.email@mail.example");
+
+        // Mail scanners open links, which mustn't confirm anything.
+        mockMvc.perform(get("/signup/verify").param("token", token))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString("@invitedemail")));
+        assertThat(accounts.emailsOf(List.of(actor.id()))).as("after opening the link").isEmpty();
+
+        mockMvc.perform(post("/signup/verify").with(csrf()).param("token", token))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString("is confirmed")));
+        assertThat(accounts.emailsOf(List.of(actor.id()))).containsEntry(actor.id(), "Invited.Email@mail.example");
+
+        mockMvc.perform(post("/signup/verify").with(csrf()).param("token", token)).andExpect(status().isNotFound());
+        assertThat(accounts.isEmailTaken("invited.email@mail.example")).isTrue();
+    }
+
+    @Test
+    void anUnconfirmedAddressIsTakenUntilItsLinkExpires() throws Exception {
+        var invite = invites.create(2, null);
+        signUp(invite.code(), "holdsaddress", "held@mail.example")
+                .andExpect(redirectedUrl("/login?registered&confirmEmail"));
+        var token = mailer.lastTokenSentTo("held@mail.example");
+
+        signUp(invite.code(), "wantsaddress", "HELD@mail.example")
+                .andExpect(status().isUnprocessableContent())
+                .andExpect(content().string(containsString("already in use")));
+        assertThat(actors.findAnyLocalByUsername("wantsaddress")).isEmpty();
+        assertThat(invites.isUsable(invite.code())).as("after a taken address").isTrue();
+
+        jdbc.sql("UPDATE unconfirmed_email SET created_at = now() - interval '2 days' WHERE lower(email) = :email")
+                .param("email", "held@mail.example")
+                .update();
+        mockMvc.perform(get("/signup/verify").param("token", token))
+                .andExpect(status().isNotFound())
+                .andExpect(content().string(not(containsString("/signup\""))));
+        mockMvc.perform(post("/signup/verify").with(csrf()).param("token", token)).andExpect(status().isNotFound());
+        signUp(invite.code(), "wantsaddress", "held@mail.example")
+                .andExpect(redirectedUrl("/login?registered&confirmEmail"));
+        var holder = actors.findLocalByUsername("holdsaddress").orElseThrow();
+        assertThat(accounts.emailsOf(List.of(holder.id()))).isEmpty();
+    }
+
+    @Test
+    void anInvalidAddressIsRefused() throws Exception {
+        var invite = invites.create(null, null);
+        signUp(invite.code(), "badaddress", "nowhere")
+                .andExpect(status().isUnprocessableContent())
+                .andExpect(content().string(containsString("valid email address")));
+        assertThat(actors.findAnyLocalByUsername("badaddress")).isEmpty();
+    }
+
+    @Test
+    void anAccountIsKeptWithoutItsAddressIfTheEmailFails() throws Exception {
+        var invite = invites.create(null, null);
+        mailer.setFailing(true);
+        try {
+            signUp(invite.code(), "unsentemail", "unsent@mail.example")
+                    .andExpect(redirectedUrl("/login?registered&emailNotSent"));
+        } finally {
+            mailer.setFailing(false);
+        }
+        assertThat(actors.findLocalByUsername("unsentemail")).isPresent();
+        assertThat(accounts.isEmailTaken("unsent@mail.example")).isFalse();
+    }
+
+    @Test
+    void appsCanGiveAnInvitedAddress() throws Exception {
+        var token = TestOAuth.appToken(mockMvc, "write");
+        var invite = invites.create(null, null);
+        mockMvc.perform(TestOAuth.signUpRequest(token, "appinvited", "appinvited@mail.example", PASSWORD)
+                        .param("invite_code", invite.code()))
+                .andExpect(status().isOk());
+        assertThat(mailer.sentTo("appinvited@mail.example")).hasSize(1);
+
+        mockMvc.perform(TestOAuth.signUpRequest(token, "appinvitedtoo", "appinvited@mail.example", PASSWORD)
+                        .param("invite_code", invite.code()))
+                .andExpect(status().isUnprocessableContent())
+                .andExpect(jsonPath("$.details.email[0].error").value("ERR_TAKEN"));
+        mockMvc.perform(TestOAuth.signUpRequest(token, "appinvitedbad", "nowhere", PASSWORD)
+                        .param("invite_code", invite.code()))
+                .andExpect(status().isUnprocessableContent())
+                .andExpect(jsonPath("$.details.email[0].error").value("ERR_INVALID"));
+        assertThat(actors.findAnyLocalByUsername("appinvitedtoo")).isEmpty();
+        assertThat(actors.findAnyLocalByUsername("appinvitedbad")).isEmpty();
     }
 
     @Test
@@ -252,11 +356,16 @@ class InviteIntegrationTests {
     }
 
     private ResultActions signUp(String invite, String username) throws Exception {
-        return mockMvc.perform(post("/signup").with(csrf())
+        return signUp(invite, username, null);
+    }
+
+    private ResultActions signUp(String invite, String username, @Nullable String email) throws Exception {
+        var request = post("/signup").with(csrf())
                 .param("invite", invite)
                 .param("username", username)
                 .param("password", PASSWORD)
-                .param("confirmPassword", PASSWORD));
+                .param("confirmPassword", PASSWORD);
+        return mockMvc.perform(email == null ? request : request.param("email", email));
     }
 
     private CreateInviteCommand createInvite() {
