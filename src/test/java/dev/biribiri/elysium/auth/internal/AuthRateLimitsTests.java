@@ -345,13 +345,17 @@ class AuthRateLimitsTests {
     }
 
     @Test
-    void passwordResetsArentLimitedWhenLimitsAreOff() {
+    void onlyPasswordResetEmailsToAnAccountStayLimitedWhenLimitsAreOff() {
         var off = limits(false, "https://example.com");
         var account = UUID.randomUUID();
         for (var i = 0; i < 10; i++) {
             assertThat(off.beginPasswordReset(login(null, ADDRESS))).isEmpty();
+        }
+        for (var i = 0; i < 3; i++) {
             assertThat(off.tryPasswordResetEmail(account)).isTrue();
         }
+
+        assertThat(off.tryPasswordResetEmail(account)).isFalse();
     }
 
     private AuthRateLimits limits(boolean enabled, String baseUrl) {

@@ -232,12 +232,13 @@ public class AuthRateLimits {
 
     /**
      * Counts a password reset email to an account. Being refused mustn't change the answer to the request, or it would
-     * say that the address has an account.
+     * say that the address has an account. This applies even with the limits turned off, since a limit elsewhere can only
+     * count by client address, and any site can have its visitors' browsers ask for emails to someone's address.
      *
      * @return whether the email may be sent
      */
     boolean tryPasswordResetEmail(UUID actorId) {
-        return !enabled || passwordResetEmailsByAccount.tryAcquire(actorId.toString()).isPresent();
+        return passwordResetEmailsByAccount.tryAcquire(actorId.toString()).isPresent();
     }
 
     private Optional<Duration> begin(HttpServletRequest request, RateLimiter limiter, String slotAttribute) {

@@ -654,6 +654,8 @@ a `429` response:
 | Wrong two-factor codes for one account from one address | 5 per 15 minutes |
 | Wrong two-factor codes for one account from any address | 50 per hour |
 | Sign-ups from one address                        | 5 per hour        |
+| Password reset requests from one address         | 5 per hour        |
+| Password reset emails to one account, from any address | 3 per hour  |
 | Apps registered from one address                 | 30 per hour       |
 | Follows from a profile page by visitors from other servers, from one address | 10 per minute |
 | Client API requests without a token from one address | 300 per 5 minutes |
@@ -674,8 +676,9 @@ If the server is behind a reverse proxy, it has to be [set up correctly](configu
 clients can share one limit, or clients can get around the limits by making up their addresses.
 
 To turn the limits off, because you enforce your own elsewhere, set `elysium.rate-limit.enabled=false`. This doesn't turn off
-the [limit on inboxes](../FEDERATION.md#inboxes), which can't be replaced by one elsewhere, or the limit on follows from
-profile pages, since each one makes this server send a request to a server the visitor chooses.
+the [limit on inboxes](../FEDERATION.md#inboxes), which can't be replaced by one elsewhere, the limit on follows from
+profile pages, since each one makes this server send a request to a server the visitor chooses, or the limit on
+[password reset emails](#passwords) to one account, since a limit elsewhere can only count by address.
 
 These limits only slow down abuse from a small number of addresses. To stop people with many addresses, use
 [`approval` or `closed`](#sign-ups).
