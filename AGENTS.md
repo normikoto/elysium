@@ -61,7 +61,7 @@ boundaries. Allowed dependencies are declared in each module's `package-info.jav
 | `push`        | Web Push subscriptions, and sending notifications to push services | `actor`, `auth`, `content`, `graph`, `http`, `jobs`, `notification`, `text` |
 | `api`         | Mastodon-compatible REST API               | `actor`, `announcement`, `auth`, `content`, `graph`, `moderation`, `notification`, `push`, `text`, `timeline` |
 | `web`         | Public HTML pages (Thymeleaf)              | `actor`, `auth`, `content`, `graph`, `moderation`, `ratelimit`, `text`, `timeline` |
-| `federation`  | ActivityPub, WebFinger, and NodeInfo       | `actor`, `actor::signing`, `content`, `graph`, `http`, `jobs`, `moderation`, `ratelimit`, `text` |
+| `federation`  | ActivityPub, WebFinger, and NodeInfo       | `actor`, `actor::signing`, `content`, `graph`, `http`, `jobs`, `mail`, `moderation`, `ratelimit`, `text` |
 
 - Only a module's base package is visible to other modules. Subpackages such as `content.internal` and `api.web` aren't.
 - `actor.signing` exposes private keys as a named interface, so a module has to ask for it explicitly. Only `federation`

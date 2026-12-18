@@ -12,6 +12,7 @@
             none.</th:block>
     </p>
     <p class="notice" th:if="${deleted}">Your account has been deleted.</p>
+    <p class="notice" th:if="${passwordReset}">Your password is changed. Log in with the new one.</p>
     <form method="post" action="/login">
         <input type="hidden" th:name="${csrfParameter}" th:value="${csrfToken}">
         <label for="username">Username</label>
@@ -20,6 +21,7 @@
         <input type="password" id="password" name="password" autocomplete="current-password" required>
         <button type="submit">Log in</button>
     </form>
+    <p th:if="${passwordResetAvailable}"><a href="/password-reset">Forgot your password?</a></p>
     <p th:if="${registrationEnabled}"><a href="/signup">Create an account</a></p>
 </th:block>
 </html>

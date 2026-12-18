@@ -12,7 +12,7 @@ Set these in your `application.properties`:
 | `elysium.instance.account-domain`  | Optional. Domain in users’ addresses, such as `social.example`. Defaults to the base URL’s host. See [Account domain](#account-domain) for setup and WebFinger redirects. |
 | `elysium.instance.languages`       | Optional. The languages of the server and its staff, as comma-separated ISO 639-1 codes with the main one first, such as `de,en`. Defaults to `en`. Apps show them, and pleroma-fe and akkoma-fe show their interface in the first one unless the browser asks for another one listed. |
 | `elysium.registration.mode`        | Optional. Who can create an account at `/signup` or in an app: `open`, `approval`, or `closed`. Defaults to `closed`. See [Sign-ups](accounts.md#sign-ups) for what each allows and what it needs. |
-| `spring.mail.host`                 | Optional. The SMTP host for sign-up emails. Unset by default, which disables email. See [Email](#email). |
+| `spring.mail.host`                 | Optional. The SMTP host for sign-up and password reset emails. Unset by default, which disables email. See [Email](#email). |
 | `elysium.mail.from`                | Required once `spring.mail.host` is set. The address that email comes from, which your SMTP server has to allow. |
 | `elysium.rate-limit.enabled`       | Optional. Set to `false` to turn off the limits on logins, sign-ups, app registrations, API requests without a token, and feeds, if you enforce your own elsewhere. Defaults to `true`. See [Rate limits](accounts.md#rate-limits). |
 | `elysium.usage.publish`            | Optional. Set to `false` to hide [account activity and weekly counts](#usage-statistics). Defaults to `true`. Elysium still records account activity when publishing is off. |
@@ -106,7 +106,8 @@ To check the redirect, run `curl -L
 as the `subject` and `https://elysium.social.example/users/alice` as the `self` link.
 
 ## Email
-Email is needed for the `open` and `approval` [sign-up modes](accounts.md#sign-ups). Along with `spring.mail.host` and
+Email is needed for the `open` and `approval` [sign-up modes](accounts.md#sign-ups), and for people to
+[reset a forgotten password](accounts.md#passwords) themselves. Along with `spring.mail.host` and
 `elysium.mail.from`:
 - Set `spring.mail.port`, `spring.mail.username`, and `spring.mail.password` if your SMTP server needs them.
 - Set `spring.mail.properties.mail.smtp.starttls.required=true`, so that email isn't sent unencrypted, unless the server

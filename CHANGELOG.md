@@ -9,6 +9,11 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Added
 
+- People can reset a forgotten password with a link emailed to their account's address, from "Forgot your password?"
+  on the login page, or from apps made for Pleroma, such as pleroma-fe, through Pleroma's `POST /auth/password`. It
+  needs an SMTP server, and an account with a confirmed address. NodeInfo's `metadata.mailerEnabled` says whether the
+  server can send email, which pleroma-fe checks before it offers the form. See
+  [Passwords](docs/accounts.md#passwords).
 - Apps made for Pleroma, such as pleroma-fe, can quote posts, and list a post's quotes, with Pleroma's `quote_id` and
   `GET /api/v1/pleroma/statuses/:id/quotes`, and see how many times a post was quoted. NodeInfo now lists
   `quote_posting`, so they offer it. See

@@ -66,7 +66,8 @@ class ApiDocsIntegrationTests {
                 .andExpect(jsonPath("$.paths['/api/v1/admin/trends/tags'].get").exists())
                 .andExpect(jsonPath("$.paths['/api/v1/admin/trends/statuses/{id}/approve'].post").exists())
                 .andExpect(jsonPath("$.paths['/api/v1/admin/trends/links/{id}/reject'].post").exists())
-                .andExpect(jsonPath("$.paths['/api/v1/instance']").exists());
+                .andExpect(jsonPath("$.paths['/api/v1/instance']").exists())
+                .andExpect(jsonPath("$.paths['/auth/password'].post.responses['429']").exists());
     }
 
     @Test

@@ -14,6 +14,7 @@ import org.springframework.mock.web.MockHttpServletRequest;
 
 import java.net.URI;
 import java.time.Duration;
+import java.util.UUID;
 import java.util.concurrent.atomic.AtomicLong;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -314,6 +315,47 @@ class AuthRateLimitsTests {
         for (var i = 0; i < count; i++) {
             assertThat(limits.beginLogin(login(username, address))).isEmpty();
         }
+    }
+
+    @Test
+    void limitsPasswordResetEmailsToAnAccountFromAnyAddress() {
+        var account = UUID.randomUUID();
+        for (var i = 0; i < 3; i++) {
+            assertThat(limits.tryPasswordResetEmail(account)).isTrue();
+        }
+
+        assertThat(limits.tryPasswordResetEmail(account)).isFalse();
+        assertThat(limits.tryPasswordResetEmail(UUID.randomUUID())).isTrue();
+        now.addAndGet(Duration.ofHours(1).toNanos());
+        assertThat(limits.tryPasswordResetEmail(account)).isTrue();
+    }
+
+    @Test
+    void givesBackAPasswordResetRequestThatWasntCounted() {
+        for (var i = 0; i < 5; i++) {
+            var request = login(null, ADDRESS);
+            assertThat(limits.beginPasswordReset(request)).isEmpty();
+            if (i == 0) {
+                limits.passwordResetNotCounted(request);
+            }
+        }
+
+        assertThat(limits.beginPasswordReset(login(null, ADDRESS))).isEmpty();
+        assertThat(limits.beginPasswordReset(login(null, ADDRESS))).contains(Duration.ofHours(1));
+    }
+
+    @Test
+    void onlyPasswordResetEmailsToAnAccountStayLimitedWhenLimitsAreOff() {
+        var off = limits(false, "https://example.com");
+        var account = UUID.randomUUID();
+        for (var i = 0; i < 10; i++) {
+            assertThat(off.beginPasswordReset(login(null, ADDRESS))).isEmpty();
+        }
+        for (var i = 0; i < 3; i++) {
+            assertThat(off.tryPasswordResetEmail(account)).isTrue();
+        }
+
+        assertThat(off.tryPasswordResetEmail(account)).isFalse();
     }
 
     private AuthRateLimits limits(boolean enabled, String baseUrl) {
