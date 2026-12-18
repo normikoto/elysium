@@ -38,7 +38,7 @@ class PleromaInstanceIntegrationTests {
                 .andExpect(jsonPath("$.pleroma.stats.mau").isNumber())
                 // Sign-ups are closed by default, so nobody signs up without an invite and confirms an address.
                 .andExpect(jsonPath("$.pleroma.metadata.account_activation_required").value(false))
-                .andExpect(jsonPath("$.pleroma.metadata.features").value(hasItems("polls", "editing")))
+                .andExpect(jsonPath("$.pleroma.metadata.features").value(hasItems("polls", "editing", "quote_posting")))
                 .andExpect(jsonPath("$.pleroma.metadata.federation.enabled").value(true))
                 .andExpect(jsonPath("$.pleroma.metadata.fields_limits.max_fields")
                         .value(jsonValue("$.configuration.accounts.max_profile_fields")))

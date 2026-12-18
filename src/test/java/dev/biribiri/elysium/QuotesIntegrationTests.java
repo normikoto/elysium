@@ -108,6 +108,7 @@ class QuotesIntegrationTests {
                 .andExpect(jsonPath("$.content", containsString("<p>look at this</p>")));
         mockMvc.perform(withToken(get("/api/v1/statuses/" + quoted), token("qbob")))
                 .andExpect(jsonPath("$.quotes_count").value(1))
+                .andExpect(jsonPath("$.pleroma.quotes_count").value(1))
                 .andExpect(jsonPath("$.quote_approval.automatic[0]").value("public"))
                 .andExpect(jsonPath("$.quote_approval.current_user").value("automatic"));
         await().atMost(WAIT).untilAsserted(() -> mockMvc.perform(
@@ -249,6 +250,74 @@ class QuotesIntegrationTests {
         assertThat(JsonPath.<List<String>>read(body, "$[*].id")).containsExactly(second);
         body = mockMvc.perform(withToken(get("/api/v1/statuses/" + quoted + "/quotes").param("max_id", second),
                         token("qbob")))
+                .andReturn().getResponse().getContentAsString();
+        assertThat(JsonPath.<List<String>>read(body, "$[*].id")).containsExactly(first);
+    }
+
+    @Test
+    void pleromasQuoteIdQuotesAStatusFromAFormOrJson() throws Exception {
+        account("qalice");
+        account("qbob");
+        var quoted = createStatus("qbob", Map.of("status", "original"));
+
+        var fromForm = createStatus("qalice", Map.of("status", "from a form", "quote_id", quoted));
+        mockMvc.perform(withToken(get("/api/v1/statuses/" + fromForm), token("qalice")))
+                .andExpect(jsonPath("$.quote.state").value("accepted"))
+                .andExpect(jsonPath("$.quote.quoted_status.id").value(quoted));
+        mockMvc.perform(withToken(post("/api/v1/statuses"), token("qalice"))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"status\": \"from JSON\", \"quote_id\": \"" + quoted + "\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.quote.quoted_status.id").value(quoted));
+        var both = createStatus("qalice", Map.of("status", "both", "quote_id", quoted, "quoted_status_id", quoted));
+        mockMvc.perform(withToken(get("/api/v1/statuses/" + both), token("qalice")))
+                .andExpect(jsonPath("$.quote.quoted_status.id").value(quoted));
+    }
+
+    @Test
+    void quoteIdAndQuotedStatusIdMustBeTheSameStatus() throws Exception {
+        account("qalice");
+        account("qbob");
+        var quoted = createStatus("qbob", Map.of("status", "original"));
+        var other = createStatus("qbob", Map.of("status", "another"));
+
+        mockMvc.perform(withToken(post("/api/v1/statuses"), token("qalice"))
+                        .contentType(MediaType.APPLICATION_FORM_URLENCODED)
+                        .param("status", "which one")
+                        .param("quoted_status_id", quoted)
+                        .param("quote_id", other))
+                .andExpect(status().isUnprocessableContent());
+        var boost = JsonPath.<String>read(mockMvc.perform(withToken(post("/api/v1/statuses/" + quoted + "/reblog"),
+                        token("qalice")))
+                .andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString(), "$.id");
+        var viaBoost = createStatus("qalice", Map.of("status", "the same one", "quoted_status_id", boost,
+                "quote_id", quoted));
+        mockMvc.perform(withToken(get("/api/v1/statuses/" + viaBoost), token("qalice")))
+                .andExpect(jsonPath("$.quote.quoted_status.id").value(quoted));
+        mockMvc.perform(withToken(post("/api/v1/statuses"), token("qalice"))
+                        .contentType(MediaType.APPLICATION_FORM_URLENCODED)
+                        .param("status", "nothing to see")
+                        .param("quote_id", UUID.randomUUID().toString()))
+                .andExpect(status().isNotFound());
+    }
+
+    @Test
+    void listsQuotesAtPleromasPathToo() throws Exception {
+        account("qbob");
+        var quoted = createStatus("qbob", Map.of("status", "original"));
+        var first = createStatus("qalice", Map.of("status", "one", "quoted_status_id", quoted));
+        var second = createStatus("qalice", Map.of("status", "two", "quoted_status_id", quoted));
+
+        var body = mockMvc.perform(withToken(
+                        get("/api/v1/pleroma/statuses/" + quoted + "/quotes").param("limit", "1"), token("qbob")))
+                .andExpect(status().isOk())
+                .andExpect(header().string("Link", containsString(
+                        "/api/v1/pleroma/statuses/" + quoted + "/quotes?limit=1&max_id=" + second)))
+                .andReturn().getResponse().getContentAsString();
+        assertThat(JsonPath.<List<String>>read(body, "$[*].id")).containsExactly(second);
+        body = mockMvc.perform(withToken(
+                        get("/api/v1/pleroma/statuses/" + quoted + "/quotes").param("max_id", second), token("qbob")))
                 .andReturn().getResponse().getContentAsString();
         assertThat(JsonPath.<List<String>>read(body, "$[*].id")).containsExactly(first);
     }

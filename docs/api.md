@@ -445,6 +445,8 @@ Follows [Mastodon's trends API](https://docs.joinmastodon.org/methods/trends/) a
 
 - `quoted_status_id` quotes a status the user can see, and a boost's ID quotes the status it boosts. One that can't be
   found gets a 404, and one the user isn't allowed to quote a 422.
+- `quote_id`, as on Pleroma, is another name for `quoted_status_id` on a new status, which pleroma-fe sends. Both with
+  different statuses get 422.
 - A direct status can't be quoted, and a followers-only one only by its author, which makes the quote followers-only
   too.
 - A status from before this server supported quotes can only be quoted by its author, until `quote_approval_policy` or
@@ -493,9 +495,11 @@ Follows [Mastodon's trends API](https://docs.joinmastodon.org/methods/trends/) a
   once the quoted status is.
 - `quote_approval.automatic` and `manual` can have `unsupported_policy` for a status from another server, and
   `current_user` is `unknown` without a token.
-- `quotes_count` only counts the accepted quotes this server knows of that anyone can see.
+- `quotes_count` only counts the accepted quotes this server knows of that anyone can see. `pleroma.quotes_count` is the
+  same, for pleroma-fe, which reads it only from there.
 - `GET /api/v1/statuses/:id/quotes` lists the accepted quotes that the user can see, of any status they can see, not
-  only their own.
+  only their own. Pleroma's `GET /api/v1/pleroma/statuses/:id/quotes` is the same.
+- NodeInfo's `metadata.features` lists `quote_posting`, which pleroma-fe looks for before it offers quotes.
 - `POST /api/v1/statuses/:id/quotes/:quoting_status_id/revoke` revokes any quote of the user's status, accepted or not,
   and gets a 404 for a status that doesn't quote it. Revoking a quote from a server that can't ask for approval only
   hides it here.

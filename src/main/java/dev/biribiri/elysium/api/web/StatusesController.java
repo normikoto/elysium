@@ -127,13 +127,16 @@ public class StatusesController {
     private final ActorService actors;
     private final AccountResponses accounts;
     private final PostingDefaults postingDefaults;
+    private final QuotePages quotePages;
 
     StatusesController(StatusService statuses, StatusResponses responses, JsonBodies json, LikeService likes,
                        BoostService boosts, QuoteService quotes, StatusPinService pins, RemoteThreadFetcher threads,
                        ScheduledStatusService scheduled, InstanceProperties instance, BookmarkService bookmarks,
                        ThreadMuteService threadMutes,
-                       ActorService actors, AccountResponses accounts, PostingDefaults postingDefaults) {
+                       ActorService actors, AccountResponses accounts, PostingDefaults postingDefaults,
+                       QuotePages quotePages) {
         this.actors = actors;
+        this.quotePages = quotePages;
         this.postingDefaults = postingDefaults;
         this.accounts = accounts;
         this.bookmarks = bookmarks;
@@ -242,6 +245,8 @@ public class StatusesController {
                     which is quoted as such servers quote each other, without asking. A status from before this \
                     server supported quotes can only be quoted by its author. A status that can't be quoted gets \
                     422.
+                    - `quote_id`, as on Pleroma, is another name for `quoted_status_id`. Giving both, with different \
+                    statuses, gets 422.
                     - `local_only`, as on glitch-soc, keeps the status on this server: it isn't sent to other \
                     servers, and only accounts logged in here can see it. A reply to or quote of a local-only \
                     status is local-only too, and a local-only status that quotes a status from another server gets \
@@ -265,13 +270,14 @@ public class StatusesController {
                             content = @Content(mediaType = MediaType.APPLICATION_JSON_VALUE, schema = @Schema(
                                     oneOf = {StatusResponse.class, ScheduledStatusResponse.class}))),
                     @ApiResponse(responseCode = "404", description = """
-                            `in_reply_to_id` or `quoted_status_id` isn't a status the user can see, or \
+                            `in_reply_to_id`, `quoted_status_id`, or `quote_id` isn't a status the user can see, or \
                             `Idempotency-Key` was used for something that's gone."""),
                     @ApiResponse(responseCode = "413", description = "The body is too large."),
                     @ApiResponse(responseCode = "422", description = """
                             The status is empty or too long, media can't be attached, a value is unsupported or of the \
-                            wrong type, a local-only status quotes one from another server, `scheduled_at` is too \
-                            soon or the user has scheduled too many, or the token has no user.""")
+                            wrong type, `quoted_status_id` and `quote_id` differ, a local-only status quotes one \
+                            from another server, `scheduled_at` is too soon or the user has scheduled too many, or \
+                            the token has no user.""")
             })
     @RequestBody(required = true, content = @Content(
             mediaType = MediaType.APPLICATION_JSON_VALUE, schema = @Schema(implementation = NewStatusBody.class)))
@@ -843,13 +849,7 @@ public class StatusesController {
             @RequestParam(name = "max_id", required = false) String maxId,
             @RequestParam(name = "since_id", required = false) String sinceId,
             @RequestParam(name = "min_id", required = false) String minId) {
-        var viewer = requireUser(token);
-        var status = RequestParameters.uuid(id).flatMap(boosts::original)
-                .flatMap(statusId -> statuses.findVisible(statusId, Optional.of(viewer)))
-                .orElseThrow(RecordNotFoundException::new);
-        var page = RequestParameters.page(limit, maxId, sinceId, minId);
-        return responses.page("/api/v1/statuses/" + status.id() + "/quotes", Map.of(), page,
-                quotes.findAccepted(status.id(), viewer, page), Optional.of(viewer), Optional.empty());
+        return quotePages.page("/api/v1/statuses/", "/quotes", requireUser(token), id, limit, maxId, sinceId, minId);
     }
 
     @PostMapping("/{id}/quotes/{quotingId}/revoke")
@@ -1010,6 +1010,21 @@ public class StatusesController {
     }
 
     /**
+     * A new status's quote, which Pleroma's clients send as {@code quote_id}. Both names with different statuses are
+     * refused, rather than quietly posting the status with only one of them. They're compared once resolved, so a
+     * boost's ID and the ID of the status it boosts are the same status.
+     */
+    private @Nullable UUID quotedStatus(Map<String, ?> parameters) {
+        var mastodon = quoted(RequestParameters.string(parameters, "quoted_status_id"));
+        var pleroma = quoted(RequestParameters.string(parameters, "quote_id"));
+        if (mastodon != null && pleroma != null && !mastodon.equals(pleroma)) {
+            throw new InvalidRequestException(
+                    "Validation failed: quoted_status_id and quote_id must be the same status");
+        }
+        return mastodon != null ? mastodon : pleroma;
+    }
+
+    /**
      * Quoting a boost quotes the status it boosts, as on Mastodon.
      */
     private @Nullable UUID quoted(@Nullable String id) {
@@ -1032,7 +1047,7 @@ public class StatusesController {
                 RequestParameters.flag(parameters, "sensitive"),
                 replyParent(RequestParameters.string(parameters, "in_reply_to_id")),
                 mediaIds(parameters.get("media_ids")),
-                quoted(RequestParameters.string(parameters, "quoted_status_id")),
+                quotedStatus(parameters),
                 quotePolicy(parameters),
                 poll(parameters.get("poll")),
                 RequestParameters.flag(parameters, "local_only"),
@@ -1342,6 +1357,10 @@ public class StatusesController {
                     The status to quote, which the user must be able to see, and be allowed to quote. Quoting a \
                     followers-only status, which only its author can, makes this one followers-only.""")
             String quoted_status_id,
+            @Schema(description = """
+                    Not in Mastodon. Pleroma's name for `quoted_status_id`, which pleroma-fe sends. It must be the \
+                    same status if both are given.""")
+            String quote_id,
             @Schema(allowableValues = {"public", "followers", "nobody"}, description = """
                     Whose quotes of this status are approved automatically. Missing means the user's default. A \
                     followers-only or direct status can only be quoted by its author.""")

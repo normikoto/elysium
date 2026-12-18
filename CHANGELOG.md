@@ -9,6 +9,10 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Added
 
+- Apps made for Pleroma, such as pleroma-fe, can quote posts, and list a post's quotes, with Pleroma's `quote_id` and
+  `GET /api/v1/pleroma/statuses/:id/quotes`, and see how many times a post was quoted. NodeInfo now lists
+  `quote_posting`, so they offer it. See
+  [Quotes](docs/api.md#quotes).
 - People signing up with an invite can give an email address, on `/signup` or from an app, if the server has an SMTP
   server. Their account is ready straight away, and the address is kept once they open the link emailed to it. See
   [Invites](docs/accounts.md#invites).
