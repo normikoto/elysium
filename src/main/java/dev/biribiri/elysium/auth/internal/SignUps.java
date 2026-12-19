@@ -34,7 +34,7 @@ import java.util.regex.Pattern;
 
 /**
  * Sign-ups from the sign-up page. One with an invite creates an account straight away, and an address it gives waits in
- * {@link InvitedAddresses} until it's confirmed. One without waits in
+ * {@link EmailConfirmations} until it's confirmed. One without waits in
  * {@code pending_sign_up} until its email address is confirmed, and then until an admin approves it if the registration mode
  * asks for that. A pending sign-up has no actor, so nothing else on the server can see it, and it can't log in.
  */
@@ -67,7 +67,7 @@ class SignUps {
     private final LocalAccounts accounts;
     private final ActorService actors;
     private final Invites invites;
-    private final InvitedAddresses invitedAddresses;
+    private final EmailConfirmations emailConfirmations;
     private final Mailer mailer;
     private final JdbcClient jdbc;
     private final TransactionTemplate transaction;
@@ -78,7 +78,7 @@ class SignUps {
             LocalAccounts accounts,
             ActorService actors,
             Invites invites,
-            InvitedAddresses invitedAddresses,
+            EmailConfirmations emailConfirmations,
             Mailer mailer,
             JdbcClient jdbc,
             TransactionTemplate transaction,
@@ -87,7 +87,7 @@ class SignUps {
         this.accounts = accounts;
         this.actors = actors;
         this.invites = invites;
-        this.invitedAddresses = invitedAddresses;
+        this.emailConfirmations = emailConfirmations;
         this.mailer = mailer;
         this.jdbc = jdbc;
         this.transaction = transaction;
@@ -133,7 +133,7 @@ class SignUps {
                     if (accounts.isEmailTaken(address)) {
                         throw new EmailTakenException();
                     }
-                    token.set(invitedAddresses.hold(actorId, address));
+                    token.set(emailConfirmations.hold(actorId, address));
                 }
             });
             if (created.isEmpty()) {
@@ -148,7 +148,7 @@ class SignUps {
             return Invited.CREATED;
         }
         try {
-            invitedAddresses.send(actorId, username, address, code);
+            emailConfirmations.send(actorId, username, address, code);
         } catch (RuntimeException e) {
             // The account has been committed, so it stays, without an address.
             log.warn("Couldn't email an invited account the link to confirm its address", e);

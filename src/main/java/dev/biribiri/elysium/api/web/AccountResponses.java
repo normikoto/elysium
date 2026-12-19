@@ -14,6 +14,7 @@ import dev.biribiri.elysium.content.StatusService;
 import dev.biribiri.elysium.graph.FollowService;
 import dev.biribiri.elysium.moderation.DomainBlocks;
 import dev.biribiri.elysium.text.Shortcodes;
+import org.jspecify.annotations.Nullable;
 import org.springframework.stereotype.Component;
 
 import java.net.URI;
@@ -77,17 +78,17 @@ class AccountResponses {
      * The account as its owner sees it, which is only ever a local one.
      */
     CredentialAccountResponse credential(Actor actor) {
-        return credential(actor, true);
+        return credential(actor, appSettings.find(actor.id()));
     }
 
     /**
-     * @param withAppSettings whether to include the settings that apps keep with the account
+     * @param settings null for a token without permission to read app settings
      */
-    CredentialAccountResponse credential(Actor actor, boolean withAppSettings) {
+    CredentialAccountResponse credential(Actor actor, @Nullable Map<String, Object> settings) {
         var profile = profiles.find(actor.id());
         var account = Objects.requireNonNull(byId(List.of(actor), Map.of(actor.id(), profile), true).get(actor.id()));
         return CredentialAccountResponse.from(
-                account.asOwn(withAppSettings ? appSettings.find(actor.id()) : null, staff.roleOf(actor.id())), profile,
+                account.asOwn(settings, staff.roleOf(actor.id())), profile,
                 roleBadges.showsRole(actor.id()), follows.countRequests(actor.id()),
                 postingDefaults.quotePolicy(actor.id()), postingDefaults.quoteOthers(actor.id()),
                 postingDefaults.sensitive(actor.id()), postingDefaults.visibility(actor.id()),

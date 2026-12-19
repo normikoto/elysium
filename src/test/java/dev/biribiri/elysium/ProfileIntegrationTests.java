@@ -1436,6 +1436,38 @@ class ProfileIntegrationTests {
     // App settings
 
     @Test
+    void pleromaFeCanOpenSettingsBeforeItHasSavedAnyMuteFilters() throws Exception {
+        var other = "Bearer " + token("feuser");
+        var app = TestOAuth.registerApp(mockMvc, "PleromaFE", null, "read write");
+        var session = TestOAuth.logIn(mockMvc, "feuser", PASSWORD);
+        var bearer = "Bearer " + TestOAuth.userToken(mockMvc, app, session, "read write");
+        var fe = "$.pleroma.settings_store.pleroma-fe";
+        var simple = fe + ".prefsStorage.simple";
+        mockMvc.perform(get(VERIFY).header("Authorization", bearer))
+                .andExpect(jsonPath(fe + "._version").value(2))
+                .andExpect(jsonPath(fe + "._timestamp").value(1))
+                .andExpect(jsonPath(simple + ".muteFilters").value(anEmptyMap()));
+        mockMvc.perform(get(VERIFY).header("Authorization", other))
+                .andExpect(jsonPath("$.pleroma.settings_store").value(anEmptyMap()));
+
+        updateSettings(bearer, """
+                {"pleroma-fe":{"_version":2,"_timestamp":123,"prefsStorage":{"simple":{"theme":"dark"}}}}""")
+                .andExpect(status().isOk());
+        mockMvc.perform(get(VERIFY).header("Authorization", bearer))
+                .andExpect(jsonPath(fe + "._timestamp").value(123))
+                .andExpect(jsonPath(simple + ".theme").value("dark"))
+                .andExpect(jsonPath(simple + ".muteFilters").value(anEmptyMap()));
+        mockMvc.perform(get(VERIFY).header("Authorization", other))
+                .andExpect(jsonPath(simple + ".muteFilters").doesNotExist());
+
+        updateSettings(bearer, """
+                {"pleroma-fe":{"_version":2,"_timestamp":124,"prefsStorage":{"simple":{"muteFilters":{"a":{}}}}}}""")
+                .andExpect(status().isOk());
+        mockMvc.perform(get(VERIFY).header("Authorization", bearer))
+                .andExpect(jsonPath(simple + ".muteFilters.a").value(anEmptyMap()));
+    }
+
+    @Test
     void keepsEachAppsSettingsAndShowsThemOnlyToTheAccount() throws Exception {
         var bearer = "Bearer " + token("settings");
         mockMvc.perform(get(VERIFY).header("Authorization", bearer))

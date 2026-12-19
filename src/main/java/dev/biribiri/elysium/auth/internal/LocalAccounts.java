@@ -267,8 +267,8 @@ class LocalAccounts implements UserDetailsService, Staff {
     }
 
     /**
-     * Frees the usernames and addresses of sign-ups whose links have expired, and the addresses that invited accounts gave
-     * and never confirmed in time: see {@link InvitedAddresses}. Callers that then check those hold
+     * Frees the usernames and addresses of sign-ups whose links have expired, and the addresses that accounts gave
+     * and never confirmed in time: see {@link EmailConfirmations}. Callers that then check those hold
      * {@link #lockAccountCreation}, so that the answer is current. {@link SignUpCleanupTask} doesn't need it, since removing
      * expired sign-ups can only free a name, never take one. Tokens that apps were given for them go too: see
      * {@link #REMOVE_SIGN_UP_TOKENS}.
@@ -286,7 +286,7 @@ class LocalAccounts implements UserDetailsService, Staff {
     }
 
     /**
-     * Whether an account, a pending sign-up, or an invited account's unconfirmed address has this email address. Only
+     * Whether an account, a pending sign-up, or an account's unconfirmed address has this email address. Only
      * {@link #lockAccountCreation} keeps the answer true until the transaction ends.
      */
     boolean isEmailTaken(String email) {
@@ -346,14 +346,20 @@ class LocalAccounts implements UserDetailsService, Staff {
                 .update();
         endSessions(actorId);
         revokeGrants(actorId);
+        cancelRecoveryLinks(actorId);
+    }
+
+    private void cancelRecoveryLinks(UUID actorId) {
         removePasswordResets(actorId);
+        // Someone who knew the old password may have asked to send resets to their own address.
+        jdbc.sql("DELETE FROM unconfirmed_email WHERE actor_id = :id").param("id", actorId).update();
     }
 
     /**
      * Stops the account's emailed password reset link from working once its password has changed, since whoever can read
      * that mailbox may be who the change was meant to keep out.
      */
-    private void removePasswordResets(UUID actorId) {
+    void removePasswordResets(UUID actorId) {
         jdbc.sql("DELETE FROM password_reset WHERE actor_id = :actorId").param("actorId", actorId).update();
     }
 
@@ -388,7 +394,7 @@ class LocalAccounts implements UserDetailsService, Staff {
             }
             var generation = endSessions(actorId);
             revokeGrants(actorId);
-            removePasswordResets(actorId);
+            cancelRecoveryLinks(actorId);
             return generation;
         });
     }

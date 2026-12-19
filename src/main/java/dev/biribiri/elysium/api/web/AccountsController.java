@@ -9,6 +9,7 @@ import dev.biribiri.elysium.actor.ImageDescriptions;
 import dev.biribiri.elysium.actor.InstanceProperties;
 import dev.biribiri.elysium.actor.ProfileService;
 import dev.biribiri.elysium.actor.RemoteActorResolver;
+import dev.biribiri.elysium.auth.ClientRegistrations;
 import dev.biribiri.elysium.auth.RoleBadges;
 import dev.biribiri.elysium.auth.TokenPrincipal;
 import dev.biribiri.elysium.content.AccountLookup;
@@ -144,6 +145,7 @@ public class AccountsController {
     private final AccountMemos memos;
     private final AccountEndorsements endorsements;
     private final AppSettings appSettings;
+    private final ClientRegistrations clients;
     private final RoleBadges roleBadges;
 
     AccountsController(
@@ -166,8 +168,10 @@ public class AccountsController {
             AccountMemos memos,
             AccountEndorsements endorsements,
             AppSettings appSettings,
+            ClientRegistrations clients,
             RoleBadges roleBadges) {
         this.appSettings = appSettings;
+        this.clients = clients;
         this.roleBadges = roleBadges;
         this.memos = memos;
         this.endorsements = endorsements;
@@ -196,7 +200,8 @@ public class AccountsController {
             summary = "Get the user's own account",
             description = """
                     Includes Pleroma's `pleroma.settings_store`, unless the token only has `profile`, since the \
-                    settings can have things such as muted words.
+                    settings can have things such as muted words. For PleromaFE, an absent \
+                    `pleroma-fe.prefsStorage.simple.muteFilters` defaults to an empty object so Settings can open.
 
                     """ + ApiDocs.NEEDS_USER,
             externalDocs = @ExternalDocumentation(url = ApiDocs.MASTODON_DOCS + "accounts/#verify_credentials"),
@@ -207,7 +212,35 @@ public class AccountsController {
     public ResponseEntity<CredentialAccountResponse> verifyCredentials(@AuthenticationPrincipal TokenPrincipal token) {
         var actorId = token.actorId().orElseThrow(InvalidRequestException::requiresUser);
         return ResponseEntity.of(actors.findLocalById(actorId)
-                .map(actor -> accounts.credential(actor, token.scopes().contains("read:accounts"))));
+                .map(actor -> accounts.credential(actor, settingsForLogin(token, actorId))));
+    }
+
+    private @Nullable Map<String, Object> settingsForLogin(TokenPrincipal token, UUID actorId) {
+        if (!token.scopes().contains("read:accounts")) {
+            return null;
+        }
+        var settings = appSettings.find(actorId);
+        if (clients.findById(token.applicationId()).filter(app -> app.name().equals("PleromaFE")).isEmpty()) {
+            return settings;
+        }
+        // pleroma-fe enumerates muteFilters when opening any settings tab, but its initial sync leaves it
+        // undefined. An older timestamp lets even the first real local edit win over this empty default.
+        var result = new LinkedHashMap<>(settings);
+        if (!settings.containsKey("pleroma-fe")) {
+            result.put("pleroma-fe", Map.of("_version", 2, "_timestamp", 1,
+                    "prefsStorage", Map.of("simple", Map.of("muteFilters", Map.of()))));
+        } else if (settings.get("pleroma-fe") instanceof Map<?, ?> fe && Integer.valueOf(2).equals(fe.get("_version"))
+                && fe.get("prefsStorage") instanceof Map<?, ?> prefs && prefs.get("simple") instanceof Map<?, ?> simple
+                && !simple.containsKey("muteFilters")) {
+            var values = new LinkedHashMap<Object, Object>(simple);
+            values.put("muteFilters", Map.of());
+            var storage = new LinkedHashMap<Object, Object>(prefs);
+            storage.put("simple", values);
+            var updated = new LinkedHashMap<Object, Object>(fe);
+            updated.put("prefsStorage", storage);
+            result.put("pleroma-fe", updated);
+        }
+        return result;
     }
 
     /**

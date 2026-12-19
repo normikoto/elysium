@@ -27,7 +27,7 @@ class AccountPagesController {
 
     private final LocalAccounts accounts;
     private final SignUps signUps;
-    private final InvitedAddresses invitedAddresses;
+    private final EmailConfirmations emailConfirmations;
     private final Invites invites;
     private final RegistrationProperties registration;
     private final AuthRateLimits limits;
@@ -37,7 +37,7 @@ class AccountPagesController {
     AccountPagesController(
             LocalAccounts accounts,
             SignUps signUps,
-            InvitedAddresses invitedAddresses,
+            EmailConfirmations emailConfirmations,
             Invites invites,
             RegistrationProperties registration,
             AuthRateLimits limits,
@@ -45,7 +45,7 @@ class AccountPagesController {
             PasswordResets passwordResets) {
         this.accounts = accounts;
         this.signUps = signUps;
-        this.invitedAddresses = invitedAddresses;
+        this.emailConfirmations = emailConfirmations;
         this.invites = invites;
         this.registration = registration;
         this.limits = limits;
@@ -215,12 +215,12 @@ class AccountPagesController {
             CsrfToken csrf,
             Model model,
             HttpServletResponse response) {
-        // Invited accounts' addresses are confirmed whatever the registration mode.
-        var invited = invitedAddresses.findUnconfirmed(token);
-        if (invited.isPresent()) {
+        // Existing accounts' addresses are confirmed whatever the registration mode.
+        var existing = emailConfirmations.findUnconfirmed(token);
+        if (existing.isPresent()) {
             addCsrf(model, csrf);
             model.addAttribute("token", token);
-            model.addAttribute("username", invited.get());
+            model.addAttribute("username", existing.get());
             return "email-confirm";
         }
         if (!registration.acceptsUninvited()) {
@@ -240,7 +240,7 @@ class AccountPagesController {
     @PostMapping(SecurityConfig.SIGNUP_VERIFY_PATH)
     String confirm(
             @RequestParam(required = false) @Nullable String token, Model model, HttpServletResponse response) {
-        if (invitedAddresses.confirm(token)) {
+        if (emailConfirmations.confirm(token)) {
             return "email-confirmed";
         }
         if (!registration.acceptsUninvited()) {

@@ -49,6 +49,7 @@ import java.util.Map;
         ConversationsController.class,
         MarkersController.class,
         MediaController.class,
+        PleromaAccountController.class,
         PleromaImportsController.class,
         PleromaNotificationsController.class,
         PollsController.class,

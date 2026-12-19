@@ -1,10 +1,13 @@
 package dev.biribiri.elysium.auth.internal;
 
+import dev.biribiri.elysium.actor.Actor;
 import dev.biribiri.elysium.actor.ActorService;
 import dev.biribiri.elysium.actor.InstanceProperties;
+import dev.biribiri.elysium.auth.AccountSettings.Refused;
 import dev.biribiri.elysium.mail.MailNotSentException;
 import dev.biribiri.elysium.mail.Mailer;
 import org.jspecify.annotations.Nullable;
+import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.support.TransactionTemplate;
@@ -13,17 +16,16 @@ import org.springframework.web.util.UriComponentsBuilder;
 import java.time.Instant;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.UUID;
 
 /**
- * Addresses that invited accounts give when signing up. The account exists straight away, but its address is only kept
- * once the link emailed to it is opened, so that nobody can give someone else's address. Until then the address waits in
- * {@code unconfirmed_email}, where it counts as taken, and it's removed when the link expires, as an unconfirmed sign-up
- * is.
+ * An invited account's first address or a replacement address stays reserved until confirmed or expired.
+ * Only the confirmed address can receive password reset links.
  */
 @Service
-class InvitedAddresses {
+class EmailConfirmations {
 
     private final LocalAccounts accounts;
     private final ActorService actors;
@@ -32,7 +34,7 @@ class InvitedAddresses {
     private final TransactionTemplate transaction;
     private final InstanceProperties instance;
 
-    InvitedAddresses(
+    EmailConfirmations(
             LocalAccounts accounts,
             ActorService actors,
             Mailer mailer,
@@ -45,6 +47,30 @@ class InvitedAddresses {
         this.jdbc = jdbc;
         this.transaction = transaction;
         this.instance = instance;
+    }
+
+    void change(Actor actor, String email, long generation) {
+        if (!mailer.isConfigured()) {
+            throw new Refused(HttpStatus.UNPROCESSABLE_CONTENT, "This server can't send confirmation emails.");
+        }
+        var token = transaction.execute(status -> {
+            accounts.lockAccountCreation();
+            accounts.removeExpiredSignUps();
+            // A password reset since the password check must also cancel this request.
+            if (jdbc.sql("""
+                            SELECT actor_id FROM account_credential
+                            WHERE actor_id = :id AND login_generation = :generation AND disabled_at IS NULL FOR UPDATE
+                            """)
+                    .param("id", actor.id()).param("generation", generation).query(UUID.class).optional().isEmpty()) {
+                throw new Refused(HttpStatus.UNPROCESSABLE_CONTENT, "Please sign in again.");
+            }
+            jdbc.sql("DELETE FROM unconfirmed_email WHERE actor_id = :id").param("id", actor.id()).update();
+            if (accounts.isEmailTaken(email)) {
+                throw new Refused(HttpStatus.UNPROCESSABLE_CONTENT, "That email address is already taken.");
+            }
+            return hold(actor.id(), email);
+        });
+        send(actor.id(), actor.username(), email, Objects.requireNonNull(token));
     }
 
     /**
@@ -86,7 +112,8 @@ class InvitedAddresses {
                     be kept.
                     """.formatted(username, instance.accountDomain(), link));
         } catch (RuntimeException e) {
-            jdbc.sql("DELETE FROM unconfirmed_email WHERE actor_id = :actorId").param("actorId", actorId).update();
+            jdbc.sql("DELETE FROM unconfirmed_email WHERE actor_id = :actorId AND token_hash = :hash")
+                    .param("actorId", actorId).param("hash", SecretCodes.hash(token)).update();
             throw e;
         }
     }
@@ -122,14 +149,24 @@ class InvitedAddresses {
             // Nothing else can take a held address, but an expired one is free, and may have been taken since.
             accounts.lockAccountCreation();
             accounts.removeExpiredSignUps();
+            // Lock in the same order as a password change, which cancels pending confirmations.
+            jdbc.sql("""
+                            SELECT actor_id FROM account_credential
+                            WHERE actor_id = (SELECT actor_id FROM unconfirmed_email WHERE token_hash = :hash)
+                            FOR UPDATE
+                            """)
+                    .param("hash", SecretCodes.hash(token)).query(UUID.class).optional();
             var held = jdbc.sql("DELETE FROM unconfirmed_email WHERE token_hash = :tokenHash RETURNING actor_id, email")
                     .param("tokenHash", SecretCodes.hash(token))
                     .query((rs, rowNum) -> new Held(rs.getObject("actor_id", UUID.class), rs.getString("email")))
                     .optional();
-            held.ifPresent(found -> jdbc.sql("UPDATE account_credential SET email = :email WHERE actor_id = :actorId")
-                    .param("actorId", found.actorId())
-                    .param("email", found.email())
-                    .update());
+            held.ifPresent(found -> {
+                jdbc.sql("UPDATE account_credential SET email = :email WHERE actor_id = :actorId")
+                        .param("actorId", found.actorId())
+                        .param("email", found.email())
+                        .update();
+                accounts.removePasswordResets(found.actorId());
+            });
             return held.isPresent();
         }));
     }

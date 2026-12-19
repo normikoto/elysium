@@ -9,6 +9,9 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Added
 
+- People can use apps made for Pleroma to change their password or email address, manage aliases, move followers,
+  and delete their account. A new email address needs [SMTP](docs/configuration.md#email) and takes effect only
+  after confirmation. See [Managing your account](docs/api.md#managing-your-account).
 - A moderator role, given with `set-role alice moderator`. Moderators can handle reports, remove posts, suspend, limit,
   disable, and mark sensitive accounts, answer sign-ups, and review trends, at `/admin` and through the admin API. They
   can't delete accounts, change server settings or domain blocks, or act on admins and other moderators. They get
