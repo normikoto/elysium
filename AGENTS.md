@@ -112,7 +112,8 @@ There's no ORM. Repositories use `JdbcClient` with hand-written SQL, and the sch
   again: `actor.ActorSql` for active actors, blocked servers, and username searches, `graph.HiddenAccounts` for blocks and mutes, and
   `content.StatusSql` for which statuses a viewer can see.
 - A list paged by Mastodon's ID cursors takes an `actor.IdPage`, whose `cursors` and `orderAndLimit` write its SQL.
-  How many a page can hold is up to each API, in `api.web.PageLimits`.
+  Notifications and bookmarks have whole-number IDs instead, since pleroma-fe parses theirs as integers, and take an
+  `actor.NumberPage`. How many a page can hold is up to each API, in `api.web.PageLimits`.
 - Read queries with `.list()` or `.optional()`, not `.stream()`, which holds a connection until it's closed.
   `DatabaseStreamsTests` enforces this.
 

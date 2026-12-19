@@ -84,7 +84,7 @@ class NotificationResponses {
                 .map(n -> {
                     var reaction = n.reactionId() == null ? null : reactionMap.get(n.reactionId());
                     var emoji = reaction == null || reaction.emojiId() == null ? null : emojiMap.get(reaction.emojiId());
-                    return new NotificationResponse(n.id().toString(), n.type(), ApiTimestamps.format(n.createdAt()),
+                    return new NotificationResponse(Long.toString(n.id()), n.type(), ApiTimestamps.format(n.createdAt()),
                             Objects.requireNonNull(accountMap.get(n.accountId())), statusMap.get(n.statusId()),
                             n.groupKey() == null ? "ungrouped-" + n.id() : n.groupKey(),
                             n.reportId() == null ? null : reportMap.get(n.reportId()),

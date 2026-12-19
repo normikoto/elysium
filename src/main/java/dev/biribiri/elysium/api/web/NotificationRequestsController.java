@@ -93,7 +93,7 @@ public class NotificationRequestsController {
     public NotificationRequestResponse get(@AuthenticationPrincipal TokenPrincipal token,
             @Parameter(description = ApiDocs.ID) @PathVariable String id) {
         var viewer = NotificationRequests.viewer(token);
-        var request = notifications.request(viewer, NotificationRequests.id(id)).orElseThrow(RecordNotFoundException::new);
+        var request = notifications.request(viewer, NotificationRequests.uuid(id)).orElseThrow(RecordNotFoundException::new);
         return responses.requests(viewer, List.of(request)).stream().findFirst().orElseThrow(RecordNotFoundException::new);
     }
 
@@ -110,7 +110,7 @@ public class NotificationRequestsController {
                     @ApiResponse(responseCode = "404", description = ApiDocs.NOT_FOUND)})
     public Map<String, Object> accept(@AuthenticationPrincipal TokenPrincipal token,
             @Parameter(description = ApiDocs.ID) @PathVariable String id) {
-        if (!notifications.acceptRequest(NotificationRequests.viewer(token), NotificationRequests.id(id))) {
+        if (!notifications.acceptRequest(NotificationRequests.viewer(token), NotificationRequests.uuid(id))) {
             throw new RecordNotFoundException();
         }
         return Map.of();
@@ -129,7 +129,7 @@ public class NotificationRequestsController {
                     @ApiResponse(responseCode = "404", description = ApiDocs.NOT_FOUND)})
     public Map<String, Object> dismiss(@AuthenticationPrincipal TokenPrincipal token,
             @Parameter(description = ApiDocs.ID) @PathVariable String id) {
-        if (!notifications.dismissRequest(NotificationRequests.viewer(token), NotificationRequests.id(id))) {
+        if (!notifications.dismissRequest(NotificationRequests.viewer(token), NotificationRequests.uuid(id))) {
             throw new RecordNotFoundException();
         }
         return Map.of();

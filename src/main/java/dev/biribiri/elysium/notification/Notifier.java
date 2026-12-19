@@ -337,7 +337,7 @@ public class Notifier {
         return threadMutes.isMuted(recipient, statusId);
     }
 
-    private void notified(UUID recipient, Optional<UUID> notification) {
+    private void notified(UUID recipient, Optional<Long> notification) {
         notification.ifPresent(id -> events.publishEvent(new NotificationAdded(id, recipient)));
     }
 

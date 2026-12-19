@@ -1,6 +1,7 @@
 package dev.biribiri.elysium.notification;
 
 import dev.biribiri.elysium.actor.IdPage;
+import dev.biribiri.elysium.actor.NumberPage;
 import dev.biribiri.elysium.notification.internal.ConversationRepository;
 import dev.biribiri.elysium.notification.internal.NotificationRepository;
 import dev.biribiri.elysium.notification.internal.NotificationRequestRepository;
@@ -49,15 +50,15 @@ public class NotificationService {
         this.transaction = new TransactionTemplate(transactionManager);
     }
 
-    public List<Notification> notifications(UUID viewer, NotificationFilter filter, IdPage page) {
+    public List<Notification> notifications(UUID viewer, NotificationFilter filter, NumberPage page) {
         return notifications.page(viewer, filter, page);
     }
 
-    public Optional<Notification> notification(UUID viewer, UUID id) {
+    public Optional<Notification> notification(UUID viewer, long id) {
         return notifications.find(viewer, id);
     }
 
-    public List<NotificationGroup> groups(UUID viewer, NotificationFilter filter, IdPage page, List<String> groupedTypes) {
+    public List<NotificationGroup> groups(UUID viewer, NotificationFilter filter, NumberPage page, List<String> groupedTypes) {
         return notifications.groups(viewer, filter, page, groupedTypes);
     }
 
@@ -79,12 +80,13 @@ public class NotificationService {
 
     /**
      * Pleroma's {@code is_seen}, read from the marker that unread counts use, so that a notification counts as unread
-     * exactly when it isn't seen. The order is PostgreSQL's, which compares UUIDs as unsigned bytes.
+     * exactly when it isn't seen.
      */
     public Predicate<Notification> seen(UUID viewer) {
         var position = notificationPosition(viewer);
         if (position == null) return notification -> false;
-        return notification -> compareUnsigned(notification.id(), position) <= 0;
+        long seenUpTo = position;
+        return notification -> notification.id() <= seenUpTo;
     }
 
     /**
@@ -93,19 +95,14 @@ public class NotificationService {
      * @return the notifications this made seen, newest first, or none if the marker was already at or past {@code maxId}
      */
     @Transactional(isolation = Isolation.READ_COMMITTED)
-    public List<Notification> seeUpTo(UUID viewer, UUID maxId, int limit) {
-        var advance = markers.advance(viewer, "notifications", maxId);
+    public List<Notification> seeUpTo(UUID viewer, long maxId, int limit) {
+        var advance = markers.advanceNotifications(viewer, maxId);
         if (!advance.moved()) return List.of();
         return notifications.upTo(viewer, advance.from(), maxId, limit);
     }
 
-    private static int compareUnsigned(UUID a, UUID b) {
-        var high = Long.compareUnsigned(a.getMostSignificantBits(), b.getMostSignificantBits());
-        return high != 0 ? high : Long.compareUnsigned(a.getLeastSignificantBits(), b.getLeastSignificantBits());
-    }
-
     @Transactional
-    public boolean dismiss(UUID viewer, UUID id) {
+    public boolean dismiss(UUID viewer, long id) {
         notifications.lock();
         return notifications.dismiss(viewer, id);
     }
@@ -114,7 +111,7 @@ public class NotificationService {
      * Dismisses those of the viewer's notifications that are among the IDs, and ignores the rest.
      */
     @Transactional
-    public void dismiss(UUID viewer, List<UUID> ids) {
+    public void dismiss(UUID viewer, List<Long> ids) {
         if (ids.isEmpty()) return;
         notifications.lock();
         notifications.dismiss(viewer, ids);
@@ -266,7 +263,7 @@ public class NotificationService {
         } while (ids.size() == REMOVAL_BATCH_SIZE);
     }
 
-    private @Nullable UUID notificationPosition(UUID viewer) {
-        return markers.lastRead(viewer, "notifications").orElse(null);
+    private @Nullable Long notificationPosition(UUID viewer) {
+        return markers.notificationsRead(viewer).orElse(null);
     }
 }

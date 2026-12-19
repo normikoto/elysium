@@ -88,8 +88,8 @@ public class NotificationsController {
             externalDocs = @ExternalDocumentation(url = ApiDocs.MASTODON_DOCS + "notifications/#get-all"),
             parameters = {
                     @Parameter(in = ParameterIn.QUERY, name = "limit", description = "Page size, clamped to 1–80.", schema = @Schema(type = "integer", defaultValue = "40")),
-                    @Parameter(in = ParameterIn.QUERY, name = "max_id", description = "Only notifications older than this UUID.", schema = @Schema(type = "string")),
-                    @Parameter(in = ParameterIn.QUERY, name = "since_id", description = "Only notifications newer than this UUID, starting from the newest.", schema = @Schema(type = "string")),
+                    @Parameter(in = ParameterIn.QUERY, name = "max_id", description = "Only notifications older than this notification ID.", schema = @Schema(type = "string")),
+                    @Parameter(in = ParameterIn.QUERY, name = "since_id", description = "Only notifications newer than this notification ID, starting from the newest.", schema = @Schema(type = "string")),
                     @Parameter(in = ParameterIn.QUERY, name = "min_id", description = "Closest newer notifications; takes precedence over since_id.", schema = @Schema(type = "string")),
                     @Parameter(in = ParameterIn.QUERY, name = "types[]", description = "Notification types to include.", array = @ArraySchema(schema = @Schema(type = "string"))),
                     @Parameter(in = ParameterIn.QUERY, name = "include_types[]", description = "Pleroma's name for types[]; a notification of a type in either is included.", array = @ArraySchema(schema = @Schema(type = "string"))),

@@ -1,6 +1,7 @@
 package dev.biribiri.elysium.api.web;
 
 import dev.biribiri.elysium.actor.IdPage;
+import dev.biribiri.elysium.actor.NumberPage;
 import dev.biribiri.elysium.auth.TokenPrincipal;
 import dev.biribiri.elysium.notification.NotificationFilter;
 import org.jspecify.annotations.Nullable;
@@ -24,7 +25,17 @@ final class NotificationRequests {
         return token.actorId().orElseThrow(InvalidRequestException::requiresUser);
     }
 
-    static UUID id(String id) {
+    /**
+     * A notification's ID, which is a number.
+     */
+    static long id(String id) {
+        return RequestParameters.id(id).orElseThrow(RecordNotFoundException::new);
+    }
+
+    /**
+     * A notification request's or conversation's ID, which is a UUID.
+     */
+    static UUID uuid(String id) {
         return RequestParameters.uuid(id).orElseThrow(RecordNotFoundException::new);
     }
 
@@ -34,8 +45,8 @@ final class NotificationRequests {
                 .orElseThrow(() -> new InvalidRequestException("Validation failed: " + name + " is not valid"));
     }
 
-    static IdPage page(MultiValueMap<String, String> values) {
-        return RequestParameters.page(values.getFirst("limit"), values.getFirst("max_id"), values.getFirst("since_id"),
+    static NumberPage page(MultiValueMap<String, String> values) {
+        return RequestParameters.numberPage(values.getFirst("limit"), values.getFirst("max_id"), values.getFirst("since_id"),
                 values.getFirst("min_id"), PageLimits.NOTIFICATIONS, PageLimits.MAX_NOTIFICATIONS);
     }
 
@@ -66,17 +77,28 @@ final class NotificationRequests {
     }
 
     /**
-     * Reads Pleroma's {@code ids} from a JSON body, a form, or the query, leaving out those that aren't UUIDs, which
-     * can't name a notification.
+     * Reads Pleroma's {@code ids} from a JSON body, a form, or the query, leaving out those that aren't whole numbers,
+     * which can't name a notification. JSON can give them as numbers as well as strings.
      *
      * @throws InvalidRequestException if there are none at all
      */
-    static List<UUID> notificationIds(Map<String, Object> parameters) {
+    static List<Long> notificationIds(Map<String, Object> parameters) {
         var value = parameters.containsKey("ids[]") ? parameters.get("ids[]") : parameters.get("ids");
         List<?> ids = value instanceof List<?> list ? list : value == null ? List.of() : List.of(value);
         if (ids.isEmpty()) throw new InvalidRequestException("Validation failed: ids is missing");
-        return ids.stream().map(id -> id instanceof String string ? RequestParameters.uuid(string) : Optional.<UUID>empty())
-                .flatMap(Optional::stream).distinct().toList();
+        return ids.stream().map(NotificationRequests::notificationId).flatMap(Optional::stream).distinct().toList();
+    }
+
+    /**
+     * A notification's ID from JSON, as a string or a number, as pleroma-fe can send either.
+     */
+    static Optional<Long> notificationId(@Nullable Object value) {
+        return switch (value) {
+            case String string -> RequestParameters.id(string);
+            case Integer number when number >= 0 -> Optional.of(number.longValue());
+            case Long number when number >= 0 -> Optional.of(number);
+            case null, default -> Optional.empty();
+        };
     }
 
     static List<UUID> ids(MultiValueMap<String, String> values) {

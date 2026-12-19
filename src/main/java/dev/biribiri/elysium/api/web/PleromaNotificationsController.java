@@ -20,8 +20,6 @@ import tools.jackson.databind.annotation.JsonNaming;
 
 import java.io.IOException;
 import java.util.List;
-import java.util.Optional;
-import java.util.UUID;
 
 /**
  * Pleroma's way of marking notifications as seen, which Pleroma and Akkoma clients use instead of markers.
@@ -49,7 +47,7 @@ public class PleromaNotificationsController {
                     no longer counted as unread. A marker already at or past it stays where it is.
 
                     Differences from Pleroma: `id`, for marking one notification, isn't supported, since \
-                    notifications are only seen up to a position. Any UUID is accepted, as with markers.
+                    notifications are only seen up to a position. Any notification ID is accepted, as with markers, as a string or a number.
 
                     """ + ApiDocs.NEEDS_USER,
             externalDocs = @ExternalDocumentation(url = "https://docs.akkoma.dev/stable/development/API/differences_in_mastoapi_responses/#notifications"),
@@ -59,7 +57,7 @@ public class PleromaNotificationsController {
                             didn't move."""),
                     @ApiResponse(responseCode = "413", description = "The body is larger than 4 KiB."),
                     @ApiResponse(responseCode = "422", description = """
-                            `max_id` is missing or isn't a UUID, only `id` is given, or the token has no user.""")
+                            `max_id` is missing or isn't a notification ID, only `id` is given, or the token has no user.""")
             })
     @RequestBody(content = @Content(mediaType = MediaType.APPLICATION_JSON_VALUE, schema = @Schema(implementation = ReadBody.class)))
     public List<NotificationResponse> read(@AuthenticationPrincipal TokenPrincipal token, HttpServletRequest request)
@@ -71,8 +69,8 @@ public class PleromaNotificationsController {
             throw new InvalidRequestException("Validation failed: id isn't supported, so use max_id");
         }
         if (maxId == null) throw new InvalidRequestException("Validation failed: max_id is required");
-        var position = (maxId instanceof String string ? RequestParameters.uuid(string) : Optional.<UUID>empty())
-                .orElseThrow(() -> new InvalidRequestException("Validation failed: max_id must be a UUID"));
+        long position = NotificationRequests.notificationId(maxId)
+                .orElseThrow(() -> new InvalidRequestException("Validation failed: max_id must be a notification ID"));
         return responses.notifications(viewer, notifications.seeUpTo(viewer, position, PageLimits.MAX_NOTIFICATIONS));
     }
 

@@ -11,6 +11,7 @@ import io.swagger.v3.oas.annotations.media.Schema;
 import io.swagger.v3.oas.annotations.parameters.RequestBody;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.tags.Tag;
+import org.jspecify.annotations.Nullable;
 import jakarta.servlet.http.HttpServletRequest;
 import org.springframework.http.MediaType;
 import org.springframework.security.access.prepost.PreAuthorize;
@@ -28,6 +29,7 @@ import java.io.IOException;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.UUID;
 import java.util.stream.Collectors;
 
@@ -65,10 +67,10 @@ public class MarkersController {
     public Map<String, MarkerResponse> saveForm(@AuthenticationPrincipal TokenPrincipal token,
             @RequestParam MultiValueMap<String, String> form) {
         var viewer = NotificationRequests.viewer(token);
-        var positions = new HashMap<String, UUID>();
+        var positions = new HashMap<String, String>();
         for (var timeline : List.of("home", "notifications")) {
             var value = form.getFirst(timeline + "[last_read_id]");
-            if (value != null) positions.put(timeline, position(value));
+            if (value != null) positions.put(timeline, position(timeline, value));
         }
         return responses(markers.save(viewer, positions));
     }
@@ -76,7 +78,7 @@ public class MarkersController {
     @PostMapping(consumes = MediaType.APPLICATION_JSON_VALUE)
     @PreAuthorize("hasAuthority('SCOPE_write:statuses')")
     @Operation(operationId = "saveMarkers", summary = "Save timeline positions",
-            description = "A position must be a UUID. Updates are atomic across timelines; concurrent changes can return 409.\n\n" + ApiDocs.NEEDS_USER,
+            description = "The home position must be a status ID, and the notifications position a notification ID. Updates are atomic across timelines; concurrent changes can return 409.\n\n" + ApiDocs.NEEDS_USER,
             externalDocs = @ExternalDocumentation(url = ApiDocs.MASTODON_DOCS + "markers/#create"),
             responses = {
                     @ApiResponse(responseCode = "200", description = "The updated markers, including version and updated_at."),
@@ -87,21 +89,27 @@ public class MarkersController {
     public Map<String, MarkerResponse> saveJson(@AuthenticationPrincipal TokenPrincipal token, HttpServletRequest request) throws IOException {
         var viewer = NotificationRequests.viewer(token);
         var body = json.read(request, 64 * 1024);
-        var positions = new HashMap<String, UUID>();
+        var positions = new HashMap<String, String>();
         for (var timeline : List.of("home", "notifications")) {
             var value = body.get(timeline);
             if (value == null) continue;
             if (!(value instanceof Map<?, ?> fields)) throw new InvalidRequestException("Validation failed: " + timeline + " must be an object");
-            if (fields.containsKey("last_read_id")) positions.put(timeline, position(fields.get("last_read_id")));
+            if (fields.containsKey("last_read_id")) positions.put(timeline, position(timeline, fields.get("last_read_id")));
         }
         return responses(markers.save(viewer, positions));
     }
 
-    private static UUID position(Object value) {
-        if (value instanceof String string) {
-            return RequestParameters.uuid(string).orElseThrow(() -> new InvalidRequestException("Validation failed: last_read_id must be a UUID"));
+    /**
+     * The home timeline's position is a status's ID, and the notifications' a notification's, which JSON can also give
+     * as a number.
+     */
+    private static String position(String timeline, @Nullable Object value) {
+        if (timeline.equals("notifications")) {
+            return NotificationRequests.notificationId(value).map(String::valueOf).orElseThrow(
+                    () -> new InvalidRequestException("Validation failed: last_read_id must be a notification ID"));
         }
-        throw new InvalidRequestException("Validation failed: last_read_id must be a UUID");
+        return (value instanceof String string ? RequestParameters.uuid(string) : Optional.<UUID>empty()).map(UUID::toString)
+                .orElseThrow(() -> new InvalidRequestException("Validation failed: last_read_id must be a status ID"));
     }
 
     private static Map<String, MarkerResponse> responses(Map<String, Marker> found) {

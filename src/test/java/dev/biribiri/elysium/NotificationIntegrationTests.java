@@ -197,8 +197,12 @@ class NotificationIntegrationTests {
     void newStatusesNotifyFollowersWhoAskedForThem() throws Exception {
         follows.follow(bob, alice, new FollowOptions(Optional.empty(), Optional.of(true), Optional.of(List.of("en"))));
         follows.follow(carol, alice);
+        // Notifications are numbered in the order their listeners commit, which can differ from the order of the statuses
+        // when they're created together, so each one that's listed is settled before the next.
         var status = createStatus(alice, "hi", PUBLIC, null);
+        settled();
         var reply = createStatus(alice, "more", PUBLIC, status.id());
+        settled();
         createStatus(carol, "unrelated", PUBLIC, null);
         var other = createStatus(carol, "and you?", PUBLIC, null);
         createStatus(alice, "@inboxcarol you?", PUBLIC, other.id());
@@ -518,15 +522,64 @@ class NotificationIntegrationTests {
         for (var i = 0; i < 12; i++) createStatus(alice, "@inboxbob read " + i, PUBLIC, null);
         settled();
         List<String> ids = values(get(NOTIFICATIONS).with(user(bob)), "$[*].id");
-        var returned = new ArrayList<UUID>();
+        var returned = new ArrayList<Long>();
         try (var executor = Executors.newVirtualThreadPerTaskExecutor()) {
-            var jobs = ids.stream().<java.util.concurrent.Callable<List<UUID>>>map(id -> () -> notifications
-                    .seeUpTo(bob.id(), UUID.fromString(id), 80).stream().map(n -> n.id()).toList()).toList();
+            var jobs = ids.stream().<java.util.concurrent.Callable<List<Long>>>map(id -> () -> notifications
+                    .seeUpTo(bob.id(), Long.parseLong(id), 80).stream().map(n -> n.id()).toList()).toList();
             for (var result : executor.invokeAll(jobs)) returned.addAll(result.get());
         }
         assertThat(returned).doesNotHaveDuplicates()
-                .containsExactlyInAnyOrderElementsOf(ids.stream().map(UUID::fromString).toList());
-        assertThat(markers.lastRead(bob.id(), "notifications")).contains(UUID.fromString(ids.getFirst()));
+                .containsExactlyInAnyOrderElementsOf(ids.stream().map(Long::parseLong).toList());
+        assertThat(markers.notificationsRead(bob.id())).contains(Long.parseLong(ids.getFirst()));
+    }
+
+    /** pleroma-fe reads notification IDs and their cursors as integers, so they have to be ones. */
+    @Test
+    void notificationIdsAreIncreasingIntegersAndUuidsNameNothing() throws Exception {
+        for (var i = 0; i < 3; i++) createStatus(alice, "@inboxbob number " + i, PUBLIC, null);
+        settled();
+        List<String> ids = values(get(NOTIFICATIONS).with(user(bob)), "$[*].id");
+        assertThat(ids).hasSize(3).allMatch(id -> id.matches("[1-9][0-9]*"));
+        assertThat(ids.stream().map(Long::parseLong).toList()).isSortedAccordingTo(java.util.Comparator.reverseOrder());
+
+        mvc.perform(get(NOTIFICATIONS).with(user(bob)).param("max_id", ids.get(0)))
+                .andExpect(jsonPath("$[*].id").value(contains(ids.get(1), ids.get(2))));
+        mvc.perform(get(NOTIFICATIONS).with(user(bob)).param("min_id", ids.get(2)).param("limit", "1"))
+                .andExpect(jsonPath("$[*].id").value(contains(ids.get(1))));
+        mvc.perform(get(NOTIFICATIONS).with(user(bob)).param("max_id", UUID.randomUUID().toString()))
+                .andExpect(status().isUnprocessableContent());
+        mvc.perform(get(GROUPS).with(user(bob)).param("since_id", "-1")).andExpect(status().isUnprocessableContent());
+        mvc.perform(get(NOTIFICATIONS + "/" + UUID.randomUUID()).with(user(bob))).andExpect(status().isNotFound());
+        mvc.perform(get(NOTIFICATIONS + "/" + ids.get(0)).with(user(bob))).andExpect(jsonPath("$.id").value(ids.get(0)));
+        mvc.perform(get(GROUPS + "/ungrouped-" + ids.get(0)).with(user(bob)))
+                .andExpect(jsonPath("$.notification_groups[0].most_recent_notification_id").value(ids.get(0)));
+        mvc.perform(get(GROUPS + "/ungrouped-nope").with(user(bob))).andExpect(status().isNotFound());
+
+        // pleroma-fe can send numbers in JSON, as well as strings.
+        mvc.perform(delete(NOTIFICATIONS + "/destroy_multiple").with(user(bob)).contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"ids\":[" + ids.get(0) + ",\"" + UUID.randomUUID() + "\"]}"))
+                .andExpect(status().isOk());
+        mvc.perform(get(NOTIFICATIONS).with(user(bob))).andExpect(jsonPath("$[*].id").value(contains(ids.get(1), ids.get(2))));
+        mvc.perform(post(PLEROMA_READ).with(user(bob)).contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"max_id\":" + ids.get(2) + "}"))
+                .andExpect(status().isOk()).andExpect(jsonPath("$[*].id").value(contains(ids.get(2))));
+        mvc.perform(get(MARKERS).with(user(bob)).param("timeline[]", "notifications"))
+                .andExpect(jsonPath("$.notifications.last_read_id").value(ids.get(2)));
+    }
+
+    @Test
+    void theNotificationsMarkerHoldsANotificationIdAndHomeAStatusId() throws Exception {
+        var status = UUID.randomUUID().toString();
+        mvc.perform(post(MARKERS).with(user(bob)).contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"notifications\":{\"last_read_id\":\"" + status + "\"}}"))
+                .andExpect(status().isUnprocessableContent());
+        mvc.perform(post(MARKERS).with(user(bob)).contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"home\":{\"last_read_id\":\"12\"}}"))
+                .andExpect(status().isUnprocessableContent());
+        mvc.perform(post(MARKERS).with(user(bob)).contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"home\":{\"last_read_id\":\"" + status + "\"},\"notifications\":{\"last_read_id\":12}}"))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.home.last_read_id").value(status))
+                .andExpect(jsonPath("$.notifications.last_read_id").value("12"));
     }
 
     @Test
@@ -573,10 +626,11 @@ class NotificationIntegrationTests {
         mvc.perform(get(MARKERS).with(user(bob))).andExpect(content().json("{}"));
         mvc.perform(get(MARKERS).with(user(bob)).param("timeline[]", "notifications"))
                 .andExpect(jsonPath("$.notifications.last_read_id").value(latest));
+        var status = UUID.randomUUID().toString();
         mvc.perform(post(MARKERS).with(user(bob)).contentType(MediaType.APPLICATION_FORM_URLENCODED)
-                        .param("notifications[last_read_id]", latest).param("home[last_read_id]", latest))
+                        .param("notifications[last_read_id]", latest).param("home[last_read_id]", status))
                 .andExpect(jsonPath("$.notifications.version").value(2)).andExpect(jsonPath("$.home.version").value(0));
-        mvc.perform(multipart(MARKERS).with(user(bob)).param("home[last_read_id]", latest))
+        mvc.perform(multipart(MARKERS).with(user(bob)).param("home[last_read_id]", status))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.home.version").value(1));
     }
 
@@ -724,15 +778,15 @@ class NotificationIntegrationTests {
         }
         settled();
         List<String> ids = values(get(NOTIFICATIONS).with(user(bob)), "$[*].id");
-        assertThat(ids).hasSize(12).doesNotHaveDuplicates().isSortedAccordingTo(java.util.Comparator.reverseOrder());
+        assertThat(ids.stream().map(Long::parseLong).toList()).hasSize(12).doesNotHaveDuplicates()
+                .isSortedAccordingTo(java.util.Comparator.reverseOrder());
         mvc.perform(get(NOTIFICATIONS).with(user(bob)).param("since_id", ids.get(6)))
                 .andExpect(jsonPath("$[*].id").value(contains(ids.subList(0, 6).toArray())));
     }
 
     @Test
     void concurrentMarkerUpdatesReturnAConflictWithoutLosingTheWinner() throws Exception {
-        var first = UUID.randomUUID();
-        markers.save(bob.id(), Map.of("notifications", first));
+        markers.save(bob.id(), Map.of("notifications", "1"));
         var readers = new java.util.concurrent.CountDownLatch(2);
         var remaining = new java.util.concurrent.atomic.AtomicInteger(2);
         org.mockito.Mockito.doAnswer(call -> {
@@ -743,7 +797,7 @@ class NotificationIntegrationTests {
             }
             return snapshot;
         }).when(markerRepository).find(bob.id(), List.of("notifications"));
-        var next = UUID.randomUUID().toString();
+        var next = "2";
         try (var executor = Executors.newVirtualThreadPerTaskExecutor()) {
             java.util.concurrent.Callable<Integer> write = () -> mvc.perform(post(MARKERS).with(user(bob))
                     .contentType(MediaType.APPLICATION_JSON).content("{\"notifications\":{\"last_read_id\":\"" + next + "\"}}"))

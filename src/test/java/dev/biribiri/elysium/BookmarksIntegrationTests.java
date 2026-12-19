@@ -119,6 +119,10 @@ class BookmarksIntegrationTests {
         var cursor = next(page);
         assertThat(cursor).isNotIn(first, second, third);
         assertThat(cursor).isEqualTo(bookmarkId(third));
+        // pleroma-fe reads the cursor as an integer, and an old UUID one names nothing.
+        assertThat(cursor).matches("[1-9][0-9]*");
+        mockMvc.perform(withToken(get(BOOKMARKS + "?max_id=" + UUID.randomUUID()), alice()))
+                .andExpect(status().isUnprocessableContent());
 
         list(alice(), BOOKMARKS + "?limit=2&max_id=" + cursor).andExpect(jsonPath("$[*].id", contains(second)));
         list(alice(), BOOKMARKS + "?limit=1&min_id=" + bookmarkId(second))
@@ -166,7 +170,7 @@ class BookmarksIntegrationTests {
 
     private String bookmarkId(String statusId) {
         return jdbc.sql("SELECT id FROM status_bookmark WHERE status_id = :id")
-                .param("id", UUID.fromString(statusId)).query(UUID.class).single().toString();
+                .param("id", UUID.fromString(statusId)).query(Long.class).single().toString();
     }
 
     private long bookmarkCount() {

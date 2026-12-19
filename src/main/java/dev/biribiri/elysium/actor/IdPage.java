@@ -22,9 +22,7 @@ import java.util.UUID;
 public record IdPage(int limit, @Nullable UUID maxId, @Nullable UUID sinceId, @Nullable UUID minId) {
 
     public IdPage {
-        if (limit < 1) {
-            throw new IllegalArgumentException("A page has to have room for something, but its limit is " + limit);
-        }
+        PageCursors.checkLimit(limit);
     }
 
     /**
@@ -49,16 +47,7 @@ public record IdPage(int limit, @Nullable UUID maxId, @Nullable UUID sinceId, @N
      * @param parameters where this binds {@code maxId} and {@code after}
      */
     public String cursors(String column, Map<String, Object> parameters) {
-        var sql = new StringBuilder();
-        if (maxId != null) {
-            sql.append(" AND ").append(column).append(" < :maxId");
-            parameters.put("maxId", maxId);
-        }
-        if (after() != null) {
-            sql.append(" AND ").append(column).append(" > :after");
-            parameters.put("after", after());
-        }
-        return sql.toString();
+        return PageCursors.cursors(column, parameters, maxId, after());
     }
 
     /**
@@ -68,8 +57,7 @@ public record IdPage(int limit, @Nullable UUID maxId, @Nullable UUID sinceId, @N
      * @param parameters where this binds {@code limit}
      */
     public String orderAndLimit(String column, Map<String, Object> parameters) {
-        parameters.put("limit", limit);
-        return " ORDER BY " + column + (fromOldest() ? " ASC" : " DESC") + " LIMIT :limit";
+        return PageCursors.orderAndLimit(column, parameters, limit, fromOldest());
     }
 
     /**

@@ -101,6 +101,10 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   `GET /api/v2/instance` list them in `languages`, which was empty. See [Configuration](docs/configuration.md).
 - The server's pages show the text of a post that's marked sensitive but has no content warning, and hide only its
   media, as Mastodon does. Before, they hid the whole post.
+- Notifications and bookmarks have whole-number IDs, as on Mastodon and Pleroma, so that pleroma-fe shows every
+  notification, loads older notifications and bookmarks, and marks notifications as read and dismisses them. Upgrading
+  renumbers existing notifications and bookmarks, and keeps each user's place in their notifications. Apps may load
+  notifications again from the newest once, since the old IDs they saved are refused.
 
 ### Fixed
 

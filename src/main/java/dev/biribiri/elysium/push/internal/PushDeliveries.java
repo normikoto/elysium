@@ -91,7 +91,7 @@ class PushDeliveries {
         var now = Instant.now();
         for (var subscriptionId : subscriptions.findWanting(event.recipientId(), notification.get().type())) {
             Jobs.schedule(scheduler, TASK, new PushJob(event.notificationId(), subscriptionId, now),
-                    event.notificationId().toString(), subscriptionId.toString());
+                    Long.toString(event.notificationId()), subscriptionId.toString());
         }
     }
 

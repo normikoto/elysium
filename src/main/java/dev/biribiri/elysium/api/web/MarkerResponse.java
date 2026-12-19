@@ -13,6 +13,6 @@ import tools.jackson.databind.annotation.JsonNaming;
 record MarkerResponse(String lastReadId, int version,
                       String updatedAt) {
     static MarkerResponse from(Marker marker) {
-        return new MarkerResponse(marker.lastReadId().toString(), marker.version(), ApiTimestamps.format(marker.updatedAt()));
+        return new MarkerResponse(marker.lastReadId(), marker.version(), ApiTimestamps.format(marker.updatedAt()));
     }
 }

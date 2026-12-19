@@ -81,7 +81,7 @@ public class ConversationsController {
                     @ApiResponse(responseCode = "404", description = "Not found or not owned by the user.")
             })
     public Map<String, Object> delete(@AuthenticationPrincipal TokenPrincipal token, @PathVariable String id) {
-        if (!notifications.hideConversation(NotificationRequests.viewer(token), NotificationRequests.id(id))) {
+        if (!notifications.hideConversation(NotificationRequests.viewer(token), NotificationRequests.uuid(id))) {
             throw new RecordNotFoundException();
         }
         return Map.of();
@@ -98,7 +98,7 @@ public class ConversationsController {
             })
     public ConversationResponse read(@AuthenticationPrincipal TokenPrincipal token, @PathVariable String id) {
         var viewer = NotificationRequests.viewer(token);
-        var found = notifications.readConversation(viewer, NotificationRequests.id(id)).orElseThrow(RecordNotFoundException::new);
+        var found = notifications.readConversation(viewer, NotificationRequests.uuid(id)).orElseThrow(RecordNotFoundException::new);
         return responses.conversations(viewer, List.of(found)).stream().findFirst().orElseThrow(RecordNotFoundException::new);
     }
 }

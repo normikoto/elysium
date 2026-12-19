@@ -70,6 +70,6 @@ public class FavouritesController {
         var viewer = token.actorId().orElseThrow(InvalidRequestException::requiresUser);
         var page = RequestParameters.page(limit, maxId, sinceId, minId);
         var found = likes.favourites(viewer, page);
-        return responses.page(PATH, page, found.likeIds(), found.statuses(), Optional.of(viewer));
+        return responses.page(PATH, page.limit(), found.likeIds(), found.statuses(), Optional.of(viewer));
     }
 }

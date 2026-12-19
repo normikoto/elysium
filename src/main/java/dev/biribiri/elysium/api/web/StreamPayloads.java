@@ -42,7 +42,7 @@ public class StreamPayloads {
                 .flatMap(status -> statusResponses.streamed(status, viewer));
     }
 
-    public Optional<Object> notification(UUID notificationId, UUID viewer) {
+    public Optional<Object> notification(long notificationId, UUID viewer) {
         return notifications.notification(viewer, notificationId)
                 .flatMap(notification -> first(notificationResponses.notifications(viewer, List.of(notification))));
     }

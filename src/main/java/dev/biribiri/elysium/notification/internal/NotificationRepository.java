@@ -1,7 +1,6 @@
 package dev.biribiri.elysium.notification.internal;
 
-import dev.biribiri.elysium.actor.IdPage;
-import dev.biribiri.elysium.actor.Ids;
+import dev.biribiri.elysium.actor.NumberPage;
 import dev.biribiri.elysium.auth.Permission;
 import dev.biribiri.elysium.auth.RoleSql;
 import dev.biribiri.elysium.content.StatusSql;
@@ -57,7 +56,7 @@ public class NotificationRepository {
                  THEN n.group_key ELSE 'ungrouped-' || n.id END
             """;
     private static final RowMapper<Notification> MAPPER = (rs, row) -> new Notification(
-            rs.getObject("id", UUID.class), rs.getString("type"),
+            rs.getLong("id"), rs.getString("type"),
             rs.getObject("created_at", OffsetDateTime.class).toInstant(), rs.getObject("sender_id", UUID.class),
             rs.getObject("status_id", UUID.class), rs.getString("group_key"), rs.getObject("report_id", UUID.class),
             rs.getObject("reaction_id", UUID.class), rs.getObject("target_id", UUID.class));
@@ -74,10 +73,10 @@ public class NotificationRepository {
 
     /** Serializes changes to notifications and conversations and ID assignment until commit, including across application instances. */
     public void lock() {
-        jdbc.sql("SELECT last_id FROM notification_sequence WHERE singleton FOR UPDATE").query(UUID.class).single();
+        jdbc.sql("SELECT last_id FROM notification_sequence WHERE singleton FOR UPDATE").query(Long.class).single();
     }
 
-    public Optional<UUID> insert(
+    public Optional<Long> insert(
             UUID recipient, UUID sender, String type, UUID source, @Nullable UUID status, @Nullable UUID follow) {
         return insert(recipient, sender, type, source, status, follow, null, null, null);
     }
@@ -121,18 +120,18 @@ public class NotificationRepository {
     /**
      * @param sender the reporter, which for a report from another server is whoever sent it there
      */
-    public Optional<UUID> insertReport(UUID recipient, UUID sender, UUID report) {
+    public Optional<Long> insertReport(UUID recipient, UUID sender, UUID report) {
         return insert(recipient, sender, ADMIN_REPORT, report, null, null, null, null, report);
     }
 
     /**
      * Each reaction is its own, since grouping them would lose which emoji each one is.
      */
-    public Optional<UUID> insertReaction(UUID recipient, UUID sender, UUID reaction, UUID status) {
+    public Optional<Long> insertReaction(UUID recipient, UUID sender, UUID reaction, UUID status) {
         return insert(recipient, sender, Notification.REACTION, reaction, status, null, null, null, null, reaction, null);
     }
 
-    public Optional<UUID> insertFavourite(UUID recipient, UUID sender, UUID like, UUID status) {
+    public Optional<Long> insertFavourite(UUID recipient, UUID sender, UUID like, UUID status) {
         return insert(recipient, sender, "favourite", like, status, null, like, null, null);
     }
 
@@ -140,21 +139,21 @@ public class NotificationRepository {
      * @param reblog the boost, which takes its notification with it when it's removed
      * @param status the status it boosts
      */
-    public Optional<UUID> insertReblog(UUID recipient, UUID sender, UUID reblog, UUID status) {
+    public Optional<Long> insertReblog(UUID recipient, UUID sender, UUID reblog, UUID status) {
         return insert(recipient, sender, "reblog", reblog, status, null, null, reblog, null);
     }
 
     /**
      * @param status the quote
      */
-    public Optional<UUID> insertQuote(UUID recipient, UUID sender, UUID status) {
+    public Optional<Long> insertQuote(UUID recipient, UUID sender, UUID status) {
         return insert(recipient, sender, "quote", status, status, null, null, null, null);
     }
 
     /**
      * @param status the quote that waits for the recipient to review it
      */
-    public Optional<UUID> insertPendingQuote(UUID recipient, UUID sender, UUID status) {
+    public Optional<Long> insertPendingQuote(UUID recipient, UUID sender, UUID status) {
         return insert(recipient, sender, "pending.quote", status, status, null, null, null, null);
     }
 
@@ -182,7 +181,7 @@ public class NotificationRepository {
      * @param source what identifies this edit of the quoted status, so that a repeat adds nothing
      * @param status the recipient's quote
      */
-    public Optional<UUID> insertQuotedUpdate(UUID recipient, UUID sender, UUID source, UUID status) {
+    public Optional<Long> insertQuotedUpdate(UUID recipient, UUID sender, UUID source, UUID status) {
         return insert(recipient, sender, "quoted_update", source, status, null, null, null, null);
     }
 
@@ -191,14 +190,14 @@ public class NotificationRepository {
      * @param status the boosted status
      * @param reblog the recipient's boost, which takes this with it when it's removed
      */
-    public Optional<UUID> insertUpdate(UUID recipient, UUID sender, UUID source, UUID status, UUID reblog) {
+    public Optional<Long> insertUpdate(UUID recipient, UUID sender, UUID source, UUID status, UUID reblog) {
         return insert(recipient, sender, "update", source, status, null, null, reblog, null);
     }
 
     /**
      * @param status the poll's status, which is also what identifies this, since a poll ends once
      */
-    public Optional<UUID> insertPoll(UUID recipient, UUID sender, UUID status) {
+    public Optional<Long> insertPoll(UUID recipient, UUID sender, UUID status) {
         return insert(recipient, sender, "poll", status, status, null, null, null, null);
     }
 
@@ -207,7 +206,7 @@ public class NotificationRepository {
      * @param move   what identifies the move, so that a repeat adds nothing
      * @param target the account it moved to
      */
-    public Optional<UUID> insertMove(UUID recipient, UUID sender, UUID move, UUID target) {
+    public Optional<Long> insertMove(UUID recipient, UUID sender, UUID move, UUID target) {
         return insert(recipient, sender, "move", move, null, null, null, null, null, null, target);
     }
 
@@ -218,13 +217,13 @@ public class NotificationRepository {
      *
      * @return the new notification, or empty if nothing was added that the recipient is to be told of now
      */
-    private Optional<UUID> insert(
+    private Optional<Long> insert(
             UUID recipient, UUID sender, String type, UUID source, @Nullable UUID status, @Nullable UUID follow,
             @Nullable UUID like, @Nullable UUID reblog, @Nullable UUID report) {
         return insert(recipient, sender, type, source, status, follow, like, reblog, report, null, null);
     }
 
-    private Optional<UUID> insert(
+    private Optional<Long> insert(
             UUID recipient, UUID sender, String type, UUID source, @Nullable UUID status, @Nullable UUID follow,
             @Nullable UUID like, @Nullable UUID reblog, @Nullable UUID report, @Nullable UUID reaction,
             @Nullable UUID target) {
@@ -240,10 +239,8 @@ public class NotificationRepository {
             return Optional.empty();
         }
         var filtered = treatment == NotificationPolicy.Treatment.FILTER;
-        var previous = jdbc.sql("SELECT last_id FROM notification_sequence WHERE singleton").query(UUID.class).single();
+        var id = jdbc.sql("SELECT last_id FROM notification_sequence WHERE singleton").query(Long.class).single() + 1;
         var now = Instant.now();
-        var millis = Math.max(now.toEpochMilli(), (previous.getMostSignificantBits() >>> 16) + 1);
-        var id = Ids.timeOrdered(Instant.ofEpochMilli(millis));
         String group = type.equals("favourite") || type.equals("reblog") ? type + "-" + status : null;
         if (type.equals("follow")) {
             var hour = now.getEpochSecond() / 3600;
@@ -279,7 +276,7 @@ public class NotificationRepository {
         return Optional.of(id);
     }
 
-    public List<Notification> page(UUID viewer, NotificationFilter filter, IdPage page) {
+    public List<Notification> page(UUID viewer, NotificationFilter filter, NumberPage page) {
         var parameters = parameters(viewer, filter);
         var sql = "SELECT n.*" + filtered(filter) + page.cursors("n.id", parameters) + page.orderAndLimit("n.id", parameters);
         return page.newestFirst(jdbc.sql(sql).params(parameters).query(MAPPER).list());
@@ -288,7 +285,7 @@ public class NotificationRepository {
     /**
      * Newest first, from {@code upTo} itself down to just after {@code after}, or from the oldest if that's null.
      */
-    public List<Notification> upTo(UUID viewer, @Nullable UUID after, UUID upTo, int limit) {
+    public List<Notification> upTo(UUID viewer, @Nullable Long after, long upTo, int limit) {
         var sql = new StringBuilder("SELECT n.*" + FROM + " AND n.id <= :upTo");
         var parameters = new HashMap<String, Object>(Map.of("viewer", viewer, "upTo", upTo, "limit", limit));
         if (after != null) {
@@ -299,19 +296,19 @@ public class NotificationRepository {
         return jdbc.sql(sql.toString()).params(parameters).query(MAPPER).list();
     }
 
-    public Optional<Notification> find(UUID viewer, UUID id) {
+    public Optional<Notification> find(UUID viewer, long id) {
         return jdbc.sql("SELECT n.*" + FROM_ANY + " AND n.id = :id").param("viewer", viewer).param("id", id)
                 .query(MAPPER).optional();
     }
 
-    public boolean dismiss(UUID viewer, UUID id) {
+    public boolean dismiss(UUID viewer, long id) {
         return jdbc.sql("UPDATE notification SET dismissed = TRUE WHERE recipient_id = :viewer AND id = :id AND NOT dismissed")
                 .param("viewer", viewer).param("id", id).update() != 0;
     }
 
-    public void dismiss(UUID viewer, List<UUID> ids) {
+    public void dismiss(UUID viewer, List<Long> ids) {
         jdbc.sql("UPDATE notification SET dismissed = TRUE WHERE recipient_id = :viewer AND id = ANY(:ids) AND NOT dismissed")
-                .param("viewer", viewer).param("ids", ids.toArray(UUID[]::new)).update();
+                .param("viewer", viewer).param("ids", ids.toArray(Long[]::new)).update();
     }
 
     /**
@@ -323,7 +320,7 @@ public class NotificationRepository {
                 .param("viewer", viewer).update();
     }
 
-    public long count(UUID viewer, NotificationFilter filter, int limit, @Nullable UUID after) {
+    public long count(UUID viewer, NotificationFilter filter, int limit, @Nullable Long after) {
         var parameters = parameters(viewer, filter);
         var sql = new StringBuilder("SELECT count(*) FROM (SELECT 1" + filtered(filter));
         if (after != null) {
@@ -336,7 +333,7 @@ public class NotificationRepository {
     }
 
     /** Fetch one representative per distinct group, stopping at the requested number instead of scanning all history. */
-    private List<Notification> representatives(UUID viewer, NotificationFilter filter, IdPage page, List<String> groupedTypes) {
+    private List<Notification> representatives(UUID viewer, NotificationFilter filter, NumberPage page, List<String> groupedTypes) {
         var parameters = parameters(viewer, filter);
         parameters.put("groupedTypes", groupedTypes(groupedTypes));
         parameters.put("limit", page.limit());
@@ -363,7 +360,7 @@ public class NotificationRepository {
         return page.newestFirst(jdbc.sql(sql).params(parameters).query(MAPPER).list());
     }
 
-    public List<NotificationGroup> groups(UUID viewer, NotificationFilter filter, IdPage page, List<String> groupedTypes) {
+    public List<NotificationGroup> groups(UUID viewer, NotificationFilter filter, NumberPage page, List<String> groupedTypes) {
         var found = representatives(viewer, filter, page, groupedTypes);
         if (found.isEmpty()) {
             return List.of();
@@ -373,7 +370,7 @@ public class NotificationRepository {
         parameters.put("keys", found.stream().map(NotificationRepository::key).toArray(String[]::new));
         parameters.put("individuals", found.stream().map(NotificationRepository::key)
                 .filter(key -> key.startsWith("ungrouped-"))
-                .map(key -> key.substring("ungrouped-".length())).toArray(String[]::new));
+                .map(key -> Long.parseLong(key.substring("ungrouped-".length()))).toArray(Long[]::new));
         parameters.put("upper", found.getFirst().id());
         // Nothing older is left to start another page once a page from the newest isn't full, so the page reaches down to
         // since_id, and has every older member of its groups. Otherwise, the next page would list those groups again.
@@ -389,12 +386,12 @@ public class NotificationRepository {
         }
         var sql = """
                 WITH eligible AS (SELECT n.*, %s AS effective_key %s AND n.id <= :upper
-                    AND (n.group_key = ANY(CAST(:keys AS text[])) OR n.id = ANY(CAST(:individuals AS uuid[]))))
+                    AND (n.group_key = ANY(CAST(:keys AS text[])) OR n.id = ANY(CAST(:individuals AS bigint[]))))
                 SELECT effective_key, count(*) AS total,
-                       max(id::text)::uuid AS latest,
+                       max(id) AS latest,
                        (SELECT sample.created_at FROM eligible sample WHERE sample.effective_key = eligible.effective_key
                         ORDER BY sample.id DESC LIMIT 1) AS latest_at,
-                       min(id::text) FILTER (WHERE %s) AS page_min,
+                       min(id) FILTER (WHERE %s) AS page_min,
                        ARRAY(SELECT sample.sender_id FROM eligible sample WHERE sample.effective_key = eligible.effective_key
                              ORDER BY sample.id DESC LIMIT 8) AS sample
                 FROM eligible WHERE effective_key = ANY(CAST(:keys AS text[])) GROUP BY effective_key
@@ -402,8 +399,8 @@ public class NotificationRepository {
         var details = new HashMap<String, Details>();
         jdbc.sql(sql).params(parameters).query((rs, n) -> {
             details.put(rs.getString("effective_key"), new Details(rs.getLong("total"),
-                    rs.getObject("latest", UUID.class), rs.getObject("latest_at", OffsetDateTime.class).toInstant(),
-                    UUID.fromString(rs.getString("page_min")), Arrays.asList((UUID[]) rs.getArray("sample").getArray())));
+                    rs.getLong("latest"), rs.getObject("latest_at", OffsetDateTime.class).toInstant(),
+                    rs.getLong("page_min"), Arrays.asList((UUID[]) rs.getArray("sample").getArray())));
             return true;
         }).list();
         return found.stream().map(notification -> {
@@ -427,7 +424,7 @@ public class NotificationRepository {
     }
 
     public List<UUID> groupAccounts(UUID viewer, String key) {
-        return jdbc.sql("SELECT n.sender_id" + FROM_ANY + groupCondition(key) + " GROUP BY n.sender_id ORDER BY max(n.id::text) DESC")
+        return jdbc.sql("SELECT n.sender_id" + FROM_ANY + groupCondition(key) + " GROUP BY n.sender_id ORDER BY max(n.id) DESC")
                 .param("viewer", viewer).params(groupParameters(key)).query((rs, _) -> rs.getObject(1, UUID.class)).list();
     }
 
@@ -444,7 +441,18 @@ public class NotificationRepository {
 
     private static Map<String, Object> groupParameters(String key) {
         if (!key.startsWith("ungrouped-")) return Map.of("key", key);
-        return Map.of("groupId", Ids.parse(key.substring("ungrouped-".length())).orElse(new UUID(0, 0)));
+        return Map.of("groupId", parseId(key.substring("ungrouped-".length())));
+    }
+
+    /**
+     * A group key that a client sent can name anything, and one that names no number matches no notification.
+     */
+    private static long parseId(String value) {
+        try {
+            return Long.parseLong(value);
+        } catch (NumberFormatException e) {
+            return -1;
+        }
     }
 
     public void dismissGroup(UUID viewer, String key) {
@@ -454,8 +462,8 @@ public class NotificationRepository {
     }
 
     public long countGroups(
-            UUID viewer, NotificationFilter filter, int limit, @Nullable UUID after, List<String> types) {
-        return representatives(viewer, filter, new IdPage(limit, null, null, after), types).size();
+            UUID viewer, NotificationFilter filter, int limit, @Nullable Long after, List<String> types) {
+        return representatives(viewer, filter, new NumberPage(limit, null, null, after), types).size();
     }
 
     private static String filtered(NotificationFilter filter) {
@@ -482,6 +490,6 @@ public class NotificationRepository {
         return types == null || types.isEmpty() ? new String[]{"follow", "favourite", "reblog"} : types.toArray(String[]::new);
     }
 
-    private record Details(long count, UUID latest, Instant at, UUID min, List<UUID> sample) {
+    private record Details(long count, long latest, Instant at, long min, List<UUID> sample) {
     }
 }

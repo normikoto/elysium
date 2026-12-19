@@ -158,8 +158,9 @@ class AccountCleanupIntegrationTests {
         jdbc.sql("INSERT INTO account_move (id, actor_id, target_id) VALUES (gen_random_uuid(), :id, :other)")
                 .param("other", other.id()).param("id", local.id()).update();
         jdbc.sql("""
+                        WITH next AS (UPDATE notification_sequence SET last_id = last_id + 1 RETURNING last_id)
                         INSERT INTO notification (id, recipient_id, sender_id, type, source_id, target_id, created_at)
-                        VALUES (gen_random_uuid(), :follower, :other, 'move', gen_random_uuid(), :id, now())
+                        VALUES ((SELECT last_id FROM next), :follower, :other, 'move', gen_random_uuid(), :id, now())
                         """)
                 .param("follower", follower.id()).param("other", other.id()).param("id", local.id()).update();
 
