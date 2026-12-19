@@ -12,6 +12,7 @@ import dev.biribiri.elysium.content.CustomEmojis;
 import dev.biribiri.elysium.content.PostingDefaults;
 import dev.biribiri.elysium.content.StatusService;
 import dev.biribiri.elysium.graph.FollowService;
+import dev.biribiri.elysium.graph.Relationship;
 import dev.biribiri.elysium.moderation.DomainBlocks;
 import dev.biribiri.elysium.text.Shortcodes;
 import org.jspecify.annotations.Nullable;
@@ -23,6 +24,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 import java.util.stream.Collectors;
@@ -86,7 +88,7 @@ class AccountResponses {
      */
     CredentialAccountResponse credential(Actor actor, @Nullable Map<String, Object> settings) {
         var profile = profiles.find(actor.id());
-        var account = Objects.requireNonNull(byId(List.of(actor), Map.of(actor.id(), profile), true).get(actor.id()));
+        var account = Objects.requireNonNull(byId(List.of(actor), Map.of(actor.id(), profile), true, Map.of()).get(actor.id()));
         return CredentialAccountResponse.from(
                 account.asOwn(settings, staff.roleOf(actor.id())), profile,
                 roleBadges.showsRole(actor.id()), follows.countRequests(actor.id()),
@@ -99,7 +101,16 @@ class AccountResponses {
      * @return a response for each account, in the same order
      */
     List<AccountResponse> build(List<Actor> found) {
-        var responses = byId(found);
+        return build(found, Optional.empty());
+    }
+
+    List<AccountResponse> build(List<Actor> found, Optional<UUID> relationshipViewer) {
+        var ids = found.stream().map(Actor::id).toList();
+        var relationships = relationshipViewer.filter(_ -> !ids.isEmpty())
+                .map(viewer -> follows.relationships(viewer, ids).stream()
+                        .collect(Collectors.toMap(Relationship::otherId, RelationshipResponse::from, (a, b) -> a)))
+                .orElse(Map.of());
+        var responses = byId(found, profiles.findAll(ids), true, relationships);
         return found.stream().map(actor -> Objects.requireNonNull(responses.get(actor.id()))).toList();
     }
 
@@ -107,13 +118,15 @@ class AccountResponses {
      * @return a response for each account, by its ID
      */
     Map<UUID, AccountResponse> byId(Collection<Actor> found) {
-        return byId(found, profiles.findAll(found.stream().map(Actor::id).toList()), true);
+        return byId(found, profiles.findAll(found.stream().map(Actor::id).toList()), true, Map.of());
     }
 
     /**
      * @param withMoved whether to include the accounts these have moved to, which aren't included in those
      */
-    private Map<UUID, AccountResponse> byId(Collection<Actor> found, Map<UUID, Profile> profilesById, boolean withMoved) {
+    private Map<UUID, AccountResponse> byId(
+            Collection<Actor> found, Map<UUID, Profile> profilesById, boolean withMoved,
+            Map<UUID, RelationshipResponse> relationships) {
         var ids = found.stream().map(Actor::id).toList();
         var stats = statuses.statsFor(ids);
         var counts = follows.countsFor(ids);
@@ -151,6 +164,7 @@ class AccountResponses {
                     accountEmojis,
                     limited.contains(actor.id()),
                     shownRoles.get(actor.id()),
+                    relationships.get(actor.id()),
                     instance));
         }
         if (withMoved) {
@@ -172,7 +186,7 @@ class AccountResponses {
         var active = actors.findByUris(movedTo.values()).stream().filter(Actor::isActive).toList();
         var blocked = domainBlocks.blockedAmong(active.stream().filter(target -> !actors.isLocal(target)).toList());
         var targets = active.stream().filter(target -> !blocked.contains(target.id())).toList();
-        var targetResponses = byId(targets, profiles.findAll(targets.stream().map(Actor::id).toList()), false);
+        var targetResponses = byId(targets, profiles.findAll(targets.stream().map(Actor::id).toList()), false, Map.of());
         var byUri = targets.stream().collect(Collectors.toMap(Actor::uri, target -> targetResponses.get(target.id())));
         movedTo.forEach((id, uri) -> {
             var target = byUri.get(uri);

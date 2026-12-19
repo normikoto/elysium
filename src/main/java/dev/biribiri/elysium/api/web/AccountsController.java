@@ -93,8 +93,8 @@ public class AccountsController {
 
     private static final String FOLLOWS = """
             Differences from Mastodon: pages are by when each follow was made, so a cursor from a follow that's \
-            since been removed gives an empty page. For an account on another server, only accounts on this server \
-            are listed. Suspended and deleted accounts are excluded.
+            since been removed gives an empty page. `max_id` also accepts a listed account's ID. For an account on \
+            another server, only accounts on this server are listed. Suspended and deleted accounts are excluded.
 
             If the account hides who's in its collections, anyone else gets an empty list, as on Mastodon. A \
             suspended account gets 404.""";
@@ -559,6 +559,8 @@ public class AccountsController {
             })
     public List<AccountResponse> search(
             @AuthenticationPrincipal @Nullable TokenPrincipal token,
+            @Parameter(description = ApiDocs.WITH_RELATIONSHIPS)
+            @RequestParam(name = "with_relationships", required = false) String withRelationships,
             @RequestParam(required = false) String q,
             @RequestParam(required = false) String resolve,
             @RequestParam(required = false) String following,
@@ -572,7 +574,7 @@ public class AccountsController {
         }
         var found = search.find(q.strip(), RequestParameters.viewer(token), RequestParameters.flag(resolve),
                 RequestParameters.flag(following), pageSize, skipped);
-        return accounts.build(found);
+        return accounts.build(found, RequestParameters.relationshipViewer(token, withRelationships));
     }
 
     @GetMapping("/{id}")
@@ -1075,12 +1077,14 @@ public class AccountsController {
             })
     public ResponseEntity<List<AccountResponse>> followers(
             @AuthenticationPrincipal @Nullable TokenPrincipal token,
+            @Parameter(description = ApiDocs.WITH_RELATIONSHIPS)
+            @RequestParam(name = "with_relationships", required = false) String withRelationships,
             @Parameter(description = ApiDocs.ID) @PathVariable String id,
             @RequestParam(required = false) String limit,
             @RequestParam(name = "max_id", required = false) String maxId,
             @RequestParam(name = "since_id", required = false) String sinceId,
             @RequestParam(name = "min_id", required = false) String minId) {
-        return follows(token, id, true, RequestParameters.accountPage(limit, maxId, sinceId, minId));
+        return follows(token, withRelationships, id, true, RequestParameters.accountPage(limit, maxId, sinceId, minId));
     }
 
     @GetMapping("/{id}/following")
@@ -1100,12 +1104,14 @@ public class AccountsController {
             })
     public ResponseEntity<List<AccountResponse>> following(
             @AuthenticationPrincipal @Nullable TokenPrincipal token,
+            @Parameter(description = ApiDocs.WITH_RELATIONSHIPS)
+            @RequestParam(name = "with_relationships", required = false) String withRelationships,
             @Parameter(description = ApiDocs.ID) @PathVariable String id,
             @RequestParam(required = false) String limit,
             @RequestParam(name = "max_id", required = false) String maxId,
             @RequestParam(name = "since_id", required = false) String sinceId,
             @RequestParam(name = "min_id", required = false) String minId) {
-        return follows(token, id, false, RequestParameters.accountPage(limit, maxId, sinceId, minId));
+        return follows(token, withRelationships, id, false, RequestParameters.accountPage(limit, maxId, sinceId, minId));
     }
 
     /**
@@ -1113,7 +1119,7 @@ public class AccountsController {
      * lists only have the accounts on this server.
      */
     private ResponseEntity<List<AccountResponse>> follows(
-            @Nullable TokenPrincipal token, String id, boolean followers, IdPage page) {
+            @Nullable TokenPrincipal token, @Nullable String withRelationships, String id, boolean followers, IdPage page) {
         var account = activeAccount(id);
         var viewer = RequestParameters.viewer(token);
         var hidden = actors.isLocal(account) && actors.hidesCollections(account.id())
@@ -1126,6 +1132,7 @@ public class AccountsController {
                 : follows.following(account.id(), page);
         var found = actors.findByIds(entries.stream().map(FollowEntry::actorId).toList()).stream()
                 .collect(Collectors.toMap(Actor::id, Function.identity()));
+        var relationshipViewer = RequestParameters.relationshipViewer(token, withRelationships);
         var listed = entries.stream()
                 .map(FollowEntry::actorId)
                 .filter(found::containsKey)
@@ -1133,9 +1140,10 @@ public class AccountsController {
                 .toList();
         var response = ResponseEntity.ok();
         var path = "/api/v1/accounts/" + account.id() + (followers ? "/followers" : "/following");
-        PageLinks.addTo(response, instance, path, Map.of(), page.limit(),
+        PageLinks.addTo(response, instance, path,
+                relationshipViewer.isPresent() ? Map.of("with_relationships", "true") : Map.of(), page.limit(),
                 entries.stream().map(FollowEntry::followId).toList());
-        return response.body(accounts.build(listed));
+        return response.body(accounts.build(listed, relationshipViewer));
     }
 
     /**

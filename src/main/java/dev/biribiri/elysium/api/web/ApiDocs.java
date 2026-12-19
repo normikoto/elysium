@@ -51,6 +51,9 @@ class ApiDocs {
     static final String FLAG = """
             As on Mastodon, missing values, empty values, `0`, `f`, `false`, and `off` mean false. Other values mean true.""";
 
+    static final String WITH_RELATIONSHIPS = "Include `pleroma.relationship` on account results with a user token "
+            + "that has `read:follows`. " + FLAG;
+
     static final String NEEDS_USER = """
             Use a user token. A `client_credentials` token gets 422 with "This method requires an authenticated user".""";
 

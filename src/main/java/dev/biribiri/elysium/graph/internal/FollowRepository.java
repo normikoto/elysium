@@ -491,28 +491,32 @@ public class FollowRepository {
     }
 
     private List<FollowEntry> findPage(UUID actorId, boolean followers, String state, IdPage page) {
-        var self = followers ? "f.followed_id" : "f.follower_id";
-        var other = followers ? "f.follower_id" : "f.followed_id";
-        var sql = new StringBuilder("SELECT f.id, a.id AS other_id, a.uri AS other_uri FROM follow f JOIN actor a ON a.id = ")
-                .append(other).append(" WHERE ").append(self).append(" = :actorId AND f.state = :state AND ")
+        var self = followers ? "r.followed_id" : "r.follower_id";
+        var other = followers ? "r.follower_id" : "r.followed_id";
+        var sql = new StringBuilder("SELECT r.id, a.id AS other_id, a.uri AS other_uri FROM follow r JOIN actor a ON a.id = ")
+                .append(other).append(" WHERE ").append(self).append(" = :actorId AND r.state = :state AND ")
                 .append(ACTIVE_OTHER);
         var parameters = new HashMap<String, Object>();
         parameters.put("actorId", actorId);
         parameters.put("state", state);
         // A cursor whose follow has since been removed matches nothing, so its page is empty.
         if (page.maxId() != null) {
-            sql.append(" AND (f.created_at, f.id) < (SELECT created_at, id FROM follow WHERE id = :maxId)");
+            var maxId = state.equals("accepted")
+                    ? Pages.maxId("follow", self + " = :actorId AND " + other + " = :maxId AND r.state = :state")
+                    : ":maxId";
+            sql.append(" AND (r.created_at, r.id) < (SELECT created_at, id FROM follow WHERE id = ")
+                    .append(maxId).append(")");
             parameters.put("maxId", page.maxId());
         }
         var ascending = page.minId() != null;
         if (ascending) {
-            sql.append(" AND (f.created_at, f.id) > (SELECT created_at, id FROM follow WHERE id = :minId)");
+            sql.append(" AND (r.created_at, r.id) > (SELECT created_at, id FROM follow WHERE id = :minId)");
             parameters.put("minId", page.minId());
         } else if (page.sinceId() != null) {
-            sql.append(" AND (f.created_at, f.id) > (SELECT created_at, id FROM follow WHERE id = :sinceId)");
+            sql.append(" AND (r.created_at, r.id) > (SELECT created_at, id FROM follow WHERE id = :sinceId)");
             parameters.put("sinceId", page.sinceId());
         }
-        sql.append(ascending ? " ORDER BY f.created_at ASC, f.id ASC" : " ORDER BY f.created_at DESC, f.id DESC")
+        sql.append(ascending ? " ORDER BY r.created_at ASC, r.id ASC" : " ORDER BY r.created_at DESC, r.id DESC")
                 .append(" LIMIT :limit");
         parameters.put("limit", page.limit());
         var found = jdbc.sql(sql.toString())

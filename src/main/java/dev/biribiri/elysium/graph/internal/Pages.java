@@ -45,7 +45,13 @@ final class Pages {
         parameters.put("account", accountId);
         var cursor = " (SELECT created_at, id FROM " + table + " WHERE id = ";
         if (page.maxId() != null) {
-            sql.append(" AND (r.created_at, r.id) <").append(cursor).append(":maxId)");
+            sql.append(" AND (r.created_at, r.id) <").append(cursor);
+            if (table.equals("account_block") || table.equals("account_mute")) {
+                sql.append(maxId(table, "r.account_id = :account AND r.target_id = :maxId" + extra));
+            } else {
+                sql.append(":maxId");
+            }
+            sql.append(")");
             parameters.put("maxId", page.maxId());
         }
         var ascending = page.minId() != null;
@@ -61,6 +67,15 @@ final class Pages {
         parameters.put("limit", page.limit());
         var found = jdbc.sql(sql.toString()).params(parameters).query(MAPPER).list();
         return ascending ? found.reversed() : found;
+    }
+
+    /**
+     * pleroma-fe sends the last account's ID instead of the cursor from the Link header. Prefer the original cursor
+     * and only resolve an account within the list being paged, so a hidden relationship can't affect its results.
+     */
+    static String maxId(String table, String pair) {
+        return "COALESCE((SELECT id FROM " + table + " WHERE id = :maxId), (SELECT r.id FROM " + table
+                + " r JOIN actor a ON a.id = :maxId WHERE " + pair + " AND " + ActorSql.active("a") + "))";
     }
 
     /**

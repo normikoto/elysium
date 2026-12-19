@@ -753,6 +753,24 @@ class FollowsIntegrationTests {
         assertThat(jdbc.sql("SELECT count(*) FROM follow").query(Long.class).single()).isZero();
     }
 
+    @Test
+    void searchesOnlyEmbedRelationshipsWithPermission() throws Exception {
+        var followee = account("searchfollowee");
+        follow("alice", followee);
+        var limited = token("alice", "read:accounts read:search");
+        for (var path : List.of("/api/v1/accounts/search", "/api/v2/search")) {
+            var field = (path.contains("v2") ? "$.accounts" : "$") + "[0].pleroma.relationship";
+            mockMvc.perform(withToken(get(path).param("q", followee.username())
+                            .param("with_relationships", "true"), token("alice")))
+                    .andExpect(jsonPath(field + ".id").value(followee.id().toString()))
+                    .andExpect(jsonPath(field + ".following").value(true));
+            mockMvc.perform(withToken(get(path).param("q", followee.username())
+                            .param("with_relationships", "true"), limited))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath(field).doesNotExist());
+        }
+    }
+
     // Lists of followers and following
 
     @Test
@@ -762,7 +780,15 @@ class FollowsIntegrationTests {
         follow("carol", alice);
         follow("alice", account("carol"));
 
-        mockMvc.perform(get("/api/v1/accounts/" + alice.id() + "/followers"))
+        mockMvc.perform(withToken(get("/api/v1/accounts/" + alice.id() + "/followers")
+                        .param("with_relationships", "true"), token("alice")))
+                .andExpect(jsonPath("$[0].pleroma.relationship.following").value(true))
+                .andExpect(jsonPath("$[1].pleroma.relationship.following").value(false));
+        mockMvc.perform(withToken(get("/api/v1/accounts/" + alice.id() + "/following")
+                        .param("with_relationships", "true"), token("alice")))
+                .andExpect(jsonPath("$[0].pleroma.relationship.followed_by").value(true));
+        mockMvc.perform(get("/api/v1/accounts/" + alice.id() + "/followers").param("with_relationships", "true"))
+                .andExpect(jsonPath("$[0].pleroma.relationship").doesNotExist())
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$[*].username", contains("carol", "bob")));
         mockMvc.perform(get("/api/v1/accounts/" + alice.id() + "/following"))
@@ -775,6 +801,22 @@ class FollowsIntegrationTests {
         var next = requireNonNull(response.getHeader("Link")).replaceAll(".*<([^>]*)>; rel=\"next\".*", "$1");
 
         mockMvc.perform(get(URI.create(next))).andExpect(jsonPath("$[*].username", contains("bob")));
+    }
+
+    @Test
+    void pagesBothFollowListsByTheLastAccountAsPleromaFeDoes() throws Exception {
+        var alice = account("alice");
+        for (var name : List.of("bob", "carol")) {
+            follow(name, alice);
+            follow("alice", account(name));
+        }
+        for (var list : List.of("followers", "following")) {
+            mockMvc.perform(withToken(get("/api/v1/accounts/" + alice.id() + "/" + list)
+                            .param("with_relationships", "true").param("max_id", account("carol").id().toString()),
+                            token("alice")))
+                    .andExpect(jsonPath("$[*].username", contains("bob")))
+                    .andExpect(jsonPath("$[0].pleroma.relationship.following").value(true));
+        }
     }
 
     // Familiar followers

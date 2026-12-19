@@ -43,6 +43,8 @@ record AccountResponse(
         @Schema(description = "The username for a local account, or the remote account's verified WebFinger address "
                 + "when available. Otherwise, the remote account's username and actor host.")
         String acct,
+        @Schema(description = "The full user@domain address, including the account domain for local users.")
+        String fqn,
         String displayName,
         @Schema(description = "Whether the account approves its followers by hand.")
         boolean locked,
@@ -143,10 +145,6 @@ record AccountResponse(
      *
      * @param backgroundImage null if there isn't one
      * @param settingsStore   null unless it's being shown to the account itself
-     * @param hideFollows     the same as {@code hide_collections}, since Elysium hides both lists or neither
-     * @param hideFollowsCount null unless it's being shown to the account itself, as are the settings after it up to
-     *                         {@code showBirthday}. They say what Elysium always does, so that Pleroma's clients show
-     *                         them and send them back as they are
      * @param isAdmin          null unless the account shows its role, or it's being shown to the account itself
      * @param isModerator      null whenever {@code isAdmin} is
      */
@@ -165,21 +163,18 @@ record AccountResponse(
                     The settings that apps keep with the account, by app. Only for the user's own account, from \
                     `verify_credentials` with `read:accounts` and from changing the profile, and left out otherwise.""")
             @JsonInclude(JsonInclude.Include.NON_NULL) @Nullable Map<String, Object> settingsStore,
-            @Schema(description = """
-                    The same as `hide_collections`, since an account hides both its followers and its following, or \
-                    neither. Left out for an account on another server.""")
-            @JsonInclude(JsonInclude.Include.NON_NULL) @Nullable Boolean hideFollows,
+            @Schema(description = "The viewer's relationship when requested with `with_relationships`.")
+            @JsonInclude(JsonInclude.Include.NON_NULL) @Nullable RelationshipResponse relationship,
+            @Schema(description = "Whether this server hides the following list. False for remote accounts.")
+            boolean hideFollows,
             @Schema(description = "The same as `hide_follows`.")
-            @JsonInclude(JsonInclude.Include.NON_NULL) @Nullable Boolean hideFollowers,
-            @Schema(description = """
-                    Always false, since the counts are always shown. Only for the user's own account.""")
-            @JsonInclude(JsonInclude.Include.NON_NULL) @Nullable Boolean hideFollowsCount,
-            @Schema(description = "Always false, as `hide_follows_count` is. Only for the user's own account.")
-            @JsonInclude(JsonInclude.Include.NON_NULL) @Nullable Boolean hideFollowersCount,
-            @Schema(description = """
-                    Always true, since only the user can see what they've favourited. Only for the user's own \
-                    account.""")
-            @JsonInclude(JsonInclude.Include.NON_NULL) @Nullable Boolean hideFavorites,
+            boolean hideFollowers,
+            @Schema(description = "Always false, since the counts are always shown.")
+            boolean hideFollowsCount,
+            @Schema(description = "Always false, as `hide_follows_count` is.")
+            boolean hideFollowersCount,
+            @Schema(description = "Always true, since only the user can see what they've favourited.")
+            boolean hideFavorites,
             @Schema(description = """
                     Always true, since the user follows the account that someone they follow moves to. Only for the \
                     user's own account.""")
@@ -197,7 +192,8 @@ record AccountResponse(
                     is.""")
             @JsonInclude(JsonInclude.Include.NON_NULL) @Nullable Boolean isModerator) {
 
-        static final Pleroma NONE = new Pleroma(null, null, null, null, null, null, null, null, null, null, null, null, null);
+        static final Pleroma NONE = new Pleroma(null, null, null, null, false, false, false, false, true,
+                null, null, null, null, null);
     }
 
     /**
@@ -239,7 +235,9 @@ record AccountResponse(
             List<CustomEmojiResponse> emojis,
             boolean limited,
             dev.biribiri.elysium.auth.@Nullable Role shownRole,
+            @Nullable RelationshipResponse relationship,
             InstanceProperties instance) {
+        var hidden = Boolean.TRUE.equals(hideCollections);
         var badge = Role.of(shownRole);
         var placeholder = instance.resolve(PLACEHOLDER_IMAGE_PATH).toString();
         var remote = profile.remote();
@@ -247,6 +245,7 @@ record AccountResponse(
                 actor.id().toString(),
                 actor.username(),
                 acct,
+                actor.address(),
                 // Mastodon sends a local account's empty display name as it is, and clients show the username instead.
                 // An account on another server without one has always been shown with its username here.
                 !local && profile.displayName().isEmpty() ? actor.username() : profile.displayName(),
@@ -280,7 +279,7 @@ record AccountResponse(
                 badge == null ? List.of() : List.of(badge),
                 new Pleroma(profile.background() == null ? null : profile.background().url(instance, false).toString(),
                         profile.background() == null ? null : profile.background().description(), null,
-                        hideCollections, hideCollections, null, null, null, null, null, null,
+                        relationship, hidden, hidden, false, false, true, null, null, null,
                         badge == null ? null : shownRole == dev.biribiri.elysium.auth.Role.ADMIN,
                         badge == null ? null : shownRole == dev.biribiri.elysium.auth.Role.MODERATOR));
     }
@@ -292,13 +291,14 @@ record AccountResponse(
     static AccountResponse forSignUp(PendingAccount signUp, InstanceProperties instance) {
         var placeholder = instance.resolve(PLACEHOLDER_IMAGE_PATH).toString();
         var uri = instance.resolve("/users/" + signUp.username()).toString();
-        return new AccountResponse(signUp.id().toString(), signUp.username(), signUp.username(), "", false, false, false,
+        return new AccountResponse(signUp.id().toString(), signUp.username(), signUp.username(),
+                signUp.username() + "@" + instance.accountDomain(), "", false, false, false,
                 false, false, false, signUp.createdAt().toString(), "", uri, uri, placeholder, placeholder, "", placeholder,
                 placeholder, "", 0, 0, 0, null, List.of(), List.of(), false, null, null, List.of(), Pleroma.NONE);
     }
 
     AccountResponse withMoved(AccountResponse moved) {
-        return new AccountResponse(id, username, acct, displayName, locked, bot, group, discoverable, indexable, isCat,
+        return new AccountResponse(id, username, acct, fqn, displayName, locked, bot, group, discoverable, indexable, isCat,
                 createdAt, note, url, uri, avatar, avatarStatic, avatarDescription, header, headerStatic, headerDescription,
                 followersCount, followingCount, statusesCount,
                 lastStatusAt, emojis, fields, hideCollections, moved, limited, roles, pleroma);
@@ -311,11 +311,11 @@ record AccountResponse(
      * @param role     the account's role, which its user sees whether or not they show it
      */
     AccountResponse asOwn(@Nullable Map<String, Object> settings, dev.biribiri.elysium.auth.Role role) {
-        return new AccountResponse(id, username, acct, displayName, locked, bot, group, discoverable, indexable, isCat,
+        return new AccountResponse(id, username, acct, fqn, displayName, locked, bot, group, discoverable, indexable, isCat,
                 createdAt, note, url, uri, avatar, avatarStatic, avatarDescription, header, headerStatic, headerDescription,
                 followersCount, followingCount, statusesCount,
                 lastStatusAt, emojis, fields, hideCollections, moved, limited, roles,
-                new Pleroma(pleroma.backgroundImage(), pleroma.backgroundImageDescription(), settings,
+                new Pleroma(pleroma.backgroundImage(), pleroma.backgroundImageDescription(), settings, null,
                         pleroma.hideFollows(), pleroma.hideFollowers(), false, false, true, true, false, false,
                         role == dev.biribiri.elysium.auth.Role.ADMIN, role == dev.biribiri.elysium.auth.Role.MODERATOR));
     }

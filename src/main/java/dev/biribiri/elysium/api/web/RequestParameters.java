@@ -169,6 +169,12 @@ final class RequestParameters {
         return token == null ? Optional.empty() : token.actorId();
     }
 
+    static Optional<UUID> relationshipViewer(@Nullable TokenPrincipal token, @Nullable String withRelationships) {
+        // Relationships include private notes, so require the same scope as /accounts/relationships.
+        return flag(withRelationships) && token != null && token.scopes().contains("read:follows")
+                ? token.actorId() : Optional.empty();
+    }
+
     /**
      * A page of a ranked list, which pages by how many to skip, since its items have no order of their own.
      */

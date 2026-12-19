@@ -47,6 +47,13 @@ Follows [Mastodon's OAuth API](https://docs.joinmastodon.org/methods/oauth/): `P
 
 Follows [Mastodon's statuses API](https://docs.joinmastodon.org/methods/statuses/).
 
+Pleroma's clients also get these fields on every status.
+
+- `pleroma.local` says whether the author is on this server. `pleroma.thread_muted` is the same as `muted`.
+- `pleroma.parent_visible` is true only for a reply whose parent the viewer can see. Then
+  `pleroma.in_reply_to_account_acct` is the parent author's `acct`. Otherwise it's null.
+- `pleroma.content` and `pleroma.spoiler_text` each have a `text/plain` entry. Markdown appears as rendered text.
+
 ### Posting
 
 - `scheduled_at` schedules the status instead, and the response is a `ScheduledStatus`. See
@@ -1028,6 +1035,16 @@ Pleroma's `POST /auth/password` emails a link to choose a new password to the ac
 
 ### Profile
 
+- Pleroma's `fqn` is the full `user@domain` address. It includes the account domain for local accounts and equals
+  `acct` for remote ones.
+- On followers, following, blocks, mutes, `/api/v1/accounts/search` and `/api/v2/search`, use
+  `with_relationships=true` to include the viewer's `pleroma.relationship` on each account in the list.
+  It's omitted without a user token with `read:follows`, the scope for `/api/v1/accounts/relationships`.
+- Followers, following, blocks and mutes also accept the last listed account's ID as `max_id`, as pleroma-fe sends
+  it. The `Link` header still uses the follow, block or mute ID.
+- `pleroma.hide_follows` and `pleroma.hide_followers` follow `hide_collections` for local accounts and are false
+  for remote accounts. `pleroma.hide_follows_count` and `pleroma.hide_followers_count` are always false.
+  `pleroma.hide_favorites` is always true.
 - `update_credentials` can change `display_name`, `note`, `fields_attributes`, `avatar`, `header`, `locked`, `bot`,
   `discoverable`, `indexable`, `hide_collections`, `is_cat`, `source[privacy]`, `source[language]`,
   `source[quote_policy]`, `source[sensitive]`, and `source[quote_others]`, which Mastodon doesn't have, and which `source` has too.
@@ -1098,8 +1115,9 @@ Pleroma's `POST /auth/password` emails a link to choose a new password to the ac
     empty, since accounts have none.
   - `language`, the language of emails, can be a list such as `en,ja`, but only one that starts with English, as
     emails are only in English. It isn't `source[language]`.
-  - The fixed values are in `pleroma`, and `show_role`, `no_rich_text`, and `language` in `source.pleroma`, only for the
-    user's own account. pleroma-fe reads them there, and would otherwise send `show_role` as true.
+  - Only the user's own account includes `pleroma.allow_following_move`, `pleroma.accepts_chat_messages`,
+    `pleroma.show_birthday` and the settings in `source.pleroma`. pleroma-fe reads them there, and would otherwise
+    send `show_role` as true.
 - An account's `roles` are Mastodon's highlighted roles, but there are only two to show: an admin that turned on
   `show_role` has `{"id": "admin", "name": "Admin", "color": ""}`, a moderator that did has
   `{"id": "moderator", "name": "Moderator", "color": ""}`, and every other account has none. It isn't federated,

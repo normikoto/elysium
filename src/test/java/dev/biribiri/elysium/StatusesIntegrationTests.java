@@ -153,6 +153,10 @@ class StatusesIntegrationTests {
                 .andExpect(jsonPath("$.created_at").value(containsString(".")))
                 .andExpect(jsonPath("$.content").value("<p>Hello &lt;b&gt;world&lt;/b&gt;</p>"))
                 .andExpect(jsonPath("$.spoiler_text").value("Greeting"))
+                .andExpect(jsonPath("$.pleroma.local").value(true))
+                .andExpect(jsonPath("$.pleroma.parent_visible").value(false))
+                .andExpect(jsonPath("$.pleroma.content['text/plain']").value("Hello <b>world</b>"))
+                .andExpect(jsonPath("$.pleroma.spoiler_text['text/plain']").value("Greeting"))
                 .andExpect(jsonPath("$.sensitive").value(true))
                 .andExpect(jsonPath("$.language").value("en"))
                 .andExpect(jsonPath("$.visibility").value("unlisted"))
@@ -453,6 +457,8 @@ class StatusesIntegrationTests {
                 Map.of(UUID.fromString(bobId()), true))).orElseThrow();
         mockMvc.perform(withToken(get("/api/v1/statuses/" + id), bob()))
                 .andExpect(status().isOk())
+                .andExpect(jsonPath("$.pleroma.local").value(false))
+                .andExpect(jsonPath("$.pleroma.content['text/plain']").value("Hi"))
                 .andExpect(jsonPath("$.url").value(uri.toString()));
     }
 
@@ -826,6 +832,7 @@ class StatusesIntegrationTests {
         mockMvc.perform(withToken(get("/api/v1/statuses/" + id), alice()))
                 .andExpect(jsonPath("$.content").value(startsWith("<p><strong>Hi</strong> <span class=\"h-card\"")))
                 .andExpect(jsonPath("$.content").value(containsString("<code>@carol #code</code>")))
+                .andExpect(jsonPath("$.pleroma.content['text/plain']").value(startsWith("Hi ")))
                 .andExpect(jsonPath("$.mentions[*].username").value(contains("bob")))
                 .andExpect(jsonPath("$.tags[*].name").value(contains("real")));
         mockMvc.perform(withToken(get("/api/v1/statuses/" + id + "/source"), alice()))
@@ -990,6 +997,8 @@ class StatusesIntegrationTests {
 
         mockMvc.perform(get("/api/v1/statuses/" + reply))
                 .andExpect(jsonPath("$.in_reply_to_id").value(parent))
+                .andExpect(jsonPath("$.pleroma.parent_visible").value(true))
+                .andExpect(jsonPath("$.pleroma.in_reply_to_account_acct").value("alice"))
                 .andExpect(jsonPath("$.in_reply_to_account_id").value(aliceId()));
         assertThat(jdbc.sql("SELECT count(DISTINCT thread_id) FROM status WHERE id IN (:ids)")
                 .param("ids", List.of(UUID.fromString(parent), UUID.fromString(reply))).query(Long.class).single())
@@ -1095,6 +1104,8 @@ class StatusesIntegrationTests {
         }
         for (var request : List.of(get("/api/v1/statuses/" + reply), withToken(get("/api/v1/statuses/" + reply), carol()))) {
             mockMvc.perform(request)
+                    .andExpect(jsonPath("$.pleroma.parent_visible").value(false))
+                    .andExpect(jsonPath("$.pleroma.in_reply_to_account_acct").value(nullValue()))
                     .andExpect(jsonPath("$.in_reply_to_id").value(nullValue()))
                     .andExpect(jsonPath("$.in_reply_to_account_id").value(nullValue()));
         }
