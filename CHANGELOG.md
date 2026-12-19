@@ -9,6 +9,8 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Added
 
+- Clicking a notification in pleroma-fe marks it as seen, without marking the older ones. See [Seen
+  notifications](docs/api.md#seen-notifications).
 - People can use apps made for Pleroma to change their password or email address, manage aliases, move followers,
   and delete their account. A new email address needs [SMTP](docs/configuration.md#email) and takes effect only
   after confirmation. See [Managing your account](docs/api.md#managing-your-account).

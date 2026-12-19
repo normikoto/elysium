@@ -752,13 +752,15 @@ Follow Mastodon's [policy](https://docs.joinmastodon.org/methods/notifications/#
 
 ### Seen notifications
 
-- Each notification has Pleroma's `pleroma.is_seen`, which is true for one at or before the notifications marker's
-  `last_read_id`, the same marker that unread counts use. With no marker, nothing is seen.
+- Each notification has Pleroma's `pleroma.is_seen`. It's true for one at or before the notifications marker's
+  `last_read_id`, the same marker that unread counts use, and for one marked as seen on its own.
 - Pleroma's `POST /api/v1/pleroma/notifications/read` with `max_id` moves the notifications marker forward to it, and
   returns the notifications that it made seen, newest first, and at most 80. It never moves the marker back, and
   returns none if the marker is already there. It needs `write:notifications`.
-- Notifications are only seen up to a position, so that endpoint's `id`, for marking a single notification, is refused.
-  Grouped notifications don't have `is_seen`.
+- With `id` instead, the same endpoint marks that one notification as seen and returns it, as pleroma-fe does when one
+  is clicked. The marker stays where it is, and unread counts leave the notification out. `id` is used when both are
+  given, as on Pleroma.
+- Grouped notifications don't have `is_seen`.
 
 ## Push notifications
 

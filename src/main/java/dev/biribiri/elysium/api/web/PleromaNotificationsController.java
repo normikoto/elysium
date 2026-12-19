@@ -43,38 +43,48 @@ public class PleromaNotificationsController {
     @PreAuthorize("hasAuthority('SCOPE_write:notifications')")
     @Operation(operationId = "markNotificationsAsSeen", summary = "Mark notifications as seen",
             description = """
-                    Moves the notifications marker forward to `max_id`, so that it and everything older is seen and \
-                    no longer counted as unread. A marker already at or past it stays where it is.
+                    With `id`, marks that one notification as seen and returns it. The marker stays where it is, and \
+                    unread counts leave the notification out. pleroma-fe does this when a notification is clicked.
 
-                    Differences from Pleroma: `id`, for marking one notification, isn't supported, since \
-                    notifications are only seen up to a position. Any notification ID is accepted, as with markers, as a string or a number.
+                    With `max_id`, moves the notifications marker forward to it, so that it and everything older is \
+                    seen and no longer counted as unread. A marker already at or past it stays where it is. `id` is used \
+                    when both are given, as on Pleroma.
+
+                    Any notification ID is accepted, as with markers, as a string or a number.
 
                     """ + ApiDocs.NEEDS_USER,
             externalDocs = @ExternalDocumentation(url = "https://docs.akkoma.dev/stable/development/API/differences_in_mastoapi_responses/#notifications"),
             responses = {
                     @ApiResponse(responseCode = "200", description = """
-                            The notifications this made seen, newest first, and at most 80. Empty if the marker \
-                            didn't move."""),
+                            With `id`, the notification. With `max_id`, the notifications this made seen, newest first, \
+                            and at most 80, or none if the marker didn't move.""",
+                            content = @Content(schema = @Schema(oneOf = {NotificationResponse.class, NotificationResponse[].class}))),
+                    @ApiResponse(responseCode = "404", description = "`id` isn't one of the user's notifications."),
                     @ApiResponse(responseCode = "413", description = "The body is larger than 4 KiB."),
                     @ApiResponse(responseCode = "422", description = """
-                            `max_id` is missing or isn't a notification ID, only `id` is given, or the token has no user.""")
+                            Neither `id` nor `max_id` is given, the one used isn't a notification ID, or the token has \
+                            no user.""")
             })
     @RequestBody(content = @Content(mediaType = MediaType.APPLICATION_JSON_VALUE, schema = @Schema(implementation = ReadBody.class)))
-    public List<NotificationResponse> read(@AuthenticationPrincipal TokenPrincipal token, HttpServletRequest request)
-            throws IOException {
+    public Object read(@AuthenticationPrincipal TokenPrincipal token, HttpServletRequest request) throws IOException {
         var viewer = NotificationRequests.viewer(token);
         var parameters = json.readAny(request, MAX_BODY_BYTES);
-        var maxId = parameters.get("max_id");
-        if (maxId == null && parameters.get("id") != null) {
-            throw new InvalidRequestException("Validation failed: id isn't supported, so use max_id");
+        var id = parameters.get("id");
+        if (id != null) {
+            long notificationId = NotificationRequests.notificationId(id)
+                    .orElseThrow(() -> new InvalidRequestException("Validation failed: id must be a notification ID"));
+            var notification = notifications.see(viewer, notificationId).orElseThrow(RecordNotFoundException::new);
+            return responses.notifications(viewer, List.of(notification)).stream().findFirst()
+                    .orElseThrow(RecordNotFoundException::new);
         }
-        if (maxId == null) throw new InvalidRequestException("Validation failed: max_id is required");
+        var maxId = parameters.get("max_id");
+        if (maxId == null) throw new InvalidRequestException("Validation failed: id or max_id is required");
         long position = NotificationRequests.notificationId(maxId)
                 .orElseThrow(() -> new InvalidRequestException("Validation failed: max_id must be a notification ID"));
         return responses.notifications(viewer, notifications.seeUpTo(viewer, position, PageLimits.MAX_NOTIFICATIONS));
     }
 
     @JsonNaming(PropertyNamingStrategies.SnakeCaseStrategy.class)
-    private record ReadBody(String maxId) {
+    private record ReadBody(String id, String maxId) {
     }
 }
