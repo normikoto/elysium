@@ -160,6 +160,9 @@ class LocalAccounts implements UserDetailsService, Staff {
      */
     Optional<RoleChange> setRole(UUID actorId, Role role) {
         return transaction.execute(status -> {
+            // In the same order as AccountModeration takes these locks, so that neither waits for the other in a circle.
+            // Holding it also makes roleManagersRemain still true when this commits.
+            lockRoleManagers();
             if (credential(actorId).isEmpty()) {
                 return Optional.empty();
             }
@@ -448,6 +451,27 @@ class LocalAccounts implements UserDetailsService, Staff {
         jdbc.sql("DELETE FROM account_credential WHERE actor_id = :actorId").param("actorId", actorId).update();
         endSessions(actorId);
         revokeGrants(actorId);
+    }
+
+    /**
+     * Reads these accounts' roles and locks them until the caller's transaction ends, so that a role can't change between
+     * deciding what an account may do and doing it. An account's role changes by updating its row, which waits for this.
+     * The rows are locked in one order, so that two transactions locking the same accounts can't each wait for the other.
+     *
+     * @return the role of each of these accounts that has a password, which is where roles are stored
+     */
+    Map<UUID, Role> lockRoles(Collection<UUID> actorIds) {
+        var roles = new HashMap<UUID, Role>();
+        jdbc.sql("""
+                        SELECT actor_id, role FROM account_credential
+                        WHERE actor_id IN (:ids)
+                        ORDER BY actor_id
+                        FOR UPDATE
+                        """)
+                .param("ids", Set.copyOf(actorIds))
+                .query((rs, rowNum) -> roles.put(rs.getObject("actor_id", UUID.class), Role.valueOf(rs.getString("role"))))
+                .list();
+        return roles;
     }
 
     /**

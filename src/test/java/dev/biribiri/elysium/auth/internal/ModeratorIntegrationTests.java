@@ -4,6 +4,7 @@ import dev.biribiri.elysium.TestAccounts;
 import dev.biribiri.elysium.TestOAuth;
 import dev.biribiri.elysium.TestcontainersConfiguration;
 import dev.biribiri.elysium.actor.ActorService;
+import dev.biribiri.elysium.auth.AccountActionRefusedException;
 import dev.biribiri.elysium.auth.AccountActions;
 import dev.biribiri.elysium.auth.Permission;
 import dev.biribiri.elysium.auth.Role;
@@ -15,14 +16,22 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.context.annotation.Import;
 import org.springframework.http.MediaType;
+import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.mock.web.MockHttpSession;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.support.TransactionTemplate;
 
 import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.Executors;
+import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.not;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
@@ -57,6 +66,12 @@ class ModeratorIntegrationTests {
 
     @Autowired
     private RoleBadges roleBadges;
+
+    @Autowired
+    private JdbcClient jdbc;
+
+    @Autowired
+    private PlatformTransactionManager transactionManager;
 
     @BeforeEach
     void makeSureAnAccountExists() {
@@ -135,6 +150,38 @@ class ModeratorIntegrationTests {
     }
 
     @Test
+    void anActionWaitsForARoleChangeAndThenSeesIt() throws Exception {
+        var moderator = account(Role.MODERATOR);
+        var target = account(Role.USER);
+        var changed = new CountDownLatch(1);
+        var commit = new CountDownLatch(1);
+
+        try (var executor = Executors.newFixedThreadPool(2)) {
+            // Stands in for set-role, stopped after it's changed the role but before it commits.
+            var promotion = executor.submit(() -> new TransactionTemplate(transactionManager).executeWithoutResult(
+                    status -> {
+                        jdbc.sql("UPDATE account_credential SET role = 'ADMIN' WHERE actor_id = :id")
+                                .param("id", target.id())
+                                .update();
+                        changed.countDown();
+                        await(commit);
+                    }));
+            await(changed);
+            var suspension = executor.submit(() -> actions.suspend(target.id(), Optional.of(moderator.id())));
+
+            Thread.sleep(500);
+            assertThat(suspension.isDone()).isFalse();
+            commit.countDown();
+            promotion.get(30, TimeUnit.SECONDS);
+
+            assertThatThrownBy(() -> suspension.get(30, TimeUnit.SECONDS))
+                    .hasCauseInstanceOf(AccountActionRefusedException.class)
+                    .hasMessageContaining("an admin");
+        }
+        assertThat(actors.findById(target.id()).orElseThrow().isSuspended()).isFalse();
+    }
+
+    @Test
     void aModeratorDoesNotCountAsTheLastAdmin() {
         var moderator = account(Role.MODERATOR);
 
@@ -209,6 +256,15 @@ class ModeratorIntegrationTests {
         var id = actors.findLocalByUsername(username).orElseThrow().id();
         accounts.setRole(id, role);
         return new Account(id, username);
+    }
+
+    private static void await(CountDownLatch latch) {
+        try {
+            assertThat(latch.await(30, TimeUnit.SECONDS)).isTrue();
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            throw new IllegalStateException(e);
+        }
     }
 
     private MockHttpSession logIn(Account account) throws Exception {

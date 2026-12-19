@@ -13,6 +13,7 @@ import org.springframework.transaction.TransactionDefinition;
 import org.springframework.transaction.support.TransactionTemplate;
 
 import java.util.Collection;
+import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
@@ -48,8 +49,9 @@ class AccountModeration implements AccountActions {
             return false;
         }
         refuseIfSelf(accountId, actingAccount, "You can't suspend your own account.");
-        refuseIfOutranked(account.get(), actingAccount);
         transaction.executeWithoutResult(status -> {
+            accounts.lockRoleManagers();
+            refuseIfOutranked(account.get(), actingAccount);
             refuseIfLastAdmin(accountId, "This server's last admin can't be suspended. Choose another admin first.");
             actors.suspend(accountId);
             // Otherwise a session that isn't used during the suspension would work again once it ends.
@@ -87,8 +89,10 @@ class AccountModeration implements AccountActions {
         if (account.isEmpty()) {
             return false;
         }
-        refuseIfOutranked(account.get(), actingAccount);
-        actors.setLimited(accountId, limited);
+        transaction.executeWithoutResult(status -> {
+            refuseIfOutranked(account.get(), actingAccount);
+            actors.setLimited(accountId, limited);
+        });
         return true;
     }
 
@@ -103,8 +107,10 @@ class AccountModeration implements AccountActions {
         if (account.isEmpty()) {
             return false;
         }
-        refuseIfOutranked(account.get(), actingAccount);
-        actors.setSensitized(accountId, sensitized);
+        transaction.executeWithoutResult(status -> {
+            refuseIfOutranked(account.get(), actingAccount);
+            actors.setSensitized(accountId, sensitized);
+        });
         return true;
     }
 
@@ -126,10 +132,12 @@ class AccountModeration implements AccountActions {
         if (account.isEmpty()) {
             return false;
         }
-        refuseIfOutranked(account.get(), actingAccount);
-        if (!actors.unsuspend(accountId)) {
-            throw new AccountActionRefusedException("That account isn't suspended.");
-        }
+        transaction.executeWithoutResult(status -> {
+            refuseIfOutranked(account.get(), actingAccount);
+            if (!actors.unsuspend(accountId)) {
+                throw new AccountActionRefusedException("That account isn't suspended.");
+            }
+        });
         return true;
     }
 
@@ -144,13 +152,16 @@ class AccountModeration implements AccountActions {
                     "Only local accounts log in here, so only theirs can be disabled. Suspend it instead.");
         }
         if (!disabled) {
-            refuseIfOutranked(account.get(), actingAccount);
-            accounts.setDisabled(accountId, false);
+            transaction.executeWithoutResult(status -> {
+                refuseIfOutranked(account.get(), actingAccount);
+                accounts.setDisabled(accountId, false);
+            });
             return true;
         }
         refuseIfSelf(accountId, actingAccount, "You can't disable your own account.");
-        refuseIfOutranked(account.get(), actingAccount);
         transaction.executeWithoutResult(status -> {
+            accounts.lockRoleManagers();
+            refuseIfOutranked(account.get(), actingAccount);
             refuseIfLastAdmin(accountId, "This server's last admin can't be disabled. Choose another admin first.");
             accounts.setDisabled(accountId, true);
         });
@@ -186,8 +197,7 @@ class AccountModeration implements AccountActions {
                     "Only local accounts can be deleted, because another server has this one. Suspend it instead.");
         }
         refuseIfSelf(accountId, actingAccount, "You can't delete your own account from here.");
-        refuseIfOutranked(account.get(), actingAccount);
-        remove(accountId);
+        remove(account.get(), actingAccount);
         return true;
     }
 
@@ -202,7 +212,8 @@ class AccountModeration implements AccountActions {
         if (!accounts.passwordMatches(accountId, password)) {
             return false;
         }
-        remove(accountId);
+        // Nobody acts on it but its own user, so there's no rank to check.
+        find(accountId).ifPresent(account -> remove(account, Optional.empty()));
         return true;
     }
 
@@ -221,11 +232,13 @@ class AccountModeration implements AccountActions {
         return accounts.emailsOf(accountIds);
     }
 
-    private void remove(UUID accountId) {
+    private void remove(Actor account, Optional<UUID> actingAccount) {
         transaction.executeWithoutResult(status -> {
-            refuseIfLastAdmin(accountId, "This server's last admin can't be deleted. Choose another admin first.");
-            if (actors.markDeleted(accountId)) {
-                accounts.removeCredentials(accountId);
+            accounts.lockRoleManagers();
+            refuseIfOutranked(account, actingAccount);
+            refuseIfLastAdmin(account.id(), "This server's last admin can't be deleted. Choose another admin first.");
+            if (actors.markDeleted(account.id())) {
+                accounts.removeCredentials(account.id());
             }
         });
     }
@@ -242,14 +255,17 @@ class AccountModeration implements AccountActions {
 
     /**
      * Stops a moderator from acting on an admin or another moderator, themselves included, so that they can't undo what an
-     * admin did to their own account. Only local accounts have roles.
+     * admin did to their own account. Only local accounts have roles. It has to run in the transaction that makes the
+     * change, after {@link LocalAccounts#lockRoleManagers} if that takes it, since it locks both accounts' roles until
+     * the change commits, so that a role given meanwhile can't let it act on an account it no longer outranks.
      */
     private void refuseIfOutranked(Actor account, Optional<UUID> actingAccount) {
         if (actingAccount.isEmpty() || !actors.isLocal(account)) {
             return;
         }
-        var target = accounts.roleOf(account.id());
-        if (!accounts.roleOf(actingAccount.get()).outranks(target)) {
+        var roles = accounts.lockRoles(List.of(account.id(), actingAccount.get()));
+        var target = roles.getOrDefault(account.id(), Role.USER);
+        if (!roles.getOrDefault(actingAccount.get(), Role.USER).outranks(target)) {
             var name = switch (target) {
                 case ADMIN -> "an admin";
                 case MODERATOR -> "a moderator";
@@ -262,10 +278,10 @@ class AccountModeration implements AccountActions {
 
     /**
      * Refuses to leave the server without an active account that can manage roles, who'd otherwise need a command to choose
-     * a new one. Takes the lock until the transaction ends, so that this is still true when the change commits.
+     * a new one. The caller has to have taken {@link LocalAccounts#lockRoleManagers} in the same transaction, so that this
+     * is still true when the change commits.
      */
     private void refuseIfLastAdmin(UUID accountId, String message) {
-        accounts.lockRoleManagers();
         if (accounts.isLastRoleManager(accountId)) {
             throw new AccountActionRefusedException(message);
         }
