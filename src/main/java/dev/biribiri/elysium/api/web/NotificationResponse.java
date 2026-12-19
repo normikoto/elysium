@@ -27,7 +27,8 @@ record NotificationResponse(
         Pleroma pleroma) {
 
     /**
-     * @param seen whether the notification is at or before the notifications marker, so it isn't counted as unread
+     * @param seen whether the notification is at or before the notifications marker, or was marked as seen on its own, so it
+     *             isn't counted as unread
      */
     @Schema(name = "PleromaNotification")
     record Pleroma(@JsonProperty("is_seen") boolean seen) {

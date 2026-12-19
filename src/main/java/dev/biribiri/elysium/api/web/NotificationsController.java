@@ -82,7 +82,7 @@ public class NotificationsController {
                     `include_filtered` or `account_id` is given. Pages default to 40 and allow up to 80 results.
 
                     Pleroma's `pleroma.is_seen` is true for notifications at or before the notifications marker, \
-                    which unread counts also use.
+                    which unread counts also use, and for those marked as seen on their own.
 
                     """ + ApiDocs.NEEDS_USER,
             externalDocs = @ExternalDocumentation(url = ApiDocs.MASTODON_DOCS + "notifications/#get-all"),

@@ -79,14 +79,26 @@ public class NotificationService {
     }
 
     /**
-     * Pleroma's {@code is_seen}, read from the marker that unread counts use, so that a notification counts as unread
-     * exactly when it isn't seen.
+     * Pleroma's {@code is_seen}: at or before the marker that unread counts use, or marked as seen on its own, so that a
+     * notification counts as unread exactly when it isn't seen.
      */
     public Predicate<Notification> seen(UUID viewer) {
         var position = notificationPosition(viewer);
-        if (position == null) return notification -> false;
+        if (position == null) return Notification::seen;
         long seenUpTo = position;
-        return notification -> notification.id() <= seenUpTo;
+        return notification -> notification.seen() || notification.id() <= seenUpTo;
+    }
+
+    /**
+     * Pleroma's way of marking a single notification as seen. The marker stays where it is, since the notifications
+     * between it and this one are still unread.
+     *
+     * @return the notification, or empty if the viewer has no such notification
+     */
+    @Transactional
+    public Optional<Notification> see(UUID viewer, long id) {
+        if (!notifications.markSeen(viewer, id)) return Optional.empty();
+        return notifications.find(viewer, id);
     }
 
     /**

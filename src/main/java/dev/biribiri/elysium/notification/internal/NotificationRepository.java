@@ -59,7 +59,8 @@ public class NotificationRepository {
             rs.getLong("id"), rs.getString("type"),
             rs.getObject("created_at", OffsetDateTime.class).toInstant(), rs.getObject("sender_id", UUID.class),
             rs.getObject("status_id", UUID.class), rs.getString("group_key"), rs.getObject("report_id", UUID.class),
-            rs.getObject("reaction_id", UUID.class), rs.getObject("target_id", UUID.class));
+            rs.getObject("reaction_id", UUID.class), rs.getObject("target_id", UUID.class),
+            rs.getBoolean("seen"));
 
     private final JdbcClient jdbc;
     private final NotificationScreening screening;
@@ -283,10 +284,11 @@ public class NotificationRepository {
     }
 
     /**
-     * Newest first, from {@code upTo} itself down to just after {@code after}, or from the oldest if that's null.
+     * Newest first, from {@code upTo} itself down to just after {@code after}, or from the oldest if that's null. Those
+     * already marked as seen on their own are left out.
      */
     public List<Notification> upTo(UUID viewer, @Nullable Long after, long upTo, int limit) {
-        var sql = new StringBuilder("SELECT n.*" + FROM + " AND n.id <= :upTo");
+        var sql = new StringBuilder("SELECT n.*" + FROM + " AND n.id <= :upTo AND NOT n.seen");
         var parameters = new HashMap<String, Object>(Map.of("viewer", viewer, "upTo", upTo, "limit", limit));
         if (after != null) {
             sql.append(" AND n.id > :after");
@@ -299,6 +301,11 @@ public class NotificationRepository {
     public Optional<Notification> find(UUID viewer, long id) {
         return jdbc.sql("SELECT n.*" + FROM_ANY + " AND n.id = :id").param("viewer", viewer).param("id", id)
                 .query(MAPPER).optional();
+    }
+
+    public boolean markSeen(UUID viewer, long id) {
+        return jdbc.sql("UPDATE notification SET seen = TRUE WHERE recipient_id = :viewer AND id = :id AND NOT dismissed")
+                .param("viewer", viewer).param("id", id).update() != 0;
     }
 
     public boolean dismiss(UUID viewer, long id) {
@@ -320,9 +327,13 @@ public class NotificationRepository {
                 .param("viewer", viewer).update();
     }
 
+    /**
+     * Unread notifications after {@code after}, or all of them if that's null, leaving out those marked as seen on their
+     * own.
+     */
     public long count(UUID viewer, NotificationFilter filter, int limit, @Nullable Long after) {
         var parameters = parameters(viewer, filter);
-        var sql = new StringBuilder("SELECT count(*) FROM (SELECT 1" + filtered(filter));
+        var sql = new StringBuilder("SELECT count(*) FROM (SELECT 1" + filtered(filter) + " AND NOT n.seen");
         if (after != null) {
             sql.append(" AND n.id > :after");
             parameters.put("after", after);
@@ -334,10 +345,20 @@ public class NotificationRepository {
 
     /** Fetch one representative per distinct group, stopping at the requested number instead of scanning all history. */
     private List<Notification> representatives(UUID viewer, NotificationFilter filter, NumberPage page, List<String> groupedTypes) {
+        return representatives(viewer, filter, page, groupedTypes, false);
+    }
+
+    /**
+     * @param unseen whether to leave out notifications marked as seen on their own, so that a group only counts as
+     *               unread while one of its notifications isn't seen
+     */
+    private List<Notification> representatives(
+            UUID viewer, NotificationFilter filter, NumberPage page, List<String> groupedTypes, boolean unseen) {
         var parameters = parameters(viewer, filter);
         parameters.put("groupedTypes", groupedTypes(groupedTypes));
         parameters.put("limit", page.limit());
-        var eligible = "SELECT n.*, " + GROUP + " AS effective_key" + filtered(filter) + page.cursors("n.id", parameters);
+        var eligible = "SELECT n.*, " + GROUP + " AS effective_key" + filtered(filter) + (unseen ? " AND NOT n.seen" : "")
+                + page.cursors("n.id", parameters);
         var ascending = page.fromOldest();
         var direction = ascending ? "ASC" : "DESC";
         var comparison = ascending ? ">" : "<";
@@ -353,7 +374,7 @@ public class NotificationRepository {
                         ORDER BY e.id %s LIMIT 1
                     ) next WHERE cardinality(chosen.visited) < :limit
                 )
-                SELECT n.id, n.type, n.created_at, n.sender_id, n.status_id, n.report_id, n.reaction_id, n.target_id,
+                SELECT n.id, n.type, n.created_at, n.sender_id, n.status_id, n.report_id, n.reaction_id, n.target_id, n.seen,
                        chosen.effective_key AS group_key
                 FROM chosen JOIN notification n ON n.id = chosen.id ORDER BY n.id %s
                 """.formatted(eligible, direction, comparison, direction, direction);
@@ -463,7 +484,7 @@ public class NotificationRepository {
 
     public long countGroups(
             UUID viewer, NotificationFilter filter, int limit, @Nullable Long after, List<String> types) {
-        return representatives(viewer, filter, new NumberPage(limit, null, null, after), types).size();
+        return representatives(viewer, filter, new NumberPage(limit, null, null, after), types, true).size();
     }
 
     private static String filtered(NotificationFilter filter) {

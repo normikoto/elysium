@@ -583,7 +583,52 @@ class NotificationIntegrationTests {
     }
 
     @Test
-    void pleromasReadEndpointNeedsAMaxId() throws Exception {
+    void pleromasReadEndpointMarksOneNotificationWithoutMovingTheMarker() throws Exception {
+        follows.follow(alice, bob);
+        follows.follow(carol, bob);
+        createStatus(alice, "@inboxbob hello", DIRECT, null);
+        settled();
+        List<String> ids = values(get(NOTIFICATIONS).with(user(bob)), "$[*].id");
+        mvc.perform(post(PLEROMA_READ).with(user(bob)).param("max_id", ids.get(2))).andExpect(status().isOk());
+
+        // id wins over max_id, as on Pleroma.
+        mvc.perform(post(PLEROMA_READ).with(user(bob)).contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"id\":" + ids.get(0) + ",\"max_id\":\"" + ids.get(0) + "\"}"))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.id").value(ids.get(0)))
+                .andExpect(jsonPath("$.pleroma.is_seen").value(true));
+        mvc.perform(get(MARKERS).with(user(bob)).param("timeline[]", "notifications"))
+                .andExpect(jsonPath("$.notifications.last_read_id").value(ids.get(2)));
+        mvc.perform(get(NOTIFICATIONS).with(user(bob)))
+                .andExpect(jsonPath("$[*].pleroma.is_seen", contains(true, false, true)));
+        mvc.perform(get(NOTIFICATIONS + "/unread_count").with(user(bob))).andExpect(jsonPath("$.count").value(1));
+        mvc.perform(get(GROUPS + "/unread_count").with(user(bob))).andExpect(jsonPath("$.count").value(1));
+
+        // Moving the marker past it returns only what that made seen.
+        mvc.perform(post(PLEROMA_READ).with(user(bob)).param("max_id", ids.get(0)))
+                .andExpect(status().isOk()).andExpect(jsonPath("$[*].id", contains(ids.get(1))));
+        mvc.perform(get(NOTIFICATIONS + "/unread_count").with(user(bob))).andExpect(jsonPath("$.count").value(0));
+    }
+
+    @Test
+    void aSingleNotificationIsSeenWithNoMarker() throws Exception {
+        createStatus(alice, "@inboxbob one", PUBLIC, null);
+        createStatus(alice, "@inboxbob two", PUBLIC, null);
+        settled();
+        List<String> ids = values(get(NOTIFICATIONS).with(user(bob)), "$[*].id");
+        mvc.perform(post(PLEROMA_READ).with(user(bob)).param("id", ids.get(1))).andExpect(status().isOk());
+        mvc.perform(get(NOTIFICATIONS).with(user(bob))).andExpect(jsonPath("$[*].pleroma.is_seen", contains(false, true)));
+        mvc.perform(get(NOTIFICATIONS + "/unread_count").with(user(bob))).andExpect(jsonPath("$.count").value(1));
+        mvc.perform(get(GROUPS + "/unread_count").with(user(bob))).andExpect(jsonPath("$.count").value(1));
+        mvc.perform(get(MARKERS).with(user(bob)).param("timeline[]", "notifications")).andExpect(content().json("{}"));
+
+        mvc.perform(post(PLEROMA_READ).with(user(carol)).param("id", ids.get(0))).andExpect(status().isNotFound());
+        mvc.perform(post(PLEROMA_READ).with(user(bob)).param("id", "999999999")).andExpect(status().isNotFound());
+        mvc.perform(post(NOTIFICATIONS + "/" + ids.get(0) + "/dismiss").with(user(bob))).andExpect(status().isOk());
+        mvc.perform(post(PLEROMA_READ).with(user(bob)).param("id", ids.get(0))).andExpect(status().isNotFound());
+    }
+
+    @Test
+    void pleromasReadEndpointNeedsAnIdOrMaxId() throws Exception {
         mvc.perform(post(PLEROMA_READ).with(user(bob))).andExpect(status().isUnprocessableContent());
         mvc.perform(post(PLEROMA_READ).with(user(bob)).param("id", UUID.randomUUID().toString()))
                 .andExpect(status().isUnprocessableContent());
