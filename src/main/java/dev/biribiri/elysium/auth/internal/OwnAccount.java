@@ -88,7 +88,14 @@ class OwnAccount implements AccountSettings {
         try {
             emails.change(account, email.strip(), generation);
         } catch (MailNotSentException e) {
+            limits.confirmationEmailNotCounted(request);
             throw new Refused(HttpStatus.SERVICE_UNAVAILABLE, "Couldn't send the confirmation email.");
+        } catch (Refused e) {
+            throw e;
+        } catch (RuntimeException e) {
+            // Such as the database being down, which shouldn't use up the account's requests.
+            limits.confirmationEmailNotCounted(request);
+            throw e;
         }
     }
 

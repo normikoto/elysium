@@ -66,6 +66,9 @@ class RateLimitIntegrationTests {
     @Autowired
     private ActorService actors;
 
+    @Autowired
+    private RecordingMailer mailer;
+
     @MockitoSpyBean
     private PasswordEncoder passwordEncoder;
 
@@ -103,6 +106,26 @@ class RateLimitIntegrationTests {
         mockMvc.perform(from(newAddress(), post("/api/pleroma/change_email")).header("Authorization", "Bearer " + token)
                         .param("password", PASSWORD).param("email", "another@example.org"))
                 .andExpect(status().isTooManyRequests()).andExpect(header().exists("Retry-After"));
+    }
+
+    @Test
+    void emailChangesThatCouldNotBeSentDoNotCount() throws Exception {
+        createAccount("unsentchanges");
+        var token = TestOAuth.userToken(mockMvc, "unsentchanges", PASSWORD, "write:accounts");
+        mailer.setFailing(true);
+        try {
+            for (int i = 0; i < 5; i++) {
+                mockMvc.perform(from(newAddress(), post("/api/pleroma/change_email"))
+                                .header("Authorization", "Bearer " + token)
+                                .param("password", PASSWORD).param("email", "unsent@example.org"))
+                        .andExpect(status().isServiceUnavailable());
+            }
+        } finally {
+            mailer.setFailing(false);
+        }
+        mockMvc.perform(from(newAddress(), post("/api/pleroma/change_email")).header("Authorization", "Bearer " + token)
+                        .param("password", PASSWORD).param("email", "unsent@example.org"))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.status").value("success"));
     }
 
     @Test
