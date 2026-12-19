@@ -3,6 +3,7 @@ package dev.biribiri.elysium.auth.internal;
 import dev.biribiri.elysium.actor.ActiveAccounts;
 import dev.biribiri.elysium.actor.ActorService;
 import dev.biribiri.elysium.actor.InstanceProperties;
+import dev.biribiri.elysium.auth.Permission;
 import jakarta.servlet.DispatcherType;
 import jakarta.servlet.http.HttpServletResponse;
 import org.jspecify.annotations.Nullable;
@@ -234,7 +235,7 @@ class SecurityConfig {
             HttpSecurity http,
             InstanceProperties instance,
             OAuthResponses responses,
-            AdminAccess adminAccess,
+            PermissionAccess permissionAccess,
             ActorService actors,
             LocalAccounts accounts,
             ActiveAccounts activeAccounts,
@@ -253,7 +254,7 @@ class SecurityConfig {
                 // The consent form is shown by the default chain and sent here, so both need the same tokens.
                 .csrf(csrf -> csrf.csrfTokenRepository(csrfTokens(instance)))
                 .requestCache(cache -> cache.requestCache(requestCache))
-                .oauth2AuthorizationServer(server -> configure(server, instance, responses, adminAccess))
+                .oauth2AuthorizationServer(server -> configure(server, instance, responses, permissionAccess))
                 .authorizeHttpRequests(requests -> requests.anyRequest().authenticated())
                 .exceptionHandling(exceptions -> exceptions.authenticationEntryPoint(
                         new ClientOrLoginEntryPoint(new LoginUrlAuthenticationEntryPoint(LOGIN_PATH), responses)))
@@ -351,7 +352,7 @@ class SecurityConfig {
     SecurityFilterChain defaultChain(
             HttpSecurity http,
             AuthRateLimits limits,
-            AdminAccess adminAccess,
+            PermissionAccess permissionAccess,
             InstanceProperties instance,
             ActorService actors,
             LocalAccounts accounts,
@@ -451,8 +452,29 @@ class SecurityConfig {
                                 TWO_FACTOR_DISABLE_PATH, RECOVERY_CODES_PATH).authenticated()
                         .requestMatchers(HttpMethod.GET, AUTHORIZED_APPS_PATH).authenticated()
                         .requestMatchers(HttpMethod.POST, REVOKE_AUTHORIZED_APP_PATH).authenticated()
-                        // Not hasRole: see AdminAccess.
-                        .requestMatchers(ADMIN_PATHS).access(adminAccess)
+                        // Not hasRole: see PermissionAccess.
+                        .requestMatchers("/admin").access(permissionAccess.staff())
+                        .requestMatchers("/admin/reports/**", "/admin/statuses/**")
+                        .access(permissionAccess.require(Permission.MANAGE_REPORTS))
+                        .requestMatchers("/admin/accounts/*/delete")
+                        .access(permissionAccess.require(Permission.DELETE_USER_DATA))
+                        .requestMatchers("/admin/accounts/**", "/admin/sign-ups/**")
+                        .access(permissionAccess.require(Permission.MANAGE_USERS))
+                        .requestMatchers("/admin/trends/**").access(permissionAccess.require(Permission.MANAGE_TAXONOMIES))
+                        .requestMatchers("/admin/domain-blocks/**", "/admin/domain-allows/**", "/admin/bubble/**")
+                        .access(permissionAccess.require(Permission.MANAGE_FEDERATION))
+                        .requestMatchers("/admin/invites/**").access(permissionAccess.require(Permission.MANAGE_INVITES))
+                        .requestMatchers("/admin/rules/**").access(permissionAccess.require(Permission.MANAGE_RULES))
+                        .requestMatchers("/admin/announcements/**")
+                        .access(permissionAccess.require(Permission.MANAGE_ANNOUNCEMENTS))
+                        .requestMatchers("/admin/custom-emojis/**")
+                        .access(permissionAccess.require(Permission.MANAGE_CUSTOM_EMOJIS))
+                        .requestMatchers("/admin/branding/**", "/admin/description", "/admin/background/**")
+                        .access(permissionAccess.require(Permission.MANAGE_SETTINGS))
+                        .requestMatchers("/admin/db-scheduler/**", JOB_API_PATHS)
+                        .access(permissionAccess.require(Permission.VIEW_DEVOPS))
+                        // So that a new page is only for admins until it's given a permission above.
+                        .requestMatchers(ADMIN_PATHS).access(permissionAccess.all())
                         .anyRequest().denyAll())
                 .requestCache(cache -> cache.requestCache(requestCache))
                 .with(new TwoFactorLoginFilter.Configurer(actors, accounts, twoFactor, limits, loginSuccess), withDefaults())
@@ -506,10 +528,10 @@ class SecurityConfig {
             OAuth2AuthorizationServerConfigurer server,
             InstanceProperties instance,
             OAuthResponses responses,
-            AdminAccess adminAccess) {
+            PermissionAccess permissionAccess) {
         server.authorizationEndpoint(endpoint -> endpoint
                         .authorizationRequestConverter(DefaultScopeConverters.authorizationRequest())
-                        .authorizationRequestConverter(new ConsentScopeConverter(adminAccess))
+                        .authorizationRequestConverter(new ConsentScopeConverter(permissionAccess))
                         .consentPage(CONSENT_PATH)
                         .authorizationResponseHandler(responses::authorizationSuccess)
                         .errorResponseHandler(responses::authorizationFailure)

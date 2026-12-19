@@ -6,8 +6,8 @@ import dev.biribiri.elysium.actor.AppSettings;
 import dev.biribiri.elysium.actor.InstanceProperties;
 import dev.biribiri.elysium.actor.Profile;
 import dev.biribiri.elysium.actor.ProfileService;
-import dev.biribiri.elysium.auth.Admins;
 import dev.biribiri.elysium.auth.RoleBadges;
+import dev.biribiri.elysium.auth.Staff;
 import dev.biribiri.elysium.content.CustomEmojis;
 import dev.biribiri.elysium.content.PostingDefaults;
 import dev.biribiri.elysium.content.StatusService;
@@ -42,7 +42,7 @@ class AccountResponses {
     private final DomainBlocks domainBlocks;
     private final AppSettings appSettings;
     private final RoleBadges roleBadges;
-    private final Admins admins;
+    private final Staff staff;
 
     AccountResponses(
             ActorService actors,
@@ -55,9 +55,9 @@ class AccountResponses {
             DomainBlocks domainBlocks,
             AppSettings appSettings,
             RoleBadges roleBadges,
-            Admins admins) {
+            Staff staff) {
         this.roleBadges = roleBadges;
-        this.admins = admins;
+        this.staff = staff;
         this.appSettings = appSettings;
         this.domainBlocks = domainBlocks;
         this.postingDefaults = postingDefaults;
@@ -87,7 +87,7 @@ class AccountResponses {
         var profile = profiles.find(actor.id());
         var account = Objects.requireNonNull(byId(List.of(actor), Map.of(actor.id(), profile), true).get(actor.id()));
         return CredentialAccountResponse.from(
-                account.asOwn(withAppSettings ? appSettings.find(actor.id()) : null, admins.isAdmin(actor.id())), profile,
+                account.asOwn(withAppSettings ? appSettings.find(actor.id()) : null, staff.roleOf(actor.id())), profile,
                 roleBadges.showsRole(actor.id()), follows.countRequests(actor.id()),
                 postingDefaults.quotePolicy(actor.id()), postingDefaults.quoteOthers(actor.id()),
                 postingDefaults.sensitive(actor.id()), postingDefaults.visibility(actor.id()),
@@ -125,7 +125,7 @@ class AccountResponses {
                 .filter(entry -> localIds.contains(entry.getKey()))
                 .flatMap(entry -> entry.getValue().stream())
                 .collect(Collectors.toSet()));
-        var showingAdmin = roleBadges.shownAmong(localIds);
+        var shownRoles = roleBadges.shownAmong(localIds);
         var remoteEmojis = emojis.findForRemoteProfiles(
                 ids.stream().filter(id -> !localIds.contains(id)).toList());
         var responses = new HashMap<UUID, AccountResponse>();
@@ -149,7 +149,7 @@ class AccountResponses {
                     local ? hiding.contains(actor.id()) : null,
                     accountEmojis,
                     limited.contains(actor.id()),
-                    showingAdmin.contains(actor.id()),
+                    shownRoles.get(actor.id()),
                     instance));
         }
         if (withMoved) {

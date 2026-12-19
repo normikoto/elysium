@@ -5,6 +5,7 @@ import dev.biribiri.elysium.actor.IdPage;
 import dev.biribiri.elysium.auth.AdminAccountFilter;
 import dev.biribiri.elysium.auth.AdminAccountSearch;
 import dev.biribiri.elysium.auth.PendingAccount;
+import dev.biribiri.elysium.auth.RoleSql;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Service;
 
@@ -51,7 +52,7 @@ class AdminAccountLists implements AdminAccountSearch {
             case SUSPENDED -> " AND a.suspended_at IS NOT NULL";
         });
         if (filter.staffOnly()) {
-            sql.append(" AND c.role = 'ADMIN'");
+            sql.append(" AND ").append(RoleSql.isStaff("c"));
         }
         if (filter.usernamePrefix() != null) {
             sql.append(" AND ").append(ActorSql.usernameStartsWith("a", "prefix"));

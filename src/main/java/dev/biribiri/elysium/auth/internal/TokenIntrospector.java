@@ -66,19 +66,21 @@ class TokenIntrospector implements OpaqueTokenIntrospector {
                 effectiveScopes(accessToken.getToken().getScopes(), access),
                 Objects.requireNonNull(accessToken.getToken().getIssuedAt(), "This server's tokens have an issue time"),
                 Objects.requireNonNull(accessToken.getToken().getExpiresAt(), "This server's tokens expire"),
-                authorization.getId());
+                authorization.getId(),
+                access.map(found -> found.role().permissions()).orElse(Set.of()));
     }
 
     /**
-     * Admin scopes only work while the token's user is an admin, which is checked here so that removing the role applies
-     * to tokens straight away. App tokens have no user, and anyone can register an app with any scopes and get one, so
-     * they never have admin access.
+     * Admin scopes only work while the token's user has a role with permissions, which is checked here so that removing the
+     * role applies to tokens straight away. Each endpoint also checks the permission it needs, from the principal's
+     * permissions, which are read here too. App tokens have no user, and anyone can register an app with any scopes and get
+     * one, so they never have admin access.
      *
      * @param access what the token's account may do, read once for this and for whether its logins are disabled
      */
     private static Set<String> effectiveScopes(Set<String> granted, Optional<LocalAccounts.TokenAccess> access) {
         var scopes = OAuthScopes.expand(granted);
-        if (scopes.stream().noneMatch(OAuthScopes::isAdmin) || access.filter(LocalAccounts.TokenAccess::admin).isPresent()) {
+        if (scopes.stream().noneMatch(OAuthScopes::isAdmin) || access.filter(found -> found.role().isStaff()).isPresent()) {
             return scopes;
         }
         return OAuthScopes.withoutAdmin(scopes);

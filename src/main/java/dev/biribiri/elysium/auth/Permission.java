@@ -1,0 +1,28 @@
+package dev.biribiri.elysium.auth;
+
+/**
+ * What a role lets its accounts do on this server. Access checks name a permission, never a role, so that what each role
+ * can do is decided in {@link Role} alone. The names follow Mastodon's role permissions.
+ */
+public enum Permission {
+    /** Reports, and finding and removing statuses. */
+    MANAGE_REPORTS,
+    /** Suspending, limiting, disabling, and sensitizing accounts, rejecting their media, and answering sign-ups. */
+    MANAGE_USERS,
+    /** Permanently deleting local accounts. */
+    DELETE_USER_DATA,
+    /** Trending tags, links, and statuses. */
+    MANAGE_TAXONOMIES,
+    /** Domain blocks and allows, and the servers in the bubble timeline. */
+    MANAGE_FEDERATION,
+    MANAGE_INVITES,
+    MANAGE_RULES,
+    MANAGE_ANNOUNCEMENTS,
+    /** The server's name, description, icon, and background. */
+    MANAGE_SETTINGS,
+    MANAGE_CUSTOM_EMOJIS,
+    /** The background job pages. */
+    VIEW_DEVOPS,
+    /** Giving and taking away roles. The server always keeps an active account that has it. */
+    MANAGE_ROLES
+}

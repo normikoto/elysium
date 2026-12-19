@@ -8,6 +8,7 @@ import picocli.CommandLine.Model.CommandSpec;
 import picocli.CommandLine.Parameters;
 import picocli.CommandLine.Spec;
 
+import java.util.Optional;
 import java.util.concurrent.Callable;
 
 @Command(
@@ -36,7 +37,7 @@ class LimitAccountCommand implements Callable<Integer> {
     @Override
     public Integer call() {
         var actor = AccountCommandTarget.find(actors, account);
-        if (actor.isEmpty() || !accounts.setLimited(actor.get().id(), true)) {
+        if (actor.isEmpty() || !accounts.setLimited(actor.get().id(), true, Optional.empty())) {
             spec.commandLine().getErr().println("There's no account named " + account);
             return 1;
         }

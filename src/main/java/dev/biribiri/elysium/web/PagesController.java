@@ -10,8 +10,9 @@ import dev.biribiri.elysium.actor.InstanceProperties;
 import dev.biribiri.elysium.actor.Profile;
 import dev.biribiri.elysium.actor.ProfileService;
 import dev.biribiri.elysium.actor.RegistrationProperties;
-import dev.biribiri.elysium.auth.Admins;
+import dev.biribiri.elysium.auth.Role;
 import dev.biribiri.elysium.auth.RoleBadges;
+import dev.biribiri.elysium.auth.Staff;
 import dev.biribiri.elysium.content.AccountSearch;
 import dev.biribiri.elysium.content.BoostService;
 import dev.biribiri.elysium.content.BoostStats;
@@ -122,7 +123,7 @@ class PagesController {
     private final StatusPinService pins;
     private final CustomEmojis emojis;
     private final LocalEmojiUrls emojiUrls;
-    private final Admins admins;
+    private final Staff staff;
     private final RoleBadges roleBadges;
     private final FollowService follows;
     private final LikeService likes;
@@ -150,7 +151,7 @@ class PagesController {
             StatusPinService pins,
             CustomEmojis emojis,
             LocalEmojiUrls emojiUrls,
-            Admins admins,
+            Staff staff,
             FollowService follows,
             LikeService likes,
             BoostService boosts,
@@ -174,7 +175,7 @@ class PagesController {
                 ANONYMOUS_SEARCHES, ANONYMOUS_SEARCH_WINDOW, MAX_TRACKED_ADDRESSES, Ticker.systemTicker());
         this.likes = likes;
         this.boosts = boosts;
-        this.admins = admins;
+        this.staff = staff;
         this.follows = follows;
         this.pins = pins;
         this.emojis = emojis;
@@ -202,7 +203,7 @@ class PagesController {
         model.addAttribute("descriptionHtml", descriptionHtml);
         model.addAttribute("userCount", actors.countLocal());
         model.addAttribute("statusCount", statuses.countLocal());
-        model.addAttribute("showAdmin", viewer(principal).filter(admins::isAdmin).isPresent());
+        model.addAttribute("showAdmin", viewer(principal).filter(id -> staff.roleOf(id).isStaff()).isPresent());
         model.addAttribute("registrationEnabled", registration.acceptsUninvited());
         model.addAttribute("directoryShown", profiles.directoryShown());
         model.addAttribute("statuses", views(timelines.publicTimeline(StatusOrigin.LOCAL, firstPage(null), false, ANONYMOUS)));
@@ -374,7 +375,8 @@ class PagesController {
                 profile.background() == null ? null : profile.background().url(instance, false));
         model.addAttribute("bot", profile.bot());
         model.addAttribute("cat", profile.cat());
-        model.addAttribute("adminBadge", roleBadges.shownAmong(List.of(actor.id())).contains(actor.id()));
+        var badge = roleBadges.shownAmong(List.of(actor.id())).get(actor.id());
+        model.addAttribute("roleBadge", badge == null ? null : badge == Role.ADMIN ? "Admin" : "Moderator");
         model.addAttribute("joined", JOINED.format(LocalDate.ofInstant(actor.createdAt(), ZoneOffset.UTC)));
         // Above the first page only, and still in their place below, as on Mastodon.
         model.addAttribute("pinned", maxId == null && tab == ProfileTab.POSTS

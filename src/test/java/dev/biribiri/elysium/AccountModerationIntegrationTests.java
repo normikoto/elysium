@@ -7,6 +7,7 @@ import dev.biribiri.elysium.actor.RemoteActorProfile;
 import dev.biribiri.elysium.actor.RemoteProfile;
 import dev.biribiri.elysium.auth.AccountActionRefusedException;
 import dev.biribiri.elysium.auth.AccountActions;
+import dev.biribiri.elysium.auth.Permission;
 import dev.biribiri.elysium.content.NewStatus;
 import dev.biribiri.elysium.content.Status;
 import dev.biribiri.elysium.content.StatusService;
@@ -135,7 +136,7 @@ class AccountModerationIntegrationTests {
         var user = newAccount();
         var other = newAccount();
         var remote = newRemote();
-        accounts.setLimited(other.id(), true);
+        accounts.setLimited(other.id(), true, Optional.empty());
         jdbc.sql("UPDATE account_credential SET email = :email WHERE actor_id = :id")
                 .param("email", user.username() + "@mail.example")
                 .param("id", user.id())
@@ -164,7 +165,7 @@ class AccountModerationIntegrationTests {
                 .andExpect(jsonPath("$[*].id").value(contains(user.id().toString())));
         list("silenced=true").andExpect(jsonPath("$[*].id", hasItem(other.id().toString())))
                 .andExpect(jsonPath("$[*].id", not(hasItem(user.id().toString()))));
-        accounts.setSensitized(remote.id(), true);
+        accounts.setSensitized(remote.id(), true, Optional.empty());
         list("sensitized=true").andExpect(jsonPath("$[*].id", hasItem(remote.id().toString())))
                 .andExpect(jsonPath("$[*].id", not(hasItem(user.id().toString()))));
         list("staff=true").andExpect(jsonPath("$[*].id", hasItem(admin.id().toString())))
@@ -463,7 +464,7 @@ class AccountModerationIntegrationTests {
         onlyAdmin(admin, other);
         accounts.setDisabled(other.id(), true, Optional.empty());
 
-        assertThat(accounts.activeAdmins()).doesNotContain(other.id());
+        assertThat(accounts.activeWith(Permission.MANAGE_ROLES)).doesNotContain(other.id());
         assertThatThrownBy(() -> accounts.suspend(admin.id(), Optional.empty()))
                 .isInstanceOf(AccountActionRefusedException.class);
     }
@@ -620,7 +621,7 @@ class AccountModerationIntegrationTests {
                 .andExpect(jsonPath("$[*].id", not(hasItem(status.id().toString()))));
         assertThat(actors.countLocal()).isEqualTo(before - 1);
 
-        accounts.unsuspend(user.id());
+        accounts.unsuspend(user.id(), Optional.empty());
 
         mockMvc.perform(get(path).accept(ACTIVITY_JSON))
                 .andExpect(status().isOk())

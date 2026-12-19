@@ -33,6 +33,7 @@ import java.nio.file.Files;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.UUID;
 
 import static java.util.Objects.requireNonNull;
@@ -413,7 +414,7 @@ class MediaIntegrationTests {
     void anAdminCanHaveALocalAccountsMediaMarkedSensitive() throws Exception {
         var before = postStatus("sid", "{\"status\":\"x\",\"media_ids\":[\"" + uploadImage("sid") + "\"]}");
         var sid = actors.findLocalByUsername("sid").orElseThrow();
-        accounts.setSensitized(sid.id(), true);
+        accounts.setSensitized(sid.id(), true, Optional.empty());
         try {
             var after = postStatus("sid", "{\"status\":\"x\",\"sensitive\":false,\"media_ids\":[\""
                     + uploadImage("sid") + "\"]}");
@@ -423,7 +424,7 @@ class MediaIntegrationTests {
             mockMvc.perform(withToken(get("/api/v1/accounts/verify_credentials"), "sid"))
                     .andExpect(jsonPath("$.source.sensitive").value(false));
         } finally {
-            accounts.setSensitized(sid.id(), false);
+            accounts.setSensitized(sid.id(), false, Optional.empty());
         }
         var unmarked = postStatus("sid", "{\"status\":\"x\",\"media_ids\":[\"" + uploadImage("sid") + "\"]}");
         mockMvc.perform(get("/api/v1/statuses/" + unmarked)).andExpect(jsonPath("$.sensitive").value(false));
@@ -435,7 +436,7 @@ class MediaIntegrationTests {
         var uri = URI.create("https://" + host + "/users/s");
         var author = actors.upsertRemote(new RemoteActorProfile(uri, "s", host, URI.create(uri + "/inbox"), null, null,
                 null, null));
-        accounts.setSensitized(author.id(), true);
+        accounts.setSensitized(author.id(), true, Optional.empty());
         var image = new RemoteAttachment(URI.create("https://files." + host + "/a.jpg"), AttachmentType.IMAGE,
                 "image/jpeg", null, null, null, null, null);
         var note = URI.create(uri + "/notes/1");

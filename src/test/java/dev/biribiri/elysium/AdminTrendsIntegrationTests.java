@@ -4,6 +4,8 @@ import dev.biribiri.elysium.actor.Actor;
 import dev.biribiri.elysium.actor.ActorService;
 import dev.biribiri.elysium.actor.ProfileChange;
 import dev.biribiri.elysium.actor.ProfileService;
+import dev.biribiri.elysium.auth.Permission;
+import dev.biribiri.elysium.auth.Role;
 import dev.biribiri.elysium.auth.TokenPrincipal;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.BeforeEach;
@@ -339,13 +341,17 @@ class AdminTrendsIntegrationTests {
     }
 
     private RequestPostProcessor admin(String scope) {
-        return token(actors.findLocalByUsername(ADMIN).orElseThrow(), scope);
+        return token(actors.findLocalByUsername(ADMIN).orElseThrow(), scope, Role.ADMIN.permissions());
     }
 
     private static RequestPostProcessor token(Actor actor, String scope) {
+        return token(actor, scope, Set.of());
+    }
+
+    private static RequestPostProcessor token(Actor actor, String scope, Set<Permission> permissions) {
         var now = Instant.now();
         return opaqueToken().principal(new TokenPrincipal("admin-trends-test", Optional.of(actor.id()),
-                Set.of(scope), now, now.plusSeconds(3600), "admin-trends-test"));
+                Set.of(scope), now, now.plusSeconds(3600), "admin-trends-test", permissions));
     }
 
     private Actor local(String name) {

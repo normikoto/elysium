@@ -57,7 +57,7 @@ public class DomainAllowsController {
     }
 
     @GetMapping
-    @PreAuthorize("hasAuthority('SCOPE_admin:read:domain_allows')")
+    @PreAuthorize("hasAuthority('SCOPE_admin:read:domain_allows') and hasAuthority('PERMISSION_MANAGE_FEDERATION')")
     @Operation(
             operationId = "listDomainAllows",
             summary = "List allowed domains",
@@ -83,7 +83,7 @@ public class DomainAllowsController {
     }
 
     @GetMapping("/{id}")
-    @PreAuthorize("hasAuthority('SCOPE_admin:read:domain_allows')")
+    @PreAuthorize("hasAuthority('SCOPE_admin:read:domain_allows') and hasAuthority('PERMISSION_MANAGE_FEDERATION')")
     @Operation(
             operationId = "getDomainAllow",
             summary = "View an allowed domain",
@@ -100,13 +100,13 @@ public class DomainAllowsController {
     }
 
     @PostMapping(consumes = {MediaType.APPLICATION_FORM_URLENCODED_VALUE, MediaType.MULTIPART_FORM_DATA_VALUE})
-    @PreAuthorize("hasAuthority('SCOPE_admin:write:domain_allows')")
+    @PreAuthorize("hasAuthority('SCOPE_admin:write:domain_allows') and hasAuthority('PERMISSION_MANAGE_FEDERATION')")
     public DomainAllowResponse createFromForm(@RequestParam MultiValueMap<String, String> form) {
         return create(form.toSingleValueMap());
     }
 
     @PostMapping(consumes = MediaType.APPLICATION_JSON_VALUE)
-    @PreAuthorize("hasAuthority('SCOPE_admin:write:domain_allows')")
+    @PreAuthorize("hasAuthority('SCOPE_admin:write:domain_allows') and hasAuthority('PERMISSION_MANAGE_FEDERATION')")
     // The API docs combine both mappings into one operation, and this replaces what the other one documents.
     @Operation(
             operationId = "createDomainAllow",
@@ -131,7 +131,7 @@ public class DomainAllowsController {
     }
 
     @DeleteMapping("/{id}")
-    @PreAuthorize("hasAuthority('SCOPE_admin:write:domain_allows')")
+    @PreAuthorize("hasAuthority('SCOPE_admin:write:domain_allows') and hasAuthority('PERMISSION_MANAGE_FEDERATION')")
     @Operation(
             operationId = "deleteDomainAllow",
             summary = "Stop allowing a domain",

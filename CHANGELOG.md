@@ -9,6 +9,10 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Added
 
+- A moderator role, given with `set-role alice moderator`. Moderators can handle reports, remove posts, suspend, limit,
+  disable, and mark sensitive accounts, answer sign-ups, and review trends, at `/admin` and through the admin API. They
+  can't delete accounts, change server settings or domain blocks, or act on admins and other moderators. They get
+  report notifications, and can show a Moderator badge on their profile. See [Admins](docs/accounts.md#admins).
 - Admins can show an Admin badge on their profile, at `/settings` or from an app with Pleroma's `show_role`, which
   pleroma-fe offers. Their profile page and apps show it, and other servers don't see it. It's off by default. See
   [Profiles](docs/accounts.md#profiles).

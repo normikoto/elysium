@@ -4,6 +4,7 @@ import dev.biribiri.elysium.TestAccounts;
 import dev.biribiri.elysium.TestcontainersConfiguration;
 import dev.biribiri.elysium.actor.ActorService;
 import dev.biribiri.elysium.actor.InstanceProperties;
+import dev.biribiri.elysium.auth.Role;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -52,12 +53,24 @@ class SetRoleCommandTests {
         assertThat(out.toString()).contains("Promoted is now an admin")
                 .doesNotContain("lost their access")
                 .doesNotContain("reset-password");
-        assertThat(accounts.isAdmin(actorId)).isTrue();
+        assertThat(accounts.roleOf(actorId)).isEqualTo(Role.ADMIN);
 
         assertThat(run("promoted", "user")).isZero();
         assertThat(out.toString()).contains("promoted is now a regular user")
                 .contains("run reset-password before giving it back");
-        assertThat(accounts.isAdmin(actorId)).isFalse();
+        assertThat(accounts.roleOf(actorId)).isEqualTo(Role.USER);
+    }
+
+    @Test
+    void makesAModeratorAndRevokesAdminScopesWhenTheRoleChanges() {
+        var actorId = account("promotedmod");
+        var authorization = authorization(actorId.toString(), "read admin:read");
+
+        assertThat(run("promotedmod", "moderator")).isZero();
+
+        assertThat(out.toString()).contains("promotedmod is now a moderator").contains("lost their access");
+        assertThat(accounts.roleOf(actorId)).isEqualTo(Role.MODERATOR);
+        assertThat(authorizationExists(authorization)).isFalse();
     }
 
     @Test
@@ -152,8 +165,8 @@ class SetRoleCommandTests {
 
         assertThat(run("wrongrole", "owner")).isEqualTo(CommandLine.ExitCode.USAGE);
 
-        assertThat(err.toString()).contains("admin or user");
-        assertThat(accounts.isAdmin(actorId)).isFalse();
+        assertThat(err.toString()).contains("admin, moderator, or user");
+        assertThat(accounts.roleOf(actorId)).isEqualTo(Role.USER);
     }
 
     private UUID account(String username) {

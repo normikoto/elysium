@@ -4,6 +4,7 @@ import com.jayway.jsonpath.JsonPath;
 import dev.biribiri.elysium.TestAccounts;
 import dev.biribiri.elysium.TestcontainersConfiguration;
 import dev.biribiri.elysium.actor.ActorService;
+import dev.biribiri.elysium.auth.Role;
 import dev.biribiri.elysium.auth.TokenPrincipal;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -69,20 +70,20 @@ class AdminRoleIntegrationTests {
 
     @Test
     void removingAndGivingTheRoleApplyToAnExistingSession() throws Exception {
-        var account = account(AccountRole.ADMIN);
+        var account = account(Role.ADMIN);
         var session = logIn(account);
         mockMvc.perform(get("/admin").session(session)).andExpect(status().isOk());
 
-        accounts.setRole(account.id(), AccountRole.USER);
+        accounts.setRole(account.id(), Role.USER);
         mockMvc.perform(get("/admin").session(session)).andExpect(status().isForbidden());
 
-        accounts.setRole(account.id(), AccountRole.ADMIN);
+        accounts.setRole(account.id(), Role.ADMIN);
         mockMvc.perform(get("/admin").session(session)).andExpect(status().isOk());
     }
 
     @Test
     void tokensCannotReachAdminPages() throws Exception {
-        var account = account(AccountRole.ADMIN);
+        var account = account(Role.ADMIN);
         var token = userToken(registerApp("read admin:read"), logIn(account), "read admin:read");
 
         mockMvc.perform(get("/admin").header("Authorization", "Bearer " + token))
@@ -91,8 +92,8 @@ class AdminRoleIntegrationTests {
 
     @Test
     void onlyAdminsSeeTheFrontPageAndALinkToIt() throws Exception {
-        var admin = logIn(account(AccountRole.ADMIN));
-        var user = logIn(account(AccountRole.USER));
+        var admin = logIn(account(Role.ADMIN));
+        var user = logIn(account(Role.USER));
 
         mockMvc.perform(get("/admin").session(admin))
                 .andExpect(status().isOk())
@@ -113,7 +114,7 @@ class AdminRoleIntegrationTests {
 
     @Test
     void adminScopesWorkOnlyWhileTheAccountIsAnAdmin() throws Exception {
-        var account = account(AccountRole.ADMIN);
+        var account = account(Role.ADMIN);
         var token = userToken(registerApp("read admin:read"), logIn(account), "read admin:read");
         assertThat(introspect(token).scopes()).contains("read", "admin:read", "admin:read:accounts");
 
@@ -132,14 +133,14 @@ class AdminRoleIntegrationTests {
         var scopes = "read write follow push admin";
         var app = registerApp(scopes);
 
-        assertThat(introspect(userToken(app, logIn(account(AccountRole.ADMIN)), scopes)).scopes())
+        assertThat(introspect(userToken(app, logIn(account(Role.ADMIN)), scopes)).scopes())
                 .contains("admin", "admin:read", "admin:write", "admin:read:accounts", "admin:write:reports");
 
-        var user = logIn(account(AccountRole.USER));
+        var user = logIn(account(Role.USER));
         mockMvc.perform(get(URI.create(authorize(app, user, scopes))).session(user))
                 .andExpect(status().isOk())
                 .andExpect(content().string(not(containsString("<code>admin</code>"))))
-                .andExpect(content().string(containsString("isn't an admin")));
+                .andExpect(content().string(containsString("has no admin or moderator role")));
         assertThat(introspect(userToken(app, user, scopes)).scopes())
                 .contains("read", "write")
                 .noneMatch(OAuthScopes::isAdmin);
@@ -147,12 +148,12 @@ class AdminRoleIntegrationTests {
 
     @Test
     void changingTheRoleRevokesTokensWithAdminScopes() throws Exception {
-        var account = account(AccountRole.ADMIN);
+        var account = account(Role.ADMIN);
         var token = userToken(registerApp("read admin:read"), logIn(account), "read admin:read");
         var pleromaToken = userToken(registerApp("read admin"), logIn(account), "read admin");
         var plainToken = userToken(registerApp("read"), logIn(account), "read");
 
-        accounts.setRole(account.id(), AccountRole.USER);
+        accounts.setRole(account.id(), Role.USER);
 
         assertThatThrownBy(() -> introspect(token)).isInstanceOf(BadOpaqueTokenException.class);
         assertThatThrownBy(() -> introspect(pleromaToken)).isInstanceOf(BadOpaqueTokenException.class);
@@ -177,7 +178,7 @@ class AdminRoleIntegrationTests {
     @Test
     void theConsentPageShowsAdminScopesOnlyToAdmins() throws Exception {
         var app = registerApp("read admin:read");
-        var session = logIn(account(AccountRole.USER));
+        var session = logIn(account(Role.USER));
         var consent = authorize(app, session, "read admin:read");
 
         mockMvc.perform(get(URI.create(consent)).session(session))
@@ -185,20 +186,20 @@ class AdminRoleIntegrationTests {
                 .andExpect(content().string(containsString("<code>read</code>")))
                 .andExpect(content().string(not(containsString("<code>admin:read</code>"))))
                 .andExpect(content().string(not(containsString("value=\"admin:read\""))))
-                .andExpect(content().string(containsString("isn't an admin")))
+                .andExpect(content().string(containsString("has no admin or moderator role")))
                 .andExpect(content().string(containsString(">Authorize<")));
 
-        var admin = logIn(account(AccountRole.ADMIN));
+        var admin = logIn(account(Role.ADMIN));
         mockMvc.perform(get(URI.create(authorize(app, admin, "read admin:read"))).session(admin))
                 .andExpect(status().isOk())
                 .andExpect(content().string(containsString("<code>admin:read</code>")))
                 .andExpect(content().string(containsString("value=\"admin:read\"")))
-                .andExpect(content().string(not(containsString("isn't an admin"))));
+                .andExpect(content().string(not(containsString("has no admin or moderator role"))));
     }
 
     @Test
     void theConsentPageOnlyOffersDenyForOnlyAdminScopes() throws Exception {
-        var session = logIn(account(AccountRole.USER));
+        var session = logIn(account(Role.USER));
         var consent = authorize(registerApp("admin:read"), session, "admin:read");
 
         mockMvc.perform(get(URI.create(consent)).session(session))
@@ -210,7 +211,7 @@ class AdminRoleIntegrationTests {
 
     @Test
     void aForgedApprovalDoesNotGiveARegularUserAdminScopes() throws Exception {
-        var account = account(AccountRole.USER);
+        var account = account(Role.USER);
         var session = logIn(account);
         var app = registerApp("read admin:read");
         var consent = authorize(app, session, "read admin:read");
@@ -238,7 +239,7 @@ class AdminRoleIntegrationTests {
 
     @Test
     void aForgedApprovalOfOnlyAdminScopesIsADenial() throws Exception {
-        var session = logIn(account(AccountRole.USER));
+        var session = logIn(account(Role.USER));
         var app = registerApp("admin:read");
         var consent = authorize(app, session, "admin:read");
 
@@ -249,7 +250,7 @@ class AdminRoleIntegrationTests {
 
     @Test
     void anApprovalFromBeforeTheRoleExistedHasNoEffect() throws Exception {
-        var account = account(AccountRole.USER);
+        var account = account(Role.USER);
         var session = logIn(account);
         var app = registerApp("read admin:read");
         jdbc.sql("""
@@ -283,7 +284,7 @@ class AdminRoleIntegrationTests {
     private record App(String id, String clientId, String clientSecret) {
     }
 
-    private Account account(AccountRole role) {
+    private Account account(Role role) {
         var username = "adminrole" + nextAccount.incrementAndGet();
         assertThat(accounts.createAccount(username, PASSWORD)).isPresent();
         var id = actors.findLocalByUsername(username).orElseThrow().id();

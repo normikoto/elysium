@@ -6,7 +6,7 @@
         <ul>
             <li th:each="scope : ${scopes}"><code th:text="${scope}"></code></li>
         </ul>
-        <p th:if="${adminScopesLeftOut}">It also asked for admin permissions, which it won't get because your account isn't an admin.</p>
+        <p th:if="${adminScopesLeftOut}">It also asked for admin permissions, which it won't get because your account has no admin or moderator role.</p>
         <!--/* th:action would add a CSRF token, which these forms don't use: see ConsentController. */-->
         <form class="actions" method="post" th:attr="action=${authorizePath}">
             <input type="hidden" name="client_id" th:value="${clientId}">
@@ -15,7 +15,7 @@
             <button type="submit">Authorize</button>
         </form>
     </th:block>
-    <p th:if="${scopes.isEmpty()}"><strong th:text="${clientName}"></strong> only asked for admin permissions, which your account, <strong th:text="${username}"></strong>, can't give it because it isn't an admin.</p>
+    <p th:if="${scopes.isEmpty()}"><strong th:text="${clientName}"></strong> only asked for admin permissions, which your account, <strong th:text="${username}"></strong>, can't give it because it has no admin or moderator role.</p>
     <!--/* Sending no scopes is how a denial is expressed to the authorization endpoint. */-->
     <form class="actions" method="post" th:attr="action=${authorizePath}">
         <input type="hidden" name="client_id" th:value="${clientId}">

@@ -2,24 +2,24 @@
 <html xmlns:th="http://www.thymeleaf.org" th:replace="~{layout :: page('Admin', ~{::content})}">
 <th:block th:fragment="content">
     <div class="wide">
-        <h2>Accounts</h2>
-        <p><a href="/admin/accounts">Accounts</a>: suspend, delete, or reject the media of local and remote accounts</p>
-        <p><a href="/admin/sign-ups">Sign-ups</a>: approve or reject people waiting for an account</p>
-        <p><a href="/admin/invites">Invites</a>: links that let someone sign up</p>
-        <h2>Moderation</h2>
-        <p><a href="/admin/reports">Reports</a>: what people have reported</p>
-        <p><a href="/admin/statuses">Statuses</a>: find and remove posts</p>
-        <p><a href="/admin/domain-blocks">Domain blocks</a>: cut off or limit other servers</p>
-        <p><a href="/admin/domain-allows">Domain allows</a>: federate only with the servers you choose</p>
-        <p><a href="/admin/trends">Trends</a>: approve or hide trending tags, links, and posts</p>
-        <h2>Server</h2>
-        <p><a href="/admin/branding">Name, description, and icon</a>: how the server appears on the web and in apps</p>
-        <p><a href="/admin/rules">Rules</a>: what people agree to when they join</p>
-        <p><a href="/admin/announcements">Announcements</a>: news that apps show to everyone here</p>
-        <p><a href="/admin/background">Background</a>: the image apps such as pleroma-fe show behind everything</p>
-        <p><a href="/admin/bubble">Bubble timeline</a>: related servers whose posts get a timeline of their own</p>
-        <p><a href="/admin/custom-emojis">Custom emoji</a>: emoji people can use in posts and profiles</p>
-        <p><a href="/admin/db-scheduler">Background jobs</a>: see, retry, and delete queued work</p>
+        <h2 th:if="${can.contains('MANAGE_USERS') || can.contains('MANAGE_INVITES')}">Accounts</h2>
+        <p th:if="${can.contains('MANAGE_USERS')}"><a href="/admin/accounts">Accounts</a>: suspend, delete, or reject the media of local and remote accounts</p>
+        <p th:if="${can.contains('MANAGE_USERS')}"><a href="/admin/sign-ups">Sign-ups</a>: approve or reject people waiting for an account</p>
+        <p th:if="${can.contains('MANAGE_INVITES')}"><a href="/admin/invites">Invites</a>: links that let someone sign up</p>
+        <h2 th:if="${can.contains('MANAGE_REPORTS') || can.contains('MANAGE_FEDERATION') || can.contains('MANAGE_TAXONOMIES')}">Moderation</h2>
+        <p th:if="${can.contains('MANAGE_REPORTS')}"><a href="/admin/reports">Reports</a>: what people have reported</p>
+        <p th:if="${can.contains('MANAGE_REPORTS')}"><a href="/admin/statuses">Statuses</a>: find and remove posts</p>
+        <p th:if="${can.contains('MANAGE_FEDERATION')}"><a href="/admin/domain-blocks">Domain blocks</a>: cut off or limit other servers</p>
+        <p th:if="${can.contains('MANAGE_FEDERATION')}"><a href="/admin/domain-allows">Domain allows</a>: federate only with the servers you choose</p>
+        <p th:if="${can.contains('MANAGE_TAXONOMIES')}"><a href="/admin/trends">Trends</a>: approve or hide trending tags, links, and posts</p>
+        <h2 th:if="${can.contains('MANAGE_SETTINGS') || can.contains('MANAGE_RULES') || can.contains('MANAGE_ANNOUNCEMENTS') || can.contains('MANAGE_FEDERATION') || can.contains('MANAGE_CUSTOM_EMOJIS') || can.contains('VIEW_DEVOPS')}">Server</h2>
+        <p th:if="${can.contains('MANAGE_SETTINGS')}"><a href="/admin/branding">Name, description, and icon</a>: how the server appears on the web and in apps</p>
+        <p th:if="${can.contains('MANAGE_RULES')}"><a href="/admin/rules">Rules</a>: what people agree to when they join</p>
+        <p th:if="${can.contains('MANAGE_ANNOUNCEMENTS')}"><a href="/admin/announcements">Announcements</a>: news that apps show to everyone here</p>
+        <p th:if="${can.contains('MANAGE_SETTINGS')}"><a href="/admin/background">Background</a>: the image apps such as pleroma-fe show behind everything</p>
+        <p th:if="${can.contains('MANAGE_FEDERATION')}"><a href="/admin/bubble">Bubble timeline</a>: related servers whose posts get a timeline of their own</p>
+        <p th:if="${can.contains('MANAGE_CUSTOM_EMOJIS')}"><a href="/admin/custom-emojis">Custom emoji</a>: emoji people can use in posts and profiles</p>
+        <p th:if="${can.contains('VIEW_DEVOPS')}"><a href="/admin/db-scheduler">Background jobs</a>: see, retry, and delete queued work</p>
         <p><a href="/settings">Back to settings</a></p>
     </div>
 </th:block>

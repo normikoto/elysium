@@ -52,6 +52,6 @@ record AdminAccountResponse(
 ) {
 
     @Schema(name = "AdminAccountRole", description = "Only has a `name`.")
-    record Role(@Schema(allowableValues = {"Admin", "User"}) String name) {
+    record Role(@Schema(allowableValues = {"Admin", "Moderator", "User"}) String name) {
     }
 }

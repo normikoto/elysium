@@ -373,6 +373,6 @@ class TrendsIntegrationTests {
     private static RequestPostProcessor token(@Nullable Actor actor, String scope) {
         var now = Instant.now();
         return opaqueToken().principal(new TokenPrincipal("trends-test", Optional.ofNullable(actor).map(Actor::id),
-                Set.of(scope), now, now.plusSeconds(3600), "trends-test"));
+                Set.of(scope), now, now.plusSeconds(3600), "trends-test", Set.of()));
     }
 }

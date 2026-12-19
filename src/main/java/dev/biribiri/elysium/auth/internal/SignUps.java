@@ -6,6 +6,7 @@ import dev.biribiri.elysium.actor.IdPage;
 import dev.biribiri.elysium.actor.InstanceProperties;
 import dev.biribiri.elysium.actor.RegistrationProperties;
 import dev.biribiri.elysium.auth.PendingAccount;
+import dev.biribiri.elysium.auth.Role;
 import dev.biribiri.elysium.mail.MailNotSentException;
 import dev.biribiri.elysium.mail.Mailer;
 import org.jspecify.annotations.Nullable;
@@ -404,7 +405,7 @@ class SignUps {
     }
 
     private boolean complete(Pending pending, boolean approved) {
-        Optional<AccountRole> created;
+        Optional<Role> created;
         try {
             // The account takes the sign-up's ID, which an app that signed them up already holds a token for.
             created = accounts.create(pending.id(), pending.username(), pending.passwordHash(), pending.email(), false, () -> {

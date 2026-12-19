@@ -1,11 +1,14 @@
 package dev.biribiri.elysium.auth.internal;
 
+import dev.biribiri.elysium.auth.Role;
 import dev.biribiri.elysium.auth.RoleBadges;
+import dev.biribiri.elysium.auth.RoleSql;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Service;
 
 import java.util.Collection;
-import java.util.Set;
+import java.util.HashMap;
+import java.util.Map;
 import java.util.UUID;
 
 /**
@@ -21,17 +24,19 @@ class RoleBadgeSettings implements RoleBadges {
     }
 
     @Override
-    public Set<UUID> shownAmong(Collection<UUID> accountIds) {
+    public Map<UUID, Role> shownAmong(Collection<UUID> accountIds) {
         if (accountIds.isEmpty()) {
-            return Set.of();
+            return Map.of();
         }
-        return Set.copyOf(jdbc.sql("""
-                        SELECT actor_id FROM account_credential
-                        WHERE role = 'ADMIN' AND show_role AND actor_id IN (:ids)
-                        """)
+        var shown = new HashMap<UUID, Role>();
+        jdbc.sql("""
+                        SELECT c.actor_id, c.role FROM account_credential c
+                        WHERE %s AND c.show_role AND c.actor_id IN (:ids)
+                        """.formatted(RoleSql.isStaff("c")))
                 .param("ids", accountIds)
-                .query(UUID.class)
-                .list());
+                .query((rs, rowNum) -> shown.put(rs.getObject("actor_id", UUID.class), Role.valueOf(rs.getString("role"))))
+                .list();
+        return Map.copyOf(shown);
     }
 
     @Override

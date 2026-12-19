@@ -61,7 +61,7 @@ public class DomainBlocksController {
     }
 
     @GetMapping
-    @PreAuthorize("hasAuthority('SCOPE_admin:read:domain_blocks')")
+    @PreAuthorize("hasAuthority('SCOPE_admin:read:domain_blocks') and hasAuthority('PERMISSION_MANAGE_FEDERATION')")
     @Operation(
             operationId = "listDomainBlocks",
             summary = "List blocked domains",
@@ -87,7 +87,7 @@ public class DomainBlocksController {
     }
 
     @GetMapping("/{id}")
-    @PreAuthorize("hasAuthority('SCOPE_admin:read:domain_blocks')")
+    @PreAuthorize("hasAuthority('SCOPE_admin:read:domain_blocks') and hasAuthority('PERMISSION_MANAGE_FEDERATION')")
     @Operation(
             operationId = "getDomainBlock",
             summary = "View a domain block",
@@ -104,13 +104,13 @@ public class DomainBlocksController {
     }
 
     @PostMapping(consumes = {MediaType.APPLICATION_FORM_URLENCODED_VALUE, MediaType.MULTIPART_FORM_DATA_VALUE})
-    @PreAuthorize("hasAuthority('SCOPE_admin:write:domain_blocks')")
+    @PreAuthorize("hasAuthority('SCOPE_admin:write:domain_blocks') and hasAuthority('PERMISSION_MANAGE_FEDERATION')")
     public DomainBlockResponse createFromForm(@RequestParam MultiValueMap<String, String> form) {
         return create(form.toSingleValueMap());
     }
 
     @PostMapping(consumes = MediaType.APPLICATION_JSON_VALUE)
-    @PreAuthorize("hasAuthority('SCOPE_admin:write:domain_blocks')")
+    @PreAuthorize("hasAuthority('SCOPE_admin:write:domain_blocks') and hasAuthority('PERMISSION_MANAGE_FEDERATION')")
     // The API docs combine both mappings into one operation, and this replaces what the other one documents.
     @Operation(
             operationId = "createDomainBlock",
@@ -149,7 +149,7 @@ public class DomainBlocksController {
     }
 
     @PutMapping(path = "/{id}", consumes = {MediaType.APPLICATION_FORM_URLENCODED_VALUE, MediaType.MULTIPART_FORM_DATA_VALUE})
-    @PreAuthorize("hasAuthority('SCOPE_admin:write:domain_blocks')")
+    @PreAuthorize("hasAuthority('SCOPE_admin:write:domain_blocks') and hasAuthority('PERMISSION_MANAGE_FEDERATION')")
     public DomainBlockResponse updateFromForm(
             @Parameter(description = ApiDocs.ID) @PathVariable String id,
             @RequestParam MultiValueMap<String, String> form) {
@@ -157,7 +157,7 @@ public class DomainBlocksController {
     }
 
     @PutMapping(path = "/{id}", consumes = MediaType.APPLICATION_JSON_VALUE)
-    @PreAuthorize("hasAuthority('SCOPE_admin:write:domain_blocks')")
+    @PreAuthorize("hasAuthority('SCOPE_admin:write:domain_blocks') and hasAuthority('PERMISSION_MANAGE_FEDERATION')")
     // The API docs combine both mappings into one operation, and this replaces what the other one documents.
     @Operation(
             operationId = "updateDomainBlock",
@@ -185,7 +185,7 @@ public class DomainBlocksController {
     }
 
     @DeleteMapping("/{id}")
-    @PreAuthorize("hasAuthority('SCOPE_admin:write:domain_blocks')")
+    @PreAuthorize("hasAuthority('SCOPE_admin:write:domain_blocks') and hasAuthority('PERMISSION_MANAGE_FEDERATION')")
     @Operation(
             operationId = "deleteDomainBlock",
             summary = "Unblock a domain",

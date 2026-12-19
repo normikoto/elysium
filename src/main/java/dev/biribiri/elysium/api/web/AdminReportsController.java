@@ -46,7 +46,7 @@ import java.util.stream.Collectors;
  */
 @RestController
 @RequestMapping(AdminReportsController.PATH)
-@Tag(name = "Admin: reports", description = "Handling reports from users and other servers. Needs an admin's token.",
+@Tag(name = "Admin: reports", description = "Handling reports from users and other servers. Needs the token of an admin or moderator.",
         externalDocs = @ExternalDocumentation(url = ApiDocs.MASTODON_DOCS + "admin/reports/"))
 public class AdminReportsController {
 
@@ -77,7 +77,7 @@ public class AdminReportsController {
     }
 
     @GetMapping
-    @PreAuthorize("hasAuthority('SCOPE_admin:read:reports')")
+    @PreAuthorize("hasAuthority('SCOPE_admin:read:reports') and hasAuthority('PERMISSION_MANAGE_REPORTS')")
     @Operation(
             operationId = "listAdminReports",
             summary = "List reports",
@@ -122,7 +122,7 @@ public class AdminReportsController {
     }
 
     @GetMapping("/{id}")
-    @PreAuthorize("hasAuthority('SCOPE_admin:read:reports')")
+    @PreAuthorize("hasAuthority('SCOPE_admin:read:reports') and hasAuthority('PERMISSION_MANAGE_REPORTS')")
     @Operation(
             operationId = "getAdminReport",
             summary = "View a report",
@@ -136,7 +136,7 @@ public class AdminReportsController {
     }
 
     @PutMapping(path = "/{id}", consumes = {MediaType.APPLICATION_FORM_URLENCODED_VALUE, MediaType.MULTIPART_FORM_DATA_VALUE})
-    @PreAuthorize("hasAuthority('SCOPE_admin:write:reports')")
+    @PreAuthorize("hasAuthority('SCOPE_admin:write:reports') and hasAuthority('PERMISSION_MANAGE_REPORTS')")
     public AdminReportResponse updateFromForm(
             @Parameter(description = ApiDocs.ID) @PathVariable String id,
             @RequestParam MultiValueMap<String, String> form) {
@@ -144,7 +144,7 @@ public class AdminReportsController {
     }
 
     @PutMapping(path = "/{id}", consumes = MediaType.APPLICATION_JSON_VALUE)
-    @PreAuthorize("hasAuthority('SCOPE_admin:write:reports')")
+    @PreAuthorize("hasAuthority('SCOPE_admin:write:reports') and hasAuthority('PERMISSION_MANAGE_REPORTS')")
     // The API docs combine both mappings into one operation, and this replaces what the other one documents.
     @Operation(
             operationId = "updateAdminReport",
@@ -174,7 +174,7 @@ public class AdminReportsController {
     }
 
     @PostMapping("/{id}/assign_to_self")
-    @PreAuthorize("hasAuthority('SCOPE_admin:write:reports')")
+    @PreAuthorize("hasAuthority('SCOPE_admin:write:reports') and hasAuthority('PERMISSION_MANAGE_REPORTS')")
     @Operation(
             operationId = "assignAdminReportToSelf",
             summary = "Take on a report",
@@ -191,7 +191,7 @@ public class AdminReportsController {
     }
 
     @PostMapping("/{id}/unassign")
-    @PreAuthorize("hasAuthority('SCOPE_admin:write:reports')")
+    @PreAuthorize("hasAuthority('SCOPE_admin:write:reports') and hasAuthority('PERMISSION_MANAGE_REPORTS')")
     @Operation(
             operationId = "unassignAdminReport",
             summary = "Stop handling a report",
@@ -206,7 +206,7 @@ public class AdminReportsController {
     }
 
     @PostMapping("/{id}/resolve")
-    @PreAuthorize("hasAuthority('SCOPE_admin:write:reports')")
+    @PreAuthorize("hasAuthority('SCOPE_admin:write:reports') and hasAuthority('PERMISSION_MANAGE_REPORTS')")
     @Operation(
             operationId = "resolveAdminReport",
             summary = "Resolve a report",
@@ -224,7 +224,7 @@ public class AdminReportsController {
     }
 
     @PostMapping("/{id}/reopen")
-    @PreAuthorize("hasAuthority('SCOPE_admin:write:reports')")
+    @PreAuthorize("hasAuthority('SCOPE_admin:write:reports') and hasAuthority('PERMISSION_MANAGE_REPORTS')")
     @Operation(
             operationId = "reopenAdminReport",
             summary = "Reopen a report",

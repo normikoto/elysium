@@ -143,7 +143,12 @@ class ApiDocs {
                     ? "The token is invalid, or has been revoked."
                     : "The token is missing or invalid, or has been revoked."));
             if (security.stream().flatMap(requirement -> requirement.values().stream()).anyMatch(s -> !s.isEmpty())) {
-                responses.putIfAbsent("403", new ApiResponse().description("The token has none of the accepted scopes."));
+                var admin = security.stream().flatMap(requirement -> requirement.values().stream())
+                        .flatMap(List::stream)
+                        .anyMatch(scope -> scope.startsWith("admin"));
+                responses.putIfAbsent("403", new ApiResponse().description(admin
+                        ? "The token has none of the accepted scopes, or its user's role doesn't have the permission."
+                        : "The token has none of the accepted scopes."));
             }
         }
 

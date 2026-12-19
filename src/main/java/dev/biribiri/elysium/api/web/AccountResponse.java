@@ -112,14 +112,30 @@ record AccountResponse(
      */
     @Schema(name = "AccountRole", description = "A role shown on the account's profile.")
     record Role(
-            @Schema(description = "Always `admin`, since only the admin role is shown.")
+            @Schema(description = "`admin` or `moderator`, since regular users have no badge.",
+                    allowableValues = {"admin", "moderator"})
             String id,
-            @Schema(description = "Always `Admin`.")
+            @Schema(allowableValues = {"Admin", "Moderator"})
             String name,
             @Schema(description = "Always empty, since roles have no color.")
             String color) {
 
         static final Role ADMIN = new Role("admin", "Admin", "");
+        static final Role MODERATOR = new Role("moderator", "Moderator", "");
+
+        /**
+         * @return null for a role without a badge
+         */
+        static @Nullable Role of(dev.biribiri.elysium.auth.@Nullable Role role) {
+            if (role == null) {
+                return null;
+            }
+            return switch (role) {
+                case ADMIN -> ADMIN;
+                case MODERATOR -> MODERATOR;
+                case USER -> null;
+            };
+        }
     }
 
     /**
@@ -174,10 +190,11 @@ record AccountResponse(
             @JsonInclude(JsonInclude.Include.NON_NULL) @Nullable Boolean showBirthday,
             @Schema(description = """
                     Whether the account is an admin. Only true for an admin that shows its role, as `roles` does, and \
-                    left out for other accounts, except the user's own.""")
+                    left out for accounts that don't show one, except the user's own.""")
             @JsonInclude(JsonInclude.Include.NON_NULL) @Nullable Boolean isAdmin,
             @Schema(description = """
-                    Always false, since there's no moderator role. Left out whenever `is_admin` is.""")
+                    Whether the account is a moderator, in the same way as `is_admin`. Left out whenever `is_admin` \
+                    is.""")
             @JsonInclude(JsonInclude.Include.NON_NULL) @Nullable Boolean isModerator) {
 
         static final Pleroma NONE = new Pleroma(null, null, null, null, null, null, null, null, null, null, null, null, null);
@@ -209,7 +226,7 @@ record AccountResponse(
      * @param acct    the username for a local account, and the address for a remote one
      * @param emojis  the custom emoji the profile names
      * @param limited whether an admin has limited the account or its server
-     * @param showsAdmin whether the account is an admin that shows its role
+     * @param shownRole the role the account shows, or null if it shows none
      */
     static AccountResponse from(
             Actor actor,
@@ -221,8 +238,9 @@ record AccountResponse(
             @Nullable Boolean hideCollections,
             List<CustomEmojiResponse> emojis,
             boolean limited,
-            boolean showsAdmin,
+            dev.biribiri.elysium.auth.@Nullable Role shownRole,
             InstanceProperties instance) {
+        var badge = Role.of(shownRole);
         var placeholder = instance.resolve(PLACEHOLDER_IMAGE_PATH).toString();
         var remote = profile.remote();
         return new AccountResponse(
@@ -259,11 +277,12 @@ record AccountResponse(
                 hideCollections,
                 null,
                 limited ? Boolean.TRUE : null,
-                showsAdmin ? List.of(Role.ADMIN) : List.of(),
+                badge == null ? List.of() : List.of(badge),
                 new Pleroma(profile.background() == null ? null : profile.background().url(instance, false).toString(),
                         profile.background() == null ? null : profile.background().description(), null,
                         hideCollections, hideCollections, null, null, null, null, null, null,
-                        showsAdmin ? Boolean.TRUE : null, showsAdmin ? Boolean.FALSE : null));
+                        badge == null ? null : shownRole == dev.biribiri.elysium.auth.Role.ADMIN,
+                        badge == null ? null : shownRole == dev.biribiri.elysium.auth.Role.MODERATOR));
     }
 
     /**
@@ -289,16 +308,16 @@ record AccountResponse(
      * Only for a response to the account itself, since its settings are private.
      *
      * @param settings what apps keep with the account, or null to leave them out
-     * @param admin    whether the account is an admin, which its user sees whether or not they show it
+     * @param role     the account's role, which its user sees whether or not they show it
      */
-    AccountResponse asOwn(@Nullable Map<String, Object> settings, boolean admin) {
+    AccountResponse asOwn(@Nullable Map<String, Object> settings, dev.biribiri.elysium.auth.Role role) {
         return new AccountResponse(id, username, acct, displayName, locked, bot, group, discoverable, indexable, isCat,
                 createdAt, note, url, uri, avatar, avatarStatic, avatarDescription, header, headerStatic, headerDescription,
                 followersCount, followingCount, statusesCount,
                 lastStatusAt, emojis, fields, hideCollections, moved, limited, roles,
                 new Pleroma(pleroma.backgroundImage(), pleroma.backgroundImageDescription(), settings,
                         pleroma.hideFollows(), pleroma.hideFollowers(), false, false, true, true, false, false,
-                        admin, false));
+                        role == dev.biribiri.elysium.auth.Role.ADMIN, role == dev.biribiri.elysium.auth.Role.MODERATOR));
     }
 
     /**
