@@ -32,11 +32,12 @@ import java.util.regex.Pattern;
  * returns when there's none.
  *
  * <p>Pleroma's clients send its settings too. {@code hide_follows} and {@code hide_followers} both change
- * {@code hide_collections}, since an account hides both lists or neither, and {@code actor_type} changes {@code bot}.
- * Those that say what Elysium always does, such as {@code hide_favorites}, are only accepted with that value. So is
+ * {@code hide_collections}, since an account hides both lists or neither, {@code actor_type} changes {@code bot}, and
+ * {@code show_role} whether an admin's role is shown on their profile. Those that say what Elysium always does, such as {@code hide_favorites}, are only accepted with that value. So is
  * {@code language}, the language of emails, which are only in English.
  *
  * @param hideCollections null to leave it as it is
+ * @param showRole           whether to show the user's role on their profile, or null to leave it as it is
  * @param quotePolicy        the default for new statuses, or null to leave it as it is
  * @param quoteOthers        what happens to the quotes of new statuses that aren't approved automatically, or null to
  *                           leave it as it is
@@ -48,7 +49,8 @@ import java.util.regex.Pattern;
  * @param appSettings        what to change in Pleroma's settings store, by app, with null to remove an app's. Empty to
  *                           leave it as it is
  */
-record CredentialsRequest(ProfileChange profile, @Nullable Boolean hideCollections, @Nullable QuotePolicy quotePolicy,
+record CredentialsRequest(ProfileChange profile, @Nullable Boolean hideCollections, @Nullable Boolean showRole,
+                          @Nullable QuotePolicy quotePolicy,
                           @Nullable OtherQuotes quoteOthers, @Nullable Boolean sensitive, @Nullable Visibility privacy,
                           @Nullable String language, Map<String, @Nullable Object> appSettings) {
 
@@ -83,7 +85,6 @@ record CredentialsRequest(ProfileChange profile, @Nullable Boolean hideCollectio
             "allow_following_move", true,
             "accepts_chat_messages", false,
             "no_rich_text", false,
-            "show_role", false,
             "show_birthday", false);
 
     /**
@@ -137,6 +138,7 @@ record CredentialsRequest(ProfileChange profile, @Nullable Boolean hideCollectio
         Boolean hide = null;
         String hideKey = null;
         String actorType = null;
+        Boolean showRole = null;
         var source = Source.NONE;
         var removeBackground = false;
         Map<String, @Nullable Object> appSettings = Map.of();
@@ -156,6 +158,11 @@ record CredentialsRequest(ProfileChange profile, @Nullable Boolean hideCollectio
                         }
                         hide = each;
                         hideKey = key;
+                    }
+                }
+                case "show_role" -> {
+                    if (!isEmpty(value)) {
+                        showRole = RequestParameters.flag(values, key);
                     }
                 }
                 case "actor_type" -> {
@@ -233,7 +240,7 @@ record CredentialsRequest(ProfileChange profile, @Nullable Boolean hideCollectio
         if (source.discoverable() != null && change.discoverable().isEmpty()) {
             change = change.withDiscoverable(source.discoverable());
         }
-        return new CredentialsRequest(change, hide, source.quotePolicy(), source.quoteOthers(), source.sensitive(),
+        return new CredentialsRequest(change, hide, showRole, source.quotePolicy(), source.quoteOthers(), source.sensitive(),
                 source.privacy(), source.language(), appSettings);
     }
 

@@ -9,6 +9,7 @@ import dev.biribiri.elysium.actor.ImageDescriptions;
 import dev.biribiri.elysium.actor.InstanceProperties;
 import dev.biribiri.elysium.actor.ProfileService;
 import dev.biribiri.elysium.actor.RemoteActorResolver;
+import dev.biribiri.elysium.auth.RoleBadges;
 import dev.biribiri.elysium.auth.TokenPrincipal;
 import dev.biribiri.elysium.content.AccountLookup;
 import dev.biribiri.elysium.content.AccountSearch;
@@ -143,6 +144,7 @@ public class AccountsController {
     private final AccountMemos memos;
     private final AccountEndorsements endorsements;
     private final AppSettings appSettings;
+    private final RoleBadges roleBadges;
 
     AccountsController(
             ActorService actors,
@@ -163,8 +165,10 @@ public class AccountsController {
             AccountLists lists,
             AccountMemos memos,
             AccountEndorsements endorsements,
-            AppSettings appSettings) {
+            AppSettings appSettings,
+            RoleBadges roleBadges) {
         this.appSettings = appSettings;
+        this.roleBadges = roleBadges;
         this.memos = memos;
         this.endorsements = endorsements;
         this.lists = lists;
@@ -291,11 +295,12 @@ public class AccountsController {
                     Pleroma's `hide_follows` and `hide_followers` both change `hide_collections`, since an account \
                     hides both lists or neither, and are returned in `pleroma`. `actor_type` changes `bot`: \
                     `Service` is a bot, `Person` isn't, and `Group` isn't accepted. Settings in one request that \
-                    disagree get 422.
+                    disagree get 422. `show_role` chooses whether an admin's role is shown in `roles`, \
+                    `pleroma.is_admin`, and on their profile page, and is returned in `source.pleroma`.
 
                     Pleroma's settings for what Elysium always does are accepted only with that value: \
-                    `hide_follows_count`, `hide_followers_count`, `accepts_chat_messages`, `show_birthday`, \
-                    `show_role`, and `no_rich_text` false, `hide_favorites` and `allow_following_move` true, and \
+                    `hide_follows_count`, `hide_followers_count`, `accepts_chat_messages`, `show_birthday`, and \
+                    `no_rich_text` false, `hide_favorites` and `allow_following_move` true, and \
                     `birthday` empty. `language`, the language of emails, is a list that has to start with English, \
                     such as `en,ja`, since emails are only in English. These are returned in `pleroma` and \
                     `source.pleroma`.
@@ -337,6 +342,9 @@ public class AccountsController {
         }
         if (request.hideCollections() != null) {
             actors.setHidesCollections(actorId, request.hideCollections());
+        }
+        if (request.showRole() != null) {
+            roleBadges.setShowsRole(actorId, request.showRole());
         }
         if (request.quotePolicy() != null) {
             postingDefaults.setQuotePolicy(actorId, request.quotePolicy());
@@ -1267,7 +1275,9 @@ public class AccountsController {
             Boolean accepts_chat_messages,
             @Schema(description = "Pleroma's. Only false, since the formatting of statuses is always kept.")
             Boolean no_rich_text,
-            @Schema(description = "Pleroma's. Only false, since accounts show no role.")
+            @Schema(description = """
+                    Pleroma's. Whether to show the user's role on their profile, in `roles` and on their page. Only \
+                    the admin role is shown, so it's saved for anyone but only shows for an admin.""")
             Boolean show_role,
             @Schema(description = "Pleroma's. Only false, since accounts have no birthday.")
             Boolean show_birthday,

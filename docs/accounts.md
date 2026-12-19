@@ -315,6 +315,9 @@ page, apps, and other servers show it as a bot. They can also say they're a cat,
 which Misskey and the servers based on it show as cat ears. Both are off by default, and other servers are told when
 either changes.
 
+Admins can show an Admin badge on their profile, at `/settings` or in an app. Their profile page and apps show it, but
+other servers aren't told. It's off by default, and regular users have no badge to show.
+
 People can choose to be listed in the directory, at `/settings` or from an app. Anyone can browse this server's listed
 accounts at `/directory`, and apps can list them along with the accounts on other servers that have chosen the same.
 Other servers are told about the choice, and Mastodon lists the account in its own directory. It's off by default. You can

@@ -1077,14 +1077,21 @@ Pleroma's `POST /auth/password` emails a link to choose a new password to the ac
     gets a 422.
   - `actor_type` changes `bot`. `Service` is a bot, `Person` isn't, and `Group` gets a 422, as does an `actor_type` that
     disagrees with `bot` in the same request. `source.pleroma.actor_type` returns it.
+  - `show_role` chooses whether the user's role is shown on their profile, and `source.pleroma.show_role` returns it.
+    Only the admin role is ever shown, so it's saved for any account but only shows for an admin. It's off by default.
   - The others only say what Elysium always does, so only that value is accepted, and any other gets a 422.
-    `hide_follows_count`, `hide_followers_count`, `accepts_chat_messages`, `show_birthday`, `show_role`, and
-    `no_rich_text` can only be false, and `hide_favorites` and `allow_following_move` only true. `birthday` can only be
+    `hide_follows_count`, `hide_followers_count`, `accepts_chat_messages`, `show_birthday`, and `no_rich_text` can
+    only be false, and `hide_favorites` and `allow_following_move` only true. `birthday` can only be
     empty, since accounts have none.
   - `language`, the language of emails, can be a list such as `en,ja`, but only one that starts with English, as
     emails are only in English. It isn't `source[language]`.
   - The fixed values are in `pleroma`, and `show_role`, `no_rich_text`, and `language` in `source.pleroma`, only for the
     user's own account. pleroma-fe reads them there, and would otherwise send `show_role` as true.
+- An account's `roles` are Mastodon's highlighted roles, but there's only one to show: an admin that turned on
+  `show_role` has `{"id": "admin", "name": "Admin", "color": ""}`, and every other account has none. It isn't federated,
+  so an account on another server has none either.
+  - Pleroma's `pleroma.is_admin` is true when `roles` has it, and `pleroma.is_moderator` is false then. Both are left out
+    for other accounts, except the user's own, which always has them, whether or not it shows its role.
 - Turning `locked` off approves the requests that are waiting, as on Mastodon, but in the background, so they can still
   be listed just after the response. Turning it on keeps the account's followers.
 

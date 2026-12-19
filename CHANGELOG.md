@@ -9,6 +9,9 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Added
 
+- Admins can show an Admin badge on their profile, at `/settings` or from an app with Pleroma's `show_role`, which
+  pleroma-fe offers. Their profile page and apps show it, and other servers don't see it. It's off by default. See
+  [Profiles](docs/accounts.md#profiles).
 - People can reset a forgotten password with a link emailed to their account's address, from "Forgot your password?"
   on the login page, or from apps made for Pleroma, such as pleroma-fe, through Pleroma's `POST /auth/password`. It
   needs an SMTP server, and an account with a confirmed address. NodeInfo's `metadata.mailerEnabled` says whether the

@@ -278,6 +278,85 @@ class ProfileIntegrationTests {
     }
 
     @Test
+    void anAdminCanShowTheirRole() throws Exception {
+        var bearer = "Bearer " + token("roleadmin");
+        var id = account("roleadmin").id();
+        TestAccounts.makeAdmin(jdbc, id);
+        mockMvc.perform(get(VERIFY).header("Authorization", bearer))
+                .andExpect(jsonPath("$.source.pleroma.show_role").value(false))
+                .andExpect(jsonPath("$.roles", hasSize(0)))
+                .andExpect(jsonPath("$.pleroma.is_admin").value(true))
+                .andExpect(jsonPath("$.pleroma.is_moderator").value(false));
+        mockMvc.perform(get("/api/v1/accounts/" + id))
+                .andExpect(jsonPath("$.roles", hasSize(0)))
+                .andExpect(jsonPath("$.pleroma.is_admin").doesNotExist());
+        mockMvc.perform(get("/users/roleadmin").accept(MediaType.TEXT_HTML))
+                .andExpect(content().string(not(containsString("profile-label\">Admin"))));
+
+        mockMvc.perform(patch(UPDATE).header("Authorization", bearer).contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"show_role\":true}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.source.pleroma.show_role").value(true))
+                .andExpect(jsonPath("$.roles[0].id").value("admin"))
+                .andExpect(jsonPath("$.roles[0].name").value("Admin"))
+                .andExpect(jsonPath("$.roles[0].color").value(""));
+        mockMvc.perform(get("/api/v1/accounts/" + id))
+                .andExpect(jsonPath("$.roles[0].name").value("Admin"))
+                .andExpect(jsonPath("$.pleroma.is_admin").value(true))
+                .andExpect(jsonPath("$.pleroma.is_moderator").value(false));
+        mockMvc.perform(get("/users/roleadmin").accept(MediaType.TEXT_HTML))
+                .andExpect(content().string(containsString("profile-label\">Admin")));
+
+        mockMvc.perform(multipart(HttpMethod.PATCH, UPDATE).header("Authorization", bearer).param("show_role", "false"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.roles", hasSize(0)));
+        mockMvc.perform(get("/api/v1/accounts/" + id))
+                .andExpect(jsonPath("$.roles", hasSize(0)));
+    }
+
+    @Test
+    void aRegularUsersRoleIsNeverShown() throws Exception {
+        var bearer = "Bearer " + token("roleuser");
+        mockMvc.perform(patch(UPDATE).header("Authorization", bearer).contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"show_role\":true}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.source.pleroma.show_role").value(true))
+                .andExpect(jsonPath("$.roles", hasSize(0)))
+                .andExpect(jsonPath("$.pleroma.is_admin").value(false));
+        mockMvc.perform(get("/api/v1/accounts/" + account("roleuser").id()))
+                .andExpect(jsonPath("$.roles", hasSize(0)))
+                .andExpect(jsonPath("$.pleroma.is_admin").doesNotExist());
+
+        // The page has no checkbox for a regular user, so saving it keeps what they chose.
+        var session = TestOAuth.logIn(mockMvc, "roleuser", PASSWORD);
+        mockMvc.perform(get("/settings").session(session))
+                .andExpect(content().string(not(containsString("name=\"showRole\""))));
+        mockMvc.perform(post("/settings").session(session).with(csrf()))
+                .andExpect(redirectedUrl("/settings?saved"));
+        mockMvc.perform(get(VERIFY).header("Authorization", bearer))
+                .andExpect(jsonPath("$.source.pleroma.show_role").value(true));
+    }
+
+    @Test
+    void theSettingsPageShowsAnAdminsRole() throws Exception {
+        var id = account("rolesettings").id();
+        TestAccounts.makeAdmin(jdbc, id);
+        var session = TestOAuth.logIn(mockMvc, "rolesettings", PASSWORD);
+        mockMvc.perform(get("/settings").session(session))
+                .andExpect(content().string(containsString("name=\"showRole\"")));
+
+        mockMvc.perform(post("/settings").session(session).with(csrf()).param("showRole", "true"))
+                .andExpect(redirectedUrl("/settings?saved"));
+        mockMvc.perform(get("/api/v1/accounts/" + id))
+                .andExpect(jsonPath("$.roles[0].name").value("Admin"));
+
+        mockMvc.perform(post("/settings").session(session).with(csrf()))
+                .andExpect(redirectedUrl("/settings?saved"));
+        mockMvc.perform(get("/api/v1/accounts/" + id))
+                .andExpect(jsonPath("$.roles", hasSize(0)));
+    }
+
+    @Test
     void hidingFollowersOrFollowsHidesBoth() throws Exception {
         var bearer = "Bearer " + token("pleromahide");
         mockMvc.perform(patch(UPDATE).header("Authorization", bearer).contentType(MediaType.APPLICATION_JSON)
@@ -314,7 +393,6 @@ class ProfileIntegrationTests {
                 "allow_following_move", true,
                 "accepts_chat_messages", false,
                 "no_rich_text", false,
-                "show_role", false,
                 "show_birthday", false);
         for (var setting : fixed.entrySet()) {
             mockMvc.perform(patch(UPDATE).header("Authorization", bearer).contentType(MediaType.APPLICATION_JSON)

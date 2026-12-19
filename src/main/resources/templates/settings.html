@@ -169,6 +169,15 @@
             <p class="hint">
                 Other people and servers still see how many there are. You can always see your own lists.
             </p>
+            <th:block th:if="${admin}">
+                <label>
+                    <input type="checkbox" name="showRole" value="true" th:checked="${showRole}">
+                    Show that you're an admin
+                </label>
+                <p class="hint">
+                    Adds an Admin badge to your profile, here and in apps. Other servers don't see it.
+                </p>
+            </th:block>
             <label>
                 <input type="checkbox" name="manuallyApprovesFollowers" value="true"
                        th:checked="${manuallyApprovesFollowers}">

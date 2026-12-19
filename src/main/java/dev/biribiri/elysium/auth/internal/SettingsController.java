@@ -9,6 +9,7 @@ import dev.biribiri.elysium.actor.ProfileChange;
 import dev.biribiri.elysium.actor.ProfileImage;
 import dev.biribiri.elysium.actor.ProfileService;
 import dev.biribiri.elysium.auth.Admins;
+import dev.biribiri.elysium.auth.RoleBadges;
 import dev.biribiri.elysium.content.MediaDisplay;
 import dev.biribiri.elysium.content.OtherQuotes;
 import dev.biribiri.elysium.content.PostingDefaults;
@@ -54,11 +55,13 @@ class SettingsController {
     private final Admins admins;
     private final PostingDefaults postingDefaults;
     private final ReadingPreferences readingPreferences;
+    private final RoleBadges roleBadges;
 
     SettingsController(
             ActorService actors, ProfileService profiles, InstanceProperties instance, Admins admins,
-            PostingDefaults postingDefaults, ReadingPreferences readingPreferences) {
+            PostingDefaults postingDefaults, ReadingPreferences readingPreferences, RoleBadges roleBadges) {
         this.actors = actors;
+        this.roleBadges = roleBadges;
         this.postingDefaults = postingDefaults;
         this.readingPreferences = readingPreferences;
         this.profiles = profiles;
@@ -155,6 +158,9 @@ class SettingsController {
         var discoverable = "true".equals(form.getFirst("discoverable"));
         var bot = "true".equals(form.getFirst("bot"));
         var cat = "true".equals(form.getFirst("cat"));
+        // Only an admin's page has the checkbox, so anyone else's form would turn off what they chose through the API.
+        var admin = admins.isAdmin(accountId);
+        var showRole = "true".equals(form.getFirst("showRole"));
         var current = posting(accountId);
         var posting = new Posting(
                 choice(form, "visibility", SettingsController::defaultVisibility).orElse(current.visibility()),
@@ -217,11 +223,17 @@ class SettingsController {
                     cat, posting, reading);
             // What was typed is shown again, rather than what's saved, so that it can be corrected.
             change.descriptions().forEach((slot, value) -> model.addAttribute(slot.key() + "Description", value));
+            if (admin) {
+                model.addAttribute("showRole", showRole);
+            }
             model.addAttribute("error", Objects.requireNonNull(e.getMessage()).replaceFirst("^Validation failed: ", ""));
             return "settings";
         }
         if (!actors.setHidesCollections(accountId, hideCollections)) {
             throw new ResponseStatusException(HttpStatus.NOT_FOUND);
+        }
+        if (admin) {
+            roleBadges.setShowsRole(accountId, showRole);
         }
         postingDefaults.setVisibility(accountId, posting.visibility());
         postingDefaults.setLanguage(accountId, posting.language());
@@ -345,6 +357,7 @@ class SettingsController {
         model.addAttribute("reading", reading);
         model.addAttribute("mediaDisplays", MEDIA_DISPLAYS);
         model.addAttribute("admin", admins.isAdmin(accountId));
+        model.addAttribute("showRole", roleBadges.showsRole(accountId));
     }
 
     /**
