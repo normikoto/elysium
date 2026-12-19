@@ -241,10 +241,11 @@ class AccountModeration implements AccountActions {
     }
 
     /**
-     * Stops a moderator from acting on an admin or another moderator. Only local accounts have roles.
+     * Stops a moderator from acting on an admin or another moderator, themselves included, so that they can't undo what an
+     * admin did to their own account. Only local accounts have roles.
      */
     private void refuseIfOutranked(Actor account, Optional<UUID> actingAccount) {
-        if (actingAccount.isEmpty() || actingAccount.get().equals(account.id()) || !actors.isLocal(account)) {
+        if (actingAccount.isEmpty() || !actors.isLocal(account)) {
             return;
         }
         var target = accounts.roleOf(account.id());

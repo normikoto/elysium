@@ -64,7 +64,7 @@ public class NotificationsController {
             description = """
                     Elysium sends `mention`, `status`, `follow`, `follow_request`, `favourite`, `reblog`, `quote`, \
                     `quoted_update`, `update`, `poll`, `move`, `admin.report`, `pending.quote`, and Pleroma's \
-                    `pleroma:emoji_reaction`. Only admins see `admin.report`.
+                    `pleroma:emoji_reaction`. Only admins and moderators see `admin.report`.
 
                     With `notify` enabled on a follow, a `status` notification arrives when the followed account's \
                     post reaches the user's home timeline and is not a reply to someone else. Each local follower \

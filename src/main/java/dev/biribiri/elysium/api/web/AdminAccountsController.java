@@ -124,7 +124,7 @@ public class AdminAccountsController {
                     @Parameter(name = "silenced", description = "Only accounts that an admin has limited, or whose server is limited. "
                             + ApiDocs.FLAG),
                     @Parameter(name = "suspended", description = "Only suspended accounts. " + ApiDocs.FLAG),
-                    @Parameter(name = "staff", description = "Only admins. " + ApiDocs.FLAG),
+                    @Parameter(name = "staff", description = "Only admins and moderators. " + ApiDocs.FLAG),
                     @Parameter(name = "username", description = "Only accounts whose username starts with this."),
                     @Parameter(name = "display_name", description = "Only accounts whose display name contains this."),
                     @Parameter(name = "by_domain", description = """
@@ -202,7 +202,7 @@ public class AdminAccountsController {
                             Only accounts in this state. `active` is neither suspended, limited, nor disabled, and \
                             `silenced` is limited by an admin or by a limit on its server.""",
                             schema = @Schema(allowableValues = {"active", "pending", "disabled", "silenced", "suspended"})),
-                    @Parameter(name = "permissions", description = "`staff` lists only admins.",
+                    @Parameter(name = "permissions", description = "`staff` lists only admins and moderators.",
                             schema = @Schema(allowableValues = {"staff"})),
                     @Parameter(name = "username", description = "Only accounts whose username starts with this."),
                     @Parameter(name = "display_name", description = "Only accounts whose display name contains this."),
@@ -419,6 +419,9 @@ public class AdminAccountsController {
             externalDocs = @ExternalDocumentation(url = ApiDocs.MASTODON_DOCS + "admin/accounts/#unsuspend"),
             responses = {
                     @ApiResponse(responseCode = "200", description = "The account."),
+                    @ApiResponse(responseCode = "403", description = """
+                            The token has none of the scopes listed, or the user's role doesn't have the permission, \
+                            or the account ranks too high for them. Also when the account isn't suspended."""),
                     @ApiResponse(responseCode = "404", description = "Not found, or the account is deleted.")
             })
     public AdminAccountResponse unsuspend(
@@ -440,6 +443,9 @@ public class AdminAccountsController {
             externalDocs = @ExternalDocumentation(url = ApiDocs.MASTODON_DOCS + "admin/accounts/#unsilence"),
             responses = {
                     @ApiResponse(responseCode = "200", description = "The account."),
+                    @ApiResponse(responseCode = "403", description = """
+                            The token has none of the scopes listed, or the user's role doesn't have the permission, \
+                            or the account ranks too high for them."""),
                     @ApiResponse(responseCode = "404", description = "Not found, or the account is deleted.")
             })
     public AdminAccountResponse unsilence(
@@ -461,6 +467,9 @@ public class AdminAccountsController {
             externalDocs = @ExternalDocumentation(url = ApiDocs.MASTODON_DOCS + "admin/accounts/#unsensitive"),
             responses = {
                     @ApiResponse(responseCode = "200", description = "The account."),
+                    @ApiResponse(responseCode = "403", description = """
+                            The token has none of the scopes listed, or the user's role doesn't have the permission, \
+                            or the account ranks too high for them."""),
                     @ApiResponse(responseCode = "404", description = "Not found, or the account is deleted.")
             })
     public AdminAccountResponse unsensitive(

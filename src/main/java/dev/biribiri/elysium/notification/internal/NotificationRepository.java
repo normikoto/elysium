@@ -32,8 +32,9 @@ import java.util.UUID;
 @Repository
 public class NotificationRepository {
     /**
-     * Only admins see these, and only while they're admins, since a report can include statuses its audience didn't
-     * include them in. A report is for admins to act on whoever sent it, so a block or mute of the reporter doesn't hide it.
+     * Only those who can handle reports see these, and only while their role lets them, since a report can include
+     * statuses its audience didn't include them in. A report is for staff to act on whoever sent it, so a block or mute of
+     * the reporter doesn't hide it.
      */
     private static final String ADMIN_REPORT = "admin.report";
     /**
