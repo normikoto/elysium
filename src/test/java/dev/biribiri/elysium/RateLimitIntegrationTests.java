@@ -66,12 +66,66 @@ class RateLimitIntegrationTests {
     @Autowired
     private ActorService actors;
 
+    @Autowired
+    private RecordingMailer mailer;
+
     @MockitoSpyBean
     private PasswordEncoder passwordEncoder;
 
     @BeforeEach
     void makeSureAnAccountExists() {
         TestAccounts.makeSureAnAccountExists(actors);
+    }
+
+    @Test
+    void pleromaPasswordChecksShareTheLoginLimit() throws Exception {
+        createAccount("pleromalimit");
+        var token = TestOAuth.userToken(mockMvc, "pleromalimit", PASSWORD, "write");
+        var address = newAddress();
+        failLogins(4, "pleromalimit", address);
+        mockMvc.perform(from(address, post("/api/pleroma/move_account")).header("Authorization", "Bearer " + token)
+                        .param("password", WRONG_PASSWORD))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.error").value("Incorrect password."));
+        clearInvocations(passwordEncoder);
+        mockMvc.perform(from(address, post("/api/pleroma/delete_account")).header("Authorization", "Bearer " + token)
+                        .param("password", PASSWORD))
+                .andExpect(status().isTooManyRequests()).andExpect(header().exists("Retry-After"));
+        logIn("pleromalimit", PASSWORD, address).andExpect(status().isTooManyRequests());
+        verify(passwordEncoder, never()).matches(any(), any());
+    }
+
+    @Test
+    void limitsEmailChangesByAccount() throws Exception {
+        createAccount("emailchanges");
+        var token = TestOAuth.userToken(mockMvc, "emailchanges", PASSWORD, "write:accounts");
+        for (int i = 0; i < 5; i++) {
+            mockMvc.perform(from(newAddress(), post("/api/pleroma/change_email")).header("Authorization", "Bearer " + token)
+                            .param("password", PASSWORD).param("email", "newaddress@example.org"))
+                    .andExpect(status().isOk()).andExpect(jsonPath("$.status").value("success"));
+        }
+        mockMvc.perform(from(newAddress(), post("/api/pleroma/change_email")).header("Authorization", "Bearer " + token)
+                        .param("password", PASSWORD).param("email", "another@example.org"))
+                .andExpect(status().isTooManyRequests()).andExpect(header().exists("Retry-After"));
+    }
+
+    @Test
+    void emailChangesThatCouldNotBeSentDoNotCount() throws Exception {
+        createAccount("unsentchanges");
+        var token = TestOAuth.userToken(mockMvc, "unsentchanges", PASSWORD, "write:accounts");
+        mailer.setFailing(true);
+        try {
+            for (int i = 0; i < 5; i++) {
+                mockMvc.perform(from(newAddress(), post("/api/pleroma/change_email"))
+                                .header("Authorization", "Bearer " + token)
+                                .param("password", PASSWORD).param("email", "unsent@example.org"))
+                        .andExpect(status().isServiceUnavailable());
+            }
+        } finally {
+            mailer.setFailing(false);
+        }
+        mockMvc.perform(from(newAddress(), post("/api/pleroma/change_email")).header("Authorization", "Bearer " + token)
+                        .param("password", PASSWORD).param("email", "unsent@example.org"))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.status").value("success"));
     }
 
     @Test

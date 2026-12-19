@@ -1078,6 +1078,9 @@ Pleroma's `POST /auth/password` emails a link to choose a new password to the ac
   - They're returned in `pleroma.settings_store`, only from the endpoints that return the user's own account with
     `source`. Any app with `read:accounts` or `write:accounts` can read every app's. `verify_credentials` leaves them
     out for a token that only has `profile`.
+  - For apps registered as `PleromaFE`, `verify_credentials` supplies an empty `prefsStorage.simple.muteFilters`
+    object when the app has no settings yet or its version 2 settings omit that field. This lets pleroma-fe open
+    Settings. The default only appears in the response and leaves saved filters alone.
 - Pleroma's settings are accepted too, so that pleroma-fe can save the profile and its settings:
   - `hide_follows` and `hide_followers` both change `hide_collections`, since an account hides both lists or neither.
     Every local account has both in `pleroma`, with the same value. If one request gives them different values, it
@@ -1330,13 +1333,26 @@ the `admin:read` and `admin:write` scopes. Granular admin scopes aren't enough, 
 - `requires_review` is `true` only when the operator requires review and no admin has decided. Without a decision,
   `trendable` is `true` unless review is required.
 
-## Deleting your own account
+## Managing your account
 
-There's no API for people to delete their own accounts, so that an application can't do it with a token. It's only on
-the `/settings/delete-account` page. People can also hide their followers and following on the `/settings` page.
+Pleroma's account settings take a user token with `write:accounts` and the current `password`. Send a form, multipart
+body or JSON object (up to 4 KiB of JSON). Check the body even on HTTP 200. Success gives `{"status":"success"}`,
+and a wrong password or a refused change gives `{"error":"..."}`. Incorrect passwords count against the same limits
+as logging in. Too many attempts get 429 with `Retry-After` in seconds. A busy password checker gets 503.
 
-As on Mastodon, there's no API for automated post deletion either. It's on the `/settings/post-cleanup` page, and its
-deletions reach clients as if the author had deleted each post.
+- `POST /api/pleroma/change_password` signs out every browser and revokes all app access, including the token that
+  made the request. Send `new_password` (8 to 128 characters) and a matching `new_password_confirmation`.
+- `POST /api/pleroma/change_email` sends a confirmation link to `email`. Success means the message was sent. The old
+  address stays in use until confirmation, which invalidates password reset links sent to it. The link expires after
+  a day, another request replaces it, and changing the password cancels it. An address already in use or reserved
+  can't be taken. The limit is 5 requests per account per hour. Without SMTP the change is refused, and a delivery
+  failure gets 503.
+- `POST /api/pleroma/delete_account` permanently deletes the account. The server's last admin can't delete their account.
+- `POST /api/pleroma/move_account` transfers followers to `target_account`. See [Moving your account](#moving-your-account).
+
+People can also hide their followers and following on the `/settings` page. As on Mastodon, there's no API for automated
+post deletion. It's on the `/settings/post-cleanup` page, and its deletions reach clients as if the author had deleted
+each post.
 
 ## Importing follows, blocks, and mutes
 
@@ -1361,9 +1377,19 @@ build them from `GET /api/v1/accounts/:id/following`, `GET /api/v1/blocks`, and 
 
 ## Moving your account
 
-As on Mastodon, there's no API for aliases or moving. They're on the `/settings/aliases` and `/settings/move` pages. A
-local account that has moved has `moved` set, as one on another server does, but keeps working: it can still post and
-follow, and can stop being shown as moved. The `moved` account never has a `moved` of its own.
+Moving followers can't be undone. Before [moving](#managing-your-account), add the old account as an alias on the
+new one. Use `user@server` or a local username for `target_account` and when adding an alias. An account can move
+once every 30 days.
+
+- `GET /api/pleroma/aliases` needs `read:accounts` and returns `{"aliases":["alice@example.org"]}`. An unavailable
+  account is listed by its actor URI so that it can still be removed.
+- `PUT` and `DELETE /api/pleroma/aliases` take `alias` and need `write:accounts`. Remove one by local username
+  or by the value returned by GET. Neither needs a password. Success gives `{"status":"success"}`. An invalid change,
+  including a duplicate or more than 10 aliases, gets 422. Too many account lookups when adding an alias or moving
+  get 429.
+
+A local account that has moved has `moved` set, as one on another server does, but can still post and follow. Its
+owner can clear the redirect at `/settings/move`. The `moved` account never has a `moved` of its own.
 
 ## API documentation
 

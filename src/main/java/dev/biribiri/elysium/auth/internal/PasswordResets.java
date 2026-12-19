@@ -131,13 +131,21 @@ class PasswordResets implements PasswordResetRequests {
             return;
         }
         var token = SecretCodes.generate();
-        jdbc.sql("""
-                        INSERT INTO password_reset (actor_id, token_hash) VALUES (:actorId, :tokenHash)
+        // Confirmation can change the address between the lookup and issuing the link. Lock the credential
+        // so that a change either prevents this link or invalidates it.
+        var issued = jdbc.sql("""
+                        INSERT INTO password_reset (actor_id, token_hash)
+                        SELECT actor_id, :tokenHash FROM account_credential
+                        WHERE actor_id = :actorId AND email = :email FOR UPDATE
                         ON CONFLICT (actor_id) DO UPDATE SET token_hash = EXCLUDED.token_hash, created_at = now()
                         """)
                 .param("actorId", actor.get().id())
+                .param("email", found.get().email())
                 .param("tokenHash", SecretCodes.hash(token))
                 .update();
+        if (issued == 0) {
+            return;
+        }
         mailer.send(found.get().email(), "Reset your password on " + instance.accountDomain(),
                 body(actor.get(), token));
     }
@@ -195,8 +203,9 @@ class PasswordResets implements PasswordResetRequests {
         return Boolean.TRUE.equals(transaction.execute(status -> {
             // Deleting it first means two uses of one link can't both change the password.
             var actorId = jdbc.sql("WITH usable AS (" + USABLE + """
-                            )
-                            DELETE FROM password_reset WHERE actor_id IN (SELECT actor_id FROM usable)
+                            FOR UPDATE OF c)
+                            DELETE FROM password_reset WHERE token_hash = :tokenHash
+                              AND actor_id IN (SELECT actor_id FROM usable)
                             RETURNING actor_id
                             """)
                     .param("tokenHash", tokenHash)

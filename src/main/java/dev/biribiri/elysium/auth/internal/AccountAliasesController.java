@@ -1,11 +1,9 @@
 package dev.biribiri.elysium.auth.internal;
 
 import dev.biribiri.elysium.actor.AccountMigrations;
-import dev.biribiri.elysium.actor.InvalidMigrationException;
-import dev.biribiri.elysium.actor.RemoteActorResolver;
+import dev.biribiri.elysium.auth.AccountSettings.Refused;
 import jakarta.servlet.http.HttpServletResponse;
 import org.jspecify.annotations.Nullable;
-import org.springframework.http.HttpStatus;
 import org.springframework.security.core.Authentication;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
@@ -18,9 +16,7 @@ import java.net.URISyntaxException;
 import java.util.UUID;
 
 /**
- * Lets someone list the accounts that can move to theirs, which other servers check for before they move followers. There's
- * no API for this, as there isn't in Mastodon. An alias only lets another account say it's moving here, so it doesn't need
- * the password, unlike moving.
+ * Lists the accounts that can move here. An alias alone never moves followers.
  */
 @Controller
 class AccountAliasesController {
@@ -28,11 +24,11 @@ class AccountAliasesController {
     private static final String PAGE = "account-aliases";
 
     private final AccountMigrations migrations;
-    private final MigrationTargets targets;
+    private final OwnAccount own;
 
-    AccountAliasesController(AccountMigrations migrations, MigrationTargets targets) {
+    AccountAliasesController(AccountMigrations migrations, OwnAccount own) {
         this.migrations = migrations;
-        this.targets = targets;
+        this.own = own;
     }
 
     @GetMapping(SecurityConfig.ALIASES_PATH)
@@ -48,15 +44,10 @@ class AccountAliasesController {
             HttpServletResponse response) {
         var accountId = accountId(authentication);
         try {
-            var alias = targets.find(accountId, address);
-            if (alias.isEmpty()) {
-                return failed(accountId, HttpStatus.UNPROCESSABLE_CONTENT, "That account couldn't be found.", model, response);
-            }
-            migrations.addAlias(accountId, alias.get());
-        } catch (RemoteActorResolver.ResolveLimitException e) {
-            return failed(accountId, HttpStatus.TOO_MANY_REQUESTS, "Too many lookups. Try again later.", model, response);
-        } catch (InvalidMigrationException e) {
-            return failed(accountId, HttpStatus.UNPROCESSABLE_CONTENT, e.getMessage() + ".", model, response);
+            own.addAlias(accountId, address);
+        } catch (Refused e) {
+            e.report(response, model);
+            return show(accountId, model);
         }
         return "redirect:" + SecurityConfig.ALIASES_PATH;
     }
@@ -71,12 +62,6 @@ class AccountAliasesController {
             }
         }
         return "redirect:" + SecurityConfig.ALIASES_PATH;
-    }
-
-    private String failed(UUID accountId, HttpStatus status, String error, Model model, HttpServletResponse response) {
-        response.setStatus(status.value());
-        model.addAttribute("error", error);
-        return show(accountId, model);
     }
 
     private String show(UUID accountId, Model model) {

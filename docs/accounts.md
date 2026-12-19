@@ -37,6 +37,13 @@ People can change their password at `/settings/password` by entering their curre
 other browser and revokes app access until they authorize the apps again. Admins can run `reset-password alice` to
 replace the password, revoke app access, and sign out every browser.
 
+Changing a password from a Pleroma app signs out every browser and revokes access for every app, including that one.
+Changing or resetting a password also cancels any pending email confirmation.
+
+With SMTP configured, people can add or change their email address from a Pleroma app by entering their password.
+They have a day to confirm the new address. Until then the old address still receives password resets. Confirmation
+invalidates any reset link sent to the old address.
+
 If the server can send [email](configuration.md#email), people who forget their password can follow "Forgot your
 password?" on the login page, or the same form in pleroma-fe, and enter their account's email address. They're emailed
 a link that works once, for an hour, to choose a new password, which signs out every browser and revokes app access in
@@ -177,8 +184,9 @@ not cache before.
 account, but they may keep copies. The username stays reserved because other servers may still know it. For remote
 accounts, use suspension.
 
-People can permanently delete their account at `/settings/delete-account` by entering their password. At `/settings`,
-they can hide their follower and following lists from other people and servers while leaving the counts visible.
+People can permanently delete their account by entering their password at `/settings/delete-account` or in a Pleroma
+app. At `/settings`, they can hide their follower and following lists from other people and servers while leaving the
+counts visible.
 
 People can turn on manual follow approval at `/settings` or in an app and handle requests in an app. Pending requests
 give no access to followers-only posts. Turning approval off accepts all pending requests, apart from those of
@@ -261,7 +269,8 @@ an account doesn't change that setting.
 
 **Warning:** Moving followers to another account cannot be undone.
 
-A move transfers followers to another account on the same server or on a different server.
+A move transfers followers to another account on the same server or on a different server. People can manage aliases
+and start a move in a Pleroma app or on the settings pages.
 
 - **Moving here:** they add their old account as an alias at `/settings/aliases`, then move it from its own server.
 - **Moving away:** they add this account as an alias on the new one, then enter its address and their password at
@@ -670,6 +679,7 @@ a `429` response:
 | Wrong two-factor codes for one account from one address | 5 per 15 minutes |
 | Wrong two-factor codes for one account from any address | 50 per hour |
 | Sign-ups from one address                        | 5 per hour        |
+| Email address changes requested by one account   | 5 per hour        |
 | Password reset requests from one address         | 5 per hour        |
 | Password reset emails to one account, from any address | 3 per hour  |
 | Apps registered from one address                 | 30 per hour       |
@@ -680,7 +690,8 @@ a `429` response:
 Wrong two-factor codes also count toward the limit for their address. After 5 wrong codes in a row, logging in starts again
 from the password, and so does waiting more than 5 minutes after typing it.
 
-API requests with a token don't count. A server that seems to be behind a misconfigured reverse proxy, because it gets
+API requests with a token still count toward password and email limits. They skip the general API request limit.
+A server that seems to be behind a misconfigured reverse proxy, because it gets
 requests from its own host or private network, doesn't limit API requests or feeds from those addresses, so that one
 client can't lock everyone else out.
 
