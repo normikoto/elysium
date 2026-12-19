@@ -368,7 +368,10 @@ class ProfileIntegrationTests {
         mockMvc.perform(get("/api/v1/accounts/" + account("pleromahide").id()))
                 .andExpect(jsonPath("$.pleroma.hide_follows").value(true))
                 .andExpect(jsonPath("$.pleroma.hide_followers").value(true))
-                .andExpect(jsonPath("$.pleroma.hide_favorites").doesNotExist())
+                .andExpect(jsonPath("$.fqn").value("pleromahide@profiles.example"))
+                .andExpect(jsonPath("$.pleroma.hide_follows_count").value(false))
+                .andExpect(jsonPath("$.pleroma.hide_followers_count").value(false))
+                .andExpect(jsonPath("$.pleroma.hide_favorites").value(true))
                 .andExpect(jsonPath("$.pleroma.show_birthday").doesNotExist());
 
         mockMvc.perform(patch(UPDATE).header("Authorization", bearer).contentType(MediaType.APPLICATION_JSON)
@@ -1153,6 +1156,7 @@ class ProfileIntegrationTests {
         mockMvc.perform(get("/api/v1/accounts/" + bob.id()))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.acct").value("bob@" + host))
+                .andExpect(jsonPath("$.fqn").value("bob@" + host))
                 .andExpect(jsonPath("$.display_name").value("Bob :blob:"))
                 .andExpect(jsonPath("$.note").value("<p>Hello</p>"))
                 .andExpect(jsonPath("$.locked").value(true))

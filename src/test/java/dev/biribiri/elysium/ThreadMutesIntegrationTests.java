@@ -89,7 +89,8 @@ class ThreadMutesIntegrationTests {
 
         mute(alice, reply.id()).andExpect(status().isOk())
                 .andExpect(jsonPath("$.id").value(reply.id().toString()))
-                .andExpect(jsonPath("$.muted").value(true));
+                .andExpect(jsonPath("$.muted").value(true))
+                .andExpect(jsonPath("$.pleroma.thread_muted").value(true));
         mute(alice, reply.id()).andExpect(status().isOk()).andExpect(jsonPath("$.muted").value(true));
         view(alice, root.id()).andExpect(jsonPath("$.muted").value(true));
         view(bob, root.id()).andExpect(jsonPath("$.muted").value(false));

@@ -1,7 +1,9 @@
 package dev.biribiri.elysium.api.web;
 
 import com.fasterxml.jackson.annotation.JsonInclude;
+import dev.biribiri.elysium.content.ContentType;
 import dev.biribiri.elysium.content.Status;
+import dev.biribiri.elysium.text.RemoteHtml;
 import dev.biribiri.elysium.content.BoostStats;
 import dev.biribiri.elysium.content.LikeStats;
 import io.swagger.v3.oas.annotations.media.Schema;
@@ -10,6 +12,7 @@ import tools.jackson.databind.PropertyNamingStrategies;
 import tools.jackson.databind.annotation.JsonNaming;
 
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 
 /**
@@ -86,13 +89,33 @@ record StatusResponse(
                 viewer's own statuses never match. Left out without a user.""")
         @JsonInclude(JsonInclude.Include.NON_NULL) @Nullable List<FilterResponse.ResultResponse> filtered,
         @Schema(description = """
-                Pleroma's extensions, which only have these three. `conversation_id` is a number that the statuses \
+                Pleroma's extensions. `conversation_id` is a number that the statuses \
                 in a thread share, and can change when the server learns that two threads are one. A boost has its \
                 own, and a deleted status has null. `emoji_reactions` has the status's reactions in the order each \
                 emoji was first used. A boost has none of its own. `quotes_count` is the same as the status's \
                 `quotes_count`, which pleroma-fe reads only from here.""")
-        ReactionResponse.Pleroma pleroma
+        Pleroma pleroma
 ) {
+
+    @Schema(name = "PleromaStatus")
+    @JsonNaming(PropertyNamingStrategies.SnakeCaseStrategy.class)
+    record Pleroma(
+            @Nullable Integer conversationId,
+            List<ReactionResponse> emojiReactions,
+            long quotesCount,
+            @Schema(description = "Whether the author is on this server.")
+            boolean local,
+            @Schema(description = "The parent author's `acct`, or null without a visible parent.")
+            @Nullable String inReplyToAccountAcct,
+            @Schema(description = "The same as `muted`.")
+            boolean threadMuted,
+            @Schema(description = "True only for a reply whose parent the viewer can see.")
+            boolean parentVisible,
+            @Schema(description = "The status as plain text under `text/plain`.")
+            Map<String, String> content,
+            @Schema(description = "The content warning under `text/plain`.")
+            Map<String, String> spoilerText) {
+    }
 
     /**
      * Mastodon's Quote entity.
@@ -133,7 +156,8 @@ record StatusResponse(
      * @param translationLanguages the languages it has text in besides its own
      */
     static StatusResponse from(
-            Status status, boolean showsParent, AccountResponse account, List<MentionResponse> mentions,
+            Status status, boolean showsParent, @Nullable String parentAcct, boolean local,
+            AccountResponse account, List<MentionResponse> mentions,
             List<StatusTagResponse> tags, List<CustomEmojiResponse> emojis, List<MediaAttachmentResponse> mediaAttachments,
             boolean includeText, LikeStats likes, BoostStats boosts, @Nullable StatusResponse reblog, @Nullable Object quote,
             QuoteApprovalResponse quoteApproval, long quotesCount, @Nullable PollResponse poll, boolean pinned,
@@ -177,7 +201,11 @@ record StatusResponse(
                 quoteApproval,
                 quotesCount,
                 filtered,
-                new ReactionResponse.Pleroma(conversationId, reactions, quotesCount));
+                new Pleroma(conversationId, reactions, quotesCount, local, parentAcct, muted,
+                        showsParent && status.inReplyToId() != null,
+                        Map.of("text/plain", status.contentType() == ContentType.MARKDOWN
+                                ? RemoteHtml.plainText(status.content()) : status.text()),
+                        Map.of("text/plain", status.spoilerText())));
     }
 
     private static @Nullable String pageUrl(Status status) {

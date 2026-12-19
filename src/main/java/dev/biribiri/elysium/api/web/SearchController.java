@@ -146,6 +146,8 @@ public class SearchController {
             })
     public SearchResponse search(
             @AuthenticationPrincipal @Nullable TokenPrincipal token,
+            @Parameter(description = ApiDocs.WITH_RELATIONSHIPS)
+            @RequestParam(name = "with_relationships", required = false) String withRelationships,
             @RequestParam(required = false) String q,
             @RequestParam(required = false) String type,
             @RequestParam(required = false) String resolve,
@@ -169,14 +171,15 @@ public class SearchController {
             return SearchResponse.EMPTY;
         }
         var viewer = RequestParameters.viewer(token);
+        var relationshipViewer = RequestParameters.relationshipViewer(token, withRelationships);
         var shouldResolve = RequestParameters.flag(resolve);
         var query = q.strip();
 
         var foundTags = searchTags ? tags(query, pageSize, requestedOffset, viewer) : List.<TagResponse>of();
         var onlyFollowed = RequestParameters.flag(following);
         if (AccountSearch.isUrl(query)) {
-            return byUrl(query, viewer, shouldResolve, onlyFollowed, searchAccounts, searchStatuses, requestedOffset,
-                    foundTags);
+            return byUrl(query, viewer, relationshipViewer, shouldResolve, onlyFollowed, searchAccounts, searchStatuses,
+                    requestedOffset, foundTags);
         }
         var foundStatuses = searchStatuses && viewer.isPresent()
                 ? statuses(viewer.get(), query, accountId, page, requestedOffset)
@@ -185,7 +188,7 @@ public class SearchController {
             return new SearchResponse(List.of(), foundStatuses, foundTags);
         }
         var found = accountSearch.find(query, viewer, shouldResolve, onlyFollowed, pageSize, requestedOffset);
-        return new SearchResponse(accounts.build(found), foundStatuses, foundTags);
+        return new SearchResponse(accounts.build(found, relationshipViewer), foundStatuses, foundTags);
     }
 
     /**
@@ -194,14 +197,15 @@ public class SearchController {
      * viewer's own blocks and mutes don't hide it, since they asked for it by name, as a thread shows the status asked for.
      */
     private SearchResponse byUrl(
-            String query, Optional<UUID> viewer, boolean resolve, boolean following, boolean searchAccounts,
+            String query, Optional<UUID> viewer, Optional<UUID> relationshipViewer, boolean resolve,
+            boolean following, boolean searchAccounts,
             boolean searchStatuses, int skipped, List<TagResponse> foundTags) {
         if (skipped > 0 || !(searchAccounts || searchStatuses && viewer.isPresent())) {
             return new SearchResponse(List.of(), List.of(), foundTags);
         }
         var found = lookup.byUrl(query, viewer, resolve);
         var foundAccounts = searchAccounts
-                ? accounts.build(accountSearch.fromUrl(found, following ? viewer : Optional.empty()))
+                ? accounts.build(accountSearch.fromUrl(found, following ? viewer : Optional.empty()), relationshipViewer)
                 : List.<AccountResponse>of();
         var foundStatuses = found.filter(_ -> searchStatuses && viewer.isPresent())
                 .flatMap(at -> at instanceof RemoteUrlResolver.Found.Post(var status) ? Optional.of(status) : Optional.empty())

@@ -139,11 +139,15 @@ class BlocksIntegrationTests {
         block("alice", carol);
 
         mockMvc.perform(withToken(get("/api/v1/blocks"), token("alice")))
+                .andExpect(jsonPath("$[0].pleroma.relationship").doesNotExist())
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$", hasSize(2)))
                 .andExpect(jsonPath("$[0].id").value(carol.id().toString()))
                 .andExpect(jsonPath("$[1].id").value(bob.id().toString()));
-        var response = mockMvc.perform(withToken(get("/api/v1/blocks").param("limit", "1"), token("alice")))
+        var response = mockMvc.perform(withToken(get("/api/v1/blocks").param("limit", "1")
+                        .param("with_relationships", "true"), token("alice")))
+                .andExpect(jsonPath("$[0].pleroma.relationship.blocking").value(true))
+                .andExpect(header().string("Link", containsString("with_relationships=true")))
                 .andExpect(jsonPath("$", hasSize(1)))
                 .andExpect(jsonPath("$[0].id").value(carol.id().toString()))
                 .andExpect(header().string("Link", containsString("rel=\"next\"")))
@@ -151,8 +155,25 @@ class BlocksIntegrationTests {
         var next = requireNonNull(response.getHeader("Link"))
                 .replaceAll(".*<https://elysium.example([^>]*)>; rel=\"next\".*", "$1");
         mockMvc.perform(withToken(get(URI.create(next)), token("alice")))
+                .andExpect(jsonPath("$[0].pleroma.relationship.id").value(bob.id().toString()))
                 .andExpect(jsonPath("$", hasSize(1)))
                 .andExpect(jsonPath("$[0].id").value(bob.id().toString()));
+    }
+
+    @Test
+    void pagesBlocksAndMutesByTheLastAccountAsPleromaFeDoes() throws Exception {
+        var bob = account("bob");
+        var carol = account("carol");
+        for (var target : List.of(bob, carol)) {
+            block("alice", target);
+            mute("alice", target, null, null);
+        }
+        for (var list : List.of("blocks", "mutes")) {
+            mockMvc.perform(withToken(get("/api/v1/" + list).param("with_relationships", "true")
+                            .param("max_id", carol.id().toString()), token("alice")))
+                    .andExpect(jsonPath("$", hasSize(1)))
+                    .andExpect(jsonPath("$[0].pleroma.relationship.id").value(bob.id().toString()));
+        }
     }
 
     @Test
@@ -284,7 +305,8 @@ class BlocksIntegrationTests {
         mute("alice", bob, "false", "3600");
 
         assertThat(jdbc.sql("SELECT count(*) FROM account_mute").query(Long.class).single()).isEqualTo(1);
-        mockMvc.perform(withToken(get("/api/v1/mutes"), token("alice")))
+        mockMvc.perform(withToken(get("/api/v1/mutes").param("with_relationships", "true"), token("alice")))
+                .andExpect(jsonPath("$[0].pleroma.relationship.muting").value(true))
                 .andExpect(jsonPath("$", hasSize(1)))
                 .andExpect(jsonPath("$[0].id").value(bob.id().toString()))
                 .andExpect(jsonPath("$[0].username").value("bob"))

@@ -292,7 +292,7 @@ public class BlockRepository {
     }
 
     /**
-     * Lists the accounts an account blocks, newest first, leaving out suspended and deleted ones. The cursors are block IDs.
+     * Lists the accounts an account blocks, newest first, leaving out suspended and deleted ones. The oldest entry on a page can also be identified by its account.
      */
     public List<FollowEntry> findPage(UUID accountId, IdPage page) {
         return Pages.find(jdbc, "account_block", "", accountId, page);

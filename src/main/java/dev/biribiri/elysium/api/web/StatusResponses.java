@@ -267,10 +267,14 @@ class StatusResponses {
         var all = Stream.of(found.stream(), originals.values().stream(), quoted.values().stream()).flatMap(Function.identity())
                 .toList();
 
-        var authors = actors.findByIds(all.stream().map(Status::actorId).collect(Collectors.toSet())).stream()
+        var shownParents = shownParents(all, viewer);
+        var authorIds = all.stream().map(Status::actorId).collect(Collectors.toSet());
+        var actorIds = Stream.concat(authorIds.stream(), shownParents.values().stream().map(Status::actorId))
+                .collect(Collectors.toSet());
+        var authors = actors.findByIds(actorIds).stream()
                 .filter(Actor::isActive)
                 .collect(Collectors.toMap(Actor::id, Function.identity()));
-        var accountResponses = accounts.byId(authors.values());
+        var accountResponses = accounts.byId(authorIds.stream().map(authors::get).filter(Objects::nonNull).toList());
         var ids = all.stream().map(Status::id).distinct().toList();
         var mentions = new HashMap<>(statuses.findMentions(ids));
         mentions.putAll(unstored.mentions());
@@ -294,7 +298,6 @@ class StatusResponses {
         var bookmarked = bookmarks.bookmarkedIds(ids, viewer);
         var muted = threadMutes.mutedIds(ids, viewer);
         var threadIds = statuses.findThreadIds(ids);
-        var shownParents = shownParents(all, viewer);
         var matcher = viewer.map(filters::matcher).orElse(PostFilterMatcher.NONE);
         var byId = all.stream().collect(Collectors.toMap(Status::id, Function.identity(), (a, b) -> a));
         var matches = new HashMap<UUID, List<PostFilterMatch>>();
@@ -317,7 +320,10 @@ class StatusResponses {
                 status, status.quoteApproval(), localAuthors.contains(status.actorId()), decisions.get(status.id()));
         StatusBuilder basic = (status, reblog, quote) -> StatusResponse.from(
                 status,
-                status.inReplyToId() == null || shownParents.contains(status.inReplyToId()),
+                status.inReplyToId() == null || shownParents.containsKey(status.inReplyToId()),
+                Optional.ofNullable(status.inReplyToId()).map(shownParents::get).map(Status::actorId).map(authors::get)
+                        .map(actor -> actors.isLocal(actor) ? actor.username() : actor.address()).orElse(null),
+                localAuthors.contains(status.actorId()),
                 Objects.requireNonNull(accountResponses.get(status.actorId()), "Only statuses by active authors are built"),
                 mentions.getOrDefault(status.id(), List.of()).stream()
                         .map(actor -> MentionResponse.from(actor, actors.isLocal(actor)))
@@ -386,10 +392,10 @@ class StatusResponses {
      * followers-only status. Naming it would tell them that it exists, and for a local one its URI too, which is built
      * from its ID, though its {@code Note} leaves the parent out.
      */
-    private Set<UUID> shownParents(List<Status> all, Optional<UUID> viewer) {
+    private Map<UUID, Status> shownParents(List<Status> all, Optional<UUID> viewer) {
         var parentIds = all.stream().map(Status::inReplyToId).filter(Objects::nonNull).distinct().toList();
-        if (parentIds.isEmpty()) return Set.of();
-        return visible(parentIds, viewer).stream().map(Status::id).collect(Collectors.toUnmodifiableSet());
+        if (parentIds.isEmpty()) return Map.of();
+        return visible(parentIds, viewer).stream().collect(Collectors.toMap(Status::id, Function.identity()));
     }
 
     /**

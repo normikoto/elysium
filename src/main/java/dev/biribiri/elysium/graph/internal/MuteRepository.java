@@ -77,7 +77,7 @@ public class MuteRepository {
 
     /**
      * Lists the accounts an account has muted, newest first, leaving out expired mutes and suspended and deleted accounts.
-     * The cursors are mute IDs.
+     * The oldest entry on a page can also be identified by its account.
      */
     public List<FollowEntry> findPage(UUID accountId, IdPage page) {
         return Pages.find(jdbc, "account_mute", " AND (r.expires_at IS NULL OR r.expires_at > now())", accountId, page);

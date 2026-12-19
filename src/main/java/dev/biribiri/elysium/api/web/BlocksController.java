@@ -55,7 +55,8 @@ public class BlocksController {
             summary = "List the accounts the user blocks",
             description = """
                     Differences from Mastodon: pages are by when each block was made, and the cursors are the IDs \
-                    in the `Link` header, not account IDs. Suspended and deleted accounts are excluded.
+                    in the `Link` header. `max_id` also accepts a listed account's ID. Suspended and deleted \
+                    accounts are excluded.
 
                     """ + ApiDocs.NEEDS_USER,
             externalDocs = @ExternalDocumentation(url = ApiDocs.MASTODON_DOCS + "blocks/#get"),
@@ -70,6 +71,8 @@ public class BlocksController {
             })
     public ResponseEntity<List<AccountResponse>> list(
             @AuthenticationPrincipal TokenPrincipal token,
+            @Parameter(description = ApiDocs.WITH_RELATIONSHIPS)
+            @RequestParam(name = "with_relationships", required = false) String withRelationships,
             @RequestParam(required = false) String limit,
             @RequestParam(name = "max_id", required = false) String maxId,
             @RequestParam(name = "since_id", required = false) String sinceId,
@@ -79,10 +82,12 @@ public class BlocksController {
         var entries = blocks.blocked(viewer, page);
         var found = actors.findByIds(entries.stream().map(FollowEntry::actorId).toList()).stream()
                 .collect(Collectors.toMap(Actor::id, Function.identity()));
+        var relationshipViewer = RequestParameters.relationshipViewer(token, withRelationships);
         var listed = entries.stream().map(FollowEntry::actorId).filter(found::containsKey).map(found::get).toList();
         var response = ResponseEntity.ok();
-        PageLinks.addTo(response, instance, PATH, Map.of(), page.limit(),
+        PageLinks.addTo(response, instance, PATH,
+                relationshipViewer.isPresent() ? Map.of("with_relationships", "true") : Map.of(), page.limit(),
                 entries.stream().map(FollowEntry::followId).toList());
-        return response.body(accounts.build(listed));
+        return response.body(accounts.build(listed, relationshipViewer));
     }
 }

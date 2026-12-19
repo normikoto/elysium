@@ -41,12 +41,4 @@ record ReactionResponse(
                 emoji == null ? null : emoji.staticUrl(instance).toString(),
                 accounts);
     }
-
-    /**
-     * Where Pleroma's extensions to a status go.
-     */
-    @Schema(name = "PleromaStatus")
-    @JsonNaming(PropertyNamingStrategies.SnakeCaseStrategy.class)
-    record Pleroma(@Nullable Integer conversationId, List<ReactionResponse> emojiReactions, long quotesCount) {
-    }
 }
