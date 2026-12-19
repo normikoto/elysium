@@ -197,8 +197,12 @@ class NotificationIntegrationTests {
     void newStatusesNotifyFollowersWhoAskedForThem() throws Exception {
         follows.follow(bob, alice, new FollowOptions(Optional.empty(), Optional.of(true), Optional.of(List.of("en"))));
         follows.follow(carol, alice);
+        // Notifications are numbered in the order their listeners commit, which can differ from the order of the statuses
+        // when they're created together, so each one that's listed is settled before the next.
         var status = createStatus(alice, "hi", PUBLIC, null);
+        settled();
         var reply = createStatus(alice, "more", PUBLIC, status.id());
+        settled();
         createStatus(carol, "unrelated", PUBLIC, null);
         var other = createStatus(carol, "and you?", PUBLIC, null);
         createStatus(alice, "@inboxcarol you?", PUBLIC, other.id());
