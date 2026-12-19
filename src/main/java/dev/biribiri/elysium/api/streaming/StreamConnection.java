@@ -36,6 +36,9 @@ public final class StreamConnection {
 
         void error(String message, int status) throws IOException;
 
+        /** Answers a message the client sent, as Pleroma's {@code pleroma:respond} event, whose payload is JSON. */
+        void respond(String payload) throws IOException;
+
         /** Something to write when nothing else is, so that proxies and clients don't take the connection to be idle. */
         void heartbeat() throws IOException;
 
@@ -50,6 +53,9 @@ public final class StreamConnection {
         // Always named as Message.Error, so it can't be mistaken for java.lang.Error.
         @SuppressWarnings("AvoidCommonTypeNames")
         record Error(String message, int status) implements Message {
+        }
+
+        record Respond(String payload) implements Message {
         }
 
         record Heartbeat() implements Message {
@@ -125,6 +131,10 @@ public final class StreamConnection {
         offer(new Message.Error(message, status));
     }
 
+    void respond(String payload) {
+        offer(new Message.Respond(payload));
+    }
+
     public void heartbeat() {
         offer(new Message.Heartbeat());
     }
@@ -169,6 +179,7 @@ public final class StreamConnection {
                 switch (queue.take()) {
                     case Message.Event(var event, var stream, var payload) -> transport.event(event, stream, payload);
                     case Message.Error(var message, var status) -> transport.error(message, status);
+                    case Message.Respond(var payload) -> transport.respond(payload);
                     case Message.Heartbeat() -> transport.heartbeat();
                     case Message.Close() -> closeNow();
                 }

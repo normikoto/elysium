@@ -277,6 +277,11 @@ class StreamingController {
         }
 
         @Override
+        public void respond(String payload) {
+            // An event stream can't be sent messages, so there's nothing to answer.
+        }
+
+        @Override
         public void heartbeat() throws IOException {
             emitter.send(SseEmitter.event().comment("thump"));
         }

@@ -18,6 +18,7 @@ import tools.jackson.databind.json.JsonMapper;
 import java.io.IOException;
 import java.net.URLDecoder;
 import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -27,6 +28,10 @@ import java.util.Objects;
  * Mastodon's WebSocket streaming: one connection, subscribed to streams by the query it opens with and by
  * {@code subscribe} and {@code unsubscribe} messages. A message that can't be followed gets an error message and leaves
  * the connection open, as on Mastodon, except for the stream it opens with, which Mastodon also closes it for.
+ * <p>
+ * It also answers Pleroma's {@code pleroma:authenticate}, which pleroma-fe waits on before it subscribes to anything. Only
+ * a connection opened with a token is authenticated: one opened without stays anonymous, as letting it change who it is
+ * would mean every check made on it could change underneath.
  */
 @Component
 class StreamingWebSocketHandler extends TextWebSocketHandler {
@@ -95,8 +100,27 @@ class StreamingWebSocketHandler extends TextWebSocketHandler {
                     connection.error(Objects.requireNonNull(e.getMessage()), e.status());
                 }
             }
+            case "pleroma:authenticate" -> authenticate(connection, text(body, "token"));
             default -> connection.error("Unknown message type", 400);
         }
+    }
+
+    /**
+     * Answers as Pleroma does. It answers {@code already_authenticated} for a token other than the connection's, since it
+     * never switches who a connection is, and pleroma-fe takes that answer as success too.
+     */
+    private void authenticate(StreamConnection connection, @Nullable String token) {
+        var payload = new LinkedHashMap<String, String>();
+        payload.put("type", "pleroma:authenticate");
+        var current = connection.token();
+        if (current.isPresent() && token != null && MessageDigest.isEqual(
+                current.get().getBytes(StandardCharsets.UTF_8), token.getBytes(StandardCharsets.UTF_8))) {
+            payload.put("result", "success");
+        } else {
+            payload.put("result", "error");
+            payload.put("error", current.isPresent() ? "already_authenticated" : "unauthorized");
+        }
+        connection.respond(json.writeValueAsString(payload));
     }
 
     /**
@@ -166,6 +190,15 @@ class StreamingWebSocketHandler extends TextWebSocketHandler {
         @Override
         public void error(String message, int status) throws IOException {
             session.sendMessage(new TextMessage(json.writeValueAsString(Map.of("error", message, "status", status))));
+        }
+
+        /** Pleroma sends its answers with no {@code stream}, as they aren't about one. */
+        @Override
+        public void respond(String payload) throws IOException {
+            var message = new LinkedHashMap<String, Object>();
+            message.put("event", "pleroma:respond");
+            message.put("payload", payload);
+            session.sendMessage(new TextMessage(json.writeValueAsString(message)));
         }
 
         @Override
