@@ -78,7 +78,12 @@ class StreamingApiDocs {
 
                         The token can also be given as the `access_token` query parameter, or as the \
                         `Sec-WebSocket-Protocol`, which the server then names back, since a browser's WebSocket \
-                        can't set headers.""")
+                        can't set headers.
+
+                        Pleroma's `{"type": "pleroma:authenticate", "token": "…"}` is answered with a \
+                        `pleroma:respond` event: `success` for the token the connection was opened with, \
+                        `already_authenticated` for another, and `unauthorized` on a connection opened without one, \
+                        which can't be authenticated this way.""")
                 .externalDocs(new ExternalDocumentation().url(ApiDocs.MASTODON_DOCS + "streaming/#websocket"))
                 .addParametersItem(new Parameter().in("query").name("stream").schema(new StringSchema())
                         .description("A stream to subscribe to immediately. If it can't be, the error message is "

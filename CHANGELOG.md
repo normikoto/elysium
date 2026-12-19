@@ -9,6 +9,7 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Added
 
+- pleroma-fe's live updates work with its streaming setting on. See [Streaming](docs/api.md#errors-and-limits).
 - pleroma-fe can show which accounts are blocked or muted, who a post replies to, and whether a thread is muted.
   It can load more than one page of followers, following, blocks and mutes.
   Accounts now include their full address so pleroma-fe can mute a post's domain.

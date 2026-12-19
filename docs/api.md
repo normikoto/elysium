@@ -934,6 +934,11 @@ Follows [Mastodon's streaming API](https://docs.joinmastodon.org/methods/streami
 
 - The token can be in the `Authorization` header, the `access_token` query parameter, or the `Sec-WebSocket-Protocol`,
   but the last two only work for streaming.
+- Pleroma's `{"type": "pleroma:authenticate", "token": …}` is answered as on Pleroma, with a message such as
+  `{"event": "pleroma:respond", "payload": "{\"type\":\"pleroma:authenticate\",\"result\":\"success\"}"}`. The result
+  is `success` for the token the connection was opened with. Otherwise it's `error`, with an `error` of
+  `already_authenticated` for a different token. A connection opened without a token can't be authenticated this way,
+  and gets `unauthorized`.
 - A WebSocket can have up to 50 subscriptions, and more get an error.
 - An invalid WebSocket command gets an error message in the form `{"error": …, "status": 400}`. The message uses a
   `status` of 401 for a missing token or 403 for a missing scope. The connection stays open for command errors. If

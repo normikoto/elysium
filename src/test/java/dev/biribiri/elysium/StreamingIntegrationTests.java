@@ -345,6 +345,42 @@ class StreamingIntegrationTests {
     }
 
     @Test
+    void pleromasAuthenticationIsAnsweredBeforeSubscribing() throws Exception {
+        follows.follow(alice, bob);
+        var stream = connect("?access_token=" + aliceToken, Map.of(), Optional.empty());
+
+        stream.send("{\"type\":\"pleroma:authenticate\",\"token\":\"" + aliceToken + "\"}");
+        var answer = stream.next(found -> true);
+        assertThat(JsonPath.<String>read(answer, "$.event")).isEqualTo("pleroma:respond");
+        assertThat(JsonPath.<Map<String, Object>>read(answer, "$")).doesNotContainKey("stream");
+        var payload = JsonPath.<String>read(answer, "$.payload");
+        assertThat(JsonPath.<String>read(payload, "$.type")).isEqualTo("pleroma:authenticate");
+        assertThat(JsonPath.<String>read(payload, "$.result")).isEqualTo("success");
+
+        stream.send("{\"type\":\"pleroma:authenticate\",\"token\":\"" + bobToken + "\"}");
+        var other = JsonPath.<String>read(stream.next(found -> true), "$.payload");
+        assertThat(JsonPath.<String>read(other, "$.result")).isEqualTo("error");
+        assertThat(JsonPath.<String>read(other, "$.error")).isEqualTo("already_authenticated");
+
+        stream.send("{\"type\":\"subscribe\",\"stream\":\"user\"}");
+        await().atMost(Duration.ofSeconds(10)).until(() -> registry.connections().size() == 1);
+        post(bob, "streamed after authenticating", Visibility.PUBLIC);
+        stream.next(event("update"));
+    }
+
+    @Test
+    void pleromasAuthenticationCantAuthenticateAConnectionOpenedWithoutAToken() throws Exception {
+        var stream = webSocket("", null);
+        stream.send("{\"type\":\"pleroma:authenticate\",\"token\":\"" + aliceToken + "\"}");
+        var payload = JsonPath.<String>read(stream.next(found -> true), "$.payload");
+        assertThat(JsonPath.<String>read(payload, "$.result")).isEqualTo("error");
+        assertThat(JsonPath.<String>read(payload, "$.error")).isEqualTo("unauthorized");
+
+        stream.send("{\"type\":\"subscribe\",\"stream\":\"user\"}");
+        assertThat(JsonPath.<Integer>read(stream.next(found -> true), "$.status")).isEqualTo(401);
+    }
+
+    @Test
     void serverSentEventsCarryTheSameEvents() throws Exception {
         var events = new LinkedBlockingQueue<String>();
         var request = HttpRequest.newBuilder(URI.create("http://localhost:" + port
