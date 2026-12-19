@@ -8,7 +8,6 @@ import org.springframework.web.util.UriComponentsBuilder;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
-import java.util.UUID;
 
 /**
  * Builds the {@code Link} header that points to the pages around a page of results.
@@ -24,7 +23,7 @@ final class PageLinks {
      * newer results to poll for them.
      *
      * @param filters the request's parameters to repeat in those links, leaving out the page cursors
-     * @param found   the IDs of the results on this page, newest first
+     * @param found   the IDs of the results on this page, newest first, as UUIDs or numbers
      */
     static void addTo(
             ResponseEntity.BodyBuilder response,
@@ -32,7 +31,7 @@ final class PageLinks {
             String path,
             Map<String, ?> filters,
             int limit,
-            List<UUID> found) {
+            List<?> found) {
         var base = UriComponentsBuilder.fromUri(instance.resolve(path)).queryParam("limit", limit);
         filters.forEach((name, value) -> {
             if (value instanceof java.util.Collection<?> values) {

@@ -161,8 +161,9 @@ class RemoteStatusExpiryIntegrationTests {
         // that reason as well, which would hide whether these are.
         var notified = remoteStatus(author);
         jdbc.sql("""
+                        WITH next AS (UPDATE notification_sequence SET last_id = last_id + 1 RETURNING last_id)
                         INSERT INTO notification (id, recipient_id, sender_id, type, source_id, status_id, created_at)
-                        VALUES (gen_random_uuid(), :recipient, :sender, 'status', :status, :status, now())
+                        VALUES ((SELECT last_id FROM next), :recipient, :sender, 'status', :status, :status, now())
                         """)
                 .param("recipient", local).param("sender", author.id()).param("status", notified).update();
         var inConversation = remoteStatus(author);

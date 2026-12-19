@@ -1,13 +1,11 @@
 package dev.biribiri.elysium.content.internal;
 
-import dev.biribiri.elysium.actor.IdPage;
-import dev.biribiri.elysium.actor.Ids;
+import dev.biribiri.elysium.actor.NumberPage;
 import org.springframework.jdbc.core.RowMapper;
 import org.springframework.jdbc.core.SimplePropertyRowMapper;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;
 
-import java.time.Instant;
 import java.util.Collection;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -28,15 +26,14 @@ public class BookmarkRepository {
 
     private static final RowMapper<Row> ROW = new SimplePropertyRowMapper<>(Row.class);
 
-    public record Row(UUID id, UUID statusId) {
+    public record Row(long id, UUID statusId) {
     }
 
     public void insert(UUID actorId, UUID statusId) {
         jdbc.sql("""
-                        INSERT INTO status_bookmark (id, actor_id, status_id) VALUES (:id, :actor, :status)
+                        INSERT INTO status_bookmark (actor_id, status_id) VALUES (:actor, :status)
                         ON CONFLICT (actor_id, status_id) DO NOTHING
-                        """).param("id", Ids.timeOrdered(Instant.now())).param("actor", actorId).param("status", statusId)
-                .update();
+                        """).param("actor", actorId).param("status", statusId).update();
     }
 
     public void delete(UUID actorId, UUID statusId) {
@@ -55,7 +52,7 @@ public class BookmarkRepository {
     /**
      * @return the actor's bookmarks, the most recent first, paged by the bookmarks' own IDs
      */
-    public List<Row> page(UUID actorId, IdPage page) {
+    public List<Row> page(UUID actorId, NumberPage page) {
         var sql = new StringBuilder("SELECT id, status_id FROM status_bookmark WHERE actor_id = :actor");
         var parameters = new HashMap<String, Object>();
         parameters.put("actor", actorId);

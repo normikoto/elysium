@@ -238,9 +238,9 @@ class StatusResponses {
      * @param cursors the IDs that the page's links are made from, newest first, including any whose statuses were left out
      */
     ResponseEntity<List<StatusResponse>> page(
-            String path, IdPage page, List<UUID> cursors, List<Status> found, Optional<UUID> viewer) {
+            String path, int limit, List<?> cursors, List<Status> found, Optional<UUID> viewer) {
         var response = ResponseEntity.ok();
-        PageLinks.addTo(response, instance, path, Map.of(), page.limit(), cursors);
+        PageLinks.addTo(response, instance, path, Map.of(), limit, cursors);
         return response.body(shown(build(found, false, viewer, Unstored.NONE), Optional.empty()));
     }
 

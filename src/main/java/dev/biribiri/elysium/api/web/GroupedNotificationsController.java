@@ -27,7 +27,6 @@ import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
-import java.util.UUID;
 
 /**
  * Mastodon's v2 notifications, which group follows, and the favourites and reblogs of the same status.
@@ -54,8 +53,8 @@ public class GroupedNotificationsController {
             externalDocs = @ExternalDocumentation(url = ApiDocs.MASTODON_DOCS + "grouped_notifications/#get-all"),
             parameters = {
                     @Parameter(in = ParameterIn.QUERY, name = "limit", description = "Page size, clamped to 1–80.", schema = @Schema(type = "integer", defaultValue = "40")),
-                    @Parameter(in = ParameterIn.QUERY, name = "max_id", description = "Only notifications older than this UUID.", schema = @Schema(type = "string")),
-                    @Parameter(in = ParameterIn.QUERY, name = "since_id", description = "Only notifications newer than this UUID, starting from the newest.", schema = @Schema(type = "string")),
+                    @Parameter(in = ParameterIn.QUERY, name = "max_id", description = "Only notifications older than this notification ID.", schema = @Schema(type = "string")),
+                    @Parameter(in = ParameterIn.QUERY, name = "since_id", description = "Only notifications newer than this notification ID, starting from the newest.", schema = @Schema(type = "string")),
                     @Parameter(in = ParameterIn.QUERY, name = "min_id", description = "Closest newer notifications; takes precedence over since_id.", schema = @Schema(type = "string")),
                     @Parameter(in = ParameterIn.QUERY, name = "types[]", description = "Notification types to include.", array = @ArraySchema(schema = @Schema(type = "string"))),
                     @Parameter(in = ParameterIn.QUERY, name = "include_types[]", description = "Pleroma's name for types[]; a notification of a type in either is included.", array = @ArraySchema(schema = @Schema(type = "string"))),
@@ -84,13 +83,13 @@ public class GroupedNotificationsController {
      * The newest and oldest IDs the page's links are made from. The oldest is of any group's notifications in the page,
      * not where the last group starts, so that a page that has everything isn't followed by its groups' older members.
      */
-    private static List<UUID> cursors(List<NotificationGroup> found) {
+    private static List<Long> cursors(List<NotificationGroup> found) {
         if (found.isEmpty()) {
             return List.of();
         }
         var newest = found.getFirst().paginationId();
         var oldest = found.stream().map(NotificationGroup::pageMinId).filter(Objects::nonNull)
-                .min(Comparator.comparing(UUID::toString)).orElse(newest);
+                .min(Comparator.naturalOrder()).orElse(newest);
         return List.of(newest, oldest);
     }
 

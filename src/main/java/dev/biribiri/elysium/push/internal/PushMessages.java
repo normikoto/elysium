@@ -63,7 +63,7 @@ public class PushMessages {
         var message = new LinkedHashMap<String, Object>();
         message.put("access_token", accessToken);
         message.put("preferred_locale", "en");
-        message.put("notification_id", notification.id().toString());
+        message.put("notification_id", Long.toString(notification.id()));
         message.put("notification_type", notification.type());
         message.put("icon", profile.avatar() == null
                 ? instance.resolve(PLACEHOLDER_AVATAR).toString()

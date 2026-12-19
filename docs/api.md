@@ -260,7 +260,7 @@ A status can have text in several languages, as ActivityPub's `contentMap` allow
 - Bookmarks are private. Nobody else is told, including the status's author and other servers, and `bookmarked` is only
   true for the user who made it.
 - `GET /api/v1/bookmarks` pages by when each status was bookmarked, with the bookmarks' IDs as cursors in the `Link`
-  header, as on Mastodon. Statuses the user can no longer see, such as those of an account that blocks them, are left
+  header, as on Mastodon. Bookmark IDs are whole numbers, given as strings, and a cursor that isn't one gets a 422. Statuses the user can no longer see, such as those of an account that blocks them, are left
   out, so a page can be shorter than `limit` and still have more after it. Filters don't hide them, but are given in
   `filtered`.
 - Unbookmarking a status the user can no longer see still removes the bookmark, but answers 404.
@@ -669,6 +669,9 @@ Follow [Mastodon's notifications API](https://docs.joinmastodon.org/methods/noti
   the query, a form, or JSON, as dismissing each one would, and returns `{}`. IDs of notifications that are missing or belong to someone else are
   ignored, and a request with no `ids[]` gets a 422. It needs `write:notifications`.
 - [Push subscriptions](#push-notifications) and [streaming](#streaming) both deliver new notifications.
+- Notification IDs are whole numbers that increase, given as strings, as on Mastodon, and the `ungrouped-` group keys
+  are made from them. Where Pleroma's endpoints take IDs in JSON, they can also be numbers. A cursor that isn't a
+  notification ID gets a 422, and a path that isn't one gets a 404, including the UUIDs that earlier versions gave.
 
 ### Types
 
@@ -814,7 +817,8 @@ Follow [Mastodon's markers API](https://docs.joinmastodon.org/methods/markers/).
 - Reads without `timeline[]` return `{}`. Writes accept JSON, form, or multipart bodies and return marker versions and
   timestamps.
 - Saving a notifications marker controls both notification unread counts without dismissing notifications.
-- Positions and paging cursors must be UUIDs, and invalid values get a 422. Concurrent marker updates can get a 409.
+- The home position must be a status ID, and the notifications position a notification ID, which can be given as a JSON
+  number too. Invalid values get a 422. Concurrent marker updates can get a 409.
   Missing or other users' notification and conversation IDs get a 404.
 - These endpoints require user tokens, and an app token gets a 422.
 

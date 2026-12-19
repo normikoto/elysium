@@ -16,7 +16,7 @@ import java.util.UUID;
  * @param sampleAccountIds         a few of the accounts behind the notifications, most recent first
  */
 public record NotificationGroup(
-        String groupKey, long notificationsCount, String type, UUID mostRecentNotificationId,
-        @Nullable UUID pageMinId, @Nullable UUID pageMaxId, @Nullable Instant latestPageNotificationAt,
-        List<UUID> sampleAccountIds, @Nullable UUID statusId, UUID paginationId, @Nullable UUID reportId) {
+        String groupKey, long notificationsCount, String type, long mostRecentNotificationId,
+        @Nullable Long pageMinId, @Nullable Long pageMaxId, @Nullable Instant latestPageNotificationAt,
+        List<UUID> sampleAccountIds, @Nullable UUID statusId, long paginationId, @Nullable UUID reportId) {
 }

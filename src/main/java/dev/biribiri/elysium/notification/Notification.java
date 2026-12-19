@@ -10,7 +10,7 @@ import java.util.UUID;
  * @param reactionId the reaction a {@code pleroma:emoji_reaction} is about, or null
  * @param targetId   the account that the {@code accountId} of a {@code move} moved to, or null
  */
-public record Notification(UUID id, String type, Instant createdAt, UUID accountId, @Nullable UUID statusId,
+public record Notification(long id, String type, Instant createdAt, UUID accountId, @Nullable UUID statusId,
                            @Nullable String groupKey, @Nullable UUID reportId, @Nullable UUID reactionId,
                            @Nullable UUID targetId) {
 

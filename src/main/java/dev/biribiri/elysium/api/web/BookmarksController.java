@@ -45,8 +45,8 @@ public class BookmarksController {
             operationId = "getBookmarks",
             summary = "List the statuses the user has bookmarked",
             description = """
-                    Pages are by when each status was bookmarked, and the cursors are the IDs in the `Link` header, \
-                    not status IDs, as on Mastodon. Statuses the user can no longer see are excluded, so a page can \
+                    Pages are by when each status was bookmarked, and the cursors are the bookmarks' IDs in the `Link` \
+                    header, not status IDs, as on Mastodon. Bookmark IDs are whole numbers, given as strings. Statuses the user can no longer see are excluded, so a page can \
                     be shorter than `limit` and still have more after it. Filters don't hide statuses here, but are \
                     given in `filtered`.
 
@@ -59,7 +59,7 @@ public class BookmarksController {
             },
             responses = {
                     @ApiResponse(responseCode = "200", description = "The statuses, most recent bookmark first."),
-                    @ApiResponse(responseCode = "422", description = "A cursor is not a UUID, or the token has no user.")
+                    @ApiResponse(responseCode = "422", description = "A cursor is not a bookmark ID, which is a whole number, or the token has no user.")
             })
     public ResponseEntity<List<StatusResponse>> list(
             @AuthenticationPrincipal TokenPrincipal token,
@@ -68,8 +68,8 @@ public class BookmarksController {
             @RequestParam(name = "since_id", required = false) String sinceId,
             @RequestParam(name = "min_id", required = false) String minId) {
         var viewer = token.actorId().orElseThrow(InvalidRequestException::requiresUser);
-        var page = RequestParameters.page(limit, maxId, sinceId, minId);
+        var page = RequestParameters.numberPage(limit, maxId, sinceId, minId, PageLimits.STATUSES, PageLimits.MAX_STATUSES);
         var found = bookmarks.page(viewer, page);
-        return responses.page(PATH, page, found.bookmarkIds(), found.statuses(), Optional.of(viewer));
+        return responses.page(PATH, page.limit(), found.bookmarkIds(), found.statuses(), Optional.of(viewer));
     }
 }

@@ -1,6 +1,7 @@
 package dev.biribiri.elysium.api.web;
 
 import dev.biribiri.elysium.actor.IdPage;
+import dev.biribiri.elysium.actor.NumberPage;
 import dev.biribiri.elysium.actor.Ids;
 import dev.biribiri.elysium.auth.TokenPrincipal;
 import dev.biribiri.elysium.content.StatusOrigin;
@@ -128,6 +129,23 @@ final class RequestParameters {
                 cursor("min_id", minId));
     }
 
+    /**
+     * Like {@link #page(String, String, String, String, int, int)}, for a list whose IDs are numbers.
+     */
+    static NumberPage numberPage(
+            @Nullable String limit,
+            @Nullable String maxId,
+            @Nullable String sinceId,
+            @Nullable String minId,
+            int byDefault,
+            int max) {
+        return new NumberPage(
+                Math.clamp(limit(limit, byDefault), 1, max),
+                numberCursor("max_id", maxId),
+                numberCursor("since_id", sinceId),
+                numberCursor("min_id", minId));
+    }
+
     static ReportFilter reportFilter(boolean resolved, @Nullable String accountId, @Nullable String targetAccountId) {
         return new ReportFilter(resolved, cursor("account_id", accountId), cursor("target_account_id", targetAccountId));
     }
@@ -181,6 +199,28 @@ final class RequestParameters {
 
     private static int limit(@Nullable String value, int defaultLimit) {
         return number("limit", value, defaultLimit);
+    }
+
+    /**
+     * Reads a numbered ID, such as a notification's, which is a whole number from 0 up, written in plain digits. A number
+     * too large for a {@code long} names nothing.
+     */
+    static Optional<Long> id(@Nullable String value) {
+        if (value == null || value.isEmpty() || value.length() > 19 || !value.chars().allMatch(c -> c >= '0' && c <= '9')) {
+            return Optional.empty();
+        }
+        try {
+            return Optional.of(Long.parseLong(value));
+        } catch (NumberFormatException e) {
+            return Optional.empty();
+        }
+    }
+
+    private static @Nullable Long numberCursor(String name, @Nullable String value) {
+        if (value == null || value.isEmpty()) {
+            return null;
+        }
+        return id(value).orElseThrow(() -> new InvalidRequestException("Validation failed: " + name + " is not valid"));
     }
 
     private static @Nullable UUID cursor(String name, @Nullable String value) {

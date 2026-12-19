@@ -55,7 +55,7 @@ public class NotificationRequestRepository {
      *
      * @param notification the filtered notification that's making the request, which doesn't count as already waiting
      */
-    void add(UUID recipient, UUID sender, UUID notification) {
+    void add(UUID recipient, UUID sender, long notification) {
         var now = Instant.now();
         jdbc.sql("""
                         INSERT INTO notification_request AS r (id, recipient_id, sender_id, created_at)

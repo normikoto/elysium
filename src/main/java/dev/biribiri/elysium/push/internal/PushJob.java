@@ -9,7 +9,7 @@ import java.util.UUID;
 /**
  * Sends one notification to one subscription.
  */
-public record PushJob(UUID notificationId, UUID subscriptionId, Instant queuedAt) implements QueuedJob {
+public record PushJob(long notificationId, UUID subscriptionId, Instant queuedAt) implements QueuedJob {
 
     /**
      * How long push services are asked to keep a message, and so how long it's worth trying to send one. A notification

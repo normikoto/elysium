@@ -28,7 +28,7 @@ record NotificationGroupResponse(
         @Nullable ReportResponse report) {
     static NotificationGroupResponse from(NotificationGroup group, List<String> accounts, @Nullable ReportResponse report) {
         return new NotificationGroupResponse(group.groupKey(), group.notificationsCount(), group.type(),
-                group.mostRecentNotificationId().toString(), group.pageMinId() == null ? null : group.pageMinId().toString(),
+                Long.toString(group.mostRecentNotificationId()), group.pageMinId() == null ? null : group.pageMinId().toString(),
                 group.pageMaxId() == null ? null : group.pageMaxId().toString(),
                 group.latestPageNotificationAt() == null ? null : ApiTimestamps.format(group.latestPageNotificationAt()),
                 accounts, group.statusId() == null ? null : group.statusId().toString(), report);
