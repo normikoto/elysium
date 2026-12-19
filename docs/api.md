@@ -29,7 +29,10 @@ Follows [Mastodon's OAuth API](https://docs.joinmastodon.org/methods/oauth/): `P
   they don't log in, they stay logged in as before.
 - `lang` is accepted, but the login and consent pages are only in English.
 - There's no `password` grant, only `authorization_code` and `client_credentials`.
-- Pleroma's `admin` scope is accepted. It grants `admin:read` and `admin:write`, and only works for admins, like them.
+- Pleroma's `admin` scope is accepted. It grants `admin:read` and `admin:write`, like them.
+- Admin scopes only work for admins and moderators. Each admin endpoint also needs the user's role to allow it, and
+  answers 403 otherwise, even with the right scope. Moderators can use the reports, accounts, and trends endpoints,
+  except deleting accounts, and not domain blocks or allows.
 - Each authorization issues a new token rather than reusing the application's existing one.
 - Revoking an unknown token succeeds, rather than returning Mastodon's 403.
 - JSON bodies for `/oauth/token` and `/oauth/revoke` have a 64 KB limit. Larger bodies get 413. Repeated keys in JSON,
@@ -679,8 +682,8 @@ Only these types are generated: `mention`, `status`, `follow`, `follow_request`,
   `update` arrives, as on Mastodon, once for each edit of a status that a user boosted, and goes away if they unboost it.
 - A `poll` arrives within about a minute of a poll ending, for its author if they're a local user, and for each local
   user who voted in it. Its `account` is the poll's author.
-- Each admin gets `admin.report` except the person who filed the report. Losing admin access hides these notifications
-  and removes them from counts until the role is restored. The `account` is the actor that sent the report, usually
+- Each admin and moderator gets `admin.report` except the person who filed the report. Losing the role hides these
+  notifications and removes them from counts until the role is restored. The `account` is the actor that sent the report, usually
   the instance actor for a report from another server. Blocking or muting that actor leaves the notification visible.
 - A `move` goes to each local follower that was moved when an account moved. Its `account` is the old account, and
   `target` the new one, as on Mastodon. A follower who couldn't be moved, because the new account blocks them, gets
@@ -1078,7 +1081,8 @@ Pleroma's `POST /auth/password` emails a link to choose a new password to the ac
   - `actor_type` changes `bot`. `Service` is a bot, `Person` isn't, and `Group` gets a 422, as does an `actor_type` that
     disagrees with `bot` in the same request. `source.pleroma.actor_type` returns it.
   - `show_role` chooses whether the user's role is shown on their profile, and `source.pleroma.show_role` returns it.
-    Only the admin role is ever shown, so it's saved for any account but only shows for an admin. It's off by default.
+    Only the admin and moderator roles are ever shown, so it's saved for any account but only shows for them. It's off
+    by default.
   - The others only say what Elysium always does, so only that value is accepted, and any other gets a 422.
     `hide_follows_count`, `hide_followers_count`, `accepts_chat_messages`, `show_birthday`, and `no_rich_text` can
     only be false, and `hide_favorites` and `allow_following_move` only true. `birthday` can only be
@@ -1087,10 +1091,11 @@ Pleroma's `POST /auth/password` emails a link to choose a new password to the ac
     emails are only in English. It isn't `source[language]`.
   - The fixed values are in `pleroma`, and `show_role`, `no_rich_text`, and `language` in `source.pleroma`, only for the
     user's own account. pleroma-fe reads them there, and would otherwise send `show_role` as true.
-- An account's `roles` are Mastodon's highlighted roles, but there's only one to show: an admin that turned on
-  `show_role` has `{"id": "admin", "name": "Admin", "color": ""}`, and every other account has none. It isn't federated,
+- An account's `roles` are Mastodon's highlighted roles, but there are only two to show: an admin that turned on
+  `show_role` has `{"id": "admin", "name": "Admin", "color": ""}`, a moderator that did has
+  `{"id": "moderator", "name": "Moderator", "color": ""}`, and every other account has none. It isn't federated,
   so an account on another server has none either.
-  - Pleroma's `pleroma.is_admin` is true when `roles` has it, and `pleroma.is_moderator` is false then. Both are left out
+  - Pleroma's `pleroma.is_admin` and `pleroma.is_moderator` say which of the two `roles` has. Both are left out
     for other accounts, except the user's own, which always has them, whether or not it shows its role.
 - Turning `locked` off approves the requests that are waiting, as on Mastodon, but in the background, so they can still
   be listed just after the response. Turning it on keeps the account's followers.
@@ -1286,7 +1291,7 @@ with the `admin:read:accounts` and `admin:write:accounts` scopes.
   - `confirmed` is always true, since sign-ups are only shown once they confirm their address.
   - `silenced` is true when an admin limited the account or its server. `unsilence` only ends the account's own limit,
     so it stays true while its server is limited.
-  - `role` only has a `name`, of `Admin` or `User`, or is null for a remote account.
+  - `role` only has a `name`, of `Admin`, `Moderator`, or `User`, or is null for a remote account.
   - `domain` is the host of a remote account's actor URL. It can differ from the domain in `account.acct`, which uses
     the account's verified WebFinger address. [Domain blocks](#admin-domain-blocks) cover both, but `by_domain` only
     matches `domain`.
@@ -1300,7 +1305,8 @@ with the `admin:read:accounts` and `admin:write:accounts` scopes.
   403 with `Your login is currently disabled` in `error`, as on Mastodon, and work again once it's enabled.
 - `DELETE` doesn't need the account to be suspended first. It's only for local accounts, and gets a 403 for a remote
   one.
-- Suspending, disabling, or deleting yourself, or the server's last admin, gets a 403, with the reason in `error`.
+- Suspending, disabling, or deleting yourself, or the server's last admin, gets a 403, with the reason in `error`. So
+  does a moderator acting on an admin or another moderator. Only admins can delete accounts.
 
 ## Admin trends
 

@@ -5,6 +5,7 @@ import dev.biribiri.elysium.TestcontainersConfiguration;
 import dev.biribiri.elysium.actor.ActorService;
 import dev.biribiri.elysium.actor.RemoteActorProfile;
 import dev.biribiri.elysium.auth.AccountActions;
+import dev.biribiri.elysium.auth.Role;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -108,7 +109,7 @@ class AccountCommandsTests {
         assertThat(new CommandLine(setRole).setErr(new PrintWriter(err)).execute(name, "admin")).isZero();
 
         assertThat(localAccounts.passwordMatches(id, "a long enough password")).isTrue();
-        assertThat(localAccounts.isAdmin(id)).isTrue();
+        assertThat(localAccounts.roleOf(id)).isEqualTo(Role.ADMIN);
         jdbc.sql("UPDATE account_credential SET role = 'USER' WHERE actor_id = :id").param("id", id).update();
     }
 

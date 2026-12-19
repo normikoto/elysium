@@ -9,6 +9,7 @@ import picocli.CommandLine.Model.CommandSpec;
 import picocli.CommandLine.Parameters;
 import picocli.CommandLine.Spec;
 
+import java.util.Optional;
 import java.util.concurrent.Callable;
 
 @Command(
@@ -44,7 +45,7 @@ class UnsuspendAccountCommand implements Callable<Integer> {
             return 1;
         }
         try {
-            accounts.unsuspend(actor.get().id());
+            accounts.unsuspend(actor.get().id(), Optional.empty());
         } catch (AccountActionRefusedException e) {
             err.println(e.getMessage());
             return 1;

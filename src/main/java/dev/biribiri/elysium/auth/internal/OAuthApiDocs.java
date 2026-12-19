@@ -153,7 +153,7 @@ class OAuthApiDocs {
             }
         }
         if (OAuthScopes.isAdmin(scope)) {
-            sentences.add("Only works for admins.");
+            sentences.add("Only works for admins and moderators, and each endpoint also needs a permission of their role.");
         }
         return String.join(" ", sentences);
     }

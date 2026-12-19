@@ -114,20 +114,33 @@ that use Mastodon's admin API can list, approve, and reject them, as described i
 The first account is an admin and later accounts start as regular users. To prevent a visitor from claiming the admin
 role, `/signup` requires the first account to exist even if the visitor has an invite.
 
-Admins can open `/admin` from the front page or the bottom of their settings page. It links to all admin pages.
+A moderator can handle reports and act on accounts without running the server:
 
-To give or remove the role:
+| Role      | Can use                                                                                                    |
+|-----------|------------------------------------------------------------------------------------------------------------|
+| Admin     | Everything                                                                                                 |
+| Moderator | `/admin/reports`, `/admin/statuses`, `/admin/accounts` except deleting, `/admin/sign-ups`, `/admin/trends` |
+
+Admins and moderators can open `/admin` from the front page or the bottom of their settings page. It links to the admin
+pages their role can use.
+
+To give or remove a role:
 ```shell
 java -jar elysium.jar set-role alice admin
+java -jar elysium.jar set-role alice moderator
 java -jar elysium.jar set-role alice user
 ```
 
 Role changes apply immediately, including to active sessions. Removing the role keeps sessions signed in, and
-restoring it grants those sessions admin access again. If an admin account may be compromised, remove the role and run
-`reset-password`.
+restoring it grants those sessions its access again. If an admin or moderator account may be compromised, remove the
+role and run `reset-password`.
 
-Only an admin can authorize an application's admin scopes. Changing an account's role revokes all of its access for its
-applications that have admin scopes, so they'll need to be authorized again.
+A moderator can't suspend, limit, disable, or mark sensitive an admin's account or another moderator's. Admins can act
+on each other's accounts.
+
+Only admins and moderators can authorize an application's admin scopes, and each part of the admin API still needs their
+role to allow it. Changing an account's role revokes all of its access for its applications that have admin scopes, so
+they'll need to be authorized again.
 
 ## Suspending and deleting accounts
 Admins can suspend or reinstate accounts at `/admin/accounts`, through the [API](api.md), or from the command line.
@@ -315,8 +328,8 @@ page, apps, and other servers show it as a bot. They can also say they're a cat,
 which Misskey and the servers based on it show as cat ears. Both are off by default, and other servers are told when
 either changes.
 
-Admins can show an Admin badge on their profile, at `/settings` or in an app. Their profile page and apps show it, but
-other servers aren't told. It's off by default, and regular users have no badge to show.
+Admins and moderators can show an Admin or Moderator badge on their profile, at `/settings` or in an app. Their profile
+page and apps show it, but other servers aren't told. It's off by default, and regular users have no badge to show.
 
 People can choose to be listed in the directory, at `/settings` or from an app. Anyone can browse this server's listed
 accounts at `/directory`, and apps can list them along with the accounts on other servers that have chosen the same.

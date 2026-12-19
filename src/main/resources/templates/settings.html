@@ -172,9 +172,9 @@
             <th:block th:if="${admin}">
                 <label>
                     <input type="checkbox" name="showRole" value="true" th:checked="${showRole}">
-                    Show that you're an admin
+                    <span th:text="|Show that you're ${roleName == 'Admin' ? 'an admin' : 'a moderator'}|">Show that you're an admin</span>
                 </label>
-                <p class="hint">
+                <p class="hint" th:text="|Adds ${roleName == 'Admin' ? 'an' : 'a'} ${roleName} badge to your profile, here and in apps. Other servers don't see it.|">
                     Adds an Admin badge to your profile, here and in apps. Other servers don't see it.
                 </p>
             </th:block>

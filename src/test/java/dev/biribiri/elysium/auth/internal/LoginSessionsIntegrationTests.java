@@ -4,6 +4,7 @@ import dev.biribiri.elysium.TestAccounts;
 import dev.biribiri.elysium.TestOAuth;
 import dev.biribiri.elysium.TestcontainersConfiguration;
 import dev.biribiri.elysium.actor.ActorService;
+import dev.biribiri.elysium.auth.Role;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.Mockito;
@@ -89,7 +90,7 @@ class LoginSessionsIntegrationTests {
                 actorId -> accounts.resetPassword(actorId, NEW_PASSWORD),
                 actorId -> {
                     moderation.suspend(actorId, Optional.empty());
-                    moderation.unsuspend(actorId);
+                    moderation.unsuspend(actorId, Optional.empty());
                 });
         for (var interruption : interruptions) {
             var username = newUsername();
@@ -118,7 +119,7 @@ class LoginSessionsIntegrationTests {
 
         moderation.suspend(actorId, Optional.empty());
         assertThat(sessions(actorId)).isZero();
-        moderation.unsuspend(actorId);
+        moderation.unsuspend(actorId, Optional.empty());
 
         assertLoggedOut(session);
     }
@@ -140,8 +141,8 @@ class LoginSessionsIntegrationTests {
         var actorId = account(username);
         var session = TestOAuth.logIn(mockMvc, username, PASSWORD);
 
-        accounts.setRole(actorId, AccountRole.ADMIN);
-        accounts.setRole(actorId, AccountRole.USER);
+        accounts.setRole(actorId, Role.ADMIN);
+        accounts.setRole(actorId, Role.USER);
 
         assertLoggedIn(session);
     }

@@ -35,7 +35,7 @@ import java.util.stream.IntStream;
  */
 @RestController
 @RequestMapping(AdminTrendsController.PATH)
-@Tag(name = "Admin: trends", description = "Reviewing trending tags, statuses, and links. Needs an admin's token.",
+@Tag(name = "Admin: trends", description = "Reviewing trending tags, statuses, and links. Needs the token of an admin or moderator.",
         externalDocs = @ExternalDocumentation(url = AdminTrendsController.DOCS))
 public class AdminTrendsController {
 
@@ -68,7 +68,7 @@ public class AdminTrendsController {
     }
 
     @GetMapping(TAGS)
-    @PreAuthorize("hasAuthority('SCOPE_admin:read')")
+    @PreAuthorize("hasAuthority('SCOPE_admin:read') and hasAuthority('PERMISSION_MANAGE_TAXONOMIES')")
     @Operation(operationId = "listAdminTrendingTags", summary = "View trending tags, including those not allowed to trend",
             description = LIST, externalDocs = @ExternalDocumentation(url = DOCS + "#tags"),
             responses = {
@@ -89,7 +89,7 @@ public class AdminTrendsController {
     }
 
     @GetMapping(STATUSES)
-    @PreAuthorize("hasAuthority('SCOPE_admin:read')")
+    @PreAuthorize("hasAuthority('SCOPE_admin:read') and hasAuthority('PERMISSION_MANAGE_TAXONOMIES')")
     @Operation(operationId = "listAdminTrendingStatuses",
             summary = "View trending statuses, including those not allowed to trend",
             description = LIST + " The user's post filters don't apply.",
@@ -112,7 +112,7 @@ public class AdminTrendsController {
     }
 
     @GetMapping(LINKS)
-    @PreAuthorize("hasAuthority('SCOPE_admin:read')")
+    @PreAuthorize("hasAuthority('SCOPE_admin:read') and hasAuthority('PERMISSION_MANAGE_TAXONOMIES')")
     @Operation(operationId = "listAdminTrendingLinks", summary = "View trending links, including those not allowed to trend",
             description = LIST, externalDocs = @ExternalDocumentation(url = DOCS + "#links"),
             responses = {
@@ -133,7 +133,7 @@ public class AdminTrendsController {
     }
 
     @PostMapping(TAGS + "/{id}/approve")
-    @PreAuthorize("hasAuthority('SCOPE_admin:write')")
+    @PreAuthorize("hasAuthority('SCOPE_admin:write') and hasAuthority('PERMISSION_MANAGE_TAXONOMIES')")
     @Operation(operationId = "approveTrendingTag", summary = "Allow a tag to trend",
             description = "The ID is the tag's name. A tag can be approved before anyone uses it. " + DECIDED,
             externalDocs = @ExternalDocumentation(url = DOCS),
@@ -146,7 +146,7 @@ public class AdminTrendsController {
     }
 
     @PostMapping(TAGS + "/{id}/reject")
-    @PreAuthorize("hasAuthority('SCOPE_admin:write')")
+    @PreAuthorize("hasAuthority('SCOPE_admin:write') and hasAuthority('PERMISSION_MANAGE_TAXONOMIES')")
     @Operation(operationId = "rejectTrendingTag", summary = "Keep a tag out of trends",
             description = "The ID is the tag's name. A tag can be rejected before anyone uses it. " + DECIDED,
             externalDocs = @ExternalDocumentation(url = DOCS),
@@ -159,7 +159,7 @@ public class AdminTrendsController {
     }
 
     @PostMapping(STATUSES + "/{id}/approve")
-    @PreAuthorize("hasAuthority('SCOPE_admin:write')")
+    @PreAuthorize("hasAuthority('SCOPE_admin:write') and hasAuthority('PERMISSION_MANAGE_TAXONOMIES')")
     @Operation(operationId = "approveTrendingStatus", summary = "Allow a status to trend",
             description = "Only a public status that isn't a boost can be reviewed. " + DECIDED,
             externalDocs = @ExternalDocumentation(url = DOCS),
@@ -174,7 +174,7 @@ public class AdminTrendsController {
     }
 
     @PostMapping(STATUSES + "/{id}/reject")
-    @PreAuthorize("hasAuthority('SCOPE_admin:write')")
+    @PreAuthorize("hasAuthority('SCOPE_admin:write') and hasAuthority('PERMISSION_MANAGE_TAXONOMIES')")
     @Operation(operationId = "rejectTrendingStatus", summary = "Keep a status out of trends",
             description = "Only a public status that isn't a boost can be reviewed. " + DECIDED,
             externalDocs = @ExternalDocumentation(url = DOCS),
@@ -189,7 +189,7 @@ public class AdminTrendsController {
     }
 
     @PostMapping(LINKS + "/{id}/approve")
-    @PreAuthorize("hasAuthority('SCOPE_admin:write')")
+    @PreAuthorize("hasAuthority('SCOPE_admin:write') and hasAuthority('PERMISSION_MANAGE_TAXONOMIES')")
     @Operation(operationId = "approveTrendingLink", summary = "Allow a link to trend",
             description = "The ID is the one the admin list gives. A link can be approved before anyone shares it. "
                     + DECIDED,
@@ -203,7 +203,7 @@ public class AdminTrendsController {
     }
 
     @PostMapping(LINKS + "/{id}/reject")
-    @PreAuthorize("hasAuthority('SCOPE_admin:write')")
+    @PreAuthorize("hasAuthority('SCOPE_admin:write') and hasAuthority('PERMISSION_MANAGE_TAXONOMIES')")
     @Operation(operationId = "rejectTrendingLink", summary = "Keep a link out of trends",
             description = "The ID is the one the admin list gives. A link can be rejected before anyone shares it. "
                     + DECIDED,

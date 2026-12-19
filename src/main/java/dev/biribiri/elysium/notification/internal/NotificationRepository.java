@@ -2,7 +2,8 @@ package dev.biribiri.elysium.notification.internal;
 
 import dev.biribiri.elysium.actor.IdPage;
 import dev.biribiri.elysium.actor.Ids;
-import dev.biribiri.elysium.auth.AdminRole;
+import dev.biribiri.elysium.auth.Permission;
+import dev.biribiri.elysium.auth.RoleSql;
 import dev.biribiri.elysium.content.StatusSql;
 import dev.biribiri.elysium.notification.Notification;
 import dev.biribiri.elysium.notification.NotificationFilter;
@@ -45,7 +46,7 @@ public class NotificationRepository {
              WHERE n.recipient_id = :viewer AND NOT n.dismissed AND
             """ + NotificationSql.active("a")
             + " AND (n.target_id IS NULL OR (t.id IS NOT NULL AND " + NotificationSql.active("t") + "))"
-            + " AND (n.type <> '" + ADMIN_REPORT + "' OR " + AdminRole.viewerIsAdmin() + ")"
+            + " AND (n.type <> '" + ADMIN_REPORT + "' OR " + RoleSql.viewerCan(Permission.MANAGE_REPORTS) + ")"
             + " AND (n.type = '" + ADMIN_REPORT + "' OR " + NotificationSql.notHidden("a") + ")"
             + " AND (n.status_id IS NULL OR (s.id IS NOT NULL AND " + StatusSql.visibleTo(":viewer") + "))";
     private static final String FROM = FROM_ANY + " AND NOT n.filtered";

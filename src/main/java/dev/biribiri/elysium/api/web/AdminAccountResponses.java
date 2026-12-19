@@ -5,6 +5,7 @@ import dev.biribiri.elysium.actor.ActorService;
 import dev.biribiri.elysium.actor.InstanceProperties;
 import dev.biribiri.elysium.auth.AccountActions;
 import dev.biribiri.elysium.auth.PendingAccount;
+import dev.biribiri.elysium.auth.Role;
 import org.jspecify.annotations.Nullable;
 import org.springframework.stereotype.Component;
 
@@ -41,14 +42,14 @@ class AdminAccountResponses {
 
     List<AdminAccountResponse> list(Collection<Actor> found) {
         var ids = found.stream().map(Actor::id).toList();
-        var admins = accounts.adminsAmong(ids);
+        var roles = accounts.rolesAmong(ids);
         var emails = accounts.emailsOf(ids);
         var disabled = accounts.disabledAmong(ids);
         var sensitized = accounts.sensitizedAmong(ids);
         var built = accountResponses.byId(found);
         return found.stream()
                 .map(account -> from(
-                        account, Objects.requireNonNull(built.get(account.id())), admins.contains(account.id()),
+                        account, Objects.requireNonNull(built.get(account.id())), roles.get(account.id()),
                         disabled.contains(account.id()), sensitized.contains(account.id()), emails.get(account.id())))
                 .toList();
     }
@@ -88,7 +89,7 @@ class AdminAccountResponses {
     }
 
     private AdminAccountResponse from(
-            Actor account, AccountResponse response, boolean admin, boolean disabled, boolean sensitized,
+            Actor account, AccountResponse response, @Nullable Role role, boolean disabled, boolean sensitized,
             @Nullable String email) {
         var local = actors.isLocal(account);
         return new AdminAccountResponse(
@@ -97,7 +98,7 @@ class AdminAccountResponses {
                 local ? null : account.domain(),
                 email,
                 ApiTimestamps.format(account.createdAt()),
-                local ? new AdminAccountResponse.Role(admin ? "Admin" : "User") : null,
+                local ? new AdminAccountResponse.Role(name(role)) : null,
                 true,
                 true,
                 disabled,
@@ -106,5 +107,13 @@ class AdminAccountResponses {
                 sensitized,
                 null,
                 response);
+    }
+
+    private static String name(@Nullable Role role) {
+        return switch (role == null ? Role.USER : role) {
+            case ADMIN -> "Admin";
+            case MODERATOR -> "Moderator";
+            case USER -> "User";
+        };
     }
 }

@@ -8,8 +8,9 @@ import dev.biribiri.elysium.actor.Profile;
 import dev.biribiri.elysium.actor.ProfileChange;
 import dev.biribiri.elysium.actor.ProfileImage;
 import dev.biribiri.elysium.actor.ProfileService;
-import dev.biribiri.elysium.auth.Admins;
+import dev.biribiri.elysium.auth.Role;
 import dev.biribiri.elysium.auth.RoleBadges;
+import dev.biribiri.elysium.auth.Staff;
 import dev.biribiri.elysium.content.MediaDisplay;
 import dev.biribiri.elysium.content.OtherQuotes;
 import dev.biribiri.elysium.content.PostingDefaults;
@@ -52,13 +53,13 @@ class SettingsController {
     private final ActorService actors;
     private final ProfileService profiles;
     private final InstanceProperties instance;
-    private final Admins admins;
+    private final Staff staff;
     private final PostingDefaults postingDefaults;
     private final ReadingPreferences readingPreferences;
     private final RoleBadges roleBadges;
 
     SettingsController(
-            ActorService actors, ProfileService profiles, InstanceProperties instance, Admins admins,
+            ActorService actors, ProfileService profiles, InstanceProperties instance, Staff staff,
             PostingDefaults postingDefaults, ReadingPreferences readingPreferences, RoleBadges roleBadges) {
         this.actors = actors;
         this.roleBadges = roleBadges;
@@ -66,7 +67,7 @@ class SettingsController {
         this.readingPreferences = readingPreferences;
         this.profiles = profiles;
         this.instance = instance;
-        this.admins = admins;
+        this.staff = staff;
     }
 
     /**
@@ -158,8 +159,8 @@ class SettingsController {
         var discoverable = "true".equals(form.getFirst("discoverable"));
         var bot = "true".equals(form.getFirst("bot"));
         var cat = "true".equals(form.getFirst("cat"));
-        // Only an admin's page has the checkbox, so anyone else's form would turn off what they chose through the API.
-        var admin = admins.isAdmin(accountId);
+        // Only staff's pages have the checkbox, so anyone else's form would turn off what they chose through the API.
+        var admin = staff.roleOf(accountId).isStaff();
         var showRole = "true".equals(form.getFirst("showRole"));
         var current = posting(accountId);
         var posting = new Posting(
@@ -356,7 +357,9 @@ class SettingsController {
         model.addAttribute("otherQuotes", OTHER_QUOTES);
         model.addAttribute("reading", reading);
         model.addAttribute("mediaDisplays", MEDIA_DISPLAYS);
-        model.addAttribute("admin", admins.isAdmin(accountId));
+        var role = staff.roleOf(accountId);
+        model.addAttribute("admin", role.isStaff());
+        model.addAttribute("roleName", role == Role.ADMIN ? "Admin" : "Moderator");
         model.addAttribute("showRole", roleBadges.showsRole(accountId));
     }
 

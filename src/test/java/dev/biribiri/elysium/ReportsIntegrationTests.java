@@ -291,6 +291,22 @@ class ReportsIntegrationTests {
                 .andExpect(jsonPath("$", hasSize(1)));
     }
 
+    @Test
+    void tellsModeratorsToo() throws Exception {
+        TestAccounts.makeModerator(jdbc, admin.id());
+        try {
+            var report = fileReport();
+
+            await().atMost(WAIT).untilAsserted(() ->
+                    mockMvc.perform(withToken(get("/api/v1/notifications"), token(ADMIN, "read")))
+                            .andExpect(status().isOk())
+                            .andExpect(jsonPath("$[0].type").value("admin.report"))
+                            .andExpect(jsonPath("$[0].report.id").value(report)));
+        } finally {
+            TestAccounts.makeAdmin(jdbc, admin.id());
+        }
+    }
+
     // The admin API
 
     @Test

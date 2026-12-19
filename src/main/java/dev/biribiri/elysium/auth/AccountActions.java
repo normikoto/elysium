@@ -7,8 +7,13 @@ import java.util.Set;
 import java.util.UUID;
 
 /**
- * Suspends, limits, disables, and deletes accounts, and approves sign-ups, for admins and commands. This decides who's allowed, apart from checking that
- * whoever asked is an admin, which is up to the caller.
+ * Suspends, limits, disables, and deletes accounts, and approves sign-ups, for staff and commands. This decides which
+ * accounts can be acted on, by rank and so that the server keeps someone who can manage roles. Checking that whoever
+ * asked has the {@link Permission} for the action is up to the caller.
+ *
+ * <p>Each action that takes an {@code actingAccount} refuses to act on a local account whose role isn't outranked by the
+ * acting account's: see {@link Role#outranks}. It's empty for a command, which has nobody to protect from themselves and
+ * no rank to check.
  */
 public interface AccountActions {
 
@@ -16,19 +21,19 @@ public interface AccountActions {
      * Suspends a local or remote account, which keeps what's stored about it so that this can be undone. Doing this to an
      * account that's already suspended changes nothing.
      *
-     * @param actingAdmin who's asking, or empty for a command, which has nobody to protect from themselves
      * @return whether the account exists
-     * @throws AccountActionRefusedException if it would suspend who's asking, or the server's last admin
+     * @throws AccountActionRefusedException if it would suspend who's asking, an account they don't outrank, or the
+     *                                       server's last account that can manage roles
      */
-    boolean suspend(UUID accountId, Optional<UUID> actingAdmin);
+    boolean suspend(UUID accountId, Optional<UUID> actingAccount);
 
     /**
      * Ends an account's suspension.
      *
      * @return whether the account exists
-     * @throws AccountActionRefusedException if the account isn't suspended
+     * @throws AccountActionRefusedException if the account isn't suspended, or who's asking doesn't outrank it
      */
-    boolean unsuspend(UUID accountId);
+    boolean unsuspend(UUID accountId, Optional<UUID> actingAccount);
 
     /**
      * Starts or stops an admin's limit on a local or remote account, which hides it from whoever doesn't follow it and makes
@@ -36,8 +41,9 @@ public interface AccountActions {
      * its server isn't affected.
      *
      * @return whether the account exists
+     * @throws AccountActionRefusedException if who's asking doesn't outrank the account
      */
-    boolean setLimited(UUID accountId, boolean limited);
+    boolean setLimited(UUID accountId, boolean limited, Optional<UUID> actingAccount);
 
     /**
      * @return those of these accounts that are limited, by an admin or by a limit on their server
@@ -50,8 +56,9 @@ public interface AccountActions {
      * that's already set this way changes nothing.
      *
      * @return whether the account exists
+     * @throws AccountActionRefusedException if who's asking doesn't outrank the account
      */
-    boolean setSensitized(UUID accountId, boolean sensitized);
+    boolean setSensitized(UUID accountId, boolean sensitized, Optional<UUID> actingAccount);
 
     /**
      * @return those of these accounts whose media an admin has marked sensitive
@@ -63,12 +70,12 @@ public interface AccountActions {
      * ends its sessions, and its tokens are refused until it's enabled again. Doing this to an account that's already set
      * this way changes nothing.
      *
-     * @param actingAdmin who's asking, or empty for a command, which has nobody to protect from themselves
      * @return whether the account exists
-     * @throws AccountActionRefusedException if the account is remote, or disabling it would lock out who's asking, or the
-     *                                       server's last admin
+     * @throws AccountActionRefusedException if the account is remote, or who's asking doesn't outrank it, or disabling it
+     *                                       would lock out who's asking, or the server's last account that can manage
+     *                                       roles
      */
-    boolean setDisabled(UUID accountId, boolean disabled, Optional<UUID> actingAdmin);
+    boolean setDisabled(UUID accountId, boolean disabled, Optional<UUID> actingAccount);
 
     /**
      * @return those of these accounts whose logins an admin has disabled
@@ -92,22 +99,21 @@ public interface AccountActions {
     /**
      * Permanently deletes a local account. Its username stays taken, because other servers can still know its URI.
      *
-     * @param actingAdmin who's asking, or empty for a command, which has nobody to protect from themselves
      * @return whether the account exists
-     * @throws AccountActionRefusedException if the account is remote, or it would delete who's asking, or the server's last
-     *                                       admin
+     * @throws AccountActionRefusedException if the account is remote, or it would delete who's asking or an account they
+     *                                       don't outrank, or the server's last account that can manage roles
      */
-    boolean delete(UUID accountId, Optional<UUID> actingAdmin);
+    boolean delete(UUID accountId, Optional<UUID> actingAccount);
 
     /**
-     * @return which of these accounts have the admin role
+     * @return the roles of those of these accounts that have one other than {@link Role#USER}
      */
-    Set<UUID> adminsAmong(Collection<UUID> accountIds);
+    Map<UUID, Role> rolesAmong(Collection<UUID> accountIds);
 
     /**
-     * @return the admins whose accounts are active, who are the ones to tell about something that needs an admin
+     * @return the active accounts that have a permission, who are the ones to tell about something that needs it
      */
-    Set<UUID> activeAdmins();
+    Set<UUID> activeWith(Permission permission);
 
     /**
      * @return the confirmed email addresses of those of these accounts that have one. Accounts made from the command

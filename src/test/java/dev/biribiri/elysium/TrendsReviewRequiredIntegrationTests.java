@@ -2,6 +2,8 @@ package dev.biribiri.elysium;
 
 import dev.biribiri.elysium.actor.Actor;
 import dev.biribiri.elysium.actor.ActorService;
+import dev.biribiri.elysium.auth.Permission;
+import dev.biribiri.elysium.auth.Role;
 import dev.biribiri.elysium.auth.TokenPrincipal;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.BeforeEach;
@@ -87,10 +89,14 @@ class TrendsReviewRequiredIntegrationTests {
         mvc.perform(get("/api/v1/trends/tags")).andExpect(jsonPath("$[*].name", contains("cats")));
     }
 
+    /**
+     * An admin scope comes with an admin's permissions, since only an admin would have one.
+     */
     private static RequestPostProcessor token(Actor actor, String scope) {
         var now = Instant.now();
+        var permissions = scope.startsWith("admin") ? Role.ADMIN.permissions() : Set.<Permission>of();
         return opaqueToken().principal(new TokenPrincipal("review-test", Optional.of(actor.id()),
-                Set.of(scope), now, now.plusSeconds(3600), "review-test"));
+                Set.of(scope), now, now.plusSeconds(3600), "review-test", permissions));
     }
 
     private Actor local(String name) {

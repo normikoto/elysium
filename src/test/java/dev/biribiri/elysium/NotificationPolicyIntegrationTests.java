@@ -529,7 +529,7 @@ class NotificationPolicyIntegrationTests {
 
     private RequestPostProcessor user(Actor actor) {
         return opaqueToken().principal(new TokenPrincipal("test", Optional.of(actor.id()), SCOPES,
-                Instant.now(), Instant.now().plusSeconds(3600), "test"));
+                Instant.now(), Instant.now().plusSeconds(3600), "test", Set.of()));
     }
 
     private <T> T values(MockHttpServletRequestBuilder request, String path) throws Exception {

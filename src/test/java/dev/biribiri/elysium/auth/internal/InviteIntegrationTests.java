@@ -5,6 +5,7 @@ import dev.biribiri.elysium.TestAccounts;
 import dev.biribiri.elysium.TestOAuth;
 import dev.biribiri.elysium.TestcontainersConfiguration;
 import dev.biribiri.elysium.actor.ActorService;
+import dev.biribiri.elysium.auth.Role;
 import org.junit.jupiter.api.BeforeEach;
 import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.Test;
@@ -110,7 +111,7 @@ class InviteIntegrationTests {
 
         var actor = actors.findLocalByUsername("invited").orElseThrow();
         assertThat(accounts.emailsOf(List.of(actor.id()))).isEmpty();
-        assertThat(accounts.isAdmin(actor.id())).isFalse();
+        assertThat(accounts.roleOf(actor.id())).isEqualTo(Role.USER);
         assertThat(invites.list().stream().filter(found -> found.id().equals(invite.id())).findFirst().orElseThrow().uses())
                 .isOne();
     }
@@ -351,7 +352,7 @@ class InviteIntegrationTests {
     private MockHttpSession adminSession() throws Exception {
         var username = "admin" + UUID.randomUUID().toString().substring(0, 8);
         assertThat(accounts.signUp(username, PASSWORD)).isTrue();
-        accounts.setRole(actors.findLocalByUsername(username).orElseThrow().id(), AccountRole.ADMIN);
+        accounts.setRole(actors.findLocalByUsername(username).orElseThrow().id(), Role.ADMIN);
         return TestOAuth.logIn(mockMvc, username, PASSWORD);
     }
 

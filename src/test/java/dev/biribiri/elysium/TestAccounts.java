@@ -76,4 +76,13 @@ public final class TestAccounts {
                 .param("actorId", actorId)
                 .update();
     }
+
+    /**
+     * Gives an account the moderator role, with the same caveat as {@link #makeAdmin}.
+     */
+    public static void makeModerator(JdbcClient jdbc, UUID actorId) {
+        jdbc.sql("UPDATE account_credential SET role = 'MODERATOR' WHERE actor_id = :actorId")
+                .param("actorId", actorId)
+                .update();
+    }
 }

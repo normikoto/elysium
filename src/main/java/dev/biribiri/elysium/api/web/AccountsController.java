@@ -295,8 +295,9 @@ public class AccountsController {
                     Pleroma's `hide_follows` and `hide_followers` both change `hide_collections`, since an account \
                     hides both lists or neither, and are returned in `pleroma`. `actor_type` changes `bot`: \
                     `Service` is a bot, `Person` isn't, and `Group` isn't accepted. Settings in one request that \
-                    disagree get 422. `show_role` chooses whether an admin's role is shown in `roles`, \
-                    `pleroma.is_admin`, and on their profile page, and is returned in `source.pleroma`.
+                    disagree get 422. `show_role` chooses whether an admin's or moderator's role is shown in \
+                    `roles`, `pleroma.is_admin`, `pleroma.is_moderator`, and on their profile page, and is returned \
+                    in `source.pleroma`.
 
                     Pleroma's settings for what Elysium always does are accepted only with that value: \
                     `hide_follows_count`, `hide_followers_count`, `accepts_chat_messages`, `show_birthday`, and \
@@ -1277,7 +1278,7 @@ public class AccountsController {
             Boolean no_rich_text,
             @Schema(description = """
                     Pleroma's. Whether to show the user's role on their profile, in `roles` and on their page. Only \
-                    the admin role is shown, so it's saved for anyone but only shows for an admin.""")
+                    the admin and moderator roles are shown, so it's saved for anyone but only shows for them.""")
             Boolean show_role,
             @Schema(description = "Pleroma's. Only false, since accounts have no birthday.")
             Boolean show_birthday,

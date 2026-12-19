@@ -5,6 +5,8 @@ import dev.biribiri.elysium.actor.Actor;
 import dev.biribiri.elysium.actor.ActorService;
 import dev.biribiri.elysium.actor.Ids;
 import dev.biribiri.elysium.auth.AccountActionRefusedException;
+import dev.biribiri.elysium.auth.Permission;
+import dev.biribiri.elysium.auth.Role;
 import jakarta.servlet.http.HttpServletResponse;
 import org.jspecify.annotations.Nullable;
 import org.springframework.http.HttpStatus;
@@ -19,10 +21,12 @@ import org.springframework.web.server.ResponseStatusException;
 
 import java.util.Optional;
 import java.util.UUID;
+import java.util.function.Consumer;
 
 /**
- * The admin page for suspending, limiting, and deleting accounts. Everything under {@code /admin} is limited to admins and needs a CSRF
- * token, through the security configuration.
+ * The admin page for suspending, limiting, and deleting accounts. The security configuration limits it to staff with
+ * the permission for each action, and requires a CSRF token. {@link AccountModeration} decides which accounts they can
+ * act on.
  */
 @Controller
 class AdminAccountPagesController {
@@ -31,68 +35,76 @@ class AdminAccountPagesController {
 
     private final ActorService actors;
     private final AccountModeration moderation;
+    private final LocalAccounts accounts;
 
-    AdminAccountPagesController(ActorService actors, AccountModeration moderation) {
+    AdminAccountPagesController(ActorService actors, AccountModeration moderation, LocalAccounts accounts) {
         this.actors = actors;
         this.moderation = moderation;
+        this.accounts = accounts;
     }
 
     @GetMapping(PATH)
     String list(
             @RequestParam(name = "max_id", required = false) @Nullable String maxId,
             @RequestParam(required = false) @Nullable String username,
+            Authentication authentication,
             Model model) {
-        return page(Ids.parse(maxId).orElse(null), username, model);
+        return page(Ids.parse(maxId).orElse(null), username, authentication, model);
     }
 
     @PostMapping(PATH + "/{id}/suspend")
     String suspend(@PathVariable String id, Authentication authentication, Model model, HttpServletResponse response) {
-        return act(model, response, () -> moderation.suspend(parse(id), Optional.of(self(authentication))));
+        return act(authentication, model, response, acting -> moderation.suspend(parse(id), acting));
     }
 
     @PostMapping(PATH + "/{id}/unsuspend")
-    String unsuspend(@PathVariable String id, Model model, HttpServletResponse response) {
-        return act(model, response, () -> moderation.unsuspend(parse(id)));
+    String unsuspend(
+            @PathVariable String id, Authentication authentication, Model model, HttpServletResponse response) {
+        return act(authentication, model, response, acting -> moderation.unsuspend(parse(id), acting));
     }
 
     @PostMapping(PATH + "/{id}/limit")
-    String limit(@PathVariable String id, Model model, HttpServletResponse response) {
-        return act(model, response, () -> moderation.setLimited(parse(id), true));
+    String limit(@PathVariable String id, Authentication authentication, Model model, HttpServletResponse response) {
+        return act(authentication, model, response, acting -> moderation.setLimited(parse(id), true, acting));
     }
 
     @PostMapping(PATH + "/{id}/unlimit")
-    String unlimit(@PathVariable String id, Model model, HttpServletResponse response) {
-        return act(model, response, () -> moderation.setLimited(parse(id), false));
+    String unlimit(@PathVariable String id, Authentication authentication, Model model, HttpServletResponse response) {
+        return act(authentication, model, response, acting -> moderation.setLimited(parse(id), false, acting));
     }
 
     @PostMapping(PATH + "/{id}/sensitize")
-    String sensitize(@PathVariable String id, Model model, HttpServletResponse response) {
-        return act(model, response, () -> moderation.setSensitized(parse(id), true));
+    String sensitize(
+            @PathVariable String id, Authentication authentication, Model model, HttpServletResponse response) {
+        return act(authentication, model, response, acting -> moderation.setSensitized(parse(id), true, acting));
     }
 
     @PostMapping(PATH + "/{id}/unsensitize")
-    String unsensitize(@PathVariable String id, Model model, HttpServletResponse response) {
-        return act(model, response, () -> moderation.setSensitized(parse(id), false));
+    String unsensitize(
+            @PathVariable String id, Authentication authentication, Model model, HttpServletResponse response) {
+        return act(authentication, model, response, acting -> moderation.setSensitized(parse(id), false, acting));
     }
 
     @PostMapping(PATH + "/{id}/disable")
     String disable(@PathVariable String id, Authentication authentication, Model model, HttpServletResponse response) {
-        return act(model, response, () -> moderation.setDisabled(parse(id), true, Optional.of(self(authentication))));
+        return act(authentication, model, response, acting -> moderation.setDisabled(parse(id), true, acting));
     }
 
     @PostMapping(PATH + "/{id}/enable")
     String enable(@PathVariable String id, Authentication authentication, Model model, HttpServletResponse response) {
-        return act(model, response, () -> moderation.setDisabled(parse(id), false, Optional.of(self(authentication))));
+        return act(authentication, model, response, acting -> moderation.setDisabled(parse(id), false, acting));
     }
 
     @PostMapping(PATH + "/{id}/reject-media")
-    String rejectMedia(@PathVariable String id, Model model, HttpServletResponse response) {
-        return act(model, response, () -> moderation.setMediaRejected(parse(id), true));
+    String rejectMedia(
+            @PathVariable String id, Authentication authentication, Model model, HttpServletResponse response) {
+        return act(authentication, model, response, acting -> moderation.setMediaRejected(parse(id), true));
     }
 
     @PostMapping(PATH + "/{id}/allow-media")
-    String allowMedia(@PathVariable String id, Model model, HttpServletResponse response) {
-        return act(model, response, () -> moderation.setMediaRejected(parse(id), false));
+    String allowMedia(
+            @PathVariable String id, Authentication authentication, Model model, HttpServletResponse response) {
+        return act(authentication, model, response, acting -> moderation.setMediaRejected(parse(id), false));
     }
 
     @GetMapping(PATH + "/{id}/delete")
@@ -121,42 +133,47 @@ class AdminAccountPagesController {
             model.addAttribute("error", "That doesn't match the username.");
             return confirmation(account, model);
         }
-        return act(model, response, () -> moderation.delete(account.id(), Optional.of(self(authentication))));
+        return act(authentication, model, response, acting -> moderation.delete(account.id(), acting));
     }
 
-    private String act(Model model, HttpServletResponse response, Runnable action) {
+    /**
+     * @param action is given the account that's acting, so that it can't be acted on by someone it outranks
+     */
+    private String act(
+            Authentication authentication, Model model, HttpServletResponse response, Consumer<Optional<UUID>> action) {
         try {
-            action.run();
+            action.accept(Optional.of(self(authentication)));
             return "redirect:" + PATH;
         } catch (AccountActionRefusedException e) {
             response.setStatus(HttpStatus.UNPROCESSABLE_CONTENT.value());
             model.addAttribute("error", e.getMessage());
-            return page(null, null, model);
+            return page(null, null, authentication, model);
         }
     }
 
     private String confirmation(Actor account, Model model) {
-        model.addAttribute("account", Row.from(account, false, actors.isLocal(account), false, false, false, false));
+        model.addAttribute("account", Row.from(account, null, actors.isLocal(account), false, false, false, false));
         return "admin-account-delete";
     }
 
-    private String page(@Nullable UUID maxId, @Nullable String username, Model model) {
+    private String page(@Nullable UUID maxId, @Nullable String username, Authentication authentication, Model model) {
         var prefix = username == null || username.isBlank() ? null : username.strip();
         var filter = new AccountFilter(null, false, prefix, null, AccountFilter.MAX_LIMIT, maxId, null, null);
         var found = actors.list(filter);
         var ids = found.stream().map(Actor::id).toList();
-        var admins = moderation.adminsAmong(ids);
+        var roles = moderation.rolesAmong(ids);
         var mediaRejected = moderation.mediaRejectedAmong(ids);
         var limited = moderation.limitedByAdminAmong(ids);
         var disabled = moderation.disabledAmong(ids);
         var sensitized = moderation.sensitizedAmong(ids);
         model.addAttribute("accounts", found.stream()
-                .map(account -> Row.from(account, admins.contains(account.id()), actors.isLocal(account),
+                .map(account -> Row.from(account, roles.get(account.id()), actors.isLocal(account),
                         mediaRejected.contains(account.id()), limited.contains(account.id()),
                         disabled.contains(account.id()), sensitized.contains(account.id())))
                 .toList());
         model.addAttribute("older", found.size() == filter.limit() ? found.getLast().id() : null);
         model.addAttribute("username", prefix == null ? "" : prefix);
+        model.addAttribute("canDelete", accounts.can(self(authentication), Permission.DELETE_USER_DATA));
         return "admin-accounts";
     }
 
@@ -174,23 +191,28 @@ class AdminAccountPagesController {
     /**
      * @param server the account's own server, shown when its address names another domain, since that's the one a domain
      *               block has to name
+     * @param role   the name of the account's role, or null for a regular user or a remote account
      * @param limited whether an admin has limited the account itself, which is what its buttons undo, whatever its server's
      *                block does
      * @param disabled whether an admin has disabled the account's logins
      * @param sensitized whether an admin has had the account's media marked sensitive
      */
-    record Row(UUID id, String username, String handle, @Nullable String server, boolean admin, boolean local,
+    record Row(UUID id, String username, String handle, @Nullable String server, @Nullable String role, boolean local,
                boolean suspended, boolean mediaRejected, boolean limited, boolean disabled, boolean sensitized) {
 
         static Row from(
-                Actor account, boolean admin, boolean local, boolean mediaRejected, boolean limited, boolean disabled,
-                boolean sensitized) {
+                Actor account, @Nullable Role role, boolean local, boolean mediaRejected, boolean limited,
+                boolean disabled, boolean sensitized) {
             return new Row(
                     account.id(),
                     account.username(),
                     local ? account.username() : account.address(),
                     local ? null : account.serverNotInAddress(),
-                    admin,
+                    role == null ? null : switch (role) {
+                        case ADMIN -> "Admin";
+                        case MODERATOR -> "Moderator";
+                        case USER -> null;
+                    },
                     local,
                     account.isSuspended(),
                     mediaRejected,

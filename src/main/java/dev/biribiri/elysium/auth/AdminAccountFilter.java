@@ -7,7 +7,7 @@ import org.jspecify.annotations.Nullable;
  * are listed instead of accounts with {@link Status#PENDING}, and only then.
  *
  * @param local          only local accounts, if true, and only remote ones, if false. Null for both.
- * @param staffOnly      whether to only list admins
+ * @param staffOnly      whether to only list admins and moderators
  * @param usernamePrefix only accounts whose username starts with this, ignoring case, or null
  * @param displayName    only accounts whose display name contains this, ignoring case, or null
  * @param domain         only accounts whose actor URL is on this domain, or null

@@ -50,7 +50,8 @@ import java.util.stream.Collectors;
  */
 @RestController
 @Tag(name = "Admin: accounts", description = """
-        Listing, suspending, limiting, disabling, and deleting accounts, and approving sign-ups. Needs an admin's token.""",
+        Listing, suspending, limiting, disabling, and deleting accounts, and approving sign-ups. Needs the token of an \
+        admin or moderator, and deleting needs an admin's.""",
         externalDocs = @ExternalDocumentation(url = ApiDocs.MASTODON_DOCS + "admin/accounts/"))
 public class AdminAccountsController {
 
@@ -98,7 +99,7 @@ public class AdminAccountsController {
     }
 
     @GetMapping(PATH)
-    @PreAuthorize("hasAuthority('SCOPE_admin:read:accounts')")
+    @PreAuthorize("hasAuthority('SCOPE_admin:read:accounts') and hasAuthority('PERMISSION_MANAGE_USERS')")
     @Operation(
             operationId = "listAdminAccounts",
             summary = "List accounts",
@@ -184,7 +185,7 @@ public class AdminAccountsController {
     }
 
     @GetMapping(V2_PATH)
-    @PreAuthorize("hasAuthority('SCOPE_admin:read:accounts')")
+    @PreAuthorize("hasAuthority('SCOPE_admin:read:accounts') and hasAuthority('PERMISSION_MANAGE_USERS')")
     @Operation(
             operationId = "listAdminAccountsV2",
             summary = "List accounts",
@@ -268,7 +269,7 @@ public class AdminAccountsController {
     }
 
     @GetMapping(PATH + "/{id}")
-    @PreAuthorize("hasAuthority('SCOPE_admin:read:accounts')")
+    @PreAuthorize("hasAuthority('SCOPE_admin:read:accounts') and hasAuthority('PERMISSION_MANAGE_USERS')")
     @Operation(
             operationId = "getAdminAccount",
             summary = "View an account",
@@ -288,7 +289,7 @@ public class AdminAccountsController {
 
     @PostMapping(path = PATH + "/{id}/action",
             consumes = {MediaType.APPLICATION_FORM_URLENCODED_VALUE, MediaType.MULTIPART_FORM_DATA_VALUE})
-    @PreAuthorize("hasAuthority('SCOPE_admin:write:accounts')")
+    @PreAuthorize("hasAuthority('SCOPE_admin:write:accounts') and hasAuthority('PERMISSION_MANAGE_USERS')")
     public Map<String, Object> actionFromForm(
             @AuthenticationPrincipal TokenPrincipal token,
             @Parameter(description = ApiDocs.ID) @PathVariable String id,
@@ -297,7 +298,7 @@ public class AdminAccountsController {
     }
 
     @PostMapping(path = PATH + "/{id}/action", consumes = MediaType.APPLICATION_JSON_VALUE)
-    @PreAuthorize("hasAuthority('SCOPE_admin:write:accounts')")
+    @PreAuthorize("hasAuthority('SCOPE_admin:write:accounts') and hasAuthority('PERMISSION_MANAGE_USERS')")
     // The API docs combine both mappings into one operation, and this replaces what the other one documents.
     @Operation(
             operationId = "actOnAccount",
@@ -312,14 +313,15 @@ public class AdminAccountsController {
                     Differences from Mastodon: `type` must be `suspend`, `silence`, `disable`, or `sensitive`, and \
                     other values get \
                     422, rather than doing more or less than an admin meant to. Other parameters are ignored. \
-                    Suspending or disabling yourself, or the server's last admin, gets 403, with the reason in \
-                    `error`.""",
+                    Suspending or disabling yourself, the server's last admin, or an account whose role doesn't \
+                    rank below yours, gets 403, with the reason in `error`. Only admins can act on admins.""",
             externalDocs = @ExternalDocumentation(url = ApiDocs.MASTODON_DOCS + "admin/accounts/#action"),
             responses = {
                     @ApiResponse(responseCode = "200", description = "An empty object."),
                     @ApiResponse(responseCode = "403", description = """
-                            The token has none of the scopes listed, or the account is the admin's own or the last \
-                            admin's, or one on another server is being disabled."""),
+                            The token has none of the scopes listed, or the user's role doesn't have the permission, \
+                            or the account is the user's own, or ranks too high for them, or is the last admin's, or \
+                            one on another server is being disabled."""),
                     @ApiResponse(responseCode = "404", description = "Not found, or the account is deleted."),
                     @ApiResponse(responseCode = "413", description = "The body is too large."),
                     @ApiResponse(responseCode = "422", description = """
@@ -336,7 +338,7 @@ public class AdminAccountsController {
     }
 
     @PostMapping(PATH + "/{id}/enable")
-    @PreAuthorize("hasAuthority('SCOPE_admin:write:accounts')")
+    @PreAuthorize("hasAuthority('SCOPE_admin:write:accounts') and hasAuthority('PERMISSION_MANAGE_USERS')")
     @Operation(
             operationId = "enableAccount",
             summary = "Allow an account to log in again",
@@ -345,7 +347,8 @@ public class AdminAccountsController {
             responses = {
                     @ApiResponse(responseCode = "200", description = "The account."),
                     @ApiResponse(responseCode = "403", description = """
-                            The token has none of the scopes listed, or the account is on another server."""),
+                            The token has none of the scopes listed, or the user's role doesn't have the permission, \
+                            or the account is on another server, or ranks too high for them."""),
                     @ApiResponse(responseCode = "404", description = "Not found, or the account is deleted.")
             })
     public AdminAccountResponse enable(
@@ -357,7 +360,7 @@ public class AdminAccountsController {
     }
 
     @PostMapping(PATH + "/{id}/approve")
-    @PreAuthorize("hasAuthority('SCOPE_admin:write:accounts')")
+    @PreAuthorize("hasAuthority('SCOPE_admin:write:accounts') and hasAuthority('PERMISSION_MANAGE_USERS')")
     @Operation(
             operationId = "approveAccount",
             summary = "Approve a sign-up",
@@ -370,7 +373,8 @@ public class AdminAccountsController {
             responses = {
                     @ApiResponse(responseCode = "200", description = "The new account."),
                     @ApiResponse(responseCode = "403", description = """
-                            The token has none of the scopes listed, or another admin answered the sign-up first."""),
+                            The token has none of the scopes listed, or the user's role doesn't have the permission, \
+                            or someone else answered the sign-up first."""),
                     @ApiResponse(responseCode = "404", description = "No sign-up with this ID is waiting for approval.")
             })
     public AdminAccountResponse approve(@Parameter(description = ApiDocs.ID) @PathVariable String id) {
@@ -382,7 +386,7 @@ public class AdminAccountsController {
     }
 
     @PostMapping(PATH + "/{id}/reject")
-    @PreAuthorize("hasAuthority('SCOPE_admin:write:accounts')")
+    @PreAuthorize("hasAuthority('SCOPE_admin:write:accounts') and hasAuthority('PERMISSION_MANAGE_USERS')")
     @Operation(
             operationId = "rejectAccount",
             summary = "Reject a sign-up",
@@ -395,7 +399,8 @@ public class AdminAccountsController {
             responses = {
                     @ApiResponse(responseCode = "200", description = "The sign-up, as it was rejected."),
                     @ApiResponse(responseCode = "403", description = """
-                            The token has none of the scopes listed, or another admin answered the sign-up first."""),
+                            The token has none of the scopes listed, or the user's role doesn't have the permission, \
+                            or someone else answered the sign-up first."""),
                     @ApiResponse(responseCode = "404", description = "No sign-up with this ID is waiting for approval.")
             })
     public AdminAccountResponse reject(@Parameter(description = ApiDocs.ID) @PathVariable String id) {
@@ -407,7 +412,7 @@ public class AdminAccountsController {
     }
 
     @PostMapping(PATH + "/{id}/unsuspend")
-    @PreAuthorize("hasAuthority('SCOPE_admin:write:accounts')")
+    @PreAuthorize("hasAuthority('SCOPE_admin:write:accounts') and hasAuthority('PERMISSION_MANAGE_USERS')")
     @Operation(
             operationId = "unsuspendAccount",
             summary = "End an account's suspension",
@@ -416,14 +421,16 @@ public class AdminAccountsController {
                     @ApiResponse(responseCode = "200", description = "The account."),
                     @ApiResponse(responseCode = "404", description = "Not found, or the account is deleted.")
             })
-    public AdminAccountResponse unsuspend(@Parameter(description = ApiDocs.ID) @PathVariable String id) {
+    public AdminAccountResponse unsuspend(
+            @AuthenticationPrincipal TokenPrincipal token,
+            @Parameter(description = ApiDocs.ID) @PathVariable String id) {
         var account = find(id);
-        accounts.unsuspend(account.id());
+        accounts.unsuspend(account.id(), token.actorId());
         return adminResponses.one(find(id));
     }
 
     @PostMapping(PATH + "/{id}/unsilence")
-    @PreAuthorize("hasAuthority('SCOPE_admin:write:accounts')")
+    @PreAuthorize("hasAuthority('SCOPE_admin:write:accounts') and hasAuthority('PERMISSION_MANAGE_USERS')")
     @Operation(
             operationId = "unsilenceAccount",
             summary = "End an account's limit",
@@ -435,14 +442,16 @@ public class AdminAccountsController {
                     @ApiResponse(responseCode = "200", description = "The account."),
                     @ApiResponse(responseCode = "404", description = "Not found, or the account is deleted.")
             })
-    public AdminAccountResponse unsilence(@Parameter(description = ApiDocs.ID) @PathVariable String id) {
+    public AdminAccountResponse unsilence(
+            @AuthenticationPrincipal TokenPrincipal token,
+            @Parameter(description = ApiDocs.ID) @PathVariable String id) {
         var account = find(id);
-        accounts.setLimited(account.id(), false);
+        accounts.setLimited(account.id(), false, token.actorId());
         return adminResponses.one(find(id));
     }
 
     @PostMapping(PATH + "/{id}/unsensitive")
-    @PreAuthorize("hasAuthority('SCOPE_admin:write:accounts')")
+    @PreAuthorize("hasAuthority('SCOPE_admin:write:accounts') and hasAuthority('PERMISSION_MANAGE_USERS')")
     @Operation(
             operationId = "unsensitiveAccount",
             summary = "Stop marking an account's media as sensitive",
@@ -454,14 +463,16 @@ public class AdminAccountsController {
                     @ApiResponse(responseCode = "200", description = "The account."),
                     @ApiResponse(responseCode = "404", description = "Not found, or the account is deleted.")
             })
-    public AdminAccountResponse unsensitive(@Parameter(description = ApiDocs.ID) @PathVariable String id) {
+    public AdminAccountResponse unsensitive(
+            @AuthenticationPrincipal TokenPrincipal token,
+            @Parameter(description = ApiDocs.ID) @PathVariable String id) {
         var account = find(id);
-        accounts.setSensitized(account.id(), false);
+        accounts.setSensitized(account.id(), false, token.actorId());
         return adminResponses.one(find(id));
     }
 
     @DeleteMapping(PATH + "/{id}")
-    @PreAuthorize("hasAuthority('SCOPE_admin:write:accounts')")
+    @PreAuthorize("hasAuthority('SCOPE_admin:write:accounts') and hasAuthority('PERMISSION_DELETE_USER_DATA')")
     @Operation(
             operationId = "deleteAccount",
             summary = "Delete an account",
@@ -473,8 +484,9 @@ public class AdminAccountsController {
             responses = {
                     @ApiResponse(responseCode = "200", description = "The account, as it was deleted."),
                     @ApiResponse(responseCode = "403", description = """
-                            The token has none of the scopes listed, or the account is on another server, or is the \
-                            admin's own or the last admin's."""),
+                            The token has none of the scopes listed, or the user's role doesn't have the permission, \
+                            or the account is on another server, or is the \
+                            user's own, or ranks too high for them, or is the last admin's."""),
                     @ApiResponse(responseCode = "404", description = "Not found, or the account is already deleted.")
             })
     public AdminAccountResponse delete(
@@ -549,9 +561,9 @@ public class AdminAccountsController {
         var account = find(id);
         switch (RequestParameters.string(parameters, "type")) {
             case "suspend" -> accounts.suspend(account.id(), token.actorId());
-            case "silence" -> accounts.setLimited(account.id(), true);
+            case "silence" -> accounts.setLimited(account.id(), true, token.actorId());
             case "disable" -> accounts.setDisabled(account.id(), true, token.actorId());
-            case "sensitive" -> accounts.setSensitized(account.id(), true);
+            case "sensitive" -> accounts.setSensitized(account.id(), true, token.actorId());
             case null, default -> throw new InvalidRequestException(
                     "Validation failed: type has to be suspend, silence, disable, or sensitive, the only ones supported");
         }

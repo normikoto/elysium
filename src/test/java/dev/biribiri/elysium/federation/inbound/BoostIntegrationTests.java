@@ -510,7 +510,7 @@ class BoostIntegrationTests {
 
     private RequestPostProcessor scoped(@Nullable UUID actor, Set<String> scopes) {
         return opaqueToken().principal(new TokenPrincipal("test", Optional.ofNullable(actor), scopes,
-                Instant.now(), Instant.now().plusSeconds(3600), "test"));
+                Instant.now(), Instant.now().plusSeconds(3600), "test", Set.of()));
     }
 
     private long boostCount(Status post) {

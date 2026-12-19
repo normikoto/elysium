@@ -362,7 +362,7 @@ class BubbleTimelineIntegrationTests {
 
     private static RequestPostProcessor token(UUID actor, Set<String> scopes) {
         return opaqueToken().principal(new TokenPrincipal("test", Optional.of(actor), scopes,
-                Instant.now(), Instant.now().plusSeconds(3600), "test"));
+                Instant.now(), Instant.now().plusSeconds(3600), "test", Set.of()));
     }
 
     private MockHttpSession logInAdmin() throws Exception {

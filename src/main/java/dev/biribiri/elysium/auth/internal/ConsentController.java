@@ -47,7 +47,7 @@ class ConsentController {
 
         // This is only so that the page is accurate. SecurityConfig enforces it when the form is submitted.
         var requested = OAuthScopes.parse(scope);
-        var grantable = accounts.isAdmin(actorId) ? requested : OAuthScopes.withoutAdmin(requested);
+        var grantable = accounts.roleOf(actorId).isStaff() ? requested : OAuthScopes.withoutAdmin(requested);
 
         model.addAttribute("clientName", client.name());
         model.addAttribute("clientId", clientId);

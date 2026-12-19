@@ -2,6 +2,7 @@ package dev.biribiri.elysium.auth.internal;
 
 import dev.biribiri.elysium.actor.Actor;
 import dev.biribiri.elysium.actor.ActorService;
+import dev.biribiri.elysium.auth.Role;
 import org.springframework.beans.factory.annotation.Autowired;
 import picocli.CommandLine.Command;
 import picocli.CommandLine.Model.CommandSpec;
@@ -51,7 +52,7 @@ class CreateUserCommand implements Callable<Integer> {
             return 1;
         }
 
-        Optional<AccountRole> role;
+        Optional<Role> role;
         try {
             role = accounts.createAccount(username, passwords.read());
         } catch (IllegalArgumentException e) {
@@ -63,7 +64,7 @@ class CreateUserCommand implements Callable<Integer> {
             return 1;
         }
         out.println("Created account " + username);
-        if (role.get() == AccountRole.ADMIN) {
+        if (role.get() == Role.ADMIN) {
             out.println("It's the server's first account, so it's an admin.");
         }
         return 0;

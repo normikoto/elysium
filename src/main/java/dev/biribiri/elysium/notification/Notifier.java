@@ -1,6 +1,7 @@
 package dev.biribiri.elysium.notification;
 
 import dev.biribiri.elysium.auth.AccountActions;
+import dev.biribiri.elysium.auth.Permission;
 import dev.biribiri.elysium.content.BoostService;
 import dev.biribiri.elysium.content.StatusBoost;
 import dev.biribiri.elysium.content.PollEnded;
@@ -84,15 +85,15 @@ public class Notifier {
     }
 
     /**
-     * Tells the admins there are now, as on Mastodon, except one who filed it. An admin chosen later isn't told about
-     * reports from before, but finds them on the admin page.
+     * Tells those who can handle reports now, as on Mastodon, except one who filed it. Someone given a role later isn't
+     * told about reports from before, but finds them on the admin page.
      */
     @ApplicationModuleListener
     public void on(ReportFiled event) {
         var report = reports.find(event.reportId());
         if (report.isEmpty()) return;
         notifications.lock();
-        for (var admin : accounts.activeAdmins()) {
+        for (var admin : accounts.activeWith(Permission.MANAGE_REPORTS)) {
             if (!admin.equals(report.get().reporterId())) {
                 notified(admin, notifications.insertReport(admin, report.get().reporterId(), report.get().id()));
             }

@@ -1,6 +1,7 @@
 package dev.biribiri.elysium.notification.internal;
 
 import dev.biribiri.elysium.actor.ActorSql;
+import dev.biribiri.elysium.auth.RoleSql;
 import dev.biribiri.elysium.notification.Notification;
 import dev.biribiri.elysium.notification.NotificationPolicy;
 import dev.biribiri.elysium.notification.NotificationPolicy.Treatment;
@@ -81,7 +82,7 @@ public class NotificationScreening {
                         SELECT EXISTS (SELECT 1 FROM notification_permission
                                        WHERE recipient_id = :recipient AND sender_id = :sender) AS permitted,
                                EXISTS (SELECT 1 FROM account_credential ac
-                                       WHERE ac.actor_id = :sender AND ac.role = 'ADMIN') AS admin,
+                                       WHERE ac.actor_id = :sender AND %s) AS staff,
                                NOT EXISTS (SELECT 1 FROM follow WHERE follower_id = :recipient AND followed_id = :sender
                                            AND state = 'accepted') AS not_following,
                                NOT EXISTS (SELECT 1 FROM follow WHERE follower_id = :sender AND followed_id = :recipient
@@ -91,15 +92,15 @@ public class NotificationScreening {
                                %s AS limited
                         FROM actor a LEFT JOIN profile p ON p.actor_id = a.id LEFT JOIN local_account la ON la.actor_id = a.id
                         WHERE a.id = :sender
-                        """.formatted(ActorSql.limited("a")))
+                        """.formatted(RoleSql.isStaff("ac"), ActorSql.limited("a")))
                 .param("recipient", recipient).param("sender", sender)
-                .query((rs, row) -> new Sender(rs.getBoolean("permitted"), rs.getBoolean("admin"),
+                .query((rs, row) -> new Sender(rs.getBoolean("permitted"), rs.getBoolean("staff"),
                         rs.getBoolean("not_following"), rs.getBoolean("not_follower"), rs.getBoolean("new_account"),
                         rs.getBoolean("bot"), rs.getBoolean("limited")))
                 .optional();
         if (found.isEmpty()) return Treatment.ACCEPT;
         var facts = found.get();
-        if (facts.permitted() || (mention && facts.admin())) return Treatment.ACCEPT;
+        if (facts.permitted() || (mention && facts.staff())) return Treatment.ACCEPT;
         var policy = policy(recipient);
         var treatment = Treatment.ACCEPT;
         if (facts.notFollowing()) treatment = treatment.stricter(policy.forNotFollowing());
@@ -147,7 +148,7 @@ public class NotificationScreening {
         return Treatment.fromValue(value).orElseThrow();
     }
 
-    private record Sender(boolean permitted, boolean admin, boolean notFollowing, boolean notFollower, boolean newAccount,
+    private record Sender(boolean permitted, boolean staff, boolean notFollowing, boolean notFollower, boolean newAccount,
                           boolean bot, boolean limited) {
     }
 }
