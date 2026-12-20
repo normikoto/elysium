@@ -757,7 +757,7 @@ Follow Mastodon's [policy](https://docs.joinmastodon.org/methods/notifications/#
 - Requests are listed newest first, 40 to a page and at most 80, and their IDs are UUIDs. The bulk accept and dismiss
   endpoints leave out IDs that aren't found.
 - Pleroma's `PUT /api/pleroma/notification_settings` takes `block_from_strangers` and `hide_notification_contents` as
-  flags, in the query or a form, needs `write:accounts`, and returns `{"status":"success"}`. Each one left out stays as
+  flags, in JSON, a form, or the query, needs `write:accounts`, and returns `{"status":"success"}`. Each one left out stays as
   it is. Both are returned in `pleroma.notification_settings`, only on the user's own account.
 - `block_from_strangers` is a view of `for_not_following`. It's true while that's `filter` or `drop`. Turning it on
   sets `drop`, unless it's already `filter`, and turning it off sets `accept`. As with the policy, admins' mentions and

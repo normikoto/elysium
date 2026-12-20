@@ -5,16 +5,21 @@ import dev.biribiri.elysium.notification.NotificationService;
 import dev.biribiri.elysium.push.PushSettings;
 import io.swagger.v3.oas.annotations.ExternalDocumentation;
 import io.swagger.v3.oas.annotations.Operation;
-import io.swagger.v3.oas.annotations.Parameter;
+import io.swagger.v3.oas.annotations.media.Content;
+import io.swagger.v3.oas.annotations.media.Schema;
+import io.swagger.v3.oas.annotations.parameters.RequestBody;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.tags.Tag;
-import org.jspecify.annotations.Nullable;
+import jakarta.servlet.http.HttpServletRequest;
+import org.springframework.http.MediaType;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.PutMapping;
-import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
+import tools.jackson.databind.PropertyNamingStrategies;
+import tools.jackson.databind.annotation.JsonNaming;
 
+import java.io.IOException;
 import java.util.Map;
 
 /**
@@ -25,13 +30,17 @@ import java.util.Map;
 @Tag(name = "Notifications")
 public class PleromaNotificationSettingsController {
     private static final Map<String, String> DONE = Map.of("status", "success");
+    private static final int MAX_BODY_BYTES = 4 * 1024;
 
     private final NotificationService notifications;
     private final PushSettings pushSettings;
+    private final JsonBodies json;
 
-    PleromaNotificationSettingsController(NotificationService notifications, PushSettings pushSettings) {
+    PleromaNotificationSettingsController(NotificationService notifications, PushSettings pushSettings,
+                                          JsonBodies json) {
         this.notifications = notifications;
         this.pushSettings = pushSettings;
+        this.json = json;
     }
 
     @PutMapping("/api/pleroma/notification_settings")
@@ -48,21 +57,30 @@ public class PleromaNotificationSettingsController {
                     url = "https://docs.akkoma.dev/stable/development/API/pleroma_api/#apipleromanotification_settings"),
             responses = {
                     @ApiResponse(responseCode = "200", description = "Returns {\"status\":\"success\"}."),
-                    @ApiResponse(responseCode = "422", description = "The token has no user.")
+                    @ApiResponse(responseCode = "413", description = "The JSON body exceeds 4 KiB."),
+                    @ApiResponse(responseCode = "422", description = "The token has no user, or a setting isn't a boolean.")
             })
-    public Map<String, String> update(
-            @AuthenticationPrincipal TokenPrincipal token,
-            @Parameter(description = "Whether to keep out notifications from accounts the user doesn't follow.")
-            @RequestParam(name = "block_from_strangers", required = false) @Nullable String blockFromStrangers,
-            @Parameter(description = "Whether push notifications leave out who sent them and what they say.")
-            @RequestParam(name = "hide_notification_contents", required = false) @Nullable String hideNotificationContents) {
+    @RequestBody(content = @Content(mediaType = MediaType.APPLICATION_JSON_VALUE,
+            schema = @Schema(implementation = NotificationSettingsBody.class)))
+    public Map<String, String> update(@AuthenticationPrincipal TokenPrincipal token, HttpServletRequest request)
+            throws IOException {
         var user = token.actorId().orElseThrow(InvalidRequestException::requiresUser);
-        if (blockFromStrangers != null) {
-            notifications.blockStrangers(user, RequestParameters.flag(blockFromStrangers));
+        // Pleroma takes JSON as well as a form or the query, and clients other than pleroma-fe send it.
+        var body = json.readAny(request, MAX_BODY_BYTES);
+        if (body.get("block_from_strangers") != null) {
+            notifications.blockStrangers(user, RequestParameters.flag(body, "block_from_strangers"));
         }
-        if (hideNotificationContents != null) {
-            pushSettings.hideContents(user, RequestParameters.flag(hideNotificationContents));
+        if (body.get("hide_notification_contents") != null) {
+            pushSettings.hideContents(user, RequestParameters.flag(body, "hide_notification_contents"));
         }
         return DONE;
+    }
+
+    @JsonNaming(PropertyNamingStrategies.SnakeCaseStrategy.class)
+    private record NotificationSettingsBody(
+            @Schema(description = "Whether to keep out notifications from accounts the user doesn't follow.")
+            Boolean blockFromStrangers,
+            @Schema(description = "Whether push notifications leave out who sent them and what they say.")
+            Boolean hideNotificationContents) {
     }
 }

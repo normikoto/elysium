@@ -570,6 +570,18 @@ class NotificationPolicyIntegrationTests {
     }
 
     @Test
+    void pleromaSettingsAreReadFromJson() throws Exception {
+        mvc.perform(put(PLEROMA_SETTINGS).contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"block_from_strangers\": true, \"hide_notification_contents\": true}")
+                        .with(accountUser(bob)))
+                .andExpect(status().isOk());
+
+        mvc.perform(get(VERIFY_CREDENTIALS).with(accountUser(bob)))
+                .andExpect(jsonPath("$.pleroma.notification_settings.block_from_strangers").value(true))
+                .andExpect(jsonPath("$.pleroma.notification_settings.hide_notification_contents").value(true));
+    }
+
+    @Test
     void pleromaSettingsNeedTheAccountsScope() throws Exception {
         mvc.perform(put(PLEROMA_SETTINGS).param("block_from_strangers", "true").with(user(bob)))
                 .andExpect(status().isForbidden());
