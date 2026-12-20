@@ -53,6 +53,23 @@ public record NotificationPolicy(Treatment forNotFollowing, Treatment forNotFoll
                          @Nullable Treatment forLimitedAccounts, @Nullable Treatment forBots) {
     }
 
+    /**
+     * Pleroma's {@code block_from_strangers}, which is on while notifications from accounts the account doesn't follow
+     * are kept out of its notifications, whether they're dropped or filtered.
+     */
+    public boolean blocksStrangers() {
+        return forNotFollowing != Treatment.ACCEPT;
+    }
+
+    /**
+     * Turns {@link #blocksStrangers()} on by dropping what's from strangers, unless they're already filtered, and off by
+     * accepting it.
+     */
+    NotificationPolicy blockingStrangers(boolean block) {
+        if (block == blocksStrangers()) return this;
+        return with(new Change(block ? Treatment.DROP : Treatment.ACCEPT, null, null, null, null, null));
+    }
+
     NotificationPolicy with(Change change) {
         return new NotificationPolicy(
                 change.forNotFollowing() == null ? forNotFollowing : change.forNotFollowing(),

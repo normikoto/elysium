@@ -6,15 +6,17 @@ import org.springframework.stereotype.Component;
 import java.util.UUID;
 
 /**
- * Removes deleted accounts' Web Push subscriptions.
+ * Removes deleted accounts' Web Push subscriptions and settings.
  */
 @Component
 class PushRemoval implements ActorDataRemoval {
 
     private final PushSubscriptionRepository subscriptions;
+    private final PushSettingRepository settings;
 
-    PushRemoval(PushSubscriptionRepository subscriptions) {
+    PushRemoval(PushSubscriptionRepository subscriptions, PushSettingRepository settings) {
         this.subscriptions = subscriptions;
+        this.settings = settings;
     }
 
     /**
@@ -23,10 +25,11 @@ class PushRemoval implements ActorDataRemoval {
     @Override
     public void removeForDeleted(UUID actorId) {
         subscriptions.removeForActor(actorId);
+        settings.remove(actorId);
     }
 
     /**
-     * Only local accounts subscribe.
+     * Only local accounts subscribe or have settings.
      */
     @Override
     public void removeForDomain(String domain) {

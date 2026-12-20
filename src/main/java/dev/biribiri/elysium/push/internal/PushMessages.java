@@ -33,12 +33,14 @@ public class PushMessages {
     private final ProfileService profiles;
     private final StatusService statuses;
     private final ReactionService reactions;
+    private final PushSettingRepository settings;
     private final InstanceProperties instance;
     private final JsonMapper json;
 
     PushMessages(ActorService actors, ProfileService profiles, StatusService statuses, ReactionService reactions,
-                 InstanceProperties instance, JsonMapper json) {
+                 PushSettingRepository settings, InstanceProperties instance, JsonMapper json) {
         this.actors = actors;
+        this.settings = settings;
         this.profiles = profiles;
         this.statuses = statuses;
         this.reactions = reactions;
@@ -54,17 +56,24 @@ public class PushMessages {
         if (sender.isEmpty()) {
             return Optional.empty();
         }
-        var profile = profiles.find(sender.get().id());
-        var name = profile.displayName().isBlank() ? sender.get().username() : profile.displayName();
-        var status = notification.statusId() == null
-                ? Optional.<Status>empty()
-                : statuses.findVisible(notification.statusId(), Optional.of(recipientId));
-
         var message = new LinkedHashMap<String, Object>();
         message.put("access_token", accessToken);
         message.put("preferred_locale", "en");
         message.put("notification_id", Long.toString(notification.id()));
         message.put("notification_type", notification.type());
+        if (settings.hidesContents(recipientId)) {
+            // The sender's avatar would give away who it's from as much as their name would.
+            message.put("icon", instance.resolve(PLACEHOLDER_AVATAR).toString());
+            message.put("title", hiddenTitle(notification.type()));
+            message.put("body", "");
+            return fit(json.writeValueAsBytes(message));
+        }
+
+        var profile = profiles.find(sender.get().id());
+        var name = profile.displayName().isBlank() ? sender.get().username() : profile.displayName();
+        var status = notification.statusId() == null
+                ? Optional.<Status>empty()
+                : statuses.findVisible(notification.statusId(), Optional.of(recipientId));
         message.put("icon", profile.avatar() == null
                 ? instance.resolve(PLACEHOLDER_AVATAR).toString()
                 : profile.avatar().url(instance, true).toString());
@@ -76,6 +85,10 @@ public class PushMessages {
             message.put("body", "");
             rendered = json.writeValueAsBytes(message);
         }
+        return fit(rendered);
+    }
+
+    private static Optional<byte[]> fit(byte[] rendered) {
         return rendered.length > WebPushEncryption.MAX_PLAINTEXT ? Optional.empty() : Optional.of(rendered);
     }
 
@@ -97,6 +110,28 @@ public class PushMessages {
             case "admin.report" -> name + " filed a report";
             case Notification.REACTION -> name + " reacted with " + reaction(notification.reactionId()) + " to your post";
             default -> "New notification from " + name;
+        };
+    }
+
+    /**
+     * Says only what kind of notification it is, for an account that hides who sent it and what it says.
+     */
+    private static String hiddenTitle(String type) {
+        return switch (type) {
+            case "mention" -> "New mention";
+            case "status" -> "New post";
+            case "reblog" -> "New boost";
+            case "follow" -> "New follower";
+            case "follow_request" -> "New follow request";
+            case "favourite" -> "New favorite";
+            case "poll" -> "A poll has ended";
+            case "update" -> "A post was edited";
+            case "quote" -> "New quote";
+            case "quoted_update" -> "A post you quoted was edited";
+            case "admin.sign_up" -> "New sign-up";
+            case "admin.report" -> "New report";
+            case Notification.REACTION -> "New reaction";
+            default -> "New notification";
         };
     }
 

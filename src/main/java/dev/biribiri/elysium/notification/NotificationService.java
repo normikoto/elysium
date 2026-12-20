@@ -153,6 +153,17 @@ public class NotificationService {
         return policy;
     }
 
+    /**
+     * Sets {@link NotificationPolicy#blocksStrangers()}, for clients that only know Pleroma's setting.
+     */
+    @Transactional
+    public NotificationPolicy blockStrangers(UUID viewer, boolean block) {
+        notifications.lock();
+        var policy = screening.policy(viewer).blockingStrangers(block);
+        screening.save(viewer, policy);
+        return policy;
+    }
+
     public NotificationRequest.Summary requestSummary(UUID viewer) {
         return requests.summary(viewer);
     }

@@ -58,6 +58,7 @@ import static org.springframework.security.test.web.servlet.request.SecurityMock
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -71,6 +72,8 @@ class NotificationPolicyIntegrationTests {
     private static final String POLICY = "/api/v2/notifications/policy";
     private static final String REQUESTS = "/api/v1/notifications/requests";
     private static final String CONVERSATIONS = "/api/v1/conversations";
+    private static final String PLEROMA_SETTINGS = "/api/pleroma/notification_settings";
+    private static final String VERIFY_CREDENTIALS = "/api/v1/accounts/verify_credentials";
     private static final Set<String> SCOPES = Set.of("read:notifications", "write:notifications", "read:statuses",
             "write:statuses");
     @Autowired MockMvc mvc;
@@ -96,6 +99,7 @@ class NotificationPolicyIntegrationTests {
         jdbc.sql("DELETE FROM notification_request").update();
         jdbc.sql("DELETE FROM notification_permission").update();
         jdbc.sql("DELETE FROM notification_policy").update();
+        jdbc.sql("DELETE FROM push_setting").update();
         jdbc.sql("DELETE FROM status").update();
         jdbc.sql("DELETE FROM follow").update();
         jdbc.sql("DELETE FROM account_block").update();
@@ -525,6 +529,55 @@ class NotificationPolicyIntegrationTests {
         var uri = URI.create(remote.uri() + "/notes/" + UUID.randomUUID());
         return remoteStatuses.storeRemote(new RemoteStatus(uri, null, remote.id(), "<p>message</p>", null, null,
                 visibility, false, null, Instant.now(), null, mentions)).orElseThrow();
+    }
+
+    @Test
+    void pleromasBlockFromStrangersIsAViewOfThePolicy() throws Exception {
+        mvc.perform(put(PLEROMA_SETTINGS).param("block_from_strangers", "true").with(accountUser(bob)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("success"));
+        mvc.perform(get(POLICY).with(user(bob))).andExpect(jsonPath("$.for_not_following").value("drop"));
+        mvc.perform(get(VERIFY_CREDENTIALS).with(accountUser(bob)))
+                .andExpect(jsonPath("$.pleroma.notification_settings.block_from_strangers").value(true))
+                .andExpect(jsonPath("$.pleroma.notification_settings.hide_notification_contents").value(false));
+
+        // Filtering still keeps strangers out, so turning the setting on again leaves it alone.
+        mvc.perform(patch(POLICY).contentType(MediaType.APPLICATION_JSON).content("{\"for_not_following\": \"filter\"}")
+                .with(user(bob))).andExpect(status().isOk());
+        mvc.perform(put(PLEROMA_SETTINGS).param("block_from_strangers", "true").with(accountUser(bob)))
+                .andExpect(status().isOk());
+        mvc.perform(get(POLICY).with(user(bob))).andExpect(jsonPath("$.for_not_following").value("filter"));
+
+        mvc.perform(put(PLEROMA_SETTINGS).param("block_from_strangers", "false").with(accountUser(bob)))
+                .andExpect(status().isOk());
+        mvc.perform(get(POLICY).with(user(bob))).andExpect(jsonPath("$.for_not_following").value("accept"));
+        mvc.perform(get(VERIFY_CREDENTIALS).with(accountUser(bob)))
+                .andExpect(jsonPath("$.pleroma.notification_settings.block_from_strangers").value(false));
+    }
+
+    @Test
+    void eachPleromaSettingChangesOnItsOwnAndOnlyTheUserSeesThem() throws Exception {
+        mvc.perform(put(PLEROMA_SETTINGS).param("hide_notification_contents", "true").with(accountUser(bob)))
+                .andExpect(status().isOk());
+
+        mvc.perform(get(VERIFY_CREDENTIALS).with(accountUser(bob)))
+                .andExpect(jsonPath("$.pleroma.notification_settings.hide_notification_contents").value(true))
+                .andExpect(jsonPath("$.pleroma.notification_settings.block_from_strangers").value(false));
+        mvc.perform(get(POLICY).with(user(bob))).andExpect(jsonPath("$.for_not_following").value("accept"));
+        mvc.perform(get("/api/v1/accounts/" + bob.id()).with(accountUser(alice)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.pleroma.notification_settings").doesNotExist());
+    }
+
+    @Test
+    void pleromaSettingsNeedTheAccountsScope() throws Exception {
+        mvc.perform(put(PLEROMA_SETTINGS).param("block_from_strangers", "true").with(user(bob)))
+                .andExpect(status().isForbidden());
+    }
+
+    private RequestPostProcessor accountUser(Actor actor) {
+        return opaqueToken().principal(new TokenPrincipal("test", Optional.of(actor.id()),
+                Set.of("read:accounts", "write:accounts"), Instant.now(), Instant.now().plusSeconds(3600), "test", Set.of()));
     }
 
     private RequestPostProcessor user(Actor actor) {

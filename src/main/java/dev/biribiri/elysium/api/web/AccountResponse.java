@@ -190,10 +190,28 @@ record AccountResponse(
             @Schema(description = """
                     Whether the account is a moderator, in the same way as `is_admin`. Left out whenever `is_admin` \
                     is.""")
-            @JsonInclude(JsonInclude.Include.NON_NULL) @Nullable Boolean isModerator) {
+            @JsonInclude(JsonInclude.Include.NON_NULL) @Nullable Boolean isModerator,
+            @Schema(description = """
+                    The settings changed with `PUT /api/pleroma/notification_settings`. Only for the user's own account, \
+                    and left out otherwise.""")
+            @JsonInclude(JsonInclude.Include.NON_NULL) @Nullable NotificationSettings notificationSettings) {
 
         static final Pleroma NONE = new Pleroma(null, null, null, null, false, false, false, false, true,
-                null, null, null, null, null);
+                null, null, null, null, null, null);
+    }
+
+    /**
+     * Pleroma's notification settings.
+     */
+    @Schema(name = "AccountPleromaNotificationSettings", description = "Pleroma's notification settings.")
+    @JsonNaming(PropertyNamingStrategies.SnakeCaseStrategy.class)
+    record NotificationSettings(
+            @Schema(description = """
+                    Whether notifications from accounts the user doesn't follow are kept out, which is true while the \
+                    notification policy's `for_not_following` is `filter` or `drop`.""")
+            boolean blockFromStrangers,
+            @Schema(description = "Whether push notifications leave out who sent them and what they say.")
+            boolean hideNotificationContents) {
     }
 
     /**
@@ -281,7 +299,7 @@ record AccountResponse(
                         profile.background() == null ? null : profile.background().description(), null,
                         relationship, hidden, hidden, false, false, true, null, null, null,
                         badge == null ? null : shownRole == dev.biribiri.elysium.auth.Role.ADMIN,
-                        badge == null ? null : shownRole == dev.biribiri.elysium.auth.Role.MODERATOR));
+                        badge == null ? null : shownRole == dev.biribiri.elysium.auth.Role.MODERATOR, null));
     }
 
     /**
@@ -310,14 +328,16 @@ record AccountResponse(
      * @param settings what apps keep with the account, or null to leave them out
      * @param role     the account's role, which its user sees whether or not they show it
      */
-    AccountResponse asOwn(@Nullable Map<String, Object> settings, dev.biribiri.elysium.auth.Role role) {
+    AccountResponse asOwn(@Nullable Map<String, Object> settings, dev.biribiri.elysium.auth.Role role,
+                          NotificationSettings notificationSettings) {
         return new AccountResponse(id, username, acct, fqn, displayName, locked, bot, group, discoverable, indexable, isCat,
                 createdAt, note, url, uri, avatar, avatarStatic, avatarDescription, header, headerStatic, headerDescription,
                 followersCount, followingCount, statusesCount,
                 lastStatusAt, emojis, fields, hideCollections, moved, limited, roles,
                 new Pleroma(pleroma.backgroundImage(), pleroma.backgroundImageDescription(), settings, null,
                         pleroma.hideFollows(), pleroma.hideFollowers(), false, false, true, true, false, false,
-                        role == dev.biribiri.elysium.auth.Role.ADMIN, role == dev.biribiri.elysium.auth.Role.MODERATOR));
+                        role == dev.biribiri.elysium.auth.Role.ADMIN, role == dev.biribiri.elysium.auth.Role.MODERATOR,
+                        notificationSettings));
     }
 
     /**

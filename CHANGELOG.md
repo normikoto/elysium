@@ -9,6 +9,10 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Added
 
+- pleroma-fe's notification settings work. Blocking notifications from strangers is the same setting as the notification
+  policy's for people you don't follow, and hiding notification contents leaves the sender and text out of push
+  notifications. See [Notification policies and
+  requests](docs/api.md#notification-policies-and-requests).
 - pleroma-fe's live updates work with its streaming setting on. See [Streaming](docs/api.md#errors-and-limits).
 - pleroma-fe can show which accounts are blocked or muted, who a post replies to, and whether a thread is muted.
   It can load more than one page of followers, following, blocks and mutes.
