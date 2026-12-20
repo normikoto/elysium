@@ -14,6 +14,8 @@ import dev.biribiri.elysium.content.StatusService;
 import dev.biribiri.elysium.graph.FollowService;
 import dev.biribiri.elysium.graph.Relationship;
 import dev.biribiri.elysium.moderation.DomainBlocks;
+import dev.biribiri.elysium.notification.NotificationService;
+import dev.biribiri.elysium.push.PushSettings;
 import dev.biribiri.elysium.text.Shortcodes;
 import org.jspecify.annotations.Nullable;
 import org.springframework.stereotype.Component;
@@ -46,6 +48,8 @@ class AccountResponses {
     private final AppSettings appSettings;
     private final RoleBadges roleBadges;
     private final Staff staff;
+    private final NotificationService notifications;
+    private final PushSettings pushSettings;
 
     AccountResponses(
             ActorService actors,
@@ -58,7 +62,11 @@ class AccountResponses {
             DomainBlocks domainBlocks,
             AppSettings appSettings,
             RoleBadges roleBadges,
-            Staff staff) {
+            Staff staff,
+            NotificationService notifications,
+            PushSettings pushSettings) {
+        this.notifications = notifications;
+        this.pushSettings = pushSettings;
         this.roleBadges = roleBadges;
         this.staff = staff;
         this.appSettings = appSettings;
@@ -90,7 +98,9 @@ class AccountResponses {
         var profile = profiles.find(actor.id());
         var account = Objects.requireNonNull(byId(List.of(actor), Map.of(actor.id(), profile), true, Map.of()).get(actor.id()));
         return CredentialAccountResponse.from(
-                account.asOwn(settings, staff.roleOf(actor.id())), profile,
+                account.asOwn(settings, staff.roleOf(actor.id()), new AccountResponse.NotificationSettings(
+                        notifications.policy(actor.id()).blocksStrangers(), pushSettings.hidesContents(actor.id()))),
+                profile,
                 roleBadges.showsRole(actor.id()), follows.countRequests(actor.id()),
                 postingDefaults.quotePolicy(actor.id()), postingDefaults.quoteOthers(actor.id()),
                 postingDefaults.sensitive(actor.id()), postingDefaults.visibility(actor.id()),

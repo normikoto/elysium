@@ -756,6 +756,12 @@ Follow Mastodon's [policy](https://docs.joinmastodon.org/methods/notifications/#
 - Dismissing a request dismisses its notifications. Later ones from the sender are filtered again, into a new request.
 - Requests are listed newest first, 40 to a page and at most 80, and their IDs are UUIDs. The bulk accept and dismiss
   endpoints leave out IDs that aren't found.
+- Pleroma's `PUT /api/pleroma/notification_settings` takes `block_from_strangers` and `hide_notification_contents` as
+  flags, in JSON, a form, or the query, needs `write:accounts`, and returns `{"status":"success"}`. Each one left out stays as
+  it is. Both are returned in `pleroma.notification_settings`, only on the user's own account.
+- `block_from_strangers` is a view of `for_not_following`. It's true while that's `filter` or `drop`. Turning it on
+  sets `drop`, unless it's already `filter`, and turning it off sets `accept`. As with the policy, admins' mentions and
+  accepted requests still get through.
 
 ### Seen notifications
 
@@ -792,6 +798,9 @@ Follow [Mastodon's push API](https://docs.joinmastodon.org/methods/push/): `POST
 - Messages have Mastodon's fields: `access_token`, `preferred_locale`, `notification_id`, `notification_type`, `icon`,
   `title`, and `body`. The title and body are always in English. The body is a status's content warning if it has one,
   otherwise its text, cut to 140 characters, or the sender's handle for notifications without a status.
+- With Pleroma's [`hide_notification_contents`](#notification-policies-and-requests) on, every message leaves out who
+  sent it and what it says. The title only names the type, such as "New mention", the body is empty, and the icon is
+  the placeholder avatar.
 - A message that can't be sent is retried for up to 48 hours, which is also its `TTL`. A push service that answers 400,
   404, or 410 ends the subscription, and so does an endpoint whose host stops having a public address.
 

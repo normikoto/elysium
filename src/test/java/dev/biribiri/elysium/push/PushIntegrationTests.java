@@ -319,6 +319,31 @@ class PushIntegrationTests {
     }
 
     @Test
+    void leavesOutWhoAndWhatWhenTheAccountHidesContents() throws Exception {
+        var token = token("pushalice", "read write push");
+        var subscriber = subscriber();
+        subscribe(token, subscriber, true, Map.of("mention", true), null);
+        mockMvc.perform(withToken(put("/api/pleroma/notification_settings"), token)
+                        .param("hide_notification_contents", "true"))
+                .andExpect(status().isOk());
+
+        try {
+            postStatus(token("pushbob", "read write"), "Hello @pushalice, this is a secret");
+
+            await().atMost(WAIT).until(() -> receivedAt(subscriber).size() == 1);
+            var request = receivedAt(subscriber).getFirst();
+            var message = new String(WebPushDecryption.aes128gcm(request.body(), subscriber.keys(), subscriber.authSecret()),
+                    StandardCharsets.UTF_8);
+            assertThat((String) JsonPath.read(message, "$.notification_type")).isEqualTo("mention");
+            assertThat((String) JsonPath.read(message, "$.title")).isEqualTo("New mention");
+            assertThat((String) JsonPath.read(message, "$.body")).isEmpty();
+            assertThat((String) JsonPath.read(message, "$.icon")).endsWith("/images/missing.png");
+        } finally {
+            jdbc.sql("DELETE FROM push_setting").update();
+        }
+    }
+
+    @Test
     void pushesAnEmojiReactionInTheStandardEncoding() throws Exception {
         var alice = token("pushalice", "read write push");
         var subscriber = subscriber();
