@@ -79,14 +79,15 @@ class PleromaTwoFactorIntegrationTests {
         assertThat(JsonPath.<String>read(response, "$.provisioning_uri")).contains("secret=" + Base32.encode(secret));
         assertOn(token, false);
 
-        confirm(token, PASSWORD, currentCode(secret)).andExpect(status().isOk()).andExpect(content().json("{}"));
+        var code = currentCode(secret);
+        confirm(token, PASSWORD, code).andExpect(status().isOk()).andExpect(content().json("{}"));
 
         assertOn(token, true);
         mvc.perform(get("/settings/two-factor").accept(MediaType.TEXT_HTML).session(browser))
                 .andExpect(redirectedUrl("/login"));
         logInWithCode(user, codes.getFirst()).andExpect(redirectedUrl("/"));
         // The code that turned it on can't also log in.
-        logInWithCode(user, currentCode(secret)).andExpect(redirectedUrl("/login/two-factor?error"));
+        logInWithCode(user, code).andExpect(redirectedUrl("/login/two-factor?error"));
     }
 
     @Test
