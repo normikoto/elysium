@@ -154,15 +154,22 @@ A status can have text in several languages, as ActivityPub's `contentMap` allow
   Send it empty to remove them. A change only to them doesn't change `edited_at` or add to the history, but is still
   sent to other servers.
 - `GET /api/v1/statuses/:id/source` also has `language`, and `translations` as `{"fr": {"text": …, "spoiler_text": …}}`.
-- Statuses have `translatable`, which is true when they have other languages. They also have `translation_languages`,
-  which lists them and isn't in Mastodon.
-- `POST /api/v1/statuses/:id/translate` gives the text in one of those languages. Nothing is translated by a service.
-  - A status in one language gets a 403.
-  - `lang` picks the language, and `pt` also finds `pt-BR`. A language the status doesn't have gets a 422.
-  - Without `lang`, it gives the first language that `Accept-Language` names, or else the status's first.
-  - The response has `language`, which isn't in Mastodon, and `provider` is the status's server.
-  - A translation the author gave no content warning has the status's own.
-  - Poll options and attachment descriptions are the status's own.
+- Statuses have `translation_languages`, which lists the languages their author wrote them in besides `language`, and
+  isn't in Mastodon. They also have `translatable`, which is true when that has any, or when the server's
+  [translation service](configuration.md#translation) can translate them.
+- `POST /api/v1/statuses/:id/translate` gives the author's text in a language if there is any, or else asks the service.
+  - `lang` picks the language, and `pt` also finds `pt-BR`. A language that isn't available gets a 422.
+  - Without `lang`, it gives the first available language that `Accept-Language` names, or else the author's first, or
+    else the server's main language.
+  - The service only translates public and unlisted statuses that aren't local-only. A status it can't translate, with no
+    other languages of its own, gets a 403.
+  - Each account can ask for 60 new translations every 5 minutes, and then gets a 429 with a `Retry-After` header. Ones
+    the server still has don't count.
+  - If the service fails or is over its quota, the response is a 503.
+  - The response has `language`, which isn't in Mastodon.
+  - `provider` is `DeepL.com` or `LibreTranslate`, or the status's server for its author's text.
+  - In the author's text, a missing content warning is the status's own, and so are poll options and attachment
+    descriptions.
 - A follow limited to some `languages` also lets in a status with one of them among its other languages.
 
 ### Emoji and hashtags
@@ -210,11 +217,13 @@ A status can have text in several languages, as ActivityPub's `contentMap` allow
 - `GET /api/v2/instance` has the same limits in `configuration`, and `api_versions.mastodon` is 7, which is what clients
   look for before they offer quotes. Not everything Mastodon added up to that version is here, as this page lists, and
   what's missing gets a 404.
-- `GET /api/v2/instance` has no contact account. `configuration.translation.enabled` is true, but
-  only statuses written in other languages can be [translated](#languages).
+- `GET /api/v2/instance` has no contact account. `configuration.translation.enabled` is always
+  true, since statuses can be written in several [languages](#languages) even without a translation service.
   `usage.users.active_month` counts the local accounts that used the server in the last 30 days, through an app or a
   login session, and can be up to an hour old. If the admin has turned that off with `elysium.usage.publish`, it counts
   every local account.
+- `GET /api/v1/instance/translation_languages` is `{}` without a translation service, and gets a 503 if the service
+  can't be reached. It doesn't list the languages that authors write statuses in.
 - Admins set the server's name, description, icon, and thumbnail on the `/admin/branding` page.
   - `title` is the name, or the domain when there's none. `uri` in v1 and `domain` in v2 are always the domain.
   - `short_description` in v1 and `description` in v2 are a plain-text excerpt of the description, up to 200 characters

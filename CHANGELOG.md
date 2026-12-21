@@ -9,6 +9,8 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Added
 
+- People can translate public and unlisted posts from apps that support it, once an admin sets up DeepL or LibreTranslate.
+  It's off by default, and sends the posts' text to that service. See [Translation](docs/configuration.md#translation).
 - People can turn two-factor login on and off and get new recovery codes from apps made for Pleroma, such as pleroma-fe.
   These apps can replace recovery codes without the password. See [Two-factor
   login](docs/accounts.md#two-factor-login).

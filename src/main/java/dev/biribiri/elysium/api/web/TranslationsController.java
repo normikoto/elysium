@@ -1,10 +1,14 @@
 package dev.biribiri.elysium.api.web;
 
 import dev.biribiri.elysium.auth.TokenPrincipal;
+import dev.biribiri.elysium.content.MediaAttachment;
 import dev.biribiri.elysium.content.MediaAttachments;
+import dev.biribiri.elysium.content.Poll;
 import dev.biribiri.elysium.content.PollService;
+import dev.biribiri.elysium.content.Status;
 import dev.biribiri.elysium.content.StatusService;
 import dev.biribiri.elysium.content.StatusTranslation;
+import dev.biribiri.elysium.translation.LanguageCodes;
 import io.swagger.v3.oas.annotations.ExternalDocumentation;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
@@ -15,6 +19,7 @@ import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.servlet.http.HttpServletRequest;
 import org.jspecify.annotations.Nullable;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.MediaType;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
@@ -31,8 +36,8 @@ import java.util.Objects;
 import java.util.Optional;
 
 /**
- * Gives a status's text in another language, which its author or server gave, rather than translating it, so that
- * clients' buttons for Mastodon's translations show it.
+ * Gives a status in another language: as its author or server wrote it, or else from the server's translation service.
+ * An author's own words are always used over a machine's.
  */
 @RestController
 @RequestMapping("/api/v1/statuses")
@@ -48,8 +53,13 @@ public class TranslationsController {
     private final PollService polls;
     private final MediaAttachments attachments;
     private final JsonBodies json;
+    private final StatusTranslator translator;
+    private final String mainLanguage;
 
-    TranslationsController(StatusService statuses, PollService polls, MediaAttachments attachments, JsonBodies json) {
+    TranslationsController(StatusService statuses, PollService polls, MediaAttachments attachments, JsonBodies json,
+                           StatusTranslator translator, @Value("${elysium.instance.languages:en}") List<String> languages) {
+        this.translator = translator;
+        this.mainLanguage = InstanceController.languages(languages).getFirst();
         this.statuses = statuses;
         this.polls = polls;
         this.attachments = attachments;
@@ -62,28 +72,34 @@ public class TranslationsController {
             operationId = "translateStatus",
             summary = "View a status in another language",
             description = """
-                    Gives the status's text and content warning in one of the other languages its author wrote it \
-                    in, which its `translation_languages` lists. `lang` can be sent as a form, a query parameter, or \
-                    JSON.
+                    Gives the status in one of the other languages its author wrote it in, which its \
+                    `translation_languages` lists, or else translated by the server's translation service, if the \
+                    admin has set one up. `GET /api/v1/instance/translation_languages` lists the service's languages. \
+                    `lang` can be sent as a form, a query parameter, or JSON.
 
                     Differences from Mastodon:
 
-                    - Nothing is translated by a service, so only a status whose `translatable` is true has any.
-                    - `lang` picks one of those languages, and a language such as `pt` also finds `pt-BR`. Without \
-                    `lang`, the first one that `Accept-Language` names is given, or else the first the status has.
-                    - The poll's options and the attachments' descriptions are the status's own, and so is the \
-                    content warning when the author didn't write one in this language.
-                    - `provider` is the status's server, and `language` says which language this is.
+                    - `lang` picks the language, and a language such as `pt` also finds `pt-BR`. Without `lang`, the \
+                    first available one that `Accept-Language` names is given, or else the first the author wrote, or \
+                    the server's main language.
+                    - The service only translates public and unlisted statuses that aren't local-only.
+                    - In the author's translations, the poll's options and the attachments' descriptions are the \
+                    status's own, and so is the content warning when the author didn't write one in this language. \
+                    `provider` is the status's server.
+                    - `language` says which language this is.
 
                     """ + ApiDocs.NEEDS_USER,
             externalDocs = @ExternalDocumentation(url = ApiDocs.MASTODON_DOCS + "statuses/#translate"),
             responses = {
                     @ApiResponse(responseCode = "200", description = "The status in the language."),
-                    @ApiResponse(responseCode = "403", description = "The status has no other languages."),
+                    @ApiResponse(responseCode = "403", description = "The status can't be translated."),
                     @ApiResponse(responseCode = "404", description = ApiDocs.NOT_FOUND),
                     @ApiResponse(responseCode = "413", description = "The body is too large."),
                     @ApiResponse(responseCode = "422", description = """
-                            The status isn't in `lang`, or the token has no user.""")
+                            The status isn't available in `lang`, or the token has no user."""),
+                    @ApiResponse(responseCode = "429", description = """
+                            The account has asked for too many new translations. `Retry-After` says when to retry."""),
+                    @ApiResponse(responseCode = "503", description = "The translation service isn't available.")
             })
     @RequestBody(content = @Content(
             mediaType = MediaType.APPLICATION_JSON_VALUE, schema = @Schema(implementation = TranslateBody.class)))
@@ -101,43 +117,45 @@ public class TranslationsController {
                         .orElseThrow(RecordNotFoundException::new)
                         : found)
                 .orElseThrow(RecordNotFoundException::new);
-        var translations = statuses.findTranslations(status.id());
         var language = status.language();
-        if (translations.isEmpty() || language == null) {
+        // A status whose language isn't known has no translations by its author.
+        var written = language == null ? List.<StatusTranslation>of() : statuses.findTranslations(status.id());
+        var poll = polls.find(status.id(), Optional.empty()).orElse(null);
+        var media = attachments.findByStatuses(List.of(status.id())).getOrDefault(status.id(), List.of());
+        var byMachine = translator.accepts(status, poll, media);
+        if (written.isEmpty() && !byMachine) {
             throw new ForbiddenActionException();
         }
-        StatusTranslation chosen;
-        if (lang != null) {
-            chosen = find(translations, lang).orElseThrow(() -> new InvalidRequestException(
-                    "Validation failed: the status isn't in " + lang));
-        } else {
-            chosen = accepted(request).stream()
-                    .map(locale -> find(translations, locale.toLanguageTag()))
-                    .flatMap(Optional::stream)
-                    .findFirst()
-                    .orElse(translations.getFirst());
+        var wanted = lang != null ? List.of(lang) : accepted(request).stream().map(Locale::toLanguageTag).toList();
+        for (var candidate : wanted) {
+            var found = find(written, candidate);
+            if (found.isPresent()) {
+                return written(found.get(), status, poll, media);
+            }
+            if (byMachine && translator.supports(status, candidate)) {
+                return translator.translate(viewer, status, poll, media, candidate);
+            }
         }
-        return TranslationResponse.of(chosen, status.spoilerText(), language, polls.find(status.id(), Optional.empty()).orElse(null),
-                attachments.findByStatuses(List.of(status.id())).getOrDefault(status.id(), List.of()),
-                Objects.requireNonNullElse(status.uri().getHost(), ""));
+        if (lang == null && !written.isEmpty()) {
+            return written(written.getFirst(), status, poll, media);
+        }
+        if (lang == null && translator.supports(status, mainLanguage)) {
+            return translator.translate(viewer, status, poll, media, mainLanguage);
+        }
+        throw new InvalidRequestException("Validation failed: the status isn't available in "
+                + (lang == null ? "any of the languages asked for" : lang));
     }
 
-    /**
-     * Statuses keep their codes as they're sent, while clients name languages either way, so {@code pt} and
-     * {@code pt-BR} find each other. An exact match comes first.
-     */
+    private static TranslationResponse written(
+            StatusTranslation translation, Status status, @Nullable Poll poll, List<MediaAttachment> media) {
+        return TranslationResponse.of(translation, status.spoilerText(), Objects.requireNonNull(status.language()), poll,
+                media, Objects.requireNonNullElse(status.uri().getHost(), ""));
+    }
+
     private static Optional<StatusTranslation> find(List<StatusTranslation> translations, String language) {
-        var wanted = language.toLowerCase(Locale.ROOT);
-        var primary = wanted.split("-", 2)[0];
-        return translations.stream()
-                .filter(translation -> translation.language().equalsIgnoreCase(wanted))
-                .findFirst()
-                .or(() -> translations.stream()
-                        .filter(translation -> {
-                            var code = translation.language().toLowerCase(Locale.ROOT);
-                            return code.split("-", 2)[0].equals(primary);
-                        })
-                        .findFirst());
+        return LanguageCodes.find(translations.stream().map(StatusTranslation::language).toList(), language)
+                .flatMap(code -> translations.stream()
+                        .filter(translation -> translation.language().equals(code)).findFirst());
     }
 
     /**
@@ -154,8 +172,8 @@ public class TranslationsController {
     @Schema(name = "Translate")
     private record TranslateBody(
             @Schema(description = """
-                    The language to give the status in, as an ISO 639 code. Missing means the first one that \
-                    `Accept-Language` names.""")
+                    The language to give the status in, as an ISO 639 code. Missing means the first available \
+                    one that `Accept-Language` names.""")
             @Nullable String lang) {
     }
 }

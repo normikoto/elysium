@@ -46,8 +46,8 @@ record StatusResponse(
         boolean localOnly,
         @Nullable String language,
         @Schema(description = """
-                Whether the status has text in other languages, which `POST /api/v1/statuses/:id/translate` gives. \
-                Elysium doesn't translate anything itself.""")
+                Whether `POST /api/v1/statuses/:id/translate` can give the status in another language: its author \
+                wrote it in one, or it's public or unlisted and the server's translation service knows its language.""")
         boolean translatable,
         @Schema(description = """
                 Not in Mastodon. The languages the status has text in besides `language`, in the order its author gave \
@@ -154,6 +154,7 @@ record StatusResponse(
      * @param filtered the viewer's filters that it matches, or null if there's no viewer
      * @param conversationId a number that identifies its thread, or null if it's been deleted
      * @param translationLanguages the languages it has text in besides its own
+     * @param machineTranslatable whether the server's translation service can translate it
      */
     static StatusResponse from(
             Status status, boolean showsParent, @Nullable String parentAcct, boolean local,
@@ -162,7 +163,8 @@ record StatusResponse(
             boolean includeText, LikeStats likes, BoostStats boosts, @Nullable StatusResponse reblog, @Nullable Object quote,
             QuoteApprovalResponse quoteApproval, long quotesCount, @Nullable PollResponse poll, boolean pinned,
             boolean bookmarked, boolean muted, @Nullable List<FilterResponse.ResultResponse> filtered,
-            List<ReactionResponse> reactions, @Nullable Integer conversationId, List<String> translationLanguages) {
+            List<ReactionResponse> reactions, @Nullable Integer conversationId, List<String> translationLanguages,
+            boolean machineTranslatable) {
         return new StatusResponse(
                 status.id().toString(),
                 ApiTimestamps.format(status.publishedAt()),
@@ -174,7 +176,7 @@ record StatusResponse(
                 status.visibility().value(),
                 status.localOnly(),
                 status.language(),
-                !translationLanguages.isEmpty(),
+                machineTranslatable || !translationLanguages.isEmpty(),
                 List.copyOf(translationLanguages),
                 status.uri().toString(),
                 pageUrl(status),

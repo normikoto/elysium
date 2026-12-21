@@ -19,6 +19,6 @@ class ModularityTests {
         assertThat(modules.stream().map(module -> module.getIdentifier().toString()))
                 .containsExactlyInAnyOrder(
                         "actor", "announcement", "api", "auth", "content", "federation", "graph", "http", "jobs", "mail", "media", "moderation", "notification", "push",
-                        "ratelimit", "text", "timeline", "web");
+                        "ratelimit", "text", "timeline", "translation", "web");
     }
 }

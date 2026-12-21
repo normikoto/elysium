@@ -21,6 +21,7 @@ import dev.biribiri.elysium.moderation.BubbleDomains;
 import dev.biribiri.elysium.moderation.DomainBlocks;
 import dev.biribiri.elysium.moderation.Rules;
 import dev.biribiri.elysium.push.PushSubscriptions;
+import dev.biribiri.elysium.translation.Translator;
 import io.swagger.v3.oas.annotations.ExternalDocumentation;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
@@ -93,6 +94,7 @@ public class InstanceController {
     private final BubbleDomains bubble;
     private final boolean publishDomainBlocks;
     private final List<String> languages;
+    private final Translator translator;
 
     InstanceController(
             InstanceProperties instance,
@@ -112,10 +114,12 @@ public class InstanceController {
             InstanceDescription description,
             DomainBlocks domainBlocks,
             BubbleDomains bubble,
+            Translator translator,
             @Value("${elysium.peers.publish:true}") boolean publishPeers,
             @Value("${elysium.domain-blocks.publish:false}") boolean publishDomainBlocks,
             @Value("${elysium.instance.languages:en}") List<String> languages) {
         this.languages = languages(languages);
+        this.translator = translator;
         this.domainBlocks = domainBlocks;
         this.bubble = bubble;
         this.publishDomainBlocks = publishDomainBlocks;
@@ -281,6 +285,22 @@ public class InstanceController {
         return new ExtendedDescriptionResponse(ApiTimestamps.format(saved.updatedAt()), saved.html());
     }
 
+    @GetMapping("/v1/instance/translation_languages")
+    @Operation(
+            operationId = "getInstanceTranslationLanguages",
+            summary = "View the languages that statuses can be translated into",
+            description = """
+                    Lists the languages that the server's translation service translates each language into. `und` is \
+                    for statuses with no `language`. Empty if the admin hasn't set a service up. The languages that \
+                    authors write a status in themselves are in its `translation_languages` instead.""",
+            externalDocs = @ExternalDocumentation(url = ApiDocs.MASTODON_DOCS + "instance/#translation_languages"),
+            responses = {
+                    @ApiResponse(responseCode = "200", description = "Target languages by source language."),
+                    @ApiResponse(responseCode = "503", description = "The translation service isn't available.")})
+    public Map<String, List<String>> translationLanguages() {
+        return translator.languages();
+    }
+
     @GetMapping("/v1/instance/activity")
     @Operation(
             operationId = "getInstanceActivity",
@@ -358,8 +378,8 @@ public class InstanceController {
                         mediaAttachments(),
                         new InstanceResponse.Polls(Poll.MAX_OPTIONS, Poll.MAX_OPTION_CHARACTERS, Poll.MIN_EXPIRATION,
                                 Poll.MAX_EXPIRATION),
-                        // Clients only offer to translate when this is on, and then only statuses that are translatable,
-                        // which here means ones their authors wrote in other languages too.
+                        // Clients only offer to translate when this is on. It's on without a provider too, since authors
+                        // can write statuses in other languages themselves.
                         Map.of("enabled", true),
                         new InstanceV2Response.Vapid(push.serverKey())),
                 new InstanceV2Response.Registrations(
@@ -378,7 +398,7 @@ public class InstanceController {
      * akkoma-fe sets its interface language to the first one, unless the browser asks for another one listed, so the
      * list can't be empty.
      */
-    private static List<String> languages(List<String> configured) {
+    static List<String> languages(List<String> configured) {
         var languages = configured.stream().map(String::strip).filter(language -> !language.isEmpty()).toList();
         return languages.isEmpty() ? List.of("en") : languages;
     }

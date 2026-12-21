@@ -671,7 +671,7 @@ Anyone can register an app, without logging in. An app that nobody has authorize
 removed, and has to register again. Once someone authorizes an app, it's kept, even if they revoke it later.
 
 ## Rate limits
-Logins, sign-ups, app registrations, API requests without a token, and feeds are limited, and requests over a limit get
+Logins, sign-ups, app registrations, API requests without a token, feeds, and translations are limited, and requests over a limit get
 a `429` response:
 
 | Attempts                                         | Limit             |
@@ -689,11 +689,12 @@ a `429` response:
 | Follows from a profile page by visitors from other servers, from one address | 10 per minute |
 | Client API requests without a token from one address | 300 per 5 minutes |
 | [Feeds](#profiles) from one address               | 60 per 5 minutes  |
+| New [translations](configuration.md#translation) for one account | 60 per 5 minutes |
 
 Wrong two-factor codes also count toward the limit for their address. After 5 wrong codes in a row, logging in starts again
 from the password, and so does waiting more than 5 minutes after typing it.
 
-API requests with a token still count toward password and email limits. They skip the general API request limit.
+API requests with a token still count toward password, email, and translation limits. They skip the general API request limit.
 A server that seems to be behind a misconfigured reverse proxy, because it gets
 requests from its own host or private network, doesn't limit API requests or feeds from those addresses, so that one
 client can't lock everyone else out.
