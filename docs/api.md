@@ -1179,6 +1179,8 @@ Pleroma's `POST /auth/password` emails a link to choose a new password to the ac
 - Blocking or muting yourself gets a 422, and so does a mute `duration` that's negative or not a whole number of
   seconds. `duration` can be up to about 100 years. Muting an account already muted replaces the mute's `notifications`
   and `duration`.
+- Pleroma's `expires_in`, which pleroma-fe sends, is another name for a mute's `duration`. If both are given, `duration`
+  is used, even if it's 0.
 - `GET /api/v1/blocks` and `/api/v1/mutes` page by when each block or mute was made, like `:id/followers`, and leave out
   suspended and deleted accounts. A mute that's changed counts as made then. Expired mutes are left out of the list,
   and stop hiding anything as soon as they expire.
