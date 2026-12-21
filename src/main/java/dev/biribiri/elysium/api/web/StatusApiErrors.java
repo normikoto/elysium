@@ -14,6 +14,9 @@ import dev.biribiri.elysium.graph.InvalidAccountListException;
 import dev.biribiri.elysium.graph.InvalidRelationshipFileException;
 import dev.biribiri.elysium.moderation.InvalidReportException;
 import dev.biribiri.elysium.timeline.MarkerConflictException;
+import dev.biribiri.elysium.translation.TranslationLimitException;
+import dev.biribiri.elysium.translation.TranslationUnavailableException;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.ExceptionHandler;
@@ -147,6 +150,18 @@ class StatusApiErrors {
     @ExceptionHandler(RemoteActorResolver.ResolveLimitException.class)
     ResponseEntity<Map<String, String>> tooManyLookups(RemoteActorResolver.ResolveLimitException e) {
         return ResponseEntity.status(HttpStatus.TOO_MANY_REQUESTS).body(Map.of("error", e.getMessage()));
+    }
+
+    @ExceptionHandler
+    ResponseEntity<Map<String, String>> tooManyTranslations(TranslationLimitException e) {
+        return ResponseEntity.status(HttpStatus.TOO_MANY_REQUESTS)
+                .header(HttpHeaders.RETRY_AFTER, e.retryAfterSeconds())
+                .body(Map.of("error", e.getMessage()));
+    }
+
+    @ExceptionHandler
+    ResponseEntity<Map<String, String>> translationUnavailable(TranslationUnavailableException e) {
+        return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE).body(Map.of("error", e.getMessage()));
     }
 
     @ExceptionHandler(ForbiddenActionException.class)

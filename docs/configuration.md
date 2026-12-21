@@ -14,7 +14,7 @@ Set these in your `application.properties`:
 | `elysium.registration.mode`        | Optional. Who can create an account at `/signup` or in an app: `open`, `approval`, or `closed`. Defaults to `closed`. See [Sign-ups](accounts.md#sign-ups) for what each allows and what it needs. |
 | `spring.mail.host`                 | Optional. The SMTP host for sign-up and password reset emails. Unset by default, which disables email. See [Email](#email). |
 | `elysium.mail.from`                | Required once `spring.mail.host` is set. The address that email comes from, which your SMTP server has to allow. |
-| `elysium.rate-limit.enabled`       | Optional. Set to `false` to turn off the limits on logins, sign-ups, app registrations, API requests without a token, and feeds, if you enforce your own elsewhere. Defaults to `true`. See [Rate limits](accounts.md#rate-limits). |
+| `elysium.rate-limit.enabled`       | Optional. Set to `false` to turn off the limits on logins, sign-ups, app registrations, API requests without a token, feeds, and translations, if you enforce your own elsewhere. Defaults to `true`. See [Rate limits](accounts.md#rate-limits). |
 | `elysium.usage.publish`            | Optional. Set to `false` to hide [account activity and weekly counts](#usage-statistics). Defaults to `true`. Elysium still records account activity when publishing is off. |
 | `elysium.peers.publish`            | Optional. Set to `false` to make [`GET /api/v1/instance/peers`](api.md#instance) return 404 instead of listing the servers Elysium knows accounts from. Defaults to `true`. `stats.domain_count` in `GET /api/v1/instance` still counts them. |
 | `elysium.domain-blocks.publish`    | Optional. Set to `true` to publish suspended and limited domain names at [`GET /api/v1/instance/domain_blocks`](api.md#instance). Defaults to `false`. Comments remain private. |
@@ -37,6 +37,9 @@ Set these in your `application.properties`:
 | `elysium.attachments.remote-cache-enabled` | Optional. Set to `false` to link to other servers' attachments rather than keep copies of them. Defaults to `true`. See [Media](#media). |
 | `elysium.attachments.remote-cache-retention` | Optional. How long a copy of another server's attachment, avatar, header, or background is kept, such as `7d`. Defaults to `30d`. See [Media](#media). |
 | `elysium.attachments.remote-download-budget` | Optional. How much each other server's attachments can add up to in an hour, such as `500MB`. Defaults to `2GB`. |
+| `elysium.translation.deepl.api-key` | Optional. A [DeepL API](https://www.deepl.com/pro-api) key, from the free or paid plan, for translating posts. Unset by default, which turns DeepL off. See [Translation](#translation). |
+| `elysium.translation.libretranslate.url` | Optional. The address of a [LibreTranslate](https://libretranslate.com) server for translating posts, such as `http://localhost:5000`. Unset by default, which turns LibreTranslate off. It can't be set along with a DeepL key. See [Translation](#translation). |
+| `elysium.translation.libretranslate.api-key` | Optional. The key for a LibreTranslate server that asks for one. Unset by default. |
 | `elysium.media.directory`          | Optional. Writable directory for uploaded images, video, and audio. Defaults to `media` in the working directory. Back up the directory with the database, using the path set by `compose.yaml` or `elysium.service` if applicable. |
 | `elysium.streaming.max-connections` | Optional. How many [streaming](#streaming) connections can be open at once, from all clients together. Past that, new ones are refused until others close. Defaults to `1000`. |
 | `server.servlet.session.timeout`   | Optional. How long a login session lasts without a request. Defaults to `30m`. See [Login sessions](accounts.md#login-sessions). |
@@ -112,6 +115,26 @@ Email is needed for the `open` and `approval` [sign-up modes](accounts.md#sign-u
 - Set `spring.mail.port`, `spring.mail.username`, and `spring.mail.password` if your SMTP server needs them.
 - Set `spring.mail.properties.mail.smtp.starttls.required=true`, so that email isn't sent unencrypted, unless the server
   uses port 465 with `spring.mail.protocol=smtps`.
+
+## Translation
+
+People can translate posts from apps that support it, once you set up either DeepL or LibreTranslate. DeepL is a paid
+service with a free tier, and LibreTranslate is free software that you can run yourself. The server doesn't start if both
+are set.
+
+- The text, content warning, poll options, and attachment descriptions of a post go to the service when someone translates
+  it. That includes posts from other servers.
+- Only public and unlisted posts are sent. Followers-only, direct, and local-only posts never are.
+- The service isn't told who asked.
+- Translations are reused for up to a day, so a popular post isn't sent each time.
+- DeepL charges by the character. Each account can ask for 60 new translations every 5 minutes, which doesn't cap what the
+  whole server uses, so set a cost limit in your DeepL account.
+
+LibreTranslate can be on a private address, and doesn't need to be reachable from the internet. In Docker, `localhost` is
+the Elysium container itself, so use the address of the container or host that runs LibreTranslate.
+
+To check that it works, restart the server and open `/api/v1/instance/translation_languages`. It lists the languages that
+can be translated, `{}` if no service is set, or an error if the service can't be reached. The log says why.
 
 ## Media
 

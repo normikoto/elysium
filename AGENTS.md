@@ -49,6 +49,7 @@ boundaries. Allowed dependencies are declared in each module's `package-info.jav
 | `text`        | Rendering plain text and Markdown as HTML, and making remote HTML safe | nothing                                        |
 | `jobs`        | Background jobs, and retrying event listeners | nothing                                     |
 | `http`        | Requests to untrusted servers that can't reach private addresses | nothing                     |
+| `translation` | Machine translation through DeepL or LibreTranslate | `ratelimit`, `text`               |
 | `actor`       | Local and remote actors, profiles, keys, and the server's background | `jobs`, `media`, `text`                        |
 | `ratelimit`   | Counting attempts per client               | `actor`                                        |
 | `auth`        | Logins, sign-ups, OAuth, HTTP security     | `actor`, `content`, `mail`, `moderation`, `ratelimit` |
@@ -59,7 +60,7 @@ boundaries. Allowed dependencies are declared in each module's `package-info.jav
 | `timeline`    | Home, list, and public feeds, and read markers | `actor`, `content`, `graph`                    |
 | `notification` | Notifications and direct-message conversations | `actor`, `auth`, `content`, `graph`, `moderation`, `timeline` |
 | `push`        | Web Push subscriptions, and sending notifications to push services | `actor`, `auth`, `content`, `graph`, `http`, `jobs`, `notification`, `text` |
-| `api`         | Mastodon-compatible REST API               | `actor`, `announcement`, `auth`, `content`, `graph`, `moderation`, `notification`, `push`, `text`, `timeline` |
+| `api`         | Mastodon-compatible REST API               | `actor`, `announcement`, `auth`, `content`, `graph`, `moderation`, `notification`, `push`, `text`, `timeline`, `translation` |
 | `web`         | Public HTML pages (Thymeleaf)              | `actor`, `auth`, `content`, `graph`, `moderation`, `ratelimit`, `text`, `timeline` |
 | `federation`  | ActivityPub, WebFinger, and NodeInfo       | `actor`, `actor::signing`, `content`, `graph`, `http`, `jobs`, `mail`, `moderation`, `ratelimit`, `text` |
 

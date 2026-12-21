@@ -74,12 +74,15 @@ class StatusResponses {
     private final ReactionService reactions;
     private final BookmarkService bookmarks;
     private final ThreadMuteService threadMutes;
+    private final StatusTranslator translator;
 
     StatusResponses(
             ActorService actors, AccountResponses accounts, InstanceProperties instance,
             StatusService statuses, LikeService likes, BoostService boosts, MediaAttachments attachments,
             QuoteService quotes, BlockService blocks, PollService polls, StatusPinService pins, PostFilters filters,
-            CustomEmojis emojis, ReactionService reactions, BookmarkService bookmarks, ThreadMuteService threadMutes) {
+            CustomEmojis emojis, ReactionService reactions, BookmarkService bookmarks, ThreadMuteService threadMutes,
+            StatusTranslator translator) {
+        this.translator = translator;
         this.threadMutes = threadMutes;
         this.reactions = reactions;
         this.bookmarks = bookmarks;
@@ -355,7 +358,8 @@ class StatusResponses {
                         .toList(),
                 // A boost keeps its own, since pleroma-fe would show it as another post in the boosted status's thread.
                 conversationId(threadIds.get(status.id())),
-                translationLanguages.getOrDefault(status.id(), List.of()));
+                translationLanguages.getOrDefault(status.id(), List.of()),
+                translator.canTranslate(status, pollsById.get(status.id()), media.getOrDefault(status.id(), List.of())));
         // A status that's quoted only shows what it quotes in turn by ID, as on Mastodon, so that quotes don't nest.
         Function<Status, StatusResponse> nested = status -> basic.apply(status, null,
                 Optional.ofNullable(quoteRows.get(status.id())).map(StatusResponses::shallow).orElse(null));

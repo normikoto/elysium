@@ -96,6 +96,14 @@ spring.datasource.password=
 #elysium.attachments.remote-cache-retention=30d
 #elysium.attachments.remote-download-budget=2GB
 
+# Translate public posts for people who ask to, with either DeepL or a LibreTranslate server. Set only one: the server
+# doesn't start with both. Posts' text is sent to the service, and DeepL charges by the character. See
+# docs/configuration.md.
+#elysium.translation.deepl.api-key=
+#elysium.translation.libretranslate.url=http://localhost:5000
+# Only for a LibreTranslate server that asks for a key.
+#elysium.translation.libretranslate.api-key=
+
 # Where uploaded files are kept. Back this directory up along with the database, which refers to the files in it.
 #elysium.media.directory=media
 
