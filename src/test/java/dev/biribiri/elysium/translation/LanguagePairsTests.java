@@ -49,6 +49,12 @@ class LanguagePairsTests {
     }
 
     @Test
+    void detectsALanguageThatIsMarkedAsUnknown() {
+        assertThat(pairs.hasSource("und")).isTrue();
+        assertThat(pairs.find("und", "de")).contains(new LanguagePairs.Pair(null, "de", "de"));
+    }
+
+    @Test
     void takesBothCodesForNorwegian() {
         var norwegian = new LanguagePairs(Map.of("nb", List.of("en"), "en", List.of("nb")));
 

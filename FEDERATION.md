@@ -1001,7 +1001,7 @@ applies to each of them. Other object types are ignored.
   is ignored. Hashtag links in the `content` don't count, as on Mastodon.
 - In `content`, Elysium keeps `p`, `br`, `span`, `a`, `del`, `s`, `pre`, `code`, `em`, `strong`, `b`, `i`, `u`, `ul`,
   `ol`, `li`, and `blockquote`. Headings become bold paragraphs, and other elements become plain text.
-  Links keep only HTTP and HTTPS `href` values and get `rel="nofollow noopener noreferrer"`. Elysium keeps only
+  An `ol` keeps its `start`. Links keep only HTTP and HTTPS `href` values and get `rel="nofollow noopener noreferrer"`. Elysium keeps only
   Mastodon’s `h-card`, `mention`, `hashtag`, `u-url`, `invisible`, and `ellipsis` classes and removes other
   attributes.
 

@@ -165,7 +165,8 @@ A status can have text in several languages, as ActivityPub's `contentMap` allow
     other languages of its own, gets a 403.
   - Each account can ask for 60 new translations every 5 minutes, and then gets a 429 with a `Retry-After` header. Ones
     the server still has don't count.
-  - If the service fails or is over its quota, the response is a 503.
+  - If the service fails or is over its quota, the response is a 503. Without `lang`, a status with other languages of its
+    own gives one of those instead.
   - The response has `language`, which isn't in Mastodon.
   - `provider` is `DeepL.com` or `LibreTranslate`, or the status's server for its author's text.
   - In the author's text, a missing content warning is the status's own, and so are poll options and attachment

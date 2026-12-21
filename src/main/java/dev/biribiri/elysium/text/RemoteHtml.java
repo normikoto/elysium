@@ -34,6 +34,7 @@ public final class RemoteHtml {
             .addAttributes("a", "href", "class")
             .addAttributes("span", "class")
             .addAttributes("p", "class")
+            .addAttributes("ol", "start")
             .addProtocols("a", "href", "http", "https")
             .addEnforcedAttribute("a", "rel", LINK)
             .addEnforcedAttribute("a", "target", "_blank");

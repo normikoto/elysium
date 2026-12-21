@@ -9,6 +9,7 @@ import dev.biribiri.elysium.content.Status;
 import dev.biribiri.elysium.content.StatusService;
 import dev.biribiri.elysium.content.StatusTranslation;
 import dev.biribiri.elysium.translation.LanguageCodes;
+import dev.biribiri.elysium.translation.TranslationUnavailableException;
 import io.swagger.v3.oas.annotations.ExternalDocumentation;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
@@ -99,7 +100,9 @@ public class TranslationsController {
                             The status isn't available in `lang`, or the token has no user."""),
                     @ApiResponse(responseCode = "429", description = """
                             The account has asked for too many new translations. `Retry-After` says when to retry."""),
-                    @ApiResponse(responseCode = "503", description = "The translation service isn't available.")
+                    @ApiResponse(responseCode = "503", description = """
+                            The translation service isn't available. Without `lang`, a status its author wrote in \
+                            other languages gives one of those instead.""")
             })
     @RequestBody(content = @Content(
             mediaType = MediaType.APPLICATION_JSON_VALUE, schema = @Schema(implementation = TranslateBody.class)))
@@ -132,8 +135,16 @@ public class TranslationsController {
             if (found.isPresent()) {
                 return written(found.get(), status, poll, media);
             }
-            if (byMachine && translator.supports(status, candidate)) {
-                return translator.translate(viewer, status, poll, media, candidate);
+            try {
+                if (byMachine && translator.supports(status, candidate)) {
+                    return translator.translate(viewer, status, poll, media, candidate);
+                }
+            } catch (TranslationUnavailableException e) {
+                // Without lang, the author's own text will do, and it doesn't need the service.
+                if (lang != null || written.isEmpty()) {
+                    throw e;
+                }
+                byMachine = false;
             }
         }
         if (lang == null && !written.isEmpty()) {
