@@ -22,6 +22,12 @@ class RemoteHtmlTests {
     }
 
     @Test
+    void keepsWhereANumberedListStarts() {
+        assertThat(RemoteHtml.sanitize("<ol start=\"2024\" onclick=\"a()\"><li>What a year</li></ol>"))
+                .isEqualTo("<ol start=\"2024\"><li>What a year</li></ol>");
+    }
+
+    @Test
     void removesScriptsAndEventHandlers() {
         var html = "<p onclick=\"alert(1)\">Hi<script>alert(2)</script><img src=x onerror=alert(3)></p>"
                 + "<style>body{display:none}</style><iframe src=\"https://example.com\"></iframe>";

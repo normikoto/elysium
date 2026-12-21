@@ -126,6 +126,7 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 
+- Numbered lists in new posts from other servers start at the number their author gave, rather than always at 1.
 - Mutes made in pleroma-fe with a time limit end when they should. Before, they were permanent. Existing ones stay
   permanent until they're lifted or made again. See [Blocks and mutes](docs/api.md#blocks-and-mutes).
 - pleroma-fe can save the profile, and its profile settings, rather than getting an error for the Pleroma settings it

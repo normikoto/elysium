@@ -285,6 +285,18 @@ class TranslationIntegrationTests {
     }
 
     @Test
+    void fallsBackToTheAuthorsTranslationWhenTheProviderFails() throws Exception {
+        var id = create("""
+                {"status": "Good evening", "language": "en", "translations": {"fr": {"status": "Bonsoir"}}}""");
+        failing = true;
+
+        mockMvc.perform(translate(id).header("Accept-Language", "de, fr;q=0.5"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.content").value("<p>Bonsoir</p>"));
+        mockMvc.perform(translate(id).param("lang", "de")).andExpect(status().isServiceUnavailable());
+    }
+
+    @Test
     void limitsEachAccount() throws Exception {
         var id = create("{\"status\": \"Once\", \"language\": \"en\"}");
         mockMvc.perform(withToken(post("/api/v1/statuses/" + id + "/translate"), "dora").param("lang", "fr"))

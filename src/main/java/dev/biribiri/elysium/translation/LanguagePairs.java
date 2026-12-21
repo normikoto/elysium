@@ -93,7 +93,9 @@ final class LanguagePairs {
     }
 
     private Optional<String> findSource(@Nullable String source) {
-        return source == null ? Optional.of(Translator.UNKNOWN_LANGUAGE) : LanguageCodes.find(sources.keySet(), source);
+        // Some posts say outright that their language isn't known, rather than leaving it out.
+        return source == null || source.equalsIgnoreCase(Translator.UNKNOWN_LANGUAGE)
+                ? Optional.of(Translator.UNKNOWN_LANGUAGE) : LanguageCodes.find(sources.keySet(), source);
     }
 
     /**
