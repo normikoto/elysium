@@ -30,6 +30,36 @@ public interface AccountSettings {
 
     void removeAlias(UUID id, @Nullable String address);
 
+    boolean isTwoFactorOn(UUID id);
+
+    /**
+     * Replaces the account's recovery codes, whether or not two-factor login is on.
+     *
+     * @return the new codes, which can't be read again
+     */
+    List<String> createRecoveryCodes(UUID id);
+
+    /**
+     * Starts setting up two-factor login, replacing any setup that wasn't confirmed.
+     */
+    TwoFactorSetup startTwoFactorSetup(UUID id);
+
+    /**
+     * Turns two-factor login on and signs out every browser. The account needs recovery codes first.
+     */
+    void confirmTwoFactor(UUID id, HttpServletRequest request, @Nullable String password, @Nullable String code);
+
+    void disableTwoFactor(UUID id, HttpServletRequest request, @Nullable String password);
+
+    /**
+     * What an authenticator app needs.
+     *
+     * @param key             the secret in Base32, for typing in
+     * @param provisioningUri the {@code otpauth:} link to show as a QR code
+     */
+    record TwoFactorSetup(String key, String provisioningUri) {
+    }
+
     /** A refusal safe to show to the account holder. */
     class Refused extends RuntimeException {
         private final HttpStatus status;

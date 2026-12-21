@@ -650,6 +650,9 @@ browser use the same login flow.
   person. Their password is then enough to log in, and they can turn two-factor login on again. `reset-password` doesn't
   turn it off.
 - **Turning it off** needs the password.
+- **Apps made for Pleroma**, such as pleroma-fe, can do all of this too. They show the recovery codes first, and turning it
+  on logs the account out of every browser. Any app that's allowed to change the account can replace its recovery codes
+  without the password, which stops the old ones from working. Logging in with a recovery code still needs the password.
 
 Keep the server clock synchronized with NTP. Codes can fail if the clock is off by about 30 seconds.
 

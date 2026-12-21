@@ -1386,6 +1386,30 @@ as logging in. Too many attempts get 429 with `Retry-After` in seconds. A busy p
 - `POST /api/pleroma/delete_account` permanently deletes the account. The server's last admin can't delete their account.
 - `POST /api/pleroma/move_account` transfers followers to `target_account`. See [Moving your account](#moving-your-account).
 
+### Two-factor login
+
+These follow [Pleroma's API](https://docs.akkoma.dev/stable/development/API/pleroma_api/). They need a user token with
+`write:accounts`, except the first, which needs `read:accounts`. Pleroma's `read:security` and `write:security` scopes
+don't exist here. To turn two-factor login on, call the middle three in the order they're listed.
+
+- `GET /api/pleroma/accounts/mfa` returns `{"settings":{"enabled":false,"totp":false}}`. The two are always the same.
+- `GET /api/pleroma/accounts/mfa/backup_codes` returns 10 new recovery codes in `codes`. Each call replaces the old ones,
+  even when two-factor login is on.
+- `GET /api/pleroma/accounts/mfa/setup/totp` returns a new secret in `key`, and as an `otpauth:` link in
+  `provisioning_uri`. Each call replaces the secret of an unfinished setup. It gets 422 when two-factor login is on.
+- `POST /api/pleroma/accounts/mfa/confirm/totp` takes `password` and the authenticator app's `code`, and turns two-factor
+  login on. It signs out every browser, and apps keep their access. A wrong password or code gets 422, and so does
+  confirming without recovery codes or a setup.
+- `DELETE /api/pleroma/accounts/mfa/totp` takes `password` and turns two-factor login off. A wrong password gets HTTP 200
+  with `error`, so check the body.
+
+The last two take the same kinds of body as the endpoints above, return `{}` on success, and have the same 429 and 503.
+Wrong codes are limited like wrong passwords.
+
+`/oauth/mfa/challenge` isn't implemented, since people log in on Elysium's own pages, which ask for the code.
+
+### Other settings
+
 People can also hide their followers and following on the `/settings` page. As on Mastodon, there's no API for automated
 post deletion. It's on the `/settings/post-cleanup` page, and its deletions reach clients as if the author had deleted
 each post.

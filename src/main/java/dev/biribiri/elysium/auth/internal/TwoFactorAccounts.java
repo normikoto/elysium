@@ -100,23 +100,49 @@ class TwoFactorAccounts {
      */
     Optional<Confirmed> confirm(UUID actorId, byte[] secret, long step, long loginGeneration) {
         return transaction.execute(status -> {
-            var confirmed = jdbc.sql("""
-                            UPDATE account_credential
-                            SET totp_enabled_at = now(), totp_last_step = :step, updated_at = now()
-                            WHERE actor_id = :actorId AND totp_enabled_at IS NULL AND totp_secret = :secret
-                              AND login_generation = :generation
-                            """)
-                    .param("actorId", actorId)
-                    .param("secret", secret)
-                    .param("step", step)
-                    .param("generation", loginGeneration)
-                    .update() > 0;
-            if (!confirmed) {
+            if (!turnOn(actorId, secret, step, loginGeneration)) {
                 return Optional.<Confirmed>empty();
             }
+            // An app may have created some already, and only the ones shown now should work.
+            deleteRecoveryCodes(actorId);
             var codes = insertRecoveryCodes(actorId);
             return accounts.endSessions(actorId).map(generation -> new Confirmed(codes, generation));
         });
+    }
+
+    /**
+     * Does what {@link #confirm} does, but keeps the recovery codes from {@link #createRecoveryCodes}, for apps that show them
+     * before setting up the authenticator app.
+     *
+     * @return false if this isn't the secret being set up, the generation has ended, or there are no recovery codes, since
+     * losing the phone would then lock the person out
+     */
+    boolean confirmWithPreparedCodes(UUID actorId, byte[] secret, long step, long loginGeneration) {
+        return Boolean.TRUE.equals(transaction.execute(status -> {
+            if (!turnOn(actorId, secret, step, loginGeneration)) {
+                return false;
+            }
+            if (recoveryCodesLeft(actorId) == 0) {
+                status.setRollbackOnly();
+                return false;
+            }
+            accounts.endSessions(actorId);
+            return true;
+        }));
+    }
+
+    private boolean turnOn(UUID actorId, byte[] secret, long step, long loginGeneration) {
+        return jdbc.sql("""
+                        UPDATE account_credential
+                        SET totp_enabled_at = now(), totp_last_step = :step, updated_at = now()
+                        WHERE actor_id = :actorId AND totp_enabled_at IS NULL AND totp_secret = :secret
+                          AND login_generation = :generation
+                        """)
+                .param("actorId", actorId)
+                .param("secret", secret)
+                .param("step", step)
+                .param("generation", loginGeneration)
+                .update() > 0;
     }
 
     /**
@@ -179,7 +205,29 @@ class TwoFactorAccounts {
             if (!enabled) {
                 return Optional.<List<String>>empty();
             }
-            jdbc.sql("DELETE FROM account_recovery_code WHERE actor_id = :actorId").param("actorId", actorId).update();
+            deleteRecoveryCodes(actorId);
+            return Optional.of(insertRecoveryCodes(actorId));
+        });
+    }
+
+    /**
+     * Does what {@link #replaceRecoveryCodes} does, but also while two-factor login is off, for
+     * {@link #confirmWithPreparedCodes} to keep. Codes do nothing until it's on.
+     *
+     * @return empty if the account has no password
+     */
+    Optional<List<String>> createRecoveryCodes(UUID actorId) {
+        return transaction.execute(status -> {
+            // Locks the row, so that two requests at once can't leave both sets of codes working.
+            var found = jdbc.sql("SELECT 1 FROM account_credential WHERE actor_id = :actorId FOR UPDATE")
+                    .param("actorId", actorId)
+                    .query(Integer.class)
+                    .optional()
+                    .isPresent();
+            if (!found) {
+                return Optional.<List<String>>empty();
+            }
+            deleteRecoveryCodes(actorId);
             return Optional.of(insertRecoveryCodes(actorId));
         });
     }
@@ -198,9 +246,13 @@ class TwoFactorAccounts {
                             """)
                     .param("actorId", actorId)
                     .update() > 0;
-            jdbc.sql("DELETE FROM account_recovery_code WHERE actor_id = :actorId").param("actorId", actorId).update();
+            deleteRecoveryCodes(actorId);
             return changed;
         }));
+    }
+
+    private void deleteRecoveryCodes(UUID actorId) {
+        jdbc.sql("DELETE FROM account_recovery_code WHERE actor_id = :actorId").param("actorId", actorId).update();
     }
 
     private List<String> insertRecoveryCodes(UUID actorId) {

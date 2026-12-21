@@ -9,6 +9,9 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Added
 
+- People can turn two-factor login on and off and get new recovery codes from apps made for Pleroma, such as pleroma-fe.
+  These apps can replace recovery codes without the password. See [Two-factor
+  login](docs/accounts.md#two-factor-login).
 - pleroma-fe's notification settings work. Blocking notifications from strangers is the same setting as the notification
   policy's for people you don't follow, and hiding notification contents leaves the sender and text out of push
   notifications. See [Notification policies and
