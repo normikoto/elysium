@@ -52,6 +52,7 @@ import java.util.Map;
         PleromaAccountController.class,
         PleromaImportsController.class,
         PleromaNotificationsController.class,
+        PleromaTwoFactorController.class,
         PollsController.class,
         PushSubscriptionController.class,
         ReactionsController.class,

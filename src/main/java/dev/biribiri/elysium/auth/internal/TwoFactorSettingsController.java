@@ -2,7 +2,7 @@ package dev.biribiri.elysium.auth.internal;
 
 import dev.biribiri.elysium.actor.Actor;
 import dev.biribiri.elysium.actor.ActorService;
-import dev.biribiri.elysium.actor.InstanceProperties;
+import dev.biribiri.elysium.auth.AccountSettings;
 import dev.biribiri.elysium.ratelimit.RateLimiter;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
@@ -30,7 +30,8 @@ import java.util.UUID;
 
 /**
  * Turning two-factor login on and off, and replacing recovery codes. Like deleting an account, each of these needs the
- * password, so that a browser left logged in isn't enough, and wrong passwords count toward the account's login limits.
+ * password here, so that a browser left logged in isn't enough, and wrong passwords count toward the account's login limits.
+ * Pleroma's API replaces recovery codes without it, since its clients never ask: see {@link OwnAccount#createRecoveryCodes}.
  *
  * <p>Pages that show the secret or recovery codes are answers to a form, never redirected to, so the secret is never in a URL,
  * and they're marked so that they aren't cached.
@@ -39,22 +40,19 @@ import java.util.UUID;
 class TwoFactorSettingsController {
 
     private final ActorService actors;
-    private final LocalAccounts accounts;
+    private final OwnAccount ownAccount;
     private final TwoFactorAccounts twoFactor;
     private final AuthRateLimits limits;
-    private final InstanceProperties instance;
 
     TwoFactorSettingsController(
             ActorService actors,
-            LocalAccounts accounts,
+            OwnAccount ownAccount,
             TwoFactorAccounts twoFactor,
-            AuthRateLimits limits,
-            InstanceProperties instance) {
+            AuthRateLimits limits) {
         this.actors = actors;
-        this.accounts = accounts;
+        this.ownAccount = ownAccount;
         this.twoFactor = twoFactor;
         this.limits = limits;
-        this.instance = instance;
     }
 
     @GetMapping(SecurityConfig.TWO_FACTOR_SETTINGS_PATH)
@@ -181,28 +179,13 @@ class TwoFactorSettingsController {
             Model model,
             HttpServletRequest request,
             HttpServletResponse response) {
-        var wait = limits.beginPasswordCheck(request, account.username());
-        if (wait.isPresent()) {
-            response.setHeader(HttpHeaders.RETRY_AFTER, RateLimiter.retryAfterSeconds(wait.get()));
-            return Optional.of(failed(
-                    HttpStatus.TOO_MANY_REQUESTS, "Too many attempts. Try again later.", account, model, response));
-        }
         try {
-            if (!accounts.passwordMatches(account.id(), password)) {
-                limits.loginFailed(request);
-                return Optional.of(failed(HttpStatus.UNPROCESSABLE_CONTENT, "Incorrect password.", account, model, response));
-            }
-        } catch (PasswordHashingBusyException e) {
-            limits.loginNotCounted(request);
-            return Optional.of(failed(
-                    HttpStatus.SERVICE_UNAVAILABLE, "The server is busy. Try again in a moment.", account, model, response));
-        } catch (RuntimeException e) {
-            // Such as the database being down, which shouldn't use up anyone's attempts.
-            limits.loginNotCounted(request);
-            throw e;
+            ownAccount.checkPassword(account.id(), request, password);
+            return Optional.empty();
+        } catch (AccountSettings.Refused e) {
+            e.report(response, model);
+            return Optional.of(overview(account, model));
         }
-        limits.loginSucceeded(request);
-        return Optional.empty();
     }
 
     private String overview(Actor account, Model model) {
@@ -220,8 +203,7 @@ class TwoFactorSettingsController {
 
     private String setupPage(Actor account, byte[] secret, Model model, HttpServletResponse response) {
         noStore(response);
-        var uri = TotpCodes.otpAuthUri(secret, instance.baseUrl().getHost(), account.username() + "@" + instance.accountDomain());
-        model.addAttribute("qrCode", QrSvg.of(uri));
+        model.addAttribute("qrCode", QrSvg.of(ownAccount.otpAuthUri(account, secret)));
         // In groups, which is easier to type into an app than one long string.
         model.addAttribute("secret", String.join(" ", Base32.encode(secret).split("(?<=\\G.{4})")));
         return "two-factor-setup";

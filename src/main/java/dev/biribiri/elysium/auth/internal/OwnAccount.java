@@ -3,6 +3,7 @@ package dev.biribiri.elysium.auth.internal;
 import dev.biribiri.elysium.actor.AccountMigrations;
 import dev.biribiri.elysium.actor.Actor;
 import dev.biribiri.elysium.actor.ActorService;
+import dev.biribiri.elysium.actor.InstanceProperties;
 import dev.biribiri.elysium.actor.InvalidMigrationException;
 import dev.biribiri.elysium.actor.RemoteActorResolver;
 import dev.biribiri.elysium.auth.AccountActionRefusedException;
@@ -16,6 +17,7 @@ import org.springframework.stereotype.Service;
 
 import java.net.URI;
 import java.time.Duration;
+import java.time.Instant;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -26,7 +28,8 @@ import java.util.function.BooleanSupplier;
 
 /**
  * Account settings shared by the web pages and Pleroma clients. A session or token alone mustn't be enough to
- * redirect password resets, change the password, move followers or delete the account.
+ * redirect password resets, change the password, move followers, turn two-factor login on or off, or delete the
+ * account.
  */
 @Service
 class OwnAccount implements AccountSettings {
@@ -38,9 +41,12 @@ class OwnAccount implements AccountSettings {
     private final AccountMigrations migrations;
     private final MigrationTargets targets;
     private final EmailConfirmations emails;
+    private final TwoFactorAccounts twoFactor;
+    private final InstanceProperties instance;
 
     OwnAccount(ActorService actors, LocalAccounts accounts, AccountModeration moderation, AuthRateLimits limits,
-               AccountMigrations migrations, MigrationTargets targets, EmailConfirmations emails) {
+               AccountMigrations migrations, MigrationTargets targets, EmailConfirmations emails,
+               TwoFactorAccounts twoFactor, InstanceProperties instance) {
         this.actors = actors;
         this.accounts = accounts;
         this.moderation = moderation;
@@ -48,6 +54,8 @@ class OwnAccount implements AccountSettings {
         this.migrations = migrations;
         this.targets = targets;
         this.emails = emails;
+        this.twoFactor = twoFactor;
+        this.instance = instance;
     }
 
     @Override
@@ -68,7 +76,7 @@ class OwnAccount implements AccountSettings {
         if (!replacement.equals(confirmation)) {
             throw invalid("The new passwords don't match.");
         }
-        check(request, account(id), () -> accounts.passwordMatches(id, password));
+        checkPassword(id, request, password);
         try {
             return accounts.changePassword(id, replacement, generation);
         } catch (PasswordHashingBusyException e) {
@@ -157,6 +165,74 @@ class OwnAccount implements AccountSettings {
         if (uri.isEmpty() || !migrations.removeAlias(id, uri.get())) {
             throw invalid("That account isn't an alias.");
         }
+    }
+
+    @Override
+    public boolean isTwoFactorOn(UUID id) {
+        return twoFactor.isEnabled(id);
+    }
+
+    @Override
+    public List<String> createRecoveryCodes(UUID id) {
+        return twoFactor.createRecoveryCodes(id).orElseThrow(OwnAccount::unknown);
+    }
+
+    @Override
+    public TwoFactorSetup startTwoFactorSetup(UUID id) {
+        var account = account(id);
+        var secret = TotpCodes.newSecret();
+        if (!twoFactor.startSetup(id, secret)) {
+            throw invalid("Two-factor login is already on.");
+        }
+        return new TwoFactorSetup(Base32.encode(secret), otpAuthUri(account, secret));
+    }
+
+    String otpAuthUri(Actor account, byte[] secret) {
+        return TotpCodes.otpAuthUri(
+                secret, instance.baseUrl().getHost(), account.username() + "@" + instance.accountDomain());
+    }
+
+    @Override
+    public void confirmTwoFactor(UUID id, HttpServletRequest request, @Nullable String password, @Nullable String code) {
+        // Read before the password is checked, so that a password reset meanwhile makes this fail.
+        var generation = generation(id);
+        var secret = twoFactor.pendingSecret(id)
+                .orElseThrow(() -> invalid("Two-factor login isn't being set up, or is already on."));
+        if (twoFactor.recoveryCodesLeft(id) == 0) {
+            throw invalid("Get recovery codes before turning on two-factor login.");
+        }
+        checkPassword(id, request, password);
+        limits.beginCodeCheck(request, id).ifPresent(OwnAccount::tooMany);
+        boolean confirmed;
+        try {
+            var step = TotpCodes.matchingStep(secret, code == null ? "" : code.strip(), Instant.now());
+            if (step.isEmpty()) {
+                limits.loginFailed(request);
+                throw invalid("That code didn't match. Check your phone's clock, and try the next code.");
+            }
+            confirmed = twoFactor.confirmWithPreparedCodes(id, secret, step.getAsLong(), generation);
+            limits.loginSucceeded(request);
+        } catch (RuntimeException e) {
+            // This has no effect on a wrong code, which has already been counted.
+            limits.loginNotCounted(request);
+            throw e;
+        }
+        if (!confirmed) {
+            throw invalid("Something changed during setup. Start setting up two-factor login again.");
+        }
+    }
+
+    @Override
+    public void disableTwoFactor(UUID id, HttpServletRequest request, @Nullable String password) {
+        checkPassword(id, request, password);
+        twoFactor.disable(id);
+    }
+
+    /**
+     * @throws Refused if the password is wrong or can't be checked now
+     */
+    void checkPassword(UUID id, HttpServletRequest request, @Nullable String password) {
+        check(request, account(id), () -> accounts.passwordMatches(id, password));
     }
 
     private Actor account(UUID id) {

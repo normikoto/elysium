@@ -36,6 +36,7 @@ import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
@@ -92,6 +93,32 @@ class RateLimitIntegrationTests {
                 .andExpect(status().isTooManyRequests()).andExpect(header().exists("Retry-After"));
         logIn("pleromalimit", PASSWORD, address).andExpect(status().isTooManyRequests());
         verify(passwordEncoder, never()).matches(any(), any());
+    }
+
+    @Test
+    void pleromaTwoFactorChecksShareTheLoginLimits() throws Exception {
+        createAccount("pleromacodes");
+        var token = "Bearer " + TestOAuth.userToken(mockMvc, "pleromacodes", PASSWORD, "write");
+        for (var path : new String[]{"backup_codes", "setup/totp"}) {
+            mockMvc.perform(get("/api/pleroma/accounts/mfa/" + path).header("Authorization", token))
+                    .andExpect(status().isOk());
+        }
+        var confirm = "/api/pleroma/accounts/mfa/confirm/totp";
+        var address = newAddress();
+        for (var i = 0; i < 5; i++) {
+            mockMvc.perform(from(address, post(confirm)).header("Authorization", token)
+                            .param("password", PASSWORD).param("code", "wrong"))
+                    .andExpect(status().isUnprocessableContent());
+        }
+        mockMvc.perform(from(address, post(confirm)).header("Authorization", token)
+                        .param("password", PASSWORD).param("code", "wrong"))
+                .andExpect(status().isTooManyRequests()).andExpect(header().exists(HttpHeaders.RETRY_AFTER));
+
+        // Passwords are counted separately from codes, so this address still has its password attempts.
+        failLogins(5, "pleromacodes", address);
+        mockMvc.perform(from(address, delete("/api/pleroma/accounts/mfa/totp")).header("Authorization", token)
+                        .param("password", PASSWORD))
+                .andExpect(status().isTooManyRequests()).andExpect(header().exists(HttpHeaders.RETRY_AFTER));
     }
 
     @Test
