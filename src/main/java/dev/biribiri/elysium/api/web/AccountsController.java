@@ -812,7 +812,8 @@ public class AccountsController {
                     is sent to other servers. Muting an account already muted changes the mute.
 
                     Differences from Mastodon: muting yourself, or a `duration` that's negative or not a whole \
-                    number of seconds, gets 422.
+                    number of seconds, gets 422. Pleroma's `expires_in` is accepted as another name for \
+                    `duration`, which is used if both are given.
 
                     """ + ApiDocs.NEEDS_USER,
             externalDocs = @ExternalDocumentation(url = ApiDocs.MASTODON_DOCS + "accounts/#mute"),
@@ -836,18 +837,20 @@ public class AccountsController {
         }
         var parameters = json.readAny(request, MAX_MUTE_BODY_BYTES);
         var notifications = parameters.get("notifications") == null || RequestParameters.flag(parameters, "notifications");
-        var duration = muteDuration(parameters.get("duration"));
+        var duration = muteDuration(parameters);
         mutes.mute(owner.id(), target.id(), notifications, duration.map(Instant.now()::plus));
         return relationship(owner.id(), target.id());
     }
 
     /**
-     * Zero or nothing is a mute that doesn't end, as on Mastodon.
+     * Zero or nothing is a mute that doesn't end, as on Mastodon. pleroma-fe sends {@code expires_in} instead, and
+     * {@code duration} wins over it as on Pleroma, even when it's zero.
      */
-    private static Optional<Duration> muteDuration(@Nullable Object value) {
+    private static Optional<Duration> muteDuration(Map<String, ?> parameters) {
+        var name = parameters.get("duration") == null && parameters.get("expires_in") != null ? "expires_in" : "duration";
         long seconds;
         try {
-            seconds = switch (value) {
+            seconds = switch (parameters.get(name)) {
                 case null -> 0;
                 case Integer number -> number;
                 case Long number -> number;
@@ -860,7 +863,7 @@ public class AccountsController {
         }
         // Up to about a hundred years, which keeps the end within what PostgreSQL can store.
         if (seconds < 0 || seconds > 100L * 365 * 24 * 60 * 60) {
-            throw new InvalidRequestException("Validation failed: duration must be a whole number of seconds");
+            throw new InvalidRequestException("Validation failed: " + name + " must be a whole number of seconds");
         }
         return seconds == 0 ? Optional.empty() : Optional.of(Duration.ofSeconds(seconds));
     }
@@ -1388,7 +1391,9 @@ public class AccountsController {
             @Schema(description = "Whether to hide the account's notifications too.", defaultValue = "true")
             Boolean notifications,
             @Schema(description = "How many seconds the mute lasts. 0 or none is until it's lifted.", defaultValue = "0")
-            Long duration) {
+            Long duration,
+            @Schema(description = "Pleroma's name for `duration`, which is used if both are given.")
+            Long expires_in) {
     }
 
     /**

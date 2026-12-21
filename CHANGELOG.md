@@ -121,6 +121,8 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 
+- Mutes made in pleroma-fe with a time limit end when they should. Before, they were permanent. Existing ones stay
+  permanent until they're lifted or made again. See [Blocks and mutes](docs/api.md#blocks-and-mutes).
 - pleroma-fe can save the profile, and its profile settings, rather than getting an error for the Pleroma settings it
   sends. `hide_follows` and `hide_followers` both hide the two lists, as `hide_collections` does, and `actor_type`
   sets whether the account is a bot. The settings for what Elysium always does, such as `hide_favorites`, are accepted

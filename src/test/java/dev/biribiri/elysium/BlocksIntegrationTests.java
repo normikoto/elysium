@@ -31,6 +31,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.awaitility.Awaitility.await;
 import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.hasSize;
+import static org.hamcrest.Matchers.nullValue;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -331,6 +332,35 @@ class BlocksIntegrationTests {
     }
 
     @Test
+    void acceptsPleromasNameForAMutesDuration() throws Exception {
+        var bob = account("bob");
+
+        muteWithJson(bob, "{\"expires_in\":3600}");
+        assertThat(jdbc.sql("""
+                        SELECT expires_at BETWEEN now() + interval '59 minutes' AND now() + interval '61 minutes'
+                        FROM account_mute
+                        """).query(Boolean.class).single()).isTrue();
+        mockMvc.perform(withToken(get("/api/v1/mutes"), token("alice")))
+                .andExpect(jsonPath("$[0].mute_expires_at").isString());
+
+        // What pleroma-fe sends for a mute without an end.
+        muteWithJson(bob, "{}");
+        mockMvc.perform(withToken(get("/api/v1/mutes"), token("alice")))
+                .andExpect(jsonPath("$[0].mute_expires_at").value(nullValue()));
+    }
+
+    @Test
+    void aMutesDurationWinsOverPleromasNameForIt() throws Exception {
+        var bob = account("bob");
+
+        muteWithJson(bob, "{\"duration\":0,\"expires_in\":3600}");
+
+        mockMvc.perform(withToken(get("/api/v1/mutes"), token("alice")))
+                .andExpect(jsonPath("$", hasSize(1)))
+                .andExpect(jsonPath("$[0].mute_expires_at").value(nullValue()));
+    }
+
+    @Test
     void refusesADurationThatIsntANumberOfSeconds() throws Exception {
         var bob = account("bob");
 
@@ -338,6 +368,9 @@ class BlocksIntegrationTests {
                 .andExpect(status().isUnprocessableContent());
         mockMvc.perform(withToken(post("/api/v1/accounts/" + bob.id() + "/mute"), token("alice")).param("duration", "soon"))
                 .andExpect(status().isUnprocessableContent());
+        mockMvc.perform(withToken(post("/api/v1/accounts/" + bob.id() + "/mute"), token("alice")).param("expires_in", "soon"))
+                .andExpect(status().isUnprocessableContent())
+                .andExpect(jsonPath("$.error").value("Validation failed: expires_in must be a whole number of seconds"));
     }
 
     // Server blocks
@@ -489,6 +522,14 @@ class BlocksIntegrationTests {
             request.param("duration", duration);
         }
         mockMvc.perform(request).andExpect(status().isOk()).andExpect(jsonPath("$.muting").value(true));
+    }
+
+    private void muteWithJson(Actor muted, String json) throws Exception {
+        mockMvc.perform(withToken(post("/api/v1/accounts/" + muted.id() + "/mute"), token("alice"))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(json))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.muting").value(true));
     }
 
     private ResultActions note(String username, Actor target, String json)
