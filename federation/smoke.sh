@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Starts the federation lab from nothing, and checks that a real server can discover a user on Elysium, deliver to it, follow
-# and unfollow it, including while it approves followers by hand, take its blocks and their Undos, be followed and unfollowed by it, and receive its statuses, their attachments, edits and deletion, and profile changes,
+# and unfollow it, including while it approves followers by hand, take its blocks and their Undos, including when a block expires, be followed and unfollowed by it, and receive its statuses, their attachments, edits and deletion, and profile changes,
 # apart from edits on Misskey, which doesn't apply them, and that Elysium takes the other server's profile changes and status
 # edits, apart from on Misskey, which can't edit, shows Mastodon's attachments, and removes a status and an account that the other server deletes. Both
 # servers also like and unlike, boost and unboost, and pin and unpin, each other's posts, apart from GoToSocial reading
@@ -2216,6 +2216,42 @@ check_blocks() {
     "${target}_request_follow"
     "${target}_expect_relation" following
     expect_followers "$domain" 1
+    check_block_expiry "$domain" "$read_token" "$write_token" "$lab_id"
+}
+
+# Passing means that alice's Block with an end is lifted on both servers without her doing anything, and not before then.
+check_block_expiry() {
+    local domain=$1 read_token=$2 write_token=$3 lab_id=$4 body block_id ends_at lifted_early
+    # Long enough for the other server to show the block first, since starting Mastodon's runner takes a while.
+    body=$(driver curl -fsS -X POST "https://elysium.test/api/v1/accounts/$lab_id/block" \
+        -H "Authorization: Bearer $write_token" --data-urlencode 'duration=60')
+    jq -e '.blocking and (.followed_by | not)' <<<"$body" >/dev/null || fail "Block with an end failed: $body"
+    body=$(driver curl -fsS https://elysium.test/api/v1/blocks -H "Authorization: Bearer $read_token")
+    jq -e --arg id "$lab_id" 'any(.[]; .id == $id and .block_expires_at != null)' <<<"$body" >/dev/null \
+        || fail "The list of blocks doesn't say when the block ends: $body"
+    block_id=$(docker compose exec -T postgres psql -U elysium -d elysium -tAc \
+        "SELECT activity_uri FROM account_block WHERE target_id = '$lab_id'")
+    ends_at=$(docker compose exec -T postgres psql -U elysium -d elysium -tAc \
+        "SELECT expires_at FROM account_block WHERE target_id = '$lab_id'")
+    [[ -n $block_id && -n $ends_at ]] || fail "Elysium has no block of lab@$domain with an end"
+    expect_delivered "$block_id"
+    "${target}_expect_relation" none
+    "${target}_expect_blocked" true
+    echo "$target took alice's Block that has an end"
+
+    expect_delivered "$block_id/undo"
+    lifted_early=$(docker compose exec -T postgres psql -U elysium -d elysium -tAc \
+        "SELECT created_at < '$ends_at' FROM outbound_activity WHERE activity_id = '$block_id/undo'")
+    [[ $lifted_early == f ]] || fail "Elysium undid the block before it ended at $ends_at"
+    "${target}_expect_blocked" false
+    body=$(driver curl -fsS -G https://elysium.test/api/v1/accounts/relationships \
+        -H "Authorization: Bearer $read_token" --data-urlencode "id[]=$lab_id")
+    jq -e '.[0].blocking | not' <<<"$body" >/dev/null || fail "Elysium still shows the expired block: $body"
+    echo "$target took the Undo that Elysium sent when alice's Block expired"
+
+    "${target}_request_follow"
+    "${target}_expect_relation" following
+    expect_followers "$domain" 1
 }
 
 # Inside one process, as in mastodon_follow.
@@ -2659,4 +2695,4 @@ case "$target" in
         ;;
 esac
 
-echo "PASSED: $target can discover alice@elysium.test, deliver to it, follow and unfollow it, have its requests held, refused, and approved while it's locked, take its Block and Undo, be followed and unfollowed by it, send it statuses and reach its home timeline, receive its statuses, their edits, and profile changes, exchange likes and unlikes, boosts and unboosts, pins, quotes, including ones reviewed by hand where it can quote, polls and votes, and reports, have its boosts of other posts fetched and its older posts backfilled, and accept its suspension and deletion, and Elysium takes $target's profile changes and any status edits, and removes the status and account that $target deleted"
+echo "PASSED: $target can discover alice@elysium.test, deliver to it, follow and unfollow it, have its requests held, refused, and approved while it's locked, take its Block and Undo, including when a Block expires, be followed and unfollowed by it, send it statuses and reach its home timeline, receive its statuses, their edits, and profile changes, exchange likes and unlikes, boosts and unboosts, pins, quotes, including ones reviewed by hand where it can quote, polls and votes, and reports, have its boosts of other posts fetched and its older posts backfilled, and accept its suspension and deletion, and Elysium takes $target's profile changes and any status edits, and removes the status and account that $target deleted"
