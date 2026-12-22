@@ -200,17 +200,19 @@ public class IpBlocks {
     }
 
     /**
-     * Before the commit, another request could read the old blocks back into the cache.
+     * Before the commit, another request could read the old blocks back into the cache. One that's already reading them
+     * could still do so after it, and {@link Cache#invalidateAll} would miss that, while {@link Cache#invalidate} waits for
+     * the read to end.
      */
     private void forgetOnCommit() {
         if (!TransactionSynchronizationManager.isSynchronizationActive()) {
-            cache.invalidateAll();
+            cache.invalidate(true);
             return;
         }
         TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
             @Override
             public void afterCommit() {
-                cache.invalidateAll();
+                cache.invalidate(true);
             }
         });
     }

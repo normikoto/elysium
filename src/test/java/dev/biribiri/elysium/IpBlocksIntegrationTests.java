@@ -28,6 +28,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.within;
 import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.hasSize;
+import static org.hamcrest.Matchers.not;
 import static org.hamcrest.Matchers.nullValue;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
@@ -268,10 +269,14 @@ class IpBlocksIntegrationTests {
     void showsWhyABlockWasRefusedOnThePage() throws Exception {
         mockMvc.perform(post(PAGE).session(logIn(ADMIN)).with(csrf())
                         .param("ip", "example.com")
-                        .param("severity", "no_access"))
+                        .param("severity", "no_access")
+                        .param("expires", "never"))
                 .andExpect(status().isUnprocessableContent())
                 .andExpect(content().string(containsString("Enter an IP address")))
-                .andExpect(content().string(containsString("value=\"example.com\"")));
+                .andExpect(content().string(containsString("value=\"example.com\"")))
+                .andExpect(content().string(containsString("value=\"no_access\" selected")))
+                .andExpect(content().string(containsString("value=\"never\" selected")))
+                .andExpect(content().string(not(containsString("value=\"1y\" selected"))));
     }
 
     @Test

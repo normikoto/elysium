@@ -61,6 +61,9 @@ class IpBlockPagesController {
             return "redirect:" + PATH;
         } catch (InvalidIpBlockException e) {
             model.addAttribute("ip", ip);
+            // Otherwise, correcting a typo would save a weaker or shorter block than the one that was chosen.
+            model.addAttribute("severity", severity);
+            model.addAttribute("expires", expires);
             model.addAttribute("comment", comment);
             return refused(e, model, request, response);
         }

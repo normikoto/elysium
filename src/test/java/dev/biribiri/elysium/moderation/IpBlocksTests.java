@@ -12,6 +12,7 @@ import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
+import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.atomic.AtomicReference;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -71,6 +72,29 @@ class IpBlocksTests {
         now.set(START.plus(IpBlocks.MAX_AGE));
 
         assertThat(blocks.severityFor("192.0.2.1")).contains(Severity.NO_ACCESS);
+    }
+
+    @Test
+    void aChangeShowsEvenIfTheOldBlocksWereBeingRead() throws Exception {
+        var old = block("192.0.2.1", Severity.NO_ACCESS, null);
+        var reading = new CountDownLatch(1);
+        var finishReading = new CountDownLatch(1);
+        when(repository.findAll()).thenAnswer(_ -> {
+            reading.countDown();
+            finishReading.await();
+            return List.of(old);
+        }).thenReturn(List.of());
+
+        var reader = Thread.ofVirtual().start(() -> blocks.severityFor("192.0.2.1"));
+        reading.await();
+        var remover = Thread.ofVirtual().start(() -> blocks.delete(old.id()));
+        // Long enough for a removal that doesn't wait for the read to end before it does.
+        remover.join(Duration.ofMillis(200));
+        finishReading.countDown();
+        reader.join();
+        remover.join();
+
+        assertThat(blocks.severityFor("192.0.2.1")).isEmpty();
     }
 
     @Test
