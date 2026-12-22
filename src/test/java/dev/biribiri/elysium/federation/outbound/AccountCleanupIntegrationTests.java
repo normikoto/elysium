@@ -180,6 +180,8 @@ class AccountCleanupIntegrationTests {
         jdbc.sql("INSERT INTO account_use_day (actor_id, day) VALUES (:id, current_date), (:id, current_date - 1)")
                 .param("id", local.id()).update();
         bookmarks.bookmark(status.id(), local.id());
+        jdbc.sql("INSERT INTO bookmark_folder (id, actor_id, name, created_at) VALUES (gen_random_uuid(), :id, 'Art', now())")
+                .param("id", local.id()).update();
         threadMutes.mute(status.id(), local.id());
         assertThat(count("SELECT count(*) FROM status_bookmark WHERE actor_id = :id", local.id())).isOne();
         assertThat(count("SELECT count(*) FROM status_thread_mute WHERE actor_id = :id", local.id())).isOne();
@@ -193,6 +195,8 @@ class AccountCleanupIntegrationTests {
                     .as("days used").isZero();
             assertThat(count("SELECT count(*) FROM status_bookmark WHERE actor_id = :id", local.id()))
                     .as("bookmarks").isZero();
+            assertThat(count("SELECT count(*) FROM bookmark_folder WHERE actor_id = :id", local.id()))
+                    .as("bookmark folders").isZero();
             assertThat(count("SELECT count(*) FROM status_thread_mute WHERE actor_id = :id", local.id()))
                     .as("thread mutes").isZero();
         });

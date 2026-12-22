@@ -31,10 +31,18 @@ class JsonBodies {
      * @throws InvalidRequestException  if the body isn't a JSON object
      */
     Map<String, Object> read(HttpServletRequest request, long limit) throws IOException {
+        return parse(bytes(request, limit));
+    }
+
+    private static byte[] bytes(HttpServletRequest request, long limit) throws IOException {
         var bytes = request.getInputStream().readNBytes(Math.toIntExact(Math.min(limit + 1, Integer.MAX_VALUE - 8)));
         if (bytes.length > limit) {
             throw new RequestTooLargeException();
         }
+        return bytes;
+    }
+
+    private Map<String, Object> parse(byte[] bytes) {
         Map<String, Object> body;
         try {
             body = json.readValue(bytes, new TypeReference<>() {
@@ -56,9 +64,12 @@ class JsonBodies {
      */
     Map<String, Object> readAny(HttpServletRequest request, long limit) throws IOException {
         var contentType = request.getContentType();
-        if (contentType != null && MediaType.APPLICATION_JSON.isCompatibleWith(MediaType.parseMediaType(contentType))
-                && request.getContentLengthLong() != 0) {
-            return read(request, limit);
+        if (contentType != null && MediaType.APPLICATION_JSON.isCompatibleWith(MediaType.parseMediaType(contentType))) {
+            // Not decided by the length header, which a request with no body can leave out.
+            var bytes = bytes(request, limit);
+            if (bytes.length > 0) {
+                return parse(bytes);
+            }
         }
         var parameters = new HashMap<String, Object>();
         request.getParameterMap().forEach((name, values) ->

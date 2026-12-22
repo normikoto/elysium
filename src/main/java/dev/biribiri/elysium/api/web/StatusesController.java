@@ -112,6 +112,11 @@ public class StatusesController {
      */
     private static final long REBLOG_BODY_BYTES = 4 * 1024;
 
+    /**
+     * Room for a bookmark's folder, and anything else a client sends along with it.
+     */
+    private static final long BOOKMARK_BODY_BYTES = 4 * 1024;
+
     private final StatusService statuses;
     private final LikeService likes;
     private final BoostService boosts;
@@ -706,19 +711,47 @@ public class StatusesController {
     @PreAuthorize("hasAuthority('SCOPE_write:bookmarks')")
     @Operation(operationId = "bookmarkStatus", summary = "Bookmark a status",
             description = "Bookmarks a visible status, privately: neither its author nor other servers are told. A "
-                    + "boost's ID bookmarks the status it boosts. Repeats have no additional effect.\n\n" + ApiDocs.NEEDS_USER,
+                    + "boost's ID bookmarks the status it boosts. Repeats without `folder_id` have no additional effect.\n\n"
+                    + "`folder_id` puts the bookmark in one of the user's folders, or moves it there if the status is "
+                    + "bookmarked already. Differences from Pleroma: leaving it out keeps the bookmark in its folder, and "
+                    + "a folder that isn't found gets 404.\n\n" + ApiDocs.NEEDS_USER,
             externalDocs = @ExternalDocumentation(url = ApiDocs.MASTODON_DOCS + "statuses/#bookmark"),
             responses = {
                     @ApiResponse(responseCode = "200", description = "The status, now bookmarked."),
-                    @ApiResponse(responseCode = "404", description = ApiDocs.NOT_FOUND),
-                    @ApiResponse(responseCode = "422", description = "The token does not identify a user.")
+                    @ApiResponse(responseCode = "404", description = "The status or the folder isn't found, or an ID is not a UUID."),
+                    @ApiResponse(responseCode = "413", description = "The body is too large."),
+                    @ApiResponse(responseCode = "422", description = "`folder_id` is not a string, or the token has no user.")
             })
+    @RequestBody(content = @Content(
+            mediaType = MediaType.APPLICATION_JSON_VALUE, schema = @Schema(implementation = BookmarkBody.class)))
     public StatusResponse bookmark(
-            @AuthenticationPrincipal TokenPrincipal token, @Parameter(description = ApiDocs.ID) @PathVariable String id) {
+            @AuthenticationPrincipal TokenPrincipal token, @Parameter(description = ApiDocs.ID) @PathVariable String id,
+            HttpServletRequest request) throws IOException {
         var viewer = requireUser(token);
-        return RequestParameters.uuid(id).flatMap(boosts::original).flatMap(statusId -> bookmarks.bookmark(statusId, viewer))
+        var parameters = json.readAny(request, BOOKMARK_BODY_BYTES);
+        var original = RequestParameters.uuid(id).flatMap(boosts::original);
+        // Mastodon's clients never send one, and repeating a bookmark from them mustn't take it out of its folder.
+        // pleroma-fe sends null to do that.
+        if (!parameters.containsKey("folder_id")) {
+            return original.flatMap(statusId -> bookmarks.bookmark(statusId, viewer))
+                    .map(found -> responses.one(found, RequestParameters.viewer(token)))
+                    .orElseThrow(RecordNotFoundException::new);
+        }
+        var folder = Optional.ofNullable(RequestParameters.string(parameters, "folder_id"))
+                .map(value -> RequestParameters.uuid(value).orElseThrow(RecordNotFoundException::new));
+        return original.flatMap(statusId -> bookmarks.bookmark(statusId, viewer, folder))
                 .map(found -> responses.one(found, RequestParameters.viewer(token)))
                 .orElseThrow(RecordNotFoundException::new);
+    }
+
+    /**
+     * Only documents the body, which is read by hand.
+     */
+    @Schema(name = "Bookmark")
+    private record BookmarkBody(
+            @Schema(nullable = true, description = """
+                    Pleroma's. The ID of the folder to put the bookmark in. Null or empty takes it out of its folder.""")
+            String folder_id) {
     }
 
     @PostMapping("/{id}/unbookmark")

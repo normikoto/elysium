@@ -229,11 +229,14 @@ class ApiDocsIntegrationTests {
                 var op = operation.getValue();
                 var docs = op.path("externalDocs").path("url").asString("");
                 // Pleroma's extensions, which Mastodon doesn't have, link to Akkoma's documentation of them, including
-                // the few that Pleroma put under Mastodon's paths, and GoToSocial's link to GoToSocial's.
+                // the few that Pleroma put under Mastodon's paths, and GoToSocial's link to GoToSocial's. Akkoma
+                // has no bookmark folders, so those link to Pleroma's.
                 var linksToMastodon = docs.startsWith("https://docs.joinmastodon.org/methods/")
                         || ((path.getKey().startsWith("/api/v1/pleroma/") || path.getKey().startsWith("/api/pleroma/")
                         || PLEROMA_PATHS.contains(path.getKey()))
                         && docs.startsWith("https://docs.akkoma.dev/"))
+                        || (path.getKey().startsWith("/api/v1/pleroma/bookmark_folders")
+                        && docs.startsWith("https://docs.pleroma.social/"))
                         || (path.getKey().startsWith("/api/v1/interaction_requests")
                         && docs.startsWith("https://docs.gotosocial.org/"));
                 if (op.path("summary").asString("").isEmpty()

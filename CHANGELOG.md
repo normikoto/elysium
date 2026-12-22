@@ -9,6 +9,8 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Added
 
+- People can sort their bookmarks into folders with pleroma-fe, up to 50 each. Deleting a folder keeps the bookmarks in
+  it. See [Bookmark folders](docs/api.md#bookmark-folders).
 - People can translate public and unlisted posts from apps that support it, once an admin sets up DeepL or LibreTranslate.
   It's off by default, and sends the posts' text to that service. See [Translation](docs/configuration.md#translation).
 - People can turn two-factor login on and off and get new recovery codes from apps made for Pleroma, such as pleroma-fe.

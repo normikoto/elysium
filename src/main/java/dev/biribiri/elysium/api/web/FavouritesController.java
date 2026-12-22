@@ -17,6 +17,7 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 
 /**
@@ -70,6 +71,6 @@ public class FavouritesController {
         var viewer = token.actorId().orElseThrow(InvalidRequestException::requiresUser);
         var page = RequestParameters.page(limit, maxId, sinceId, minId);
         var found = likes.favourites(viewer, page);
-        return responses.page(PATH, page.limit(), found.likeIds(), found.statuses(), Optional.of(viewer));
+        return responses.page(PATH, Map.of(), page.limit(), found.likeIds(), found.statuses(), Optional.of(viewer));
     }
 }

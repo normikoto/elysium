@@ -114,7 +114,10 @@ record StatusResponse(
             @Schema(description = "The status as plain text under `text/plain`.")
             Map<String, String> content,
             @Schema(description = "The content warning under `text/plain`.")
-            Map<String, String> spoilerText) {
+            Map<String, String> spoilerText,
+            @Schema(description = """
+                    The ID of the folder that the viewer bookmarked the status in, or null. A boost has none of its own.""")
+            @Nullable String bookmarkFolder) {
     }
 
     /**
@@ -150,6 +153,7 @@ record StatusResponse(
      * @param reblog the boosted status, for a boost, or null
      * @param pinned   whether the viewer pinned it, which only its author can have
      * @param bookmarked whether the viewer bookmarked it
+     * @param bookmarkFolder the ID of the folder the viewer bookmarked it in, or null
      * @param muted whether the viewer muted its thread
      * @param filtered the viewer's filters that it matches, or null if there's no viewer
      * @param conversationId a number that identifies its thread, or null if it's been deleted
@@ -162,7 +166,7 @@ record StatusResponse(
             List<StatusTagResponse> tags, List<CustomEmojiResponse> emojis, List<MediaAttachmentResponse> mediaAttachments,
             boolean includeText, LikeStats likes, BoostStats boosts, @Nullable StatusResponse reblog, @Nullable Object quote,
             QuoteApprovalResponse quoteApproval, long quotesCount, @Nullable PollResponse poll, boolean pinned,
-            boolean bookmarked, boolean muted, @Nullable List<FilterResponse.ResultResponse> filtered,
+            boolean bookmarked, @Nullable String bookmarkFolder, boolean muted, @Nullable List<FilterResponse.ResultResponse> filtered,
             List<ReactionResponse> reactions, @Nullable Integer conversationId, List<String> translationLanguages,
             boolean machineTranslatable) {
         return new StatusResponse(
@@ -207,7 +211,7 @@ record StatusResponse(
                         showsParent && status.inReplyToId() != null,
                         Map.of("text/plain", status.contentType() == ContentType.MARKDOWN
                                 ? RemoteHtml.plainText(status.content()) : status.text()),
-                        Map.of("text/plain", status.spoilerText())));
+                        Map.of("text/plain", status.spoilerText()), bookmarkFolder));
     }
 
     private static @Nullable String pageUrl(Status status) {
