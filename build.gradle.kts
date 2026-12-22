@@ -77,7 +77,7 @@ dependencies {
     runtimeOnly("org.springframework.modulith:spring-modulith-observability-core")
     developmentOnly("org.springframework.boot:spring-boot-devtools")
     annotationProcessor("org.springframework.boot:spring-boot-configuration-processor")
-    errorprone("com.google.errorprone:error_prone_core:2.53.0")
+    errorprone("com.google.errorprone:error_prone_core:2.54.0")
     errorprone("com.uber.nullaway:nullaway:0.14.4")
     testImplementation("com.networknt:json-schema-validator:3.0.9")
     // Spring Boot turns metrics export off in tests, and ManagementPortIntegrationTests turns it back on with this.
@@ -120,6 +120,8 @@ tasks.withType<JavaCompile>().configureEach {
         // Its fix is Guava's Splitter, which isn't a dependency. Where split's dropping of empty strings matters, a test
         // should catch it.
         disable("StringSplitter")
+        // Methods often return List.of() early and a new collection otherwise, and no caller changes what it gets.
+        disable("MixedMutabilityReturnType")
         check("NullAway", CheckSeverity.ERROR)
         // Only packages marked @NullMarked are checked, so modules can be annotated one at a time.
         option("NullAway:OnlyNullMarked", "true")
