@@ -382,6 +382,8 @@ choices, separate from an admin's [domain blocks](#domain-blocks), and other peo
   their server can do the same, unless you turn that off with
   [`elysium.federation.send-blocks`](configuration.md). With it off, their server is only told that the follows ended,
   and can keep showing them public posts. Either way, anyone can still read public posts without signing in.
+  A block can be set to end after a while, from apps that support it, such as pleroma-fe. The other server is then told
+  that it ended, and the follows don't come back.
 - **Muting** someone hides their posts and, unless the person chooses otherwise, their notifications, but leaves follows as
   they are, and the muted person isn't told. A mute can be set to end after a while.
 - **Notes** are private notes people write about an account, which only they see. Nobody else is told, including the
@@ -398,8 +400,8 @@ stop it being stored, only shown.
 People can download the accounts they follow, block, or mute as CSV files at `/settings/imports`, and import those files
 there, as on Mastodon. Files exported here and from Mastodon both work, in either direction.
 
-- An import only adds. Accounts already followed, blocked, or muted that aren't in the file stay as they are, and a mute
-  that's already there keeps when it ends.
+- An import only adds. Accounts already followed, blocked, or muted that aren't in the file stay as they are, and a block
+  or mute that's already there keeps when it ends.
 - A file can list up to 20,000 accounts. Accounts on other servers that this server hasn't seen are looked up about 30 a
   minute, so a large import can take hours. This limit is separate from the one on searches, so an import doesn't stop
   the person from looking up accounts in an app.

@@ -1807,6 +1807,9 @@ can also block a whole server for themselves. That isn't sent anywhere, but each
 Unblocking cancels the `Block` if it hasn't been sent, and sends an `Undo` either way, with the `id` `{block-id}/undo` and the
 `Block` embedded, after any request with the `Block` to the same server has ended. Follows don't come back.
 
+A user can set a block to expire. The `Block` doesn't say so, and the same `Undo` is sent within about a minute of when it
+expires. Changing when a block ends sends nothing.
+
 A `Block` from another server is stored if its `object` is a local user, and its actor's follow of the user is removed
 without an answer. The user's follow of the actor, or request to follow, is withdrawn with an `Undo`. While it stands,
 the user can't follow the actor. An `Undo` lifts it if its `object` names the `Block` by `id`, embeds it, or embeds a
@@ -1899,8 +1902,8 @@ another actor. Anything else is ignored, as Mastodon ignores it. Then:
   [`Follow`](#following-other-actors), and an `Undo` of their `Follow` of the old account is sent straight away. A user the
   new account blocks keeps following the old one. A user the new account's server hasn't accepted yet waits, as any
   follow does.
-- Local users who block the old account, and don't follow the new one, block it too, and a [`Block`](#blocks) is sent. Mutes
-  are copied the same way, and aren't sent.
+- Local users who block the old account, and don't follow the new one, block it too, and a [`Block`](#blocks) is sent. The new
+  block expires when the old one does. Mutes are copied the same way, and aren't sent.
 
 A `target` on this server is checked the same way, against the aliases its user has added. Local users who followed the
 old account then follow it straight away, even if its user approves followers by hand, as on Mastodon.
@@ -2244,8 +2247,9 @@ login session in the last 30 and 180 days. The counts can be up to an hour old a
 
 `openRegistrations` is `true` when anyone can request an account, including when approval is required.
 `metadata.features` advertises Pleroma’s `pleroma_emoji_reactions` and `custom_emoji_reactions` for clients that check
-before offering [emoji reactions](#emoji-reactions), `polls`, `editing`, `quote_posting`, and
-`pleroma:bookmark_folders`, and Akkoma's `bubble_timeline` while `localBubbleInstances` isn't empty.
+before offering [emoji reactions](#emoji-reactions), `polls`, `editing`, `quote_posting`,
+`pleroma:bookmark_folders`, and `pleroma:block_expiration`, and Akkoma's `bubble_timeline` while `localBubbleInstances`
+isn't empty.
 `metadata.nodeName` is the server's name or, without one, its domain.
 `metadata.nodeDescription` is a plain-text excerpt of the server's description, up to 200 characters including an
 ellipsis when shortened, or empty if no description is set.

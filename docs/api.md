@@ -1213,14 +1213,19 @@ Pleroma's `POST /auth/password` emails a link to choose a new password to the ac
 
 ### Blocks and mutes
 
-- Blocking or muting yourself gets a 422, and so does a mute `duration` that's negative or not a whole number of
-  seconds. `duration` can be up to about 100 years. Muting an account already muted replaces the mute's `notifications`
-  and `duration`.
+- Blocking or muting yourself gets a 422, and so does a `duration` that's negative or not a whole number of seconds.
+  `duration` can be up to about 100 years. Muting an account already muted replaces the mute's `notifications` and
+  `duration`.
+- `POST /api/v1/accounts/:id/block` takes a `duration` too, as on Pleroma. With 0 or none, the block lasts until it's
+  lifted. Blocking an account already blocked replaces its `duration`, so leaving it out makes the block permanent.
+- `GET /api/v1/blocks` adds Pleroma's `block_expires_at` to each account, which is null if the block doesn't end. NodeInfo
+  and `GET /api/v1/instance` list `pleroma:block_expiration` among their features, which pleroma-fe looks for.
 - Pleroma's `expires_in`, which pleroma-fe sends, is another name for a mute's `duration`. If both are given, `duration`
   is used, even if it's 0.
 - `GET /api/v1/blocks` and `/api/v1/mutes` page by when each block or mute was made, like `:id/followers`, and leave out
-  suspended and deleted accounts. A mute that's changed counts as made then. Expired mutes are left out of the list,
-  and stop hiding anything as soon as they expire.
+  suspended and deleted accounts. A mute that's changed counts as made then, but a block keeps its place. Expired
+  blocks and mutes are left out of the lists, and stop applying as soon as they expire. Follows that a block ended don't
+  come back.
 - `/api/v1/domain_blocks` blocks a server's subdomains too, where Mastodon blocks only the domain given.
   - A domain is read as an admin's [domain block](#admin-domain-blocks) is, so one with a wildcard, a port, or other
     parts of a URL gets a 422, as do IP addresses, a domain with only one label, and this server's own domain.

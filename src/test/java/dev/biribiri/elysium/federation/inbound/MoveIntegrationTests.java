@@ -241,9 +241,9 @@ class MoveIntegrationTests {
     @Test
     void carriesBlocksAndMutesOverToTheNewAccount() {
         var blocker = newLocal();
-        blocks.block(blocker, old);
-        var muter = newLocal();
         var expiry = Instant.now().plus(1, ChronoUnit.DAYS).truncatedTo(ChronoUnit.MICROS);
+        blocks.block(blocker, old, Optional.of(expiry));
+        var muter = newLocal();
         mutes.mute(muter.id(), old.id(), false, Optional.of(expiry));
 
         handler.handle(move(newId(), oldUri, newUri));
@@ -252,6 +252,7 @@ class MoveIntegrationTests {
         await().atMost(WAIT).until(() -> actors.findByUri(target)
                 .map(found -> blockExists(blocker.id(), found.id())).orElse(false));
         var targetId = actors.findByUri(target).orElseThrow().id();
+        assertThat(blocks.expiries(blocker.id(), List.of(targetId))).containsEntry(targetId, expiry);
         await().atMost(WAIT).until(() -> mutes.expiries(muter.id(), List.of(targetId)).containsKey(targetId));
         assertThat(mutes.expiries(muter.id(), List.of(targetId))).containsEntry(targetId, expiry);
         await().atMost(WAIT).until(() -> outbound(blocker.id()).stream().anyMatch(body -> body.contains("\"Block\"")

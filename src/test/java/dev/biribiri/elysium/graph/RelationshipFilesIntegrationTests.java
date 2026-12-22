@@ -102,6 +102,7 @@ class RelationshipFilesIntegrationTests {
         follows.follow(alice.actor(), carol);
         blocks.block(alice.actor(), dave);
         blocks.block(alice.actor(), frank);
+        blocks.block(alice.actor(), erin, Optional.of(Instant.now().minus(Duration.ofMinutes(1))));
         actors.suspend(frank.id());
         mutes.mute(alice.actor().id(), erin.id(), false, Optional.empty());
         mutes.mute(alice.actor().id(), carol.id(), true, Optional.of(Instant.now().minus(Duration.ofMinutes(1))));
@@ -116,7 +117,7 @@ class RelationshipFilesIntegrationTests {
                         """.formatted(address(bob), address(carol))))
                 .andReturn().getResponse().getContentAsString();
         mockMvc.perform(get("/settings/exports/blocks.csv").session(alice.session()))
-                // A suspended account stays blocked, so that it is on the new server too.
+                // A suspended account stays blocked, so that it is on the new server too. The expired block is left out.
                 .andExpect(content().string(address(dave) + "\n" + address(frank) + "\n"));
         // The expired mute of carol is left out.
         mockMvc.perform(get("/settings/exports/mutes.csv").session(alice.session()))
@@ -177,6 +178,20 @@ class RelationshipFilesIntegrationTests {
 
         assertThat(relationship(alice.actor(), bob).mutingNotifications()).isFalse();
         assertThat(mutes.expiries(alice.actor().id(), List.of(bob.id())).get(bob.id()))
+                .isCloseTo(ends, within(1, ChronoUnit.SECONDS));
+    }
+
+    @Test
+    void anImportKeepsWhenABlockEnds() throws Exception {
+        var alice = signUp();
+        var bob = account();
+        var ends = Instant.now().plus(Duration.ofDays(1));
+        blocks.block(alice.actor(), bob, Optional.of(ends));
+
+        upload(alice, "blocks", bob.username() + "\n");
+        runImport(alice.actor());
+
+        assertThat(blocks.expiries(alice.actor().id(), List.of(bob.id())).get(bob.id()))
                 .isCloseTo(ends, within(1, ChronoUnit.SECONDS));
     }
 

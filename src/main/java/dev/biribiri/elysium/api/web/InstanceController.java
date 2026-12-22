@@ -61,7 +61,7 @@ public class InstanceController {
      */
     private static final List<String> PLEROMA_FEATURES =
             List.of("pleroma_emoji_reactions", "custom_emoji_reactions", "polls", "editing", "quote_posting",
-                    "pleroma:bookmark_folders");
+                    "pleroma:bookmark_folders", "pleroma:block_expiration");
 
     /**
      * Only listed while there are servers in the bubble, as on Akkoma and in NodeInfo.

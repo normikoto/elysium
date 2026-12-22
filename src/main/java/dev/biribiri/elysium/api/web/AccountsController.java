@@ -100,9 +100,9 @@ public class AccountsController {
             suspended account gets 404.""";
 
     /**
-     * Room for a mute's two parameters, with plenty to spare.
+     * Room for a block's or mute's few parameters, with plenty to spare.
      */
-    private static final long MAX_MUTE_BODY_BYTES = 4 * 1024;
+    private static final long MAX_BLOCK_OR_MUTE_BODY_BYTES = 4 * 1024;
 
     /**
      * Room for a follow's options with a language list longer than any client sends.
@@ -746,27 +746,34 @@ public class AccountsController {
                     Removes the follows between the user and the account, both ways, and the notifications between \
                     them, and stops either following the other. The account's statuses are hidden from the user, \
                     and the user's from the account. An account on another server is sent a `Block`, unless the \
-                    server is set not to, and its server is told that the follows ended either way. Repeats have no \
-                    additional effect.
+                    server is set not to, and its server is told that the follows ended either way. Blocking an \
+                    account already blocked only changes when the block ends.
 
-                    Differences from Mastodon: blocking yourself gets 422.
+                    Differences from Mastodon: Pleroma's `duration` makes the block end by itself, which sends an \
+                    `Undo` as unblocking does. Blocking yourself, or a `duration` that's negative or not a whole \
+                    number of seconds, gets 422.
 
                     """ + ApiDocs.NEEDS_USER,
             externalDocs = @ExternalDocumentation(url = ApiDocs.MASTODON_DOCS + "accounts/#block"),
             responses = {
                     @ApiResponse(responseCode = "200", description = "The relationship with the account."),
                     @ApiResponse(responseCode = "404", description = "Not found, or the account is suspended."),
-                    @ApiResponse(responseCode = "422", description = "The account is the user's own, or the token has no user.")
+                    @ApiResponse(responseCode = "422", description = """
+                            The account is the user's own, `duration` is refused, or the token has no user.""")
             })
+    @RequestBody(content = @Content(
+            mediaType = MediaType.APPLICATION_JSON_VALUE, schema = @Schema(implementation = BlockBody.class)))
     public RelationshipResponse block(
             @AuthenticationPrincipal TokenPrincipal token,
-            @Parameter(description = ApiDocs.ID) @PathVariable String id) {
+            @Parameter(description = ApiDocs.ID) @PathVariable String id,
+            HttpServletRequest request) throws IOException {
         var blocker = viewerAccount(token);
         var target = activeAccount(id);
         if (target.id().equals(blocker.id())) {
             throw new InvalidRequestException("Validation failed: you can't block yourself");
         }
-        accountBlocks.block(blocker, target);
+        var duration = duration(json.readAny(request, MAX_BLOCK_OR_MUTE_BODY_BYTES), "duration");
+        accountBlocks.block(blocker, target, duration.map(Instant.now()::plus));
         return relationship(blocker.id(), target.id());
     }
 
@@ -835,7 +842,7 @@ public class AccountsController {
         if (target.id().equals(owner.id())) {
             throw new InvalidRequestException("Validation failed: you can't mute yourself");
         }
-        var parameters = json.readAny(request, MAX_MUTE_BODY_BYTES);
+        var parameters = json.readAny(request, MAX_BLOCK_OR_MUTE_BODY_BYTES);
         var notifications = parameters.get("notifications") == null || RequestParameters.flag(parameters, "notifications");
         var duration = muteDuration(parameters);
         mutes.mute(owner.id(), target.id(), notifications, duration.map(Instant.now()::plus));
@@ -843,11 +850,17 @@ public class AccountsController {
     }
 
     /**
-     * Zero or nothing is a mute that doesn't end, as on Mastodon. pleroma-fe sends {@code expires_in} instead, and
-     * {@code duration} wins over it as on Pleroma, even when it's zero.
+     * pleroma-fe sends {@code expires_in} for a mute, and {@code duration} wins over it as on Pleroma, even when it's zero.
      */
     private static Optional<Duration> muteDuration(Map<String, ?> parameters) {
         var name = parameters.get("duration") == null && parameters.get("expires_in") != null ? "expires_in" : "duration";
+        return duration(parameters, name);
+    }
+
+    /**
+     * Zero or nothing is a block or mute that doesn't end, as on Mastodon.
+     */
+    private static Optional<Duration> duration(Map<String, ?> parameters, String name) {
         long seconds;
         try {
             seconds = switch (parameters.get(name)) {
@@ -1381,6 +1394,15 @@ public class AccountsController {
                     The only languages, as ISO 639 codes, whose statuses by the account reach the user's home timeline \
                     and lists. Empty or null for every language. Statuses whose language isn't known always do.""")
             List<String> languages) {
+    }
+
+    /**
+     * Only documents the body, which is read by hand.
+     */
+    @Schema(name = "AccountBlock")
+    private record BlockBody(
+            @Schema(description = "How many seconds the block lasts. 0 or none is until it's lifted.", defaultValue = "0")
+            Long duration) {
     }
 
     /**

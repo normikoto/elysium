@@ -8,7 +8,9 @@ import dev.biribiri.elysium.graph.internal.FollowRepository;
 import org.jspecify.annotations.Nullable;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionTemplate;
 
 import java.net.URI;
 import java.time.Instant;
@@ -24,7 +26,8 @@ import java.util.UUID;
 /**
  * Blocks of one account by another. A local account's block is sent to a remote target's server, and a remote actor's block
  * of a local account is kept so that it can be honored here. Either way, a block ends the follows between the two, and stops
- * either following the other until it's lifted.
+ * either following the other until it's lifted. A local account's block can also expire: it's ignored from then on, and
+ * {@link #removeExpired} lifts it soon after, so that the other server is told.
  *
  * <p>Inbound blocks are ordered by when each activity first arrived, as follows are: an {@code Undo} covers its
  * {@code Block}, and any that first arrived before it, and it's remembered for a while in case one of those is handled
@@ -34,39 +37,79 @@ import java.util.UUID;
 public class BlockService {
 
     private static final int REMOVAL_BATCH_SIZE = 1000;
+    private static final int EXPIRY_BATCH_SIZE = 100;
 
     private final BlockRepository blocks;
     private final FollowRepository followRows;
     private final FollowService follows;
     private final ActorService actors;
     private final ApplicationEventPublisher events;
+    private final TransactionTemplate transaction;
 
     BlockService(BlockRepository blocks, FollowRepository followRows, FollowService follows, ActorService actors,
-                 ApplicationEventPublisher events) {
+                 ApplicationEventPublisher events, PlatformTransactionManager transactionManager) {
         this.blocks = blocks;
         this.followRows = followRows;
         this.follows = follows;
         this.actors = actors;
         this.events = events;
+        this.transaction = new TransactionTemplate(transactionManager);
     }
 
     /**
      * Makes a local account block another, which removes the follows between them, and publishes
-     * {@link AccountBlocked}. Blocking an account already blocked does nothing.
+     * {@link AccountBlocked}. Blocking an account already blocked does nothing, so that block keeps its end.
      *
      * @param blocker a local account
      */
     @Transactional
     public void block(Actor blocker, Actor target) {
+        save(blocker, target, null, false);
+    }
+
+    /**
+     * Like {@link #block(Actor, Actor)}, but changes when the block of an account already blocked ends.
+     *
+     * @param expiresAt when the block ends, or empty if it doesn't
+     */
+    @Transactional
+    public void block(Actor blocker, Actor target, Optional<Instant> expiresAt) {
+        save(blocker, target, expiresAt.orElse(null), true);
+    }
+
+    /**
+     * Like {@link #block(Actor, Actor)}, with an end that only a new block gets.
+     *
+     * @param expiresAt null if the block doesn't end
+     */
+    @Transactional
+    void blockIfNotBlocked(Actor blocker, Actor target, @Nullable Instant expiresAt) {
+        save(blocker, target, expiresAt, false);
+    }
+
+    private void save(Actor blocker, Actor target, @Nullable Instant expiresAt, boolean replacesEnd) {
         if (blocker.id().equals(target.id())) {
             throw new IllegalArgumentException("An account can't block itself");
         }
         lockPair(blocker, target);
-        if (blocks.exists(blocker.id(), target.id())) {
+        var existing = blocks.findByPair(blocker.id(), target.id());
+        var now = Instant.now();
+        if (existing.isPresent() && (existing.get().expiresAt() == null || existing.get().expiresAt().isAfter(now))) {
+            if (replacesEnd) {
+                blocks.changeExpiry(existing.get().id(), expiresAt);
+            }
             return;
         }
-        var activityUri = blocker.uri() + "#blocks/" + UUID.randomUUID();
-        blocks.insert(blocker.id(), target.id(), activityUri, Instant.now());
+        String activityUri;
+        if (existing.isPresent()) {
+            // The other server hasn't been told that this one expired, so its Block still stands there. A new Block would
+            // need an Undo of this one too, which could arrive last, and some servers would then lift the new one.
+            activityUri = existing.get().activityUri();
+            blocks.renew(existing.get().id(), expiresAt);
+        } else {
+            activityUri = blocker.uri() + "#blocks/" + UUID.randomUUID();
+            blocks.insert(blocker.id(), target.id(), activityUri, now, expiresAt);
+        }
         follows.unfollowLocked(blocker.id(), target.id());
         follows.removeFollowerLocked(target, blocker.id());
         events.publishEvent(new AccountBlocked(blocker.id(), target.id(), activityUri));
@@ -90,8 +133,47 @@ public class BlockService {
     }
 
     /**
-     * Whether a local account's block still has this activity behind it, so that a {@code Block} queued for an earlier one
-     * isn't sent.
+     * Lifts the blocks that have expired, publishing {@link AccountUnblocked} for each. Each is lifted in a transaction of
+     * its own, so that a pair's locks are only held briefly.
+     *
+     * @return how many were lifted
+     */
+    public int removeExpired() {
+        var total = 0;
+        int found;
+        int removed;
+        do {
+            var batch = blocks.findExpired(EXPIRY_BATCH_SIZE);
+            found = batch.size();
+            removed = 0;
+            for (var block : batch) {
+                if (Boolean.TRUE.equals(transaction.execute(tx -> removeIfExpired(block)))) {
+                    removed++;
+                }
+            }
+            total += removed;
+            // Stops if nothing could be removed, rather than finding the same blocks forever.
+        } while (found == EXPIRY_BATCH_SIZE && removed > 0);
+        return total;
+    }
+
+    private boolean removeIfExpired(BlockRepository.Row block) {
+        var blocker = actors.findById(block.accountId());
+        var target = actors.findById(block.targetId());
+        if (blocker.isEmpty() || target.isEmpty()) {
+            return false;
+        }
+        lockPair(blocker.get(), target.get());
+        if (!blocks.deleteIfExpired(block.id())) {
+            return false;
+        }
+        events.publishEvent(new AccountUnblocked(block.accountId(), block.targetId(), block.activityUri()));
+        return true;
+    }
+
+    /**
+     * Whether a local account's block still has this activity behind it, and hasn't expired, so that a {@code Block}
+     * queued for an earlier one isn't sent.
      */
     public boolean isCurrent(UUID blockerId, UUID blockedId, String activityUri) {
         return blocks.existsThrough(blockerId, blockedId, activityUri);
@@ -163,10 +245,18 @@ public class BlockService {
     }
 
     /**
-     * Lists the accounts a local account blocks, newest first, leaving out suspended and deleted ones.
+     * Lists the accounts a local account blocks, newest first, leaving out expired blocks and suspended and deleted
+     * accounts.
      */
     public List<FollowEntry> blocked(UUID blockerId, IdPage page) {
         return blocks.findPage(blockerId, page);
+    }
+
+    /**
+     * @return when the account's current blocks of these accounts end, leaving out those that don't
+     */
+    public Map<UUID, Instant> expiries(UUID accountId, Collection<UUID> targetIds) {
+        return blocks.findExpiries(accountId, targetIds);
     }
 
     /**
@@ -200,7 +290,7 @@ public class BlockService {
             }
             return Optional.empty();
         }
-        blocks.insert(blocker.id(), target.id(), activityUri, firstArrival);
+        blocks.insert(blocker.id(), target.id(), activityUri, firstArrival, null);
         var removed = follows.coverLocked(blockerUri, target.id(), firstArrival);
         follows.unfollowLocked(target.id(), blocker.id());
         events.publishEvent(new AccountBlocked(blocker.id(), target.id(), activityUri));

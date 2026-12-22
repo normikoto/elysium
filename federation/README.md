@@ -42,7 +42,8 @@ The script checks:
   drops the follow and shows the block. Alice unblocks `lab`, and the peer clears the block after receiving the
   `Undo`.
 
-  Then `lab` follows Alice again.
+  Then `lab` follows Alice again, and she blocks it for a minute. The peer shows that block too, and clears it after
+  Elysium sends the `Undo` by itself. `lab` follows Alice once more.
 - **Following out.** Alice uses the client API to resolve `lab` through WebFinger and follow it. The peer accepts the
   signed `Follow` and Elysium shows `following`. On GoToSocial, it first stays pending until `lab` approves it.
 

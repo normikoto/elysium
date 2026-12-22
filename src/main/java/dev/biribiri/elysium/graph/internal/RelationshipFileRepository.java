@@ -198,13 +198,13 @@ public class RelationshipFileRepository {
     }
 
     /**
-     * Keeps suspended accounts, so that someone moving away still blocks the accounts moderators acted on here. Deleted
-     * ones have nothing left to block.
+     * Leaves out expired blocks, which are ignored until they're removed. Keeps suspended accounts, so that someone moving
+     * away still blocks the accounts moderators acted on here. Deleted ones have nothing left to block.
      */
     public List<ExportedAccount> findBlocked(UUID accountId) {
         return findExported(accountId, "NULL::boolean, NULL::boolean, NULL::text[], NULL::boolean",
                 "account_block r JOIN actor a ON a.id = r.target_id",
-                "r.account_id = :account AND a.deleted_at IS NULL", "r");
+                "r.account_id = :account AND " + GraphSql.current("r") + " AND a.deleted_at IS NULL", "r");
     }
 
     /**
@@ -214,7 +214,7 @@ public class RelationshipFileRepository {
     public List<ExportedAccount> findMuted(UUID accountId) {
         return findExported(accountId, "NULL::boolean, NULL::boolean, NULL::text[], r.notifications",
                 "account_mute r JOIN actor a ON a.id = r.target_id",
-                "r.account_id = :account AND (r.expires_at IS NULL OR r.expires_at > now()) AND a.deleted_at IS NULL",
+                "r.account_id = :account AND " + GraphSql.current("r") + " AND a.deleted_at IS NULL",
                 "r");
     }
 
