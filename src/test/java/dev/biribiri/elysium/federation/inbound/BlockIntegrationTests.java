@@ -200,6 +200,27 @@ class BlockIntegrationTests {
         assertThat(recipients.of(new InboundActivity(newId(), blockerUri, "Create", create))).isEmpty();
     }
 
+    @Test
+    void anExpiredBlockRefusesNeitherAFollowNorWhatsSent() {
+        // Stores the remote actor.
+        followHandler.handle(follow(newId()));
+        var remote = actors.findByUri(URI.create(blockerUri)).orElseThrow();
+        jdbc.sql("DELETE FROM follow WHERE followed_id = :id").param("id", local.id()).update();
+        jdbc.sql("""
+                        INSERT INTO account_block (id, account_id, target_id, activity_uri, expires_at)
+                        VALUES (gen_random_uuid(), :local, :remote, 'https://elysium.example/z', now() - interval '1 minute')
+                        """)
+                .param("local", local.id()).param("remote", remote.id()).update();
+        var create = "{\"id\":\"%s\",\"type\":\"Create\",\"actor\":\"%s\",\"to\":[\"%s\"],\"object\":\"%s/note\"}"
+                .formatted(newId(), blockerUri, local.uri(), blockerUri);
+
+        followHandler.handle(follow(newId()));
+
+        assertThat(jdbc.sql("SELECT count(*) FROM follow WHERE followed_id = :id").param("id", local.id())
+                .query(Long.class).single()).isEqualTo(1);
+        assertThat(recipients.of(new InboundActivity(newId(), blockerUri, "Create", create))).isNotEmpty();
+    }
+
     private String newId() {
         return "https://" + host + "/activities/" + UUID.randomUUID();
     }

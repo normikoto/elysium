@@ -4,11 +4,21 @@ import dev.biribiri.elysium.actor.ActorSql;
 
 /**
  * SQL shared by the graph's repositories and {@link dev.biribiri.elysium.graph.HiddenAccounts}, so that a server block
- * matches the same way everywhere.
+ * matches, and a block or mute expires, the same way everywhere.
  */
 public final class GraphSql {
 
     private GraphSql() {
+    }
+
+    /**
+     * Whether a block or mute hasn't expired. An expired one stays in its table until a job removes it, so every query for
+     * what's in effect needs this.
+     *
+     * @param alias the alias of an {@code account_block} or {@code account_mute}
+     */
+    public static String current(String alias) {
+        return "(" + alias + ".expires_at IS NULL OR " + alias + ".expires_at > now())";
     }
 
     /**

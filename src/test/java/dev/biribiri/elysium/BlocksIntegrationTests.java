@@ -5,6 +5,7 @@ import dev.biribiri.elysium.actor.Actor;
 import dev.biribiri.elysium.actor.ActorService;
 import dev.biribiri.elysium.actor.RemoteActorProfile;
 import dev.biribiri.elysium.actor.RemoteActorResolver;
+import dev.biribiri.elysium.graph.BlockService;
 import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -66,6 +67,8 @@ class BlocksIntegrationTests {
     private JdbcClient jdbc;
     @Autowired
     private ActorService actors;
+    @Autowired
+    private BlockService blocks;
     @MockitoBean
     private RemoteActorResolver resolver;
 
@@ -261,6 +264,116 @@ class BlocksIntegrationTests {
                 .getFirst();
         assertThat(JsonPath.<String>read(unblock, "$.object.type")).isEqualTo("Block");
         assertThat(deliveryInboxes(blockId + "/undo")).containsExactly(remote.inboxUri().toString());
+    }
+
+    @Test
+    void aBlockCanHaveAnEndWhichBlockingAgainChanges() throws Exception {
+        var bob = account("bob");
+        var remote = remote();
+        blockFor(bob, "3600");
+        assertThat(jdbc.sql("""
+                        SELECT expires_at BETWEEN now() + interval '59 minutes' AND now() + interval '61 minutes'
+                        FROM account_block
+                        """).query(Boolean.class).single()).isTrue();
+        mockMvc.perform(withToken(get("/api/v1/blocks").param("with_relationships", "true"), token("alice")))
+                .andExpect(jsonPath("$", hasSize(1)))
+                .andExpect(jsonPath("$[0].username").value("bob"))
+                .andExpect(jsonPath("$[0].pleroma.relationship.blocking").value(true))
+                .andExpect(jsonPath("$[0].block_expires_at").isString());
+
+        // What pleroma-fe sends for a block without an end, and then for one with an end.
+        blockWithJson(bob, "{}");
+        mockMvc.perform(withToken(get("/api/v1/blocks"), token("alice")))
+                .andExpect(jsonPath("$[0].block_expires_at").value(nullValue()));
+        blockWithJson(bob, "{\"duration\":60}");
+        mockMvc.perform(withToken(get("/api/v1/blocks"), token("alice")))
+                .andExpect(jsonPath("$[0].block_expires_at").isString());
+
+        blockFor(remote, "3600");
+        var uri = blockUri(remote);
+        blockFor(remote, "7200");
+        assertThat(blockUri(remote)).isEqualTo(uri);
+        await().atMost(WAIT).until(() -> bodiesOfType(account("alice"), remote, "Block"), found -> found.size() == 1);
+    }
+
+    @Test
+    void refusesABlocksDurationThatIsntANumberOfSeconds() throws Exception {
+        var bob = account("bob");
+
+        for (var duration : List.of("-1", "soon", "99999999999")) {
+            mockMvc.perform(withToken(post("/api/v1/accounts/" + bob.id() + "/block"), token("alice"))
+                            .param("duration", duration))
+                    .andExpect(status().isUnprocessableContent())
+                    .andExpect(jsonPath("$.error").value("Validation failed: duration must be a whole number of seconds"));
+        }
+        assertThat(jdbc.sql("SELECT count(*) FROM account_block").query(Long.class).single()).isZero();
+    }
+
+    @Test
+    void anExpiredBlockStopsApplyingBeforeItsRemoved() throws Exception {
+        var bob = account("bob");
+        var alice = account("alice");
+        var bobs = createStatus(token("bob"), "from bob", "public");
+        var alices = createStatus(token("alice"), "from alice", "public");
+        blockFor(bob, "60");
+        assertThat(statusIds(withToken(get("/api/v1/timelines/public"), token("alice")))).doesNotContain(bobs);
+        mockMvc.perform(withToken(get("/api/v1/statuses/" + alices), token("bob"))).andExpect(status().isNotFound());
+        expireBlocks();
+
+        assertThat(statusIds(withToken(get("/api/v1/timelines/public"), token("alice")))).contains(bobs);
+        assertThat(statusIds(withToken(get("/api/v1/timelines/public"), token("bob")))).contains(alices);
+        mockMvc.perform(withToken(get("/api/v1/statuses/" + alices), token("bob"))).andExpect(status().isOk());
+        mockMvc.perform(withToken(get("/api/v1/blocks"), token("alice"))).andExpect(jsonPath("$", hasSize(0)));
+        mockMvc.perform(withToken(get("/api/v1/accounts/relationships").param("id", bob.id().toString()), token("alice")))
+                .andExpect(jsonPath("$[0].blocking").value(false));
+        mockMvc.perform(withToken(get("/api/v1/accounts/relationships").param("id", alice.id().toString()), token("bob")))
+                .andExpect(jsonPath("$[0].blocked_by").value(false));
+        follow("alice", bob);
+        follow("bob", alice);
+    }
+
+    @Test
+    void anExpiredBlockIsUndoneOnTheOtherServer() throws Exception {
+        var alice = account("alice");
+        var expired = remote();
+        blockFor(expired, "60");
+        var uri = blockUri(expired);
+        await().atMost(WAIT).until(() -> bodiesOfType(alice, expired, "Block"), found -> !found.isEmpty());
+        expireBlocks();
+        var current = remote();
+        blockFor(current, "3600");
+        var permanent = remote();
+        block("alice", permanent);
+
+        assertThat(blocks.removeExpired()).isEqualTo(1);
+
+        var undo = await().atMost(WAIT).until(() -> bodiesOfType(alice, expired, "Undo"), found -> !found.isEmpty())
+                .getFirst();
+        assertThat(JsonPath.<String>read(undo, "$.id")).isEqualTo(uri + "/undo");
+        assertThat(deliveryInboxes(uri + "/undo")).containsExactly(requireNonNull(expired.inboxUri()).toString());
+        assertThat(jdbc.sql("SELECT target_id FROM account_block").query(UUID.class).list())
+                .containsExactlyInAnyOrder(current.id(), permanent.id());
+        assertThat(blocks.removeExpired()).isZero();
+    }
+
+    @Test
+    void blockingAgainBeforeAnExpiredBlockIsRemovedKeepsItAndEndsNewFollows() throws Exception {
+        var alice = account("alice");
+        var remote = remote();
+        blockFor(remote, "60");
+        var uri = blockUri(remote);
+        expireBlocks();
+        follow("alice", remote);
+
+        blockFor(remote, "3600");
+
+        assertThat(blockUri(remote)).isEqualTo(uri);
+        assertThat(jdbc.sql("SELECT count(*) FROM follow").query(Long.class).single()).isZero();
+        assertThat(blocks.removeExpired()).isZero();
+        // Only the follow is undone.
+        var undone = await().atMost(WAIT).until(() -> bodiesOfType(alice, remote, "Undo"), found -> !found.isEmpty());
+        assertThat(undone).allSatisfy(body ->
+                assertThat(JsonPath.<String>read(body, "$.object.type")).isEqualTo("Follow"));
     }
 
     // Mutes
@@ -510,6 +623,30 @@ class BlocksIntegrationTests {
         mockMvc.perform(withToken(post("/api/v1/accounts/" + blocked.id() + "/block"), token(username)))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.blocking").value(true));
+    }
+
+    private void blockFor(Actor blocked, String duration) throws Exception {
+        mockMvc.perform(withToken(post("/api/v1/accounts/" + blocked.id() + "/block"), token("alice"))
+                        .param("duration", duration))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.blocking").value(true));
+    }
+
+    private void blockWithJson(Actor blocked, String json) throws Exception {
+        mockMvc.perform(withToken(post("/api/v1/accounts/" + blocked.id() + "/block"), token("alice"))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(json))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.blocking").value(true));
+    }
+
+    private void expireBlocks() {
+        jdbc.sql("UPDATE account_block SET expires_at = now() - interval '1 minute'").update();
+    }
+
+    private String blockUri(Actor blocked) {
+        return jdbc.sql("SELECT activity_uri FROM account_block WHERE target_id = :id").param("id", blocked.id())
+                .query(String.class).single();
     }
 
     private void mute(String username, Actor muted, @Nullable String notifications, @Nullable String duration)

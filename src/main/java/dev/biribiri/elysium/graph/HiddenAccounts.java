@@ -60,16 +60,18 @@ public final class HiddenAccounts {
     static String hidingReason(String actor) {
         var id = actor + ".id";
         return "CASE WHEN EXISTS (SELECT 1 FROM account_block hb WHERE hb.account_id = :viewer AND hb.target_id = " + id
-                + ") THEN 'blocked' WHEN " + GraphSql.domainBlocked(":viewer", actor) + " THEN 'domain_blocked'"
+                + " AND " + GraphSql.current("hb") + ") THEN 'blocked' WHEN " + GraphSql.domainBlocked(":viewer", actor) + " THEN 'domain_blocked'"
                 + " WHEN EXISTS (SELECT 1 FROM account_mute hm WHERE hm.account_id = :viewer AND hm.target_id = " + id
-                + " AND (hm.expires_at IS NULL OR hm.expires_at > now())) THEN 'muted' END";
+                + " AND " + GraphSql.current("hm") + ") THEN 'muted' END";
     }
 
     private static String visible(String viewer, String id, String actor, String muteCondition) {
-        return "(NOT EXISTS (SELECT 1 FROM account_block hb WHERE hb.account_id = " + viewer + " AND hb.target_id = " + id + ")"
-                + " AND NOT EXISTS (SELECT 1 FROM account_block hb WHERE hb.account_id = " + id + " AND hb.target_id = " + viewer + ")"
+        return "(NOT EXISTS (SELECT 1 FROM account_block hb WHERE hb.account_id = " + viewer + " AND hb.target_id = " + id
+                + " AND " + GraphSql.current("hb") + ")"
+                + " AND NOT EXISTS (SELECT 1 FROM account_block hb WHERE hb.account_id = " + id + " AND hb.target_id = " + viewer
+                + " AND " + GraphSql.current("hb") + ")"
                 + " AND NOT EXISTS (SELECT 1 FROM account_mute hm WHERE hm.account_id = " + viewer + " AND hm.target_id = " + id
-                + " AND (hm.expires_at IS NULL OR hm.expires_at > now())" + muteCondition + ")"
+                + " AND " + GraphSql.current("hm") + muteCondition + ")"
                 + " AND NOT " + GraphSql.domainBlocked(viewer, actor) + ")";
     }
 }

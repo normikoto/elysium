@@ -13,6 +13,8 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   can refuse every request, stop sign-ups, or make sign-ups wait for approval, and can expire. The `list-ip-blocks` and
   `remove-ip-block` commands help an admin who's blocked themselves. Behind a reverse proxy, check that it's [set up
   correctly](docs/configuration.md#reverse-proxies) first. See [IP address blocks](docs/accounts.md#ip-address-blocks).
+- People can block an account for a set time from apps made for Pleroma, such as pleroma-fe. The block ends by itself, and
+  the account's server is told. See [Blocks and mutes](docs/accounts.md#blocks-and-mutes).
 - People can sort their bookmarks into folders with pleroma-fe, up to 50 each. Deleting a folder keeps the bookmarks in
   it. See [Bookmark folders](docs/api.md#bookmark-folders).
 - People can translate public and unlisted posts from apps that support it, once an admin sets up DeepL or LibreTranslate.

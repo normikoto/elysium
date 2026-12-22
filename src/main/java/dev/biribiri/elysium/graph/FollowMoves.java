@@ -91,14 +91,16 @@ public class FollowMoves {
 
     /**
      * Makes local accounts that block {@code from} block {@code to} as well, which is sent to its server like any other
-     * block. One that follows {@code to} chose to, so it's left alone.
+     * block, and ends when the first one does. One that follows {@code to} chose to, so it's left alone.
      */
     public void carryBlocks(Actor from, Actor to) {
-        for (var blockerId : blockRows.findLocalBlockerIds(from.id())) {
+        for (var block : blockRows.findLocalBlocks(from.id())) {
+            var blockerId = block.accountId();
             if (blockerId.equals(to.id()) || follows.isFollowing(blockerId, to.id())) {
                 continue;
             }
-            actors.findLocalById(blockerId).ifPresent(blocker -> blocks.block(blocker, to));
+            actors.findLocalById(blockerId).ifPresent(blocker ->
+                    blocks.blockIfNotBlocked(blocker, to, block.expiresAt()));
         }
     }
 

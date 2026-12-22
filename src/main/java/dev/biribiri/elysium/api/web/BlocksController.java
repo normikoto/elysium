@@ -20,6 +20,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.function.Function;
@@ -55,8 +56,8 @@ public class BlocksController {
             summary = "List the accounts the user blocks",
             description = """
                     Differences from Mastodon: pages are by when each block was made, and the cursors are the IDs \
-                    in the `Link` header. `max_id` also accepts a listed account's ID. Suspended and deleted \
-                    accounts are excluded.
+                    in the `Link` header. `max_id` also accepts a listed account's ID. Expired blocks, \
+                    and suspended and deleted accounts, are excluded. Each account has Pleroma's `block_expires_at`.
 
                     """ + ApiDocs.NEEDS_USER,
             externalDocs = @ExternalDocumentation(url = ApiDocs.MASTODON_DOCS + "blocks/#get"),
@@ -69,7 +70,7 @@ public class BlocksController {
                     @ApiResponse(responseCode = "200", description = "The accounts, most recent block first."),
                     @ApiResponse(responseCode = "422", description = "A cursor is not a UUID, or the token has no user.")
             })
-    public ResponseEntity<List<AccountResponse>> list(
+    public ResponseEntity<List<BlockedAccountResponse>> list(
             @AuthenticationPrincipal TokenPrincipal token,
             @Parameter(description = ApiDocs.WITH_RELATIONSHIPS)
             @RequestParam(name = "with_relationships", required = false) String withRelationships,
@@ -84,10 +85,17 @@ public class BlocksController {
                 .collect(Collectors.toMap(Actor::id, Function.identity()));
         var relationshipViewer = RequestParameters.relationshipViewer(token, withRelationships);
         var listed = entries.stream().map(FollowEntry::actorId).filter(found::containsKey).map(found::get).toList();
+        var expiries = blocks.expiries(viewer, listed.stream().map(Actor::id).toList());
+        var built = accounts.build(listed, relationshipViewer);
+        var body = new ArrayList<BlockedAccountResponse>();
+        for (var i = 0; i < listed.size(); i++) {
+            var expiry = expiries.get(listed.get(i).id());
+            body.add(new BlockedAccountResponse(built.get(i), expiry == null ? null : ApiTimestamps.format(expiry)));
+        }
         var response = ResponseEntity.ok();
         PageLinks.addTo(response, instance, PATH,
                 relationshipViewer.isPresent() ? Map.of("with_relationships", "true") : Map.of(), page.limit(),
                 entries.stream().map(FollowEntry::followId).toList());
-        return response.body(accounts.build(listed, relationshipViewer));
+        return response.body(body);
     }
 }

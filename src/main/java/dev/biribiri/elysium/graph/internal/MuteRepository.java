@@ -22,8 +22,6 @@ import java.util.UUID;
 @Repository
 public class MuteRepository {
 
-    private static final String CURRENT = "(expires_at IS NULL OR expires_at > now())";
-
     private final JdbcClient jdbc;
 
     MuteRepository(JdbcClient jdbc) {
@@ -63,8 +61,8 @@ public class MuteRepository {
         if (targetIds.isEmpty()) {
             return found;
         }
-        jdbc.sql("SELECT target_id, notifications, expires_at FROM account_mute WHERE account_id = :account"
-                        + " AND target_id IN (:targets) AND " + CURRENT)
+        jdbc.sql("SELECT target_id, notifications, expires_at FROM account_mute m WHERE account_id = :account"
+                        + " AND target_id IN (:targets) AND " + GraphSql.current("m"))
                 .param("account", accountId)
                 .param("targets", targetIds)
                 .query(rs -> {
@@ -80,7 +78,7 @@ public class MuteRepository {
      * The oldest entry on a page can also be identified by its account.
      */
     public List<FollowEntry> findPage(UUID accountId, IdPage page) {
-        return Pages.find(jdbc, "account_mute", " AND (r.expires_at IS NULL OR r.expires_at > now())", accountId, page);
+        return Pages.find(jdbc, "account_mute", " AND " + GraphSql.current("r"), accountId, page);
     }
 
     public void deleteForActor(UUID actorId) {
@@ -107,11 +105,11 @@ public class MuteRepository {
                         SELECT gen_random_uuid(), m.account_id, :to, m.notifications, m.expires_at
                         FROM account_mute m
                         JOIN actor a ON a.id = m.account_id AND a.is_local
-                        WHERE m.target_id = :from AND m.account_id <> :to AND (m.expires_at IS NULL OR m.expires_at > now())
+                        WHERE m.target_id = :from AND m.account_id <> :to AND %s
                           AND NOT EXISTS (SELECT 1 FROM follow f WHERE f.follower_id = m.account_id AND f.followed_id = :to
                                           AND f.state = 'accepted')
                         ON CONFLICT (account_id, target_id) DO NOTHING
-                        """)
+                        """.formatted(GraphSql.current("m")))
                 .param("from", fromId)
                 .param("to", toId)
                 .update();
@@ -123,8 +121,8 @@ public class MuteRepository {
     public boolean hasLocalMuters(UUID targetId) {
         return jdbc.sql("""
                         SELECT EXISTS (SELECT 1 FROM account_mute m JOIN actor a ON a.id = m.account_id AND a.is_local
-                                       WHERE m.target_id = :target AND (m.expires_at IS NULL OR m.expires_at > now()))
-                        """)
+                                       WHERE m.target_id = :target AND %s)
+                        """.formatted(GraphSql.current("m")))
                 .param("target", targetId)
                 .query(Boolean.class)
                 .single();

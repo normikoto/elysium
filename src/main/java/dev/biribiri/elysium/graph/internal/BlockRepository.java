@@ -4,11 +4,15 @@ import dev.biribiri.elysium.actor.ActorSql;
 import dev.biribiri.elysium.actor.IdPage;
 import dev.biribiri.elysium.graph.FollowEntry;
 import dev.biribiri.elysium.graph.HiddenAccounts;
+import org.jspecify.annotations.Nullable;
 import org.springframework.jdbc.core.RowMapper;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;
 
 import java.net.URI;
+import java.sql.ResultSet;
+import java.sql.SQLException;
+import java.sql.Types;
 import java.time.Instant;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
@@ -23,7 +27,8 @@ import java.util.UUID;
 
 /**
  * Account blocks, and the questions of who refuses whom that they and server blocks answer together. Each block keeps
- * the {@code Block} activity behind it, so that an {@code Undo} can be matched to it.
+ * the {@code Block} activity behind it, so that an {@code Undo} can be matched to it. A local account's block can expire, and
+ * only {@link #findByPair}, {@link #findByActivity}, and what removes blocks still see one that has.
  */
 @Repository
 public class BlockRepository {
@@ -33,9 +38,10 @@ public class BlockRepository {
             rs.getObject("account_id", UUID.class),
             rs.getObject("target_id", UUID.class),
             rs.getString("activity_uri"),
-            rs.getObject("activity_at", OffsetDateTime.class).toInstant());
+            rs.getObject("activity_at", OffsetDateTime.class).toInstant(),
+            nullableTime(rs, "expires_at"));
 
-    private static final String COLUMNS = "id, account_id, target_id, activity_uri, activity_at";
+    private static final String COLUMNS = "id, account_id, target_id, activity_uri, activity_at, expires_at";
 
     private final JdbcClient jdbc;
 
@@ -63,12 +69,14 @@ public class BlockRepository {
     }
 
     /**
+     * @param expiresAt when it ends, or null if it doesn't
      * @return whether it was inserted, which it isn't if the account already blocks the target
      */
-    public boolean insert(UUID accountId, UUID targetId, String activityUri, Instant activityAt) {
+    public boolean insert(UUID accountId, UUID targetId, String activityUri, Instant activityAt,
+                          @Nullable Instant expiresAt) {
         return jdbc.sql("""
-                        INSERT INTO account_block (id, account_id, target_id, activity_uri, activity_at)
-                        VALUES (:id, :account, :target, :activity, :activityAt)
+                        INSERT INTO account_block (id, account_id, target_id, activity_uri, activity_at, expires_at)
+                        VALUES (:id, :account, :target, :activity, :activityAt, :expiresAt)
                         ON CONFLICT (account_id, target_id) DO NOTHING
                         """)
                 .param("id", UUID.randomUUID())
@@ -76,7 +84,72 @@ public class BlockRepository {
                 .param("target", targetId)
                 .param("activity", activityUri)
                 .param("activityAt", time(activityAt))
+                .param("expiresAt", expiresAt == null ? null : time(expiresAt), Types.TIMESTAMP_WITH_TIMEZONE)
                 .update() > 0;
+    }
+
+    /**
+     * Changes when a block ends, leaving when it was made.
+     *
+     * @param expiresAt null if it doesn't end
+     */
+    public void changeExpiry(UUID id, @Nullable Instant expiresAt) {
+        jdbc.sql("UPDATE account_block SET expires_at = :expiresAt WHERE id = :id")
+                .param("id", id)
+                .param("expiresAt", expiresAt == null ? null : time(expiresAt), Types.TIMESTAMP_WITH_TIMEZONE)
+                .update();
+    }
+
+    /**
+     * Puts an expired block back in effect, as one made now.
+     *
+     * @param expiresAt null if it doesn't end
+     */
+    public void renew(UUID id, @Nullable Instant expiresAt) {
+        jdbc.sql("UPDATE account_block SET expires_at = :expiresAt, created_at = now() WHERE id = :id")
+                .param("id", id)
+                .param("expiresAt", expiresAt == null ? null : time(expiresAt), Types.TIMESTAMP_WITH_TIMEZONE)
+                .update();
+    }
+
+    /**
+     * @return when the account's current blocks of these accounts end, leaving out those that don't
+     */
+    public Map<UUID, Instant> findExpiries(UUID accountId, Collection<UUID> targetIds) {
+        var found = new HashMap<UUID, Instant>();
+        if (targetIds.isEmpty()) {
+            return found;
+        }
+        jdbc.sql("""
+                        SELECT target_id, expires_at FROM account_block
+                        WHERE account_id = :account AND target_id IN (:targets) AND expires_at > now()
+                        """)
+                .param("account", accountId)
+                .param("targets", targetIds)
+                .query(rs -> {
+                    found.put(rs.getObject("target_id", UUID.class),
+                            rs.getObject("expires_at", OffsetDateTime.class).toInstant());
+                });
+        return found;
+    }
+
+    /**
+     * @return the blocks that have expired, longest ago first
+     */
+    public List<Row> findExpired(int limit) {
+        return jdbc.sql("SELECT " + COLUMNS + " FROM account_block WHERE expires_at <= now() ORDER BY expires_at LIMIT :limit")
+                .param("limit", limit)
+                .query(ROW_MAPPER)
+                .list();
+    }
+
+    /**
+     * Removes a block if it's still expired, since it can have been renewed after it was found.
+     *
+     * @return whether it was removed
+     */
+    public boolean deleteIfExpired(UUID id) {
+        return jdbc.sql("DELETE FROM account_block WHERE id = :id AND expires_at <= now()").param("id", id).update() > 0;
     }
 
     public void replaceActivity(UUID id, String activityUri, Instant activityAt) {
@@ -116,19 +189,12 @@ public class BlockRepository {
                 .update();
     }
 
-    public boolean exists(UUID accountId, UUID targetId) {
-        return jdbc.sql("SELECT EXISTS (SELECT 1 FROM account_block WHERE account_id = :account AND target_id = :target)")
-                .param("account", accountId)
-                .param("target", targetId)
-                .query(Boolean.class)
-                .single();
-    }
-
     public boolean existsThrough(UUID accountId, UUID targetId, String activityUri) {
         return jdbc.sql("""
-                        SELECT EXISTS (SELECT 1 FROM account_block
-                                       WHERE account_id = :account AND target_id = :target AND activity_uri = :activity)
-                        """)
+                        SELECT EXISTS (SELECT 1 FROM account_block b
+                                       WHERE b.account_id = :account AND b.target_id = :target
+                                         AND b.activity_uri = :activity AND %s)
+                        """.formatted(GraphSql.current("b")))
                 .param("account", accountId)
                 .param("target", targetId)
                 .param("activity", activityUri)
@@ -141,9 +207,10 @@ public class BlockRepository {
      */
     public boolean refuses(UUID accountId, UUID otherId) {
         return jdbc.sql("""
-                        SELECT EXISTS (SELECT 1 FROM account_block WHERE account_id = :account AND target_id = :other)
+                        SELECT EXISTS (SELECT 1 FROM account_block b
+                                       WHERE b.account_id = :account AND b.target_id = :other AND %s)
                             OR EXISTS (SELECT 1 FROM actor o WHERE o.id = :other AND %s)
-                        """.formatted(GraphSql.domainBlocked(":account", "o")))
+                        """.formatted(GraphSql.current("b"), GraphSql.domainBlocked(":account", "o")))
                 .param("account", accountId)
                 .param("other", otherId)
                 .query(Boolean.class)
@@ -160,9 +227,10 @@ public class BlockRepository {
         return new HashSet<>(jdbc.sql("""
                         SELECT o.id FROM actor o, actor v
                         WHERE o.id IN (:accounts) AND v.id = :viewer
-                          AND (EXISTS (SELECT 1 FROM account_block b WHERE b.account_id = o.id AND b.target_id = v.id)
+                          AND (EXISTS (SELECT 1 FROM account_block b
+                                       WHERE b.account_id = o.id AND b.target_id = v.id AND %s)
                                OR %s)
-                        """.formatted(GraphSql.domainBlocked("o.id", "v")))
+                        """.formatted(GraphSql.current("b"), GraphSql.domainBlocked("o.id", "v")))
                 .param("viewer", viewerId)
                 .param("accounts", accountIds)
                 .query((rs, _) -> rs.getObject(1, UUID.class))
@@ -179,9 +247,10 @@ public class BlockRepository {
         return new HashSet<>(jdbc.sql("""
                         SELECT o.id FROM actor o, actor v
                         WHERE o.id IN (:accounts) AND v.uri = :sender
-                          AND (EXISTS (SELECT 1 FROM account_block b WHERE b.account_id = o.id AND b.target_id = v.id)
+                          AND (EXISTS (SELECT 1 FROM account_block b
+                                       WHERE b.account_id = o.id AND b.target_id = v.id AND %s)
                                OR %s)
-                        """.formatted(GraphSql.domainBlocked("o.id", "v")))
+                        """.formatted(GraphSql.current("b"), GraphSql.domainBlocked("o.id", "v")))
                 .param("sender", senderUri.toString())
                 .param("accounts", accountIds)
                 .query((rs, _) -> rs.getObject(1, UUID.class))
@@ -217,7 +286,8 @@ public class BlockRepository {
      * Whether an account doesn't block the joined actor {@code v} or its server.
      */
     private static String accepts(String account) {
-        return "NOT EXISTS (SELECT 1 FROM account_block b WHERE b.account_id = " + account + " AND b.target_id = v.id)"
+        return "NOT EXISTS (SELECT 1 FROM account_block b WHERE b.account_id = " + account + " AND b.target_id = v.id"
+                + " AND " + GraphSql.current("b") + ")"
                 + " AND NOT " + GraphSql.domainBlocked(account, "v");
     }
 
@@ -229,10 +299,11 @@ public class BlockRepository {
             return List.of();
         }
         return jdbc.sql("""
-                        SELECT %s FROM account_block
-                        WHERE (account_id = :viewer AND target_id IN (:others))
-                           OR (target_id = :viewer AND account_id IN (:others))
-                        """.formatted(COLUMNS))
+                        SELECT %s FROM account_block b
+                        WHERE ((account_id = :viewer AND target_id IN (:others))
+                            OR (target_id = :viewer AND account_id IN (:others)))
+                          AND %s
+                        """.formatted(COLUMNS, GraphSql.current("b")))
                 .param("viewer", viewerId)
                 .param("others", otherIds)
                 .query(ROW_MAPPER)
@@ -292,10 +363,11 @@ public class BlockRepository {
     }
 
     /**
-     * Lists the accounts an account blocks, newest first, leaving out suspended and deleted ones. The oldest entry on a page can also be identified by its account.
+     * Lists the accounts an account blocks, newest first, leaving out expired blocks and suspended and deleted accounts.
+     * The oldest entry on a page can also be identified by its account.
      */
     public List<FollowEntry> findPage(UUID accountId, IdPage page) {
-        return Pages.find(jdbc, "account_block", "", accountId, page);
+        return Pages.find(jdbc, "account_block", " AND " + GraphSql.current("r"), accountId, page);
     }
 
     public void deleteForActor(UUID actorId) {
@@ -367,6 +439,11 @@ public class BlockRepository {
                 .update();
     }
 
+    private static @Nullable Instant nullableTime(ResultSet rs, String column) throws SQLException {
+        var time = rs.getObject(column, OffsetDateTime.class);
+        return time == null ? null : time.toInstant();
+    }
+
     private static OffsetDateTime time(Instant instant) {
         return instant.atOffset(ZoneOffset.UTC);
     }
@@ -374,33 +451,36 @@ public class BlockRepository {
     /**
      * @param accountId  who blocks
      * @param activityAt when the activity behind it first arrived
+     * @param expiresAt  when it ends, or null if it doesn't
      */
-    public record Row(UUID id, UUID accountId, UUID targetId, String activityUri, Instant activityAt) {
+    public record Row(UUID id, UUID accountId, UUID targetId, String activityUri, Instant activityAt,
+                      @Nullable Instant expiresAt) {
     }
 
     /**
-     * @return whether a local account blocks the account
+     * @return whether a local account has a block of the account that hasn't expired
      */
     public boolean hasLocalBlockers(UUID targetId) {
         return jdbc.sql("""
                         SELECT EXISTS (SELECT 1 FROM account_block b JOIN actor a ON a.id = b.account_id AND a.is_local
-                                       WHERE b.target_id = :target)
-                        """)
+                                       WHERE b.target_id = :target AND %s)
+                        """.formatted(GraphSql.current("b")))
                 .param("target", targetId)
                 .query(Boolean.class)
                 .single();
     }
 
     /**
-     * @return the local accounts that block the account
+     * @return local accounts' blocks of the account that haven't expired
      */
-    public List<UUID> findLocalBlockerIds(UUID targetId) {
+    public List<Row> findLocalBlocks(UUID targetId) {
         return jdbc.sql("""
-                        SELECT b.account_id FROM account_block b JOIN actor a ON a.id = b.account_id AND a.is_local
-                        WHERE b.target_id = :target
-                        """)
+                        SELECT %s FROM account_block b
+                        WHERE b.target_id = :target AND %s
+                          AND EXISTS (SELECT 1 FROM actor a WHERE a.id = b.account_id AND a.is_local)
+                        """.formatted(COLUMNS, GraphSql.current("b")))
                 .param("target", targetId)
-                .query((rs, _) -> rs.getObject(1, UUID.class))
+                .query(ROW_MAPPER)
                 .list();
     }
 }
