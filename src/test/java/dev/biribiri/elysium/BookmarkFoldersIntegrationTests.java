@@ -139,7 +139,7 @@ class BookmarkFoldersIntegrationTests {
         var id = create(bob());
 
         create(readOnly(), "{\"name\": \"Art\"}").andExpect(status().isForbidden());
-        mockMvc.perform(withToken(get(FOLDERS), token("dave", "write"))).andExpect(status().isForbidden());
+        mockMvc.perform(withToken(get(FOLDERS), token("folder_dave", "write"))).andExpect(status().isForbidden());
         mockMvc.perform(withToken(get(FOLDERS), appToken())).andExpect(status().isUnprocessableContent());
 
         change(bob(), art, "{\"name\": \"Mine\"}").andExpect(status().isNotFound());
@@ -165,6 +165,11 @@ class BookmarkFoldersIntegrationTests {
                 .andExpect(jsonPath("$.pleroma.bookmark_folder").value(nullValue()));
         // As a Mastodon client would.
         bookmark(alice(), first).andExpect(jsonPath("$.pleroma.bookmark_folder").value(art));
+        // Some clients label every request as JSON, even without a body or its length.
+        mockMvc.perform(withToken(post("/api/v1/statuses/" + first + "/bookmark"), alice())
+                        .contentType(MediaType.APPLICATION_JSON))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.pleroma.bookmark_folder").value(art));
         mockMvc.perform(withToken(get("/api/v1/statuses/" + first), bob()))
                 .andExpect(jsonPath("$.pleroma.bookmark_folder").value(nullValue()));
         mockMvc.perform(get("/api/v1/statuses/" + first))
@@ -235,7 +240,6 @@ class BookmarkFoldersIntegrationTests {
         return mockMvc.perform(withToken(post("/api/v1/statuses/" + id + "/bookmark"), token));
     }
 
-
     private ResultActions list(String token, String path) throws Exception {
         return mockMvc.perform(withToken(get(path), token)).andExpect(status().isOk());
     }
@@ -249,7 +253,6 @@ class BookmarkFoldersIntegrationTests {
     }
 
 
-
     private String create(String token) throws Exception {
         var body = mockMvc.perform(withToken(post("/api/v1/statuses"), token)
                         .contentType(MediaType.APPLICATION_FORM_URLENCODED)
@@ -259,22 +262,20 @@ class BookmarkFoldersIntegrationTests {
         return JsonPath.read(body, "$.id");
     }
 
-
     private static MockHttpServletRequestBuilder withToken(MockHttpServletRequestBuilder request, String token) {
         return request.header(HttpHeaders.AUTHORIZATION, "Bearer " + token);
     }
 
     private String alice() throws Exception {
-        return token("alice", "read write follow");
+        return token("folder_alice", "read write follow");
     }
 
     private String bob() throws Exception {
-        return token("bob", "read write follow");
+        return token("folder_bob", "read write follow");
     }
 
-
     private String readOnly() throws Exception {
-        return token("dave", "read");
+        return token("folder_dave", "read");
     }
 
     private String token(String username, String scope) throws Exception {
