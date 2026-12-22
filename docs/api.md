@@ -1031,7 +1031,9 @@ token with `write:accounts`, including one from `client_credentials`. It follows
   address is emailed a link, and kept once that's opened. A taken or invalid one gets 422, and no account is made. If
   the server can't send email, `email` is ignored. Without `invite_code`, sign-ups on
   a server that only takes invites get 403 `This action is not allowed`. So do all sign-ups while the server has no
-  accounts.
+  accounts, and those from an address with an [IP block](#admin-ip-blocks) on sign-ups.
+- From an address whose sign-ups need approval, sign-ups wait for an admin whatever the server's mode, even with
+  `invite_code`. An invited one that gives no `email` waits straight away, without confirming anything.
 - The returned token is like Mastodon's for an account that's waiting. Until the person opens the emailed link and
   confirms, it gets 403 `Your login is missing a confirmed e-mail address`. If the server approves sign-ups, it gets 403
   `Your login is currently pending approval` until an admin approves. If the link expires after a day, or the sign-up is
@@ -1348,6 +1350,23 @@ Follow [Mastodon's admin API](https://docs.joinmastodon.org/methods/admin/domain
   subdomains and every port.
 - Removing an allow while the mode is on removes what's stored from that server, unless another allow still covers it.
 
+## Admin IP blocks
+
+Follow [Mastodon's admin API](https://docs.joinmastodon.org/methods/admin/ip_blocks/), under `/api/v1/admin/ip_blocks`,
+with the `admin:read:ip_blocks` and `admin:write:ip_blocks` scopes.
+
+- `ip` is required, and can be an IPv4 or IPv6 address or a range in CIDR notation. Bits after the prefix are cleared, so
+  `192.0.2.7/24` is returned as `192.0.2.0/24`. A missing or invalid one gets a 422, as does a range that already has a
+  block.
+- A `no_access` block that covers the address the request comes from gets a 422, so that an admin can't cut themselves
+  off.
+- `sign_up_block` and `sign_up_requires_approval` apply to sign-ups with an invite too, as on Mastodon. If several blocks
+  cover an address, the strictest applies.
+- `expires_in` is from 1 second to 100 years. Expired blocks aren't returned.
+- `PUT` changes only what it's sent. An empty `comment` removes it, and an empty `expires_in` makes the block never expire.
+- `comment` can be up to 1000 characters.
+- Clients at a `no_access` address get a 403 with a plain-text body for every request, before their token is read.
+
 ## Admin accounts
 
 Follow [Mastodon's admin API](https://docs.joinmastodon.org/methods/admin/accounts/), under `/api/v1/admin/accounts`,
@@ -1366,15 +1385,15 @@ with the `admin:read:accounts` and `admin:write:accounts` scopes.
   - Approving or rejecting one that another admin answered first gets a 403, with the reason in `error`.
 - An account only has `id`, `username`, `domain`, `email`, `created_at`, `role`, `confirmed`, `approved`, `disabled`,
   `suspended`, `silenced`, `sensitized`, `invite_request`, and `account`.
-  - `confirmed` is always true, since sign-ups are only shown once they confirm their address.
+  - `confirmed` is always true, since sign-ups are only shown once they confirm their address, if they gave one.
   - `silenced` is true when an admin limited the account or its server. `unsilence` only ends the account's own limit,
     so it stays true while its server is limited.
   - `role` only has a `name`, of `Admin`, `Moderator`, or `User`, or is null for a remote account.
   - `domain` is the host of a remote account's actor URL. It can differ from the domain in `account.acct`, which uses
     the account's verified WebFinger address. [Domain blocks](#admin-domain-blocks) cover both, but `by_domain` only
     matches `domain`.
-  - `email` is null for a remote account, for a local one made from the command line, and for one that signed up with
-    an invite and didn't give an address, or hasn't confirmed it yet.
+  - `email` is null for a remote account, for a local one made from the command line, and for one that signed up with, or
+    is waiting to with, an invite and didn't give an address, or hasn't confirmed it yet.
 - `type` has to be `suspend`, `silence`, `disable`, or `sensitive`, and other values, including `none`, get a 422,
   rather than doing more or less than an admin meant. Other parameters are ignored, so no warning is sent or recorded.
 - `sensitive` marks the media in the account's new and edited statuses sensitive, and `unsensitive` stops it. Statuses

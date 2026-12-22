@@ -111,6 +111,9 @@ Requests to Elysium:
 | [Signature](#http-signatures) age              | 5 minutes unless it says otherwise, and at most 12 hours, with 1 hour of clock difference | `401` |
 | Fetches from one host made on another server's word | 60 a minute, and 15 a minute for each server that causes them | [Delayed](#forwarded-activities), then dropped |
 
+Admins can also [block IP addresses](docs/accounts.md#ip-address-blocks). Every request from a blocked address gets a
+`403` with a plain-text body, whatever it's for. Elysium still delivers to servers at that address.
+
 What's kept from other servers:
 
 | What                                           | Limit                                    | Beyond it                                        |
@@ -487,7 +490,7 @@ Inboxes can't be read, so a `GET` gets a 403.
 | `202`  | The activity is queued, it's a repeat of one with the same `id`, it was [forwarded](#forwarded-activities) and will be fetched from its origin, or it was dropped |
 | `400`  | The signature or digest headers can't be read, the body isn't a UTF-8 JSON object with a string `id`, `type`, and `actor`, or the `id` isn't a valid URI or is over 2048 bytes. An `Add` or `Remove` can leave out its `id`, as Mastodon and Misskey send them |
 | `401`  | There's no signature in a supported format, or it isn't valid                                                |
-| `403`  | The activity's `id` is a valid URI, but not an HTTPS URL on the same host and port as its `actor`, or the signature's key is on a [blocked domain](#domain-blocks) |
+| `403`  | The activity's `id` is a valid URI, but not an HTTPS URL on the same host and port as its `actor`, or the signature's key is on a [blocked domain](#domain-blocks), or the request's address is [blocked](#limits) |
 | `404`  | The user doesn't exist                                                                                       |
 | `413`  | The body is too large                                                                                        |
 | `415`  | The `Content-Type` isn't one of those above                                                                  |

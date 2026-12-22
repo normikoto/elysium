@@ -1,0 +1,83 @@
+<!doctype html>
+<html xmlns:th="http://www.thymeleaf.org" th:replace="~{layout :: page('IP blocks', ~{::content})}">
+<th:block th:fragment="content">
+    <div class="wide">
+        <p>
+            A block covers an IP address, or a range such as 192.0.2.0/24. Blocking all access refuses every request,
+            including those from other servers at those addresses. The other blocks only affect new accounts, even ones made
+            with an invite. If several blocks cover an address, the strictest applies.
+        </p>
+        <p>
+            Someone with an IPv6 address usually has its whole /64, so block that rather than one address. Many people can
+            share an IPv4 address, and addresses change hands, so consider letting blocks expire.
+        </p>
+        <p>
+            Your address is <strong th:text="${ownAddress}"></strong>. If that's your reverse proxy's address instead, it
+            isn't passing on the addresses of visitors, and blocks won't work until it does.
+        </p>
+        <p class="notice" role="alert" th:if="${error != null}" th:text="${error}"></p>
+        <form method="post" th:action="@{/admin/ip-blocks}">
+            <label for="ip">IP address or range</label>
+            <input type="text" id="ip" name="ip" th:value="${ip}" placeholder="192.0.2.0/24" required autofocus>
+            <label for="severity">What to do</label>
+            <select id="severity" name="severity">
+                <option value="sign_up_requires_approval" th:selected="${severity == 'sign_up_requires_approval'}">Approve sign-ups first</option>
+                <option value="sign_up_block" th:selected="${severity == 'sign_up_block'}">Block sign-ups</option>
+                <option value="no_access" th:selected="${severity == 'no_access'}">Block all access</option>
+            </select>
+            <label for="expires">Expires</label>
+            <select id="expires" name="expires">
+                <option value="1d" th:selected="${expires == '1d'}">In 1 day</option>
+                <option value="2w" th:selected="${expires == '2w'}">In 2 weeks</option>
+                <option value="1m" th:selected="${expires == '1m'}">In 1 month</option>
+                <option value="6m" th:selected="${expires == '6m'}">In 6 months</option>
+                <option value="1y" th:selected="${expires == null || expires == '1y'}">In 1 year</option>
+                <option value="3y" th:selected="${expires == '3y'}">In 3 years</option>
+                <option value="never" th:selected="${expires == 'never'}">Never</option>
+            </select>
+            <label for="comment">Comment for admins (optional)</label>
+            <input type="text" id="comment" name="comment" th:value="${comment}" th:maxlength="${maxCommentLength}">
+            <button type="submit">Block</button>
+        </form>
+
+        <h2>Blocked addresses</h2>
+        <p th:if="${blocks.isEmpty()}">No addresses are blocked.</p>
+        <div class="status" th:each="block : ${blocks}">
+            <p class="status-meta">
+                <strong th:text="${block.range()}"></strong>
+                <time th:datetime="${block.createdAt()}" th:text="${block.createdAt()}"></time>
+            </p>
+            <p th:if="${block.expiresAt() == null}">Never expires</p>
+            <p th:if="${block.expiresAt() != null}">Expires
+                <time th:datetime="${block.expiresAt()}" th:text="${block.expiresAt()}"></time>
+            </p>
+            <form class="actions" method="post" th:action="@{/admin/ip-blocks/{id}(id=${block.id()})}">
+                <select name="severity" th:aria-label="|What to do about ${block.range()}|">
+                    <option value="sign_up_requires_approval"
+                            th:selected="${block.severity() == 'sign_up_requires_approval'}">Approve sign-ups first</option>
+                    <option value="sign_up_block" th:selected="${block.severity() == 'sign_up_block'}">Block sign-ups</option>
+                    <option value="no_access" th:selected="${block.severity() == 'no_access'}">Block all access</option>
+                </select>
+                <select name="expires" th:aria-label="|When the block on ${block.range()} expires|">
+                    <option value="" selected>Keep its expiry</option>
+                    <option value="1d">In 1 day</option>
+                    <option value="2w">In 2 weeks</option>
+                    <option value="1m">In 1 month</option>
+                    <option value="6m">In 6 months</option>
+                    <option value="1y">In 1 year</option>
+                    <option value="3y">In 3 years</option>
+                    <option value="never">Never</option>
+                </select>
+                <input type="text" name="comment" th:value="${block.comment()}" th:maxlength="${maxCommentLength}"
+                       th:aria-label="|Comment on ${block.range()}|" placeholder="Comment">
+                <button type="submit">Save</button>
+            </form>
+            <form class="actions" method="post" th:action="@{/admin/ip-blocks/{id}/delete(id=${block.id()})}">
+                <button type="submit">Remove</button>
+            </form>
+        </div>
+        <p th:if="${older != null}"><a th:href="@{/admin/ip-blocks(max_id=${older})}">Older blocks</a></p>
+        <p><a href="/admin">Back to admin</a></p>
+    </div>
+</th:block>
+</html>

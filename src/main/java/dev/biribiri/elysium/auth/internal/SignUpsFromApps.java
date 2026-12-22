@@ -11,6 +11,8 @@ import dev.biribiri.elysium.auth.SignUpLimitException;
 import dev.biribiri.elysium.auth.SignUpRefusedException;
 import dev.biribiri.elysium.auth.SignUpUnavailableException;
 import dev.biribiri.elysium.mail.MailNotSentException;
+import dev.biribiri.elysium.moderation.IpBlock;
+import dev.biribiri.elysium.moderation.IpBlocks;
 import jakarta.servlet.http.HttpServletRequest;
 import org.jspecify.annotations.Nullable;
 import org.springframework.security.oauth2.core.AuthorizationGrantType;
@@ -30,7 +32,7 @@ import java.util.UUID;
 /**
  * Makes sign-ups from apps as the sign-up page makes them: with an invite, the account is created straight away, and an
  * address it gives is kept once confirmed, if the server can send email. Without one, the sign-up waits for its address to be confirmed,
- * and for an admin if the registration mode asks for that. While it waits for its address, the app can have the email sent
+ * and for an admin if the registration mode asks for that. An IP block can refuse either, or make either wait for an admin. While it waits for its address, the app can have the email sent
  * again.
  */
 @Service
@@ -46,6 +48,7 @@ class SignUpsFromApps implements AppSignUps {
     private final AuthRateLimits limits;
     private final OAuth2AuthorizationService authorizations;
     private final ActorService actors;
+    private final IpBlocks ipBlocks;
 
     SignUpsFromApps(
             LocalAccounts accounts,
@@ -54,7 +57,8 @@ class SignUpsFromApps implements AppSignUps {
             RegistrationProperties registration,
             AuthRateLimits limits,
             OAuth2AuthorizationService authorizations,
-            ActorService actors) {
+            ActorService actors,
+            IpBlocks ipBlocks) {
         this.accounts = accounts;
         this.signUps = signUps;
         this.tokens = tokens;
@@ -62,6 +66,7 @@ class SignUpsFromApps implements AppSignUps {
         this.limits = limits;
         this.authorizations = authorizations;
         this.actors = actors;
+        this.ipBlocks = ipBlocks;
     }
 
     @Override
@@ -69,6 +74,10 @@ class SignUpsFromApps implements AppSignUps {
         var invite = form.inviteCode() != null && !form.inviteCode().isBlank() ? form.inviteCode() : null;
         var invited = invite != null;
         if ((!invited && !registration.acceptsUninvited()) || accounts.hasNoAccounts()) {
+            throw new SignUpRefusedException();
+        }
+        var blocked = ipBlocks.severityFor(request.getRemoteAddr()).orElse(null);
+        if (blocked != null && blocked != IpBlock.Severity.SIGN_UP_REQUIRES_APPROVAL) {
             throw new SignUpRefusedException();
         }
         // Without an SMTP server, nothing could confirm an invited sign-up's address, so it's ignored, as Mastodon apps
@@ -91,7 +100,13 @@ class SignUpsFromApps implements AppSignUps {
         var id = UUID.randomUUID();
         InvalidSignUpException taken = null;
         try {
-            if (invite != null) {
+            if (invite != null && blocked != null) {
+                taken = switch (signUps.requestWithInvite(id, invite, username, password, email, form.reason())) {
+                    case SENT, AWAITING_APPROVAL, AWAITING_APPROVAL_EMAIL_NOT_SENT -> null;
+                    case USERNAME_TAKEN -> InvalidSignUpException.of("username", Problem.TAKEN);
+                    case EMAIL_TAKEN -> InvalidSignUpException.of("email", Problem.TAKEN);
+                };
+            } else if (invite != null) {
                 taken = switch (signUps.signUpWithInvite(id, invite, username, password, email)) {
                     // Without the email, the account is still there for the token to use, only without an address.
                     case CREATED, CREATED_EMAIL_NOT_SENT -> null;
@@ -100,7 +115,7 @@ class SignUpsFromApps implements AppSignUps {
                 };
             } else {
                 var address = Objects.requireNonNull(email, "check() turns away a missing address");
-                taken = switch (signUps.request(id, username, address, password, form.reason())) {
+                taken = switch (signUps.request(id, username, address, password, form.reason(), blocked != null)) {
                     case SENT -> null;
                     case USERNAME_TAKEN -> InvalidSignUpException.of("username", Problem.TAKEN);
                     case EMAIL_TAKEN -> InvalidSignUpException.of("email", Problem.TAKEN);

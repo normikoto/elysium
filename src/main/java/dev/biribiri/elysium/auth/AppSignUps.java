@@ -16,7 +16,8 @@ public interface AppSignUps {
 
     /**
      * @param applicationId the application whose token made the request, which gets the new account's token
-     * @throws SignUpRefusedException     if sign-ups without an invite are closed, or no account exists yet
+     * @throws SignUpRefusedException     if sign-ups without an invite are closed, no account exists yet, or an
+     *                                    IP block stops sign-ups from this address
      * @throws InvalidSignUpException     if a field is invalid, the username or address is taken, or the invite doesn't
      *                                    work
      * @throws SignUpLimitException       if the request's address has signed up too often

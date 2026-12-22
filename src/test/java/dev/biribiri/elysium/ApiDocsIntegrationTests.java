@@ -51,6 +51,8 @@ class ApiDocsIntegrationTests {
                 .andExpect(jsonPath("$.paths['/api/v1/admin/domain_blocks/{id}']").exists())
                 .andExpect(jsonPath("$.paths['/api/v1/admin/domain_allows']").exists())
                 .andExpect(jsonPath("$.paths['/api/v1/admin/domain_allows/{id}']").exists())
+                .andExpect(jsonPath("$.paths['/api/v1/admin/ip_blocks']").exists())
+                .andExpect(jsonPath("$.paths['/api/v1/admin/ip_blocks/{id}']").exists())
                 .andExpect(jsonPath("$.paths['/api/v1/accounts/verify_credentials']").exists())
                 .andExpect(jsonPath("$.paths['/api/v1/preferences']").exists())
                 .andExpect(jsonPath("$.paths['/api/v1/accounts/{id}/statuses']").exists())
@@ -265,7 +267,7 @@ class ApiDocsIntegrationTests {
         var schemas = document().get("components").get("schemas");
         assertThat(schemas.propertyNames()).contains(
                 "Account", "CredentialAccount", "Status", "Relationship", "Application", "Instance", "Search", "Tag",
-                "AdminAccount", "AdminDomainBlock", "AdminDomainAllow", "DomainBlock", "Error", "Poll", "Filter", "FilterKeyword", "FilterStatus",
+                "AdminAccount", "AdminDomainBlock", "AdminDomainAllow", "AdminIpBlock", "DomainBlock", "Error", "Poll", "Filter", "FilterKeyword", "FilterStatus",
                 "FilterResult", "V1_Filter");
     }
 

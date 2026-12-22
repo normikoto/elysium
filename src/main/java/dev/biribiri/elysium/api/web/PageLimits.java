@@ -36,6 +36,9 @@ final class PageLimits {
     static final int DOMAIN_ALLOWS = 100;
     static final int MAX_DOMAIN_ALLOWS = 200;
 
+    static final int IP_BLOCKS = 100;
+    static final int MAX_IP_BLOCKS = 200;
+
     static final int FOLLOWED_TAGS = 100;
     static final int MAX_FOLLOWED_TAGS = 200;
 

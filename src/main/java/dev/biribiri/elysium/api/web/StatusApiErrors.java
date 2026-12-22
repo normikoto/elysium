@@ -68,6 +68,7 @@ import java.util.Map;
         ScheduledStatusesController.class,
         DomainAllowsController.class,
         DomainBlocksController.class,
+        IpBlocksController.class,
         FiltersController.class,
         ListsController.class,
         V1FiltersController.class,
