@@ -55,7 +55,7 @@ boundaries. Allowed dependencies are declared in each module's `package-info.jav
 | `auth`        | Logins, sign-ups, OAuth, HTTP security     | `actor`, `content`, `mail`, `moderation`, `ratelimit` |
 | `content`     | Posts and related records, and attachments | `actor`, `graph`, `media`, `text`              |
 | `graph`       | Follows, blocks, mutes, and lists, and their CSV files | `actor`, `jobs`                    |
-| `moderation`  | Domain blocks, reports, server rules, and the servers in the bubble timeline | `actor`, `content`, `jobs`                     |
+| `moderation`  | Domain and IP blocks, reports, server rules, and the servers in the bubble timeline | `actor`, `content`, `jobs`                     |
 | `announcement` | Admins' announcements, and their dismissals and reactions | `actor`, `content`              |
 | `timeline`    | Home, list, and public feeds, and read markers | `actor`, `content`, `graph`                    |
 | `notification` | Notifications and direct-message conversations | `actor`, `auth`, `content`, `graph`, `moderation`, `timeline` |

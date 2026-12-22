@@ -464,6 +464,7 @@ class SecurityConfig {
                         .requestMatchers("/admin/trends/**").access(permissionAccess.require(Permission.MANAGE_TAXONOMIES))
                         .requestMatchers("/admin/domain-blocks/**", "/admin/domain-allows/**", "/admin/bubble/**")
                         .access(permissionAccess.require(Permission.MANAGE_FEDERATION))
+                        .requestMatchers("/admin/ip-blocks/**").access(permissionAccess.require(Permission.MANAGE_BLOCKS))
                         .requestMatchers("/admin/invites/**").access(permissionAccess.require(Permission.MANAGE_INVITES))
                         .requestMatchers("/admin/rules/**").access(permissionAccess.require(Permission.MANAGE_RULES))
                         .requestMatchers("/admin/announcements/**")

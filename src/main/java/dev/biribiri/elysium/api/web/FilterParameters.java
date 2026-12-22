@@ -4,8 +4,6 @@ import dev.biribiri.elysium.content.PostFilter;
 import dev.biribiri.elysium.content.PostFilterChange;
 import org.jspecify.annotations.Nullable;
 
-import java.time.Duration;
-import java.time.Instant;
 import java.util.ArrayList;
 import java.util.EnumSet;
 import java.util.LinkedHashMap;
@@ -21,11 +19,6 @@ import java.util.regex.Pattern;
  * objects in JSON, or as {@code keywords_attributes[][keyword]} or {@code keywords_attributes[0][keyword]} in a form.
  */
 final class FilterParameters {
-
-    /**
-     * Longer would overflow, and no filter needs to last for longer.
-     */
-    private static final long MAX_EXPIRES_IN = Duration.ofDays(100 * 365).toSeconds();
 
     private static final Pattern NESTED_KEYWORD = Pattern.compile("keywords_attributes\\[(\\d*)]\\[(\\w+)]");
 
@@ -61,29 +54,9 @@ final class FilterParameters {
      * @return null if {@code expires_in} is left out, or no expiry if it's empty
      */
     static PostFilterChange.@Nullable Expiry expiry(Map<String, ?> parameters) {
-        if (!parameters.containsKey("expires_in")) return null;
-        long seconds;
-        switch (parameters.get("expires_in")) {
-            case null -> {
-                return new PostFilterChange.Expiry(null);
-            }
-            case Number number when number.doubleValue() == number.longValue() -> seconds = number.longValue();
-            case String string when string.isEmpty() -> {
-                return new PostFilterChange.Expiry(null);
-            }
-            case String string -> {
-                try {
-                    seconds = Long.parseLong(string.strip());
-                } catch (NumberFormatException e) {
-                    throw new InvalidRequestException("Validation failed: expires_in must be a number of seconds");
-                }
-            }
-            default -> throw new InvalidRequestException("Validation failed: expires_in must be a number of seconds");
-        }
-        if (seconds <= 0 || seconds > MAX_EXPIRES_IN) {
-            throw new InvalidRequestException("Validation failed: expires_in must be from 1 to " + MAX_EXPIRES_IN);
-        }
-        return new PostFilterChange.Expiry(Instant.now().plusSeconds(seconds));
+        return parameters.containsKey("expires_in")
+                ? new PostFilterChange.Expiry(RequestParameters.expiresAt(parameters))
+                : null;
     }
 
     /**

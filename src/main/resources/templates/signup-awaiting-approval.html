@@ -1,7 +1,10 @@
 <!doctype html>
 <html xmlns:th="http://www.thymeleaf.org" th:replace="~{layout :: page('Waiting for approval', ~{::content})}">
 <th:block th:fragment="content">
-    <p>Thanks for confirming your address. An admin has to approve your account before you can log in. We'll email you
-        when they've decided.</p>
+    <p th:unless="${withoutEmail}">Thanks for confirming your address. An admin has to approve your account before you can
+        log in. We'll email you when they've decided.</p>
+    <p th:if="${withoutEmail}">Thanks for signing up. An admin has to approve your account before you can log in. We don't
+        have an email address to tell you when they've decided, so try logging in later.</p>
+    <p class="notice" th:if="${emailNotSent}">We couldn't send the email to confirm your address, so it wasn't kept.</p>
 </th:block>
 </html>

@@ -89,8 +89,8 @@ class ModeratorIntegrationTests {
                 "/admin/trends"}) {
             mockMvc.perform(get(page).session(session)).andExpect(status().isOk());
         }
-        for (var page : new String[]{"/admin/domain-blocks", "/admin/domain-allows", "/admin/bubble", "/admin/invites",
-                "/admin/rules", "/admin/announcements", "/admin/branding", "/admin/background", "/admin/custom-emojis",
+        for (var page : new String[]{"/admin/domain-blocks", "/admin/domain-allows", "/admin/ip-blocks", "/admin/bubble",
+                "/admin/invites", "/admin/rules", "/admin/announcements", "/admin/branding", "/admin/background", "/admin/custom-emojis",
                 "/admin/db-scheduler", "/admin/accounts/" + someone.id() + "/delete"}) {
             mockMvc.perform(get(page).session(session)).andExpect(status().isForbidden());
         }
@@ -206,6 +206,8 @@ class ModeratorIntegrationTests {
         mockMvc.perform(get("/api/v1/admin/trends/tags").header("Authorization", "Bearer " + token))
                 .andExpect(status().isOk());
         mockMvc.perform(get("/api/v1/admin/domain_blocks").header("Authorization", "Bearer " + token))
+                .andExpect(status().isForbidden());
+        mockMvc.perform(get("/api/v1/admin/ip_blocks").header("Authorization", "Bearer " + token))
                 .andExpect(status().isForbidden());
         mockMvc.perform(delete("/api/v1/admin/accounts/" + user.id()).header("Authorization", "Bearer " + token))
                 .andExpect(status().isForbidden());

@@ -53,6 +53,8 @@ class CommandRunnerTests {
                         "list-sign-ups",
                         "approve-sign-up",
                         "reject-sign-up",
+                        "list-ip-blocks",
+                        "remove-ip-block",
                         "import-emojis",
                         "export-emojis",
                         "help");

@@ -8,6 +8,8 @@ import dev.biribiri.elysium.content.StatusOrigin;
 import dev.biribiri.elysium.moderation.ReportFilter;
 import org.jspecify.annotations.Nullable;
 
+import java.time.Duration;
+import java.time.Instant;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
@@ -21,6 +23,11 @@ import java.util.UUID;
 final class RequestParameters {
 
     private static final Set<String> FALSE_VALUES = Set.of("0", "f", "false", "off");
+
+    /**
+     * Longer would overflow, and nothing needs to last for longer.
+     */
+    private static final long MAX_EXPIRES_IN = Duration.ofDays(100 * 365).toSeconds();
 
     private RequestParameters() {
     }
@@ -109,6 +116,11 @@ final class RequestParameters {
     static IdPage domainAllowPage(
             @Nullable String limit, @Nullable String maxId, @Nullable String sinceId, @Nullable String minId) {
         return page(limit, maxId, sinceId, minId, PageLimits.DOMAIN_ALLOWS, PageLimits.MAX_DOMAIN_ALLOWS);
+    }
+
+    static IdPage ipBlockPage(
+            @Nullable String limit, @Nullable String maxId, @Nullable String sinceId, @Nullable String minId) {
+        return page(limit, maxId, sinceId, minId, PageLimits.IP_BLOCKS, PageLimits.MAX_IP_BLOCKS);
     }
 
     /**
@@ -201,6 +213,36 @@ final class RequestParameters {
         } catch (NumberFormatException e) {
             throw new InvalidRequestException("Validation failed: " + name + " must be a number");
         }
+    }
+
+    /**
+     * Reads {@code expires_in}, which is how many seconds from now something expires.
+     *
+     * @return when that is, or null for never, if it's missing or empty
+     */
+    static @Nullable Instant expiresAt(Map<String, ?> parameters) {
+        long seconds;
+        switch (parameters.get("expires_in")) {
+            case null -> {
+                return null;
+            }
+            case Number number when number.doubleValue() == number.longValue() -> seconds = number.longValue();
+            case String string when string.isEmpty() -> {
+                return null;
+            }
+            case String string -> {
+                try {
+                    seconds = Long.parseLong(string.strip());
+                } catch (NumberFormatException e) {
+                    throw new InvalidRequestException("Validation failed: expires_in must be a number of seconds");
+                }
+            }
+            default -> throw new InvalidRequestException("Validation failed: expires_in must be a number of seconds");
+        }
+        if (seconds <= 0 || seconds > MAX_EXPIRES_IN) {
+            throw new InvalidRequestException("Validation failed: expires_in must be from 1 to " + MAX_EXPIRES_IN);
+        }
+        return Instant.now().plusSeconds(seconds);
     }
 
     private static int limit(@Nullable String value, int defaultLimit) {

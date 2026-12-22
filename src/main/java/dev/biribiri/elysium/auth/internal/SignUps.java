@@ -27,6 +27,7 @@ import java.time.format.DateTimeFormatter;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.UUID;
 import java.util.concurrent.atomic.AtomicReference;
@@ -34,7 +35,8 @@ import java.util.regex.Pattern;
 
 /**
  * Sign-ups from the sign-up page. One with an invite creates an account straight away, and an address it gives waits in
- * {@link EmailConfirmations} until it's confirmed. One without waits in
+ * {@link EmailConfirmations} until it's confirmed. One without, or from an address whose sign-ups an IP block makes wait for
+ * approval, waits in
  * {@code pending_sign_up} until its email address is confirmed, and then until an admin approves it if the registration mode
  * asks for that. A pending sign-up has no actor, so nothing else on the server can see it, and it can't log in.
  */
@@ -160,18 +162,21 @@ class SignUps {
     /**
      * Stores a sign-up without an invite, and emails a link to confirm its address.
      *
-     * @param reason why they want to join, for an admin to read, or null
+     * @param reason           why they want to join, for an admin to read, or null
+     * @param requiresApproval whether an admin has to approve it, even if the registration mode doesn't ask for that
      * @throws MailNotSentException         if the email couldn't be sent, in which case nothing is stored
      * @throws PasswordHashingBusyException if too many passwords are being hashed already
      */
-    Requested request(String username, String email, String password, @Nullable String reason) {
-        return request(UUID.randomUUID(), username, email, password, reason);
+    Requested request(
+            String username, String email, String password, @Nullable String reason, boolean requiresApproval) {
+        return request(UUID.randomUUID(), username, email, password, reason, requiresApproval);
     }
 
     /**
-     * Stores a sign-up as {@link #request(String, String, String, String)} does, under the ID its account will get.
+     * Stores a sign-up as {@link #request(String, String, String, String, boolean)} does, under the ID its account will get.
      */
-    Requested request(UUID id, String username, String email, String password, @Nullable String reason) {
+    Requested request(
+            UUID id, String username, String email, String password, @Nullable String reason, boolean requiresApproval) {
         var hash = accounts.hash(password);
         var token = SecretCodes.generate();
         var result = transaction.execute(status -> {
@@ -184,17 +189,7 @@ class SignUps {
             if (accounts.isEmailTaken(email)) {
                 return Requested.EMAIL_TAKEN;
             }
-            jdbc.sql("""
-                            INSERT INTO pending_sign_up (id, username, email, password_hash, reason, verification_token_hash)
-                            VALUES (:id, :username, :email, :hash, :reason, :tokenHash)
-                            """)
-                    .param("id", id)
-                    .param("username", username)
-                    .param("email", email)
-                    .param("hash", hash)
-                    .param("reason", reason == null || reason.isBlank() ? null : reason.strip())
-                    .param("tokenHash", SecretCodes.hash(token))
-                    .update();
+            insertPending(id, username, email, hash, reason, token, false, requiresApproval);
             return Requested.SENT;
         });
         if (result != Requested.SENT) {
@@ -202,13 +197,114 @@ class SignUps {
         }
 
         try {
-            mailer.send(email, "Confirm your email address for " + instance.accountDomain(), confirmationEmail(username, token, "The link stops working after a day."));
+            sendConfirmation(username, email, token, requiresApproval);
         } catch (RuntimeException e) {
             // Nobody can confirm it, and it would hold on to the username and address until it expired.
             jdbc.sql("DELETE FROM pending_sign_up WHERE id = :id").param("id", id).update();
             throw e;
         }
         return Requested.SENT;
+    }
+
+    /**
+     * Stores a sign-up with an invite that an admin has to approve, because of an IP block. An address it gives has to be
+     * confirmed first, so that the account can't end up with someone else's. The invite is used even if the admin rejects
+     * it, since it could otherwise be used to ask any number of times.
+     *
+     * @param email  as for {@link #signUpWithInvite(String, String, String, String)}
+     * @param reason why they want to join, for an admin to read, or null
+     * @throws InviteUnusableException      if the invite doesn't work, in which case nothing is stored
+     * @throws FirstAccountRefusedException if no other account exists yet
+     * @throws PasswordHashingBusyException if too many passwords are being hashed already
+     */
+    InvitedRequest requestWithInvite(
+            UUID id,
+            String invite,
+            String username,
+            String password,
+            @Nullable String email,
+            @Nullable String reason) {
+        var hash = accounts.hash(password);
+        var address = invitesTakeEmail() ? email : null;
+        var token = address == null ? null : SecretCodes.generate();
+        var result = transaction.execute(status -> {
+            accounts.lockAccountCreation();
+            accounts.removeExpiredSignUps();
+            if (accounts.hasNoAccounts()) {
+                throw new FirstAccountRefusedException();
+            }
+            // Before saying that anything is taken, so that only someone with a working invite can find out.
+            invites.use(invite);
+            if (actors.findAnyLocalByUsername(username).isPresent() || accounts.isUsernamePending(username)) {
+                status.setRollbackOnly();
+                return InvitedRequest.USERNAME_TAKEN;
+            }
+            if (address != null && accounts.isEmailTaken(address)) {
+                status.setRollbackOnly();
+                return InvitedRequest.EMAIL_TAKEN;
+            }
+            insertPending(id, username, address, hash, reason, token, true, true);
+            return address == null ? InvitedRequest.AWAITING_APPROVAL : InvitedRequest.SENT;
+        });
+        if (result != InvitedRequest.SENT || address == null || token == null) {
+            return result;
+        }
+
+        try {
+            sendConfirmation(username, address, token, true);
+        } catch (RuntimeException e) {
+            // The invite has been used, so the sign-up stays, without an address, as an invited account would.
+            log.warn("Couldn't email an invited sign-up the link to confirm its address", e);
+            jdbc.sql("""
+                            UPDATE pending_sign_up
+                            SET email = NULL, verification_token_hash = NULL, verified_at = now()
+                            WHERE id = :id AND verified_at IS NULL
+                            """)
+                    .param("id", id)
+                    .update();
+            return InvitedRequest.AWAITING_APPROVAL_EMAIL_NOT_SENT;
+        }
+        return InvitedRequest.SENT;
+    }
+
+    /**
+     * @param email null for a sign-up that has no address to confirm, which waits for an admin straight away
+     * @param token what confirms the address, or null along with it
+     */
+    private void insertPending(
+            UUID id,
+            String username,
+            @Nullable String email,
+            String passwordHash,
+            @Nullable String reason,
+            @Nullable String token,
+            boolean invited,
+            boolean requiresApproval) {
+        jdbc.sql("""
+                        INSERT INTO pending_sign_up (id, username, email, password_hash, reason, verification_token_hash,
+                                                     verified_at, invited, requires_approval)
+                        VALUES (:id, :username, :email, :hash, :reason, :tokenHash,
+                                CASE WHEN :confirmed THEN now() END, :invited, :requiresApproval)
+                        """)
+                .param("id", id)
+                .param("username", username)
+                .param("email", email)
+                .param("hash", passwordHash)
+                .param("reason", reason == null || reason.isBlank() ? null : reason.strip())
+                .param("tokenHash", token == null ? null : SecretCodes.hash(token))
+                .param("confirmed", token == null)
+                .param("invited", invited)
+                .param("requiresApproval", requiresApproval)
+                .update();
+    }
+
+    private void sendConfirmation(String username, String email, String token, boolean requiresApproval) {
+        mailer.send(email, "Confirm your email address for " + instance.accountDomain(),
+                confirmationEmail(username, token, needsApproval(requiresApproval), "The link stops working after a day."));
+    }
+
+    private boolean needsApproval(boolean requiresApproval) {
+        return requiresApproval || registration.approvalRequired();
     }
 
     /**
@@ -225,9 +321,10 @@ class SignUps {
             return Resent.NOT_WAITING;
         }
         var pending = found.get();
-        var address = email == null ? pending.email() : email;
+        var ownAddress = Objects.requireNonNull(pending.email(), "Only a confirmed sign-up can have no address");
+        var address = email == null ? ownAddress : email;
         // Its own row has the address it already gave, in any case.
-        var newAddress = !address.equalsIgnoreCase(pending.email());
+        var newAddress = !address.equalsIgnoreCase(ownAddress);
         // Checked here as well, so that a taken address doesn't get an email. An expired sign-up stays until the next
         // cleanup, and would otherwise still hold on to its address here.
         if (newAddress) {
@@ -241,7 +338,7 @@ class SignUps {
         // or the address taken, and then the new link never works, which is no worse than the earlier one expiring.
         var token = SecretCodes.generate();
         mailer.send(address, "Confirm your email address for " + instance.accountDomain(),
-                confirmationEmail(pending.username(), token, "The link stops working at %s, a day after the sign-up."
+                confirmationEmail(pending.username(), token, needsApproval(pending.requiresApproval()), "The link stops working at %s, a day after the sign-up."
                         .formatted(EXPIRY_TIME.format(pending.createdAt().plus(CONFIRMATION_EXPIRY)))));
         return transaction.execute(status -> {
             if (newAddress) {
@@ -266,7 +363,8 @@ class SignUps {
     }
 
     /**
-     * Finds the sign-up that an emailed link is for, if it still works.
+     * Finds the sign-up that an emailed link is for, if it still works. While sign-ups are closed, only an invited one's
+     * does.
      */
     Optional<Pending> findUnconfirmed(@Nullable String token) {
         if (token == null || token.isBlank()) {
@@ -279,7 +377,8 @@ class SignUps {
                 .param("tokenHash", SecretCodes.hash(token))
                 .param("cutoff", cutoff())
                 .query((rs, rowNum) -> pending(rs))
-                .optional();
+                .optional()
+                .filter(pending -> pending.invited() || registration.acceptsUninvited());
     }
 
     /**
@@ -293,7 +392,7 @@ class SignUps {
             return Confirmed.NOT_FOUND;
         }
         var pending = found.get();
-        if (registration.approvalRequired()) {
+        if (needsApproval(pending.requiresApproval())) {
             var confirmed = jdbc.sql("""
                             UPDATE pending_sign_up
                             SET verified_at = now(), verification_token_hash = NULL
@@ -321,7 +420,7 @@ class SignUps {
     }
 
     /**
-     * @return the sign-ups that have confirmed their address and are waiting for an admin, oldest first
+     * @return the sign-ups that are waiting for an admin, oldest first
      */
     List<Pending> awaitingApproval() {
         return jdbc.sql("SELECT * FROM pending_sign_up WHERE verified_at IS NOT NULL ORDER BY verified_at, id")
@@ -371,7 +470,7 @@ class SignUps {
     }
 
     /**
-     * Turns a sign-up that's waiting for an admin into an account, and tells them by email.
+     * Turns a sign-up that's waiting for an admin into an account, and tells them by email if they gave an address.
      *
      * @return whether it was waiting, and has become an account
      * @throws FirstAccountRefusedException if no other account exists
@@ -381,7 +480,7 @@ class SignUps {
     }
 
     /**
-     * Removes a sign-up that's waiting for an admin, and tells them by email.
+     * Removes a sign-up that's waiting for an admin, and tells them by email if they gave an address.
      *
      * @return whether it was waiting
      */
@@ -396,11 +495,11 @@ class SignUps {
                         SELECT username, email FROM removed
                         """)
                 .param("id", id)
-                .query((rs, rowNum) -> new String[]{rs.getString("username"), rs.getString("email")})
+                .query((rs, rowNum) -> new Removed(rs.getString("username"), rs.getString("email")))
                 .optional();
-        removed.ifPresent(found -> sendQuietly(found[1], "Your sign-up for " + instance.accountDomain(), """
+        removed.ifPresent(found -> sendQuietly(found.email(), "Your sign-up for " + instance.accountDomain(), """
                 Your request for the account @%s on %s wasn't approved.
-                """.formatted(found[0], instance.accountDomain())));
+                """.formatted(found.username(), instance.accountDomain())));
         return removed.isPresent();
     }
 
@@ -441,8 +540,13 @@ class SignUps {
 
     /**
      * For messages that only tell someone what's already happened, which a failure to send shouldn't undo.
+     *
+     * @param to null if there's no address to tell, which does nothing
      */
-    private void sendQuietly(String to, String subject, String body) {
+    private void sendQuietly(@Nullable String to, String subject, String body) {
+        if (to == null) {
+            return;
+        }
         try {
             mailer.send(to, subject, body);
         } catch (MailNotSentException e) {
@@ -451,15 +555,16 @@ class SignUps {
     }
 
     /**
-     * @param expiry when the link stops working, as a sentence
+     * @param needsApproval whether an admin has to approve it once it's confirmed
+     * @param expiry        when the link stops working, as a sentence
      */
-    private String confirmationEmail(String username, String token, String expiry) {
+    private String confirmationEmail(String username, String token, boolean needsApproval, String expiry) {
         var link = UriComponentsBuilder.fromUri(instance.baseUrl())
                 .path(SecurityConfig.SIGNUP_VERIFY_PATH)
                 .queryParam("token", token)
                 .build()
                 .toUri();
-        var next = registration.approvalRequired()
+        var next = needsApproval
                 ? "After that, an admin has to approve the account before you can log in."
                 : "After that, you can log in.";
         return """
@@ -489,7 +594,9 @@ class SignUps {
                 rs.getString("password_hash"),
                 rs.getString("reason"),
                 rs.getTimestamp("created_at").toInstant(),
-                verifiedAt == null ? null : verifiedAt.toInstant());
+                verifiedAt == null ? null : verifiedAt.toInstant(),
+                rs.getBoolean("invited"),
+                rs.getBoolean("requires_approval"));
     }
 
     private static final class AlreadyHandledException extends RuntimeException {
@@ -519,6 +626,20 @@ class SignUps {
         EMAIL_TAKEN
     }
 
+    enum InvitedRequest {
+        /**
+         * Waiting for the address it gave to be confirmed.
+         */
+        SENT,
+        AWAITING_APPROVAL,
+        /**
+         * Waiting for an admin without the address it gave, since the link to confirm it couldn't be sent.
+         */
+        AWAITING_APPROVAL_EMAIL_NOT_SENT,
+        USERNAME_TAKEN,
+        EMAIL_TAKEN
+    }
+
     enum Requested {
         SENT, USERNAME_TAKEN, EMAIL_TAKEN
     }
@@ -535,14 +656,24 @@ class SignUps {
         FOR_CONFIRMATION, FOR_APPROVAL
     }
 
+    private record Removed(String username, @Nullable String email) {
+    }
+
+    /**
+     * @param email            null for an invited sign-up that gave none
+     * @param confirmedAt      when it started waiting for an admin, or null while its address isn't confirmed
+     * @param requiresApproval whether an admin has to approve it, even if the registration mode doesn't ask for that
+     */
     record Pending(
             UUID id,
             String username,
-            String email,
+            @Nullable String email,
             String passwordHash,
             @Nullable String reason,
             Instant createdAt,
-            @Nullable Instant confirmedAt) {
+            @Nullable Instant confirmedAt,
+            boolean invited,
+            boolean requiresApproval) {
 
         boolean confirmed() {
             return confirmedAt != null;

@@ -2,6 +2,8 @@ package dev.biribiri.elysium.auth.internal;
 
 import dev.biribiri.elysium.actor.RegistrationProperties;
 import dev.biribiri.elysium.mail.MailNotSentException;
+import dev.biribiri.elysium.moderation.IpBlock;
+import dev.biribiri.elysium.moderation.IpBlocks;
 import dev.biribiri.elysium.moderation.Rules;
 import dev.biribiri.elysium.ratelimit.RateLimiter;
 import jakarta.servlet.http.HttpServletRequest;
@@ -18,6 +20,7 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.server.ResponseStatusException;
 
 import java.util.Objects;
+import java.util.UUID;
 
 /**
  * The login and sign-up pages. Spring Security handles the login form's submission itself.
@@ -33,6 +36,7 @@ class AccountPagesController {
     private final AuthRateLimits limits;
     private final Rules rules;
     private final PasswordResets passwordResets;
+    private final IpBlocks ipBlocks;
 
     AccountPagesController(
             LocalAccounts accounts,
@@ -42,7 +46,8 @@ class AccountPagesController {
             RegistrationProperties registration,
             AuthRateLimits limits,
             Rules rules,
-            PasswordResets passwordResets) {
+            PasswordResets passwordResets,
+            IpBlocks ipBlocks) {
         this.accounts = accounts;
         this.signUps = signUps;
         this.emailConfirmations = emailConfirmations;
@@ -51,6 +56,7 @@ class AccountPagesController {
         this.limits = limits;
         this.rules = rules;
         this.passwordResets = passwordResets;
+        this.ipBlocks = ipBlocks;
     }
 
     @GetMapping(SecurityConfig.LOGIN_PATH)
@@ -104,6 +110,7 @@ class AccountPagesController {
             @RequestParam(required = false) @Nullable String invite,
             CsrfToken csrf,
             Model model,
+            HttpServletRequest request,
             HttpServletResponse response) {
         var code = isPresent(invite) ? invite : null;
         if (code == null) {
@@ -112,10 +119,14 @@ class AccountPagesController {
         if (accounts.hasNoAccounts()) {
             return signupUnavailable(response);
         }
+        var blocked = ipBlocks.severityFor(request.getRemoteAddr()).orElse(null);
+        if (stopsSignUps(blocked)) {
+            return signupBlocked(response);
+        }
         if (code != null && !invites.isUsable(code)) {
             return inviteUnusable(response);
         }
-        return form(model, csrf, code, "", "", "");
+        return form(model, csrf, code, "", "", "", blocked != null);
     }
 
     @PostMapping(SecurityConfig.SIGNUP_PATH)
@@ -138,6 +149,10 @@ class AccountPagesController {
         if (accounts.hasNoAccounts()) {
             return signupUnavailable(response);
         }
+        var blocked = ipBlocks.severityFor(request.getRemoteAddr()).orElse(null);
+        if (stopsSignUps(blocked)) {
+            return signupBlocked(response);
+        }
 
         var status = HttpStatus.UNPROCESSABLE_CONTENT;
         // Without an SMTP server, nothing could confirm an invited sign-up's address, so it isn't asked for or checked.
@@ -154,7 +169,25 @@ class AccountPagesController {
                 error = "Too many sign-ups from your network. Try again later.";
             } else {
                 try {
-                    if (code != null) {
+                    if (code != null && blocked != null) {
+                        switch (signUps.requestWithInvite(UUID.randomUUID(), code, username, password, address, reason)) {
+                            case SENT -> {
+                                model.addAttribute("email", address);
+                                return "signup-sent";
+                            }
+                            case AWAITING_APPROVAL -> {
+                                model.addAttribute("withoutEmail", true);
+                                return "signup-awaiting-approval";
+                            }
+                            case AWAITING_APPROVAL_EMAIL_NOT_SENT -> {
+                                model.addAttribute("withoutEmail", true);
+                                model.addAttribute("emailNotSent", true);
+                                return "signup-awaiting-approval";
+                            }
+                            case USERNAME_TAKEN -> error = "That username is taken.";
+                            case EMAIL_TAKEN -> error = "That email address is already in use.";
+                        }
+                    } else if (code != null) {
                         switch (signUps.signUpWithInvite(code, username, password, address)) {
                             case CREATED -> {
                                 return "redirect:" + SecurityConfig.LOGIN_PATH + "?registered"
@@ -168,7 +201,7 @@ class AccountPagesController {
                         }
                     } else {
                         var to = Objects.requireNonNull(address, "Only an invite does without an address");
-                        switch (signUps.request(username, to, password, reason)) {
+                        switch (signUps.request(username, to, password, reason, blocked != null)) {
                             case SENT -> {
                                 model.addAttribute("email", to);
                                 return "signup-sent";
@@ -203,7 +236,7 @@ class AccountPagesController {
 
         response.setStatus(status.value());
         model.addAttribute("error", error);
-        return form(model, csrf, code, username, email, reason);
+        return form(model, csrf, code, username, email, reason, blocked != null);
     }
 
     /**
@@ -223,9 +256,6 @@ class AccountPagesController {
             model.addAttribute("username", existing.get());
             return "email-confirm";
         }
-        if (!registration.acceptsUninvited()) {
-            return linkExpired(response, model);
-        }
         var pending = signUps.findUnconfirmed(token);
         if (pending.isEmpty()) {
             return linkExpired(response, model);
@@ -233,7 +263,8 @@ class AccountPagesController {
         addCsrf(model, csrf);
         model.addAttribute("token", token);
         model.addAttribute("username", pending.get().username());
-        model.addAttribute("approvalRequired", registration.approvalRequired());
+        model.addAttribute("approvalRequired",
+                pending.get().requiresApproval() || registration.approvalRequired());
         return "signup-confirm";
     }
 
@@ -242,9 +273,6 @@ class AccountPagesController {
             @RequestParam(required = false) @Nullable String token, Model model, HttpServletResponse response) {
         if (emailConfirmations.confirm(token)) {
             return "email-confirmed";
-        }
-        if (!registration.acceptsUninvited()) {
-            return linkExpired(response, model);
         }
         try {
             return switch (signUps.confirm(token)) {
@@ -263,14 +291,15 @@ class AccountPagesController {
             @Nullable String invite,
             String username,
             @Nullable String email,
-            @Nullable String reason) {
+            @Nullable String reason,
+            boolean requiresApproval) {
         addCsrf(model, csrf);
         model.addAttribute("invite", invite);
         model.addAttribute("username", username);
         model.addAttribute("email", email == null ? "" : email);
         model.addAttribute("reason", reason == null ? "" : reason);
         model.addAttribute("askForEmail", invite == null || signUps.invitesTakeEmail());
-        model.addAttribute("askForReason", invite == null && registration.approvalRequired());
+        model.addAttribute("askForReason", requiresApproval || (invite == null && registration.approvalRequired()));
         model.addAttribute("maxReasonLength", SignUps.MAX_REASON_LENGTH);
         model.addAttribute("rules", rules.list());
         return "signup";
@@ -310,6 +339,19 @@ class AccountPagesController {
     private static String signupUnavailable(HttpServletResponse response) {
         response.setStatus(HttpStatus.FORBIDDEN.value());
         return "signup-unavailable";
+    }
+
+    /**
+     * @param blocked the strictest IP block on whoever is signing up, or null. One that only makes them wait for an admin
+     *                still lets them sign up.
+     */
+    private static boolean stopsSignUps(IpBlock.@Nullable Severity blocked) {
+        return blocked != null && blocked != IpBlock.Severity.SIGN_UP_REQUIRES_APPROVAL;
+    }
+
+    private static String signupBlocked(HttpServletResponse response) {
+        response.setStatus(HttpStatus.FORBIDDEN.value());
+        return "signup-blocked";
     }
 
     private static String inviteUnusable(HttpServletResponse response) {

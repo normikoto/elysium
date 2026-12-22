@@ -15,6 +15,8 @@ public enum Permission {
     MANAGE_TAXONOMIES,
     /** Domain blocks and allows, and the servers in the bubble timeline. */
     MANAGE_FEDERATION,
+    /** Blocks on IP addresses. */
+    MANAGE_BLOCKS,
     MANAGE_INVITES,
     MANAGE_RULES,
     MANAGE_ANNOUNCEMENTS,

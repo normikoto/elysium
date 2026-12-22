@@ -82,6 +82,8 @@ An address can only be used by one account or sign-up at a time. The server only
 then relies on the confirmation link, so it can't stop someone with many addresses from making many accounts. The
 `approval` mode can.
 
+[IP address blocks](#ip-address-blocks) can stop sign-ups from some addresses, or make them wait for approval in any mode.
+
 Changing to `closed` stops links that haven't been opened yet from working, but sign-ups that are waiting for approval stay
 in the list.
 
@@ -100,6 +102,9 @@ with the link can use it, so share it only with the intended recipients.
 
 Revoking an invite leaves existing accounts in place.
 
+An [IP address block](#ip-address-blocks) can stop someone from signing up even with an invite, or make them wait for
+approval. If they wait, the invite counts as used, even if you reject them or they never confirm their email address.
+
 If the server has an SMTP server, people signing up with an invite can also give an email address. Their account is
 ready straight away, and the address is kept once they open the link emailed to it, within a day. Until then, it can't
 be used for another sign-up. Without an SMTP server, the sign-up form doesn't ask for one.
@@ -108,6 +113,10 @@ be used for another sign-up. Without an SMTP server, the sign-up form doesn't as
 In `approval` mode, the sign-up form asks why the person wants to join. After email confirmation, the request and
 their reason appear at `/admin/sign-ups`. Approval creates the account and rejection frees the username and email
 address. Elysium emails the person either way.
+
+In any mode, an [IP address block](#ip-address-blocks) can make a sign-up wait here too. Someone who used an invite may not
+have given an email address. The page says so, and they aren't told what you decide, so they have to try logging in.
+
 ```shell
 java -jar elysium.jar list-sign-ups
 java -jar elysium.jar approve-sign-up alice
@@ -580,6 +589,37 @@ Comments on a block are only shown to admins. By default the list of suspended a
 anyone can test whether a particular domain is suspended. Admins can publish the list with `elysium.domain-blocks.publish=true`.
 See [Configuration](configuration.md).
 
+## IP address blocks
+Admins can block an IP address, or a range such as `192.0.2.0/24`, at `/admin/ip-blocks` or through the
+[API](api.md#admin-ip-blocks). If several blocks cover an address, the strictest applies.
+
+- **Approve sign-ups first** makes new accounts wait for [approval](#approving-sign-ups), in any sign-up mode and even with
+  an invite.
+- **Block sign-ups** stops new accounts, even with an invite. People who already have one aren't affected.
+- **Block all access** refuses every request with a `403`: web pages, apps, and other servers. Live updates that an app
+  already has open continue until it reconnects.
+
+**Warning:** Blocking all access also stops other fediverse servers at those addresses from delivering posts to you or
+fetching yours, so check that a hosting provider's range has none your users follow. To block a server, use a [domain
+block](#domain-blocks) instead, since its address can change.
+
+Blocks need the real address of each visitor, so a reverse proxy has to be [set up
+correctly](configuration.md#reverse-proxies). `/admin/ip-blocks` shows the address you're using. If it's your proxy's
+address instead of your own, blocks on visitors' addresses do nothing.
+
+Many people can share one IPv4 address, and addresses change hands, so consider letting blocks expire. Someone with an IPv6
+address usually has a whole /64 network, so block that, such as `2001:db8:1:2::/64`, rather than one address. Blocks don't
+stop someone who moves to another address or a VPN.
+
+You can't block all access from the address you're using. If your address later falls in a block, remove it from the
+command line:
+```shell
+java -jar elysium.jar list-ip-blocks
+java -jar elysium.jar remove-ip-block 192.0.2.0/24
+```
+
+A running server follows a change made this way within a minute.
+
 ## Allowlist mode
 Allowlist mode makes this server federate only with the servers an admin allows, as Mastodon's limited federation
 mode does. Turn it on or off at `/admin/domain-allows`, where you also list the allowed domains. Apps can manage the list
@@ -712,7 +752,7 @@ profile pages, since each one makes this server send a request to a server the v
 [password reset emails](#passwords) to one account, since a limit elsewhere can only count by address.
 
 These limits only slow down abuse from a small number of addresses. To stop people with many addresses, use
-[`approval` or `closed`](#sign-ups).
+[`approval` or `closed`](#sign-ups). To refuse particular addresses, [block them](#ip-address-blocks).
 
 ## Login sessions
 Login sessions survive restarts and work across instances that share the database. They expire after 30 minutes of

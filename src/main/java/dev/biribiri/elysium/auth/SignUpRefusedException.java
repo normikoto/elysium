@@ -1,8 +1,8 @@
 package dev.biribiri.elysium.auth;
 
 /**
- * Nobody can sign up this way right now: sign-ups need an invite, or the server's first account has to come from the
- * command line.
+ * Nobody can sign up this way right now: sign-ups need an invite, the server's first account has to come from the
+ * command line, or an IP block stops sign-ups from their address.
  */
 public class SignUpRefusedException extends RuntimeException {
 

@@ -83,6 +83,7 @@ class SignUpController {
                     the emailed link is opened and confirmed, and then with "Your login is currently pending approval" \
                     until an admin approves the account, if the server asks for that. If the link expires or the \
                     sign-up is rejected, the token stops working, and gets 401.
+                    - An IP block can make sign-ups from its addresses wait for an admin, even with `invite_code`.
                     - The token never has admin scopes.
                     - `locale`, `time_zone`, and `date_of_birth` are ignored. Emails are in English.
                     - Passwords can be up to 128 characters.""",
@@ -90,8 +91,8 @@ class SignUpController {
             responses = {
                     @ApiResponse(responseCode = "200", description = "The new account's token."),
                     @ApiResponse(responseCode = "403", description = """
-                            The token has none of the scopes listed, sign-ups need an invite, or the server's first \
-                            account hasn't been created yet."""),
+                            The token has none of the scopes listed, sign-ups need an invite, an IP block \
+                            stops them from this address, or the server's first account hasn't been created yet."""),
                     @ApiResponse(responseCode = "422", description = """
                             A field is missing or invalid, the username or email address is taken, `agreement` isn't \
                             true, or the invite doesn't work. `details` says which, by field, with Mastodon's codes."""),

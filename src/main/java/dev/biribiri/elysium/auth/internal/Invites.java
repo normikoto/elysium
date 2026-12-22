@@ -17,7 +17,8 @@ import java.util.UUID;
 
 /**
  * Links that let someone create an account whatever the registration mode, without confirming an email address or waiting
- * for approval. Only admins make them, with the {@code create-invite} command.
+ * for approval, unless an IP block makes sign-ups from their address wait for it. Only admins make them, with the
+ * {@code create-invite} command.
  */
 @Service
 class Invites {

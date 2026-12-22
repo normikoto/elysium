@@ -6,6 +6,9 @@
         We'll email you a link to confirm your address.
         <th:block th:if="${askForReason}">After that, an admin has to approve your account before you can log in.</th:block>
     </p>
+    <p th:if="${invite != null && askForReason}">
+        An admin has to approve your account before you can log in.
+    </p>
     <th:block th:unless="${rules.isEmpty()}">
         <h2>Rules</h2>
         <p>By creating an account, you agree to follow these rules.</p>
