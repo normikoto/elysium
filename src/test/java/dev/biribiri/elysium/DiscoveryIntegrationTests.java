@@ -362,7 +362,8 @@ class DiscoveryIntegrationTests {
     void nodeInfoHasTheMetadataAkkomaFeReads() throws Exception {
         for (var version : new String[]{"2.0", "2.1"}) {
             mockMvc.perform(get("/nodeinfo/" + version).accept(MediaType.APPLICATION_JSON))
-                    .andExpect(jsonPath("$.metadata.features", hasItems("polls", "editing", "quote_posting")))
+                    .andExpect(jsonPath("$.metadata.features", hasItems("polls", "editing", "quote_posting",
+                            "pleroma:bookmark_folders")))
                     .andExpect(jsonPath("$.metadata.uploadLimits.general").isNumber())
                     .andExpect(jsonPath("$.metadata.uploadLimits.avatar").isNumber())
                     .andExpect(jsonPath("$.metadata.uploadLimits.background").isNumber())

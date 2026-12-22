@@ -3,6 +3,7 @@ package dev.biribiri.elysium.api.web;
 import dev.biribiri.elysium.actor.InvalidAppSettingsException;
 import dev.biribiri.elysium.actor.InvalidProfileException;
 import dev.biribiri.elysium.actor.RemoteActorResolver;
+import dev.biribiri.elysium.content.InvalidBookmarkFolderException;
 import dev.biribiri.elysium.content.InvalidFeaturedTagException;
 import dev.biribiri.elysium.content.InvalidMediaAttachmentException;
 import dev.biribiri.elysium.content.InvalidPostFilterException;
@@ -53,6 +54,7 @@ import java.util.Map;
         MarkersController.class,
         MediaController.class,
         PleromaAccountController.class,
+        PleromaBookmarkFoldersController.class,
         PleromaImportsController.class,
         PleromaNotificationsController.class,
         PleromaTwoFactorController.class,
@@ -104,6 +106,12 @@ class StatusApiErrors {
 
     @ExceptionHandler
     ResponseEntity<Map<String, String>> invalidFeaturedTag(InvalidFeaturedTagException e) {
+        return ResponseEntity.status(HttpStatus.UNPROCESSABLE_CONTENT)
+                .body(Map.of("error", "Validation failed: " + e.getMessage()));
+    }
+
+    @ExceptionHandler
+    ResponseEntity<Map<String, String>> invalidBookmarkFolder(InvalidBookmarkFolderException e) {
         return ResponseEntity.status(HttpStatus.UNPROCESSABLE_CONTENT)
                 .body(Map.of("error", "Validation failed: " + e.getMessage()));
     }

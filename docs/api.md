@@ -53,6 +53,7 @@ Pleroma's clients also get these fields on every status.
 - `pleroma.parent_visible` is true only for a reply whose parent the viewer can see. Then
   `pleroma.in_reply_to_account_acct` is the parent author's `acct`. Otherwise it's null.
 - `pleroma.content` and `pleroma.spoiler_text` each have a `text/plain` entry. Markdown appears as rendered text.
+- `pleroma.bookmark_folder` is the ID of the [folder](#bookmark-folders) the viewer bookmarked the status in, or null.
 
 ### Posting
 
@@ -282,6 +283,30 @@ A status can have text in several languages, as ActivityPub's `contentMap` allow
   `filtered`.
 - Unbookmarking a status the user can no longer see still removes the bookmark, but answers 404.
 - A bookmark goes when its status is deleted.
+
+### Bookmark folders
+
+Users can sort bookmarks into folders, as on Pleroma. NodeInfo and `GET /api/v1/instance` list `pleroma:bookmark_folders`
+among their features, which pleroma-fe looks for.
+
+- `GET /api/v1/pleroma/bookmark_folders` needs `read:bookmarks` and lists the user's folders, oldest first. Each has `id`,
+  `name`, `emoji`, and `emoji_url`.
+- `POST` to the same path creates a folder, and `PATCH` and `DELETE /api/v1/pleroma/bookmark_folders/:id` change and delete
+  one. They need `write:bookmarks` and return the folder.
+- `name` is required, can have up to 255 characters, and can't be the same as another of the user's folders. `emoji` is
+  optional. It's one Unicode emoji, or one of this server's custom emoji, which is returned as `:shortcode:` with its image
+  in `emoji_url`. If that emoji is removed from the server, both are null. Anything else gets 422.
+- Deleting a folder keeps its bookmarks, which are then in no folder.
+- `folder_id` in `POST /api/v1/statuses/:id/bookmark` puts the bookmark in a folder, or moves it there. Null or an empty
+  value takes it out. A moved bookmark keeps its place among the user's bookmarks.
+- `GET /api/v1/bookmarks` with `folder_id` lists only that folder.
+
+Differences from Pleroma:
+
+- A user can have up to 50 folders. Another one gets 422.
+- Bookmarking a status again without `folder_id` leaves it in its folder.
+- `PATCH` without `emoji` keeps the folder's emoji. Send null or an empty value to remove it.
+- A folder that doesn't exist or is another user's gets 404, including as `folder_id`.
 
 ### Muting threads
 

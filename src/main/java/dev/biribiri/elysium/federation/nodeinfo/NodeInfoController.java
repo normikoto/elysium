@@ -63,8 +63,8 @@ public class NodeInfoController {
             \sdays. Counts may be up to an hour old. Elysium omits them when `elysium.usage.publish` is off.
 
             `metadata.features` lists Pleroma's `pleroma_emoji_reactions` and `custom_emoji_reactions` for clients \
-            that check before offering reactions, `polls`, `editing`, and `quote_posting`, and Akkoma's \
-            `bubble_timeline` while admins have servers in the bubble timeline. `metadata.nodeName` is the name \
+            that check before offering reactions, `polls`, `editing`, `quote_posting`, and \
+            `pleroma:bookmark_folders`, and Akkoma's `bubble_timeline` while admins have servers in the bubble timeline. `metadata.nodeName` is the name \
             admins set, or the domain, and `metadata.nodeDescription` is a plain-text excerpt of up to 200 \
             characters from the server's description, or empty.
 
@@ -261,11 +261,12 @@ public class NodeInfoController {
 
     /**
      * Pleroma's names for what it supports, which clients read to decide whether to offer emoji reactions, polls,
-     * editing, and quotes. {@code api.web.InstanceController} repeats them in {@code GET /api/v1/instance}, since
+     * editing, quotes, and bookmark folders. {@code api.web.InstanceController} repeats them in {@code GET /api/v1/instance}, since
      * akkoma-fe reads both at startup and keeps whichever comes last, so a change here has to be made there too.
      */
     private static final List<String> FEATURES =
-            List.of("pleroma_emoji_reactions", "custom_emoji_reactions", "polls", "editing", "quote_posting");
+            List.of("pleroma_emoji_reactions", "custom_emoji_reactions", "polls", "editing", "quote_posting",
+                    "pleroma:bookmark_folders");
 
     private static final String BUBBLE_FEATURE = "bubble_timeline";
 

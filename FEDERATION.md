@@ -2241,9 +2241,9 @@ login session in the last 30 and 180 days. The counts can be up to an hour old a
 
 `openRegistrations` is `true` when anyone can request an account, including when approval is required.
 `metadata.features` advertises Pleroma’s `pleroma_emoji_reactions` and `custom_emoji_reactions` for clients that check
-before offering [emoji reactions](#emoji-reactions), `polls`, `editing`, and `quote_posting`, and Akkoma's
-`bubble_timeline` while `localBubbleInstances` isn't empty. `metadata.nodeName` is the server's name or, without one, its
-domain.
+before offering [emoji reactions](#emoji-reactions), `polls`, `editing`, `quote_posting`, and
+`pleroma:bookmark_folders`, and Akkoma's `bubble_timeline` while `localBubbleInstances` isn't empty.
+`metadata.nodeName` is the server's name or, without one, its domain.
 `metadata.nodeDescription` is a plain-text excerpt of the server's description, up to 200 characters including an
 ellipsis when shortened, or empty if no description is set.
 

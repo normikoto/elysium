@@ -60,7 +60,8 @@ public class InstanceController {
      * {@link #BUBBLE_FEATURE}.
      */
     private static final List<String> PLEROMA_FEATURES =
-            List.of("pleroma_emoji_reactions", "custom_emoji_reactions", "polls", "editing", "quote_posting");
+            List.of("pleroma_emoji_reactions", "custom_emoji_reactions", "polls", "editing", "quote_posting",
+                    "pleroma:bookmark_folders");
 
     /**
      * Only listed while there are servers in the bubble, as on Akkoma and in NodeInfo.

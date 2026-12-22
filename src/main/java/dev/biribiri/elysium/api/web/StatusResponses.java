@@ -241,9 +241,10 @@ class StatusResponses {
      * @param cursors the IDs that the page's links are made from, newest first, including any whose statuses were left out
      */
     ResponseEntity<List<StatusResponse>> page(
-            String path, int limit, List<?> cursors, List<Status> found, Optional<UUID> viewer) {
+            String path, Map<String, ?> parameters, int limit, List<?> cursors, List<Status> found,
+            Optional<UUID> viewer) {
         var response = ResponseEntity.ok();
-        PageLinks.addTo(response, instance, path, Map.of(), limit, cursors);
+        PageLinks.addTo(response, instance, path, parameters, limit, cursors);
         return response.body(shown(build(found, false, viewer, Unstored.NONE), Optional.empty()));
     }
 
@@ -298,7 +299,7 @@ class StatusResponses {
         var pollsById = new HashMap<>(polls.findAll(ids, viewer));
         pollsById.putAll(unstored.polls());
         var pinned = pins.pinnedIds(all, viewer);
-        var bookmarked = bookmarks.bookmarkedIds(ids, viewer);
+        var bookmarked = bookmarks.foldersByBookmarked(ids, viewer);
         var muted = threadMutes.mutedIds(ids, viewer);
         var threadIds = statuses.findThreadIds(ids);
         var matcher = viewer.map(filters::matcher).orElse(PostFilterMatcher.NONE);
@@ -349,7 +350,9 @@ class StatusResponses {
                         .map(poll -> PollResponse.from(poll, now, emojisById.getOrDefault(status.id(), List.of())))
                         .orElse(null),
                 pinned.contains(status.id()),
-                !status.isReblog() && bookmarked.contains(status.id()),
+                !status.isReblog() && bookmarked.containsKey(status.id()),
+                status.isReblog() ? null : bookmarked.getOrDefault(status.id(), Optional.empty())
+                        .map(UUID::toString).orElse(null),
                 !status.isReblog() && muted.contains(status.id()),
                 viewer.isEmpty() ? null
                         : matchesOf.apply(status).stream().map(FilterResponse.ResultResponse::from).toList(),
