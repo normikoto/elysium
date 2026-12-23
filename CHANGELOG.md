@@ -10,10 +10,11 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 ### Added
 
 - Admins can block email providers at `/admin/email-domain-blocks`, and single addresses at `/admin/email-blocks`, or from
-  apps that support Mastodon's admin API. A block on a provider can refuse sign-ups or make them wait for approval, and
-  covers domains that use its mail servers. Suspending an account now blocks its address until the suspension ends. This
-  doesn't cover accounts that were suspended before you upgraded, so block their addresses yourself if you want to stop
-  variants of them. See [Email blocks](docs/accounts.md#email-blocks).
+  apps that support Mastodon's admin API. See [Email blocks](docs/accounts.md#email-blocks).
+  - A block on a provider can refuse sign-ups or make them wait for approval, and covers domains that use its mail
+    servers.
+  - Suspending an account now blocks its address until the suspension ends. This doesn't cover accounts that were
+    suspended before you upgraded, so block their addresses yourself if you want to stop variants of them.
 - Admins can block IP addresses and ranges, at `/admin/ip-blocks` or from apps that support Mastodon's admin API. A block
   can refuse every request, stop sign-ups, or make sign-ups wait for approval, and can expire. The `list-ip-blocks` and
   `remove-ip-block` commands help an admin who's blocked themselves. Behind a reverse proxy, check that it's [set up
@@ -40,18 +41,20 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 - People can use apps made for Pleroma to change their password or email address, manage aliases, move followers,
   and delete their account. A new email address needs [SMTP](docs/configuration.md#email) and takes effect only
   after confirmation. See [Managing your account](docs/api.md#managing-your-account).
-- A moderator role, given with `set-role alice moderator`. Moderators can handle reports, remove posts, suspend, limit,
-  disable, and mark sensitive accounts, answer sign-ups, and review trends, at `/admin` and through the admin API. They
-  can't delete accounts, change server settings or domain blocks, or act on admins and other moderators. They get
-  report notifications, and can show a Moderator badge on their profile. See [Admins](docs/accounts.md#admins).
+- A moderator role, given with `set-role alice moderator`. See [Admins](docs/accounts.md#admins).
+  - Moderators can handle reports, remove posts, suspend, limit, disable, and mark sensitive accounts, answer sign-ups,
+    and review trends, at `/admin` and through the admin API.
+  - They can't delete accounts, change server settings or domain blocks, or act on admins and other moderators.
+  - They get report notifications, and can show a Moderator badge on their profile.
 - Admins can show an Admin badge on their profile, at `/settings` or from an app with Pleroma's `show_role`, which
   pleroma-fe offers. Their profile page and apps show it, and other servers don't see it. It's off by default. See
   [Profiles](docs/accounts.md#profiles).
-- People can reset a forgotten password with a link emailed to their account's address, from "Forgot your password?"
-  on the login page, or from apps made for Pleroma, such as pleroma-fe, through Pleroma's `POST /auth/password`. It
-  needs an SMTP server, and an account with a confirmed address. NodeInfo's `metadata.mailerEnabled` says whether the
-  server can send email, which pleroma-fe checks before it offers the form. See
-  [Passwords](docs/accounts.md#passwords).
+- People can reset a forgotten password with a link emailed to their account's address. It needs an SMTP server, and an
+  account with a confirmed address. See [Passwords](docs/accounts.md#passwords).
+  - They can ask for it from "Forgot your password?" on the login page, or from apps made for Pleroma, such as
+    pleroma-fe, through Pleroma's `POST /auth/password`.
+  - NodeInfo's `metadata.mailerEnabled` says whether the server can send email, which pleroma-fe checks before it offers
+    the form.
 - Apps made for Pleroma, such as pleroma-fe, can quote posts, and list a post's quotes, with Pleroma's `quote_id` and
   `GET /api/v1/pleroma/statuses/:id/quotes`, and see how many times a post was quoted. NodeInfo now lists
   `quote_posting`, so they offer it. See
@@ -86,6 +89,7 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 - Admins can set the server's name, icon, and thumbnail alongside its Markdown description at `/admin/branding`.
   Server listings and link previews show up to 200 characters from the description. See
   [Name, description, and icon](docs/accounts.md#name-description-and-icon).
+
   **Warning:** If you set both descriptions on an unreleased build, upgrading discards the short one. Copy any text
   you want to keep into the Markdown description first. If the Markdown description is blank, the short one becomes
   the description.
@@ -244,7 +248,6 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 - Domain blocks that don't suspend or limit a server are now labeled "No action", as on Mastodon, rather than "Limited".
   Through the API, a new block's `severity` defaults to `silence`, as on Mastodon, rather than being required.
 - The published list of domain blocks includes limited servers, with `severity` set to `silence`.
-
 - A hashtag search through the API always lists the tag searched for first, even when public posts use it. Before,
   `offset` skipped one hashtag on the second page when the tag wasn't used, and a used tag could show up twice.
 - A background job that fails because another server couldn't be reached is logged as one line, without a stack trace,
@@ -269,7 +272,7 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   `elysium.domain-blocks.publish=true`. The endpoint returns 404 by default. See [Configuration](docs/configuration.md).
 - Admins can write an instance description in Markdown at `/admin/description`. It appears on the server's front page.
   Apps can read the full HTML or show a short plain-text excerpt.
-  See [Instance description](docs/accounts.md#instance-description).
+  See [Instance description](docs/accounts.md#name-description-and-icon).
 - Elysium publishes its accounts' WebFinger addresses in their ActivityPub actor documents (FEP-2c59). It also uses
   verified addresses from other servers, so accounts can be found and shown with an address on a different domain
   from their actor URL. Admin domain blocks cover either domain, as on Mastodon, and the admin account and report pages

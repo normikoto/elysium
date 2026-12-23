@@ -24,20 +24,31 @@ Follows [Mastodon's OAuth API](https://docs.joinmastodon.org/methods/oauth/): `P
 `GET /oauth/authorize`, `POST /oauth/token`, and `POST /oauth/revoke`, with discovery at
 `/.well-known/oauth-authorization-server`.
 
+### Scopes and grants
+
 - `prompt` and `/oauth/userinfo` aren't implemented.
-- `force_login` asks the user to log in even if they already are, so that another account can authorize the app. If
-  they don't log in, they stay logged in as before.
-- `lang` is accepted, but the login and consent pages are only in English.
 - There's no `password` grant, only `authorization_code` and `client_credentials`.
 - Pleroma's `admin` scope is accepted. It grants `admin:read` and `admin:write`, like them.
 - Admin scopes only work for admins and moderators. Each admin endpoint also needs the user's role to allow it, and
   answers 403 otherwise, even with the right scope. Moderators can use the reports, accounts, and trends endpoints,
   except deleting accounts, and not domain blocks or allows.
+
+### Authorization page
+
+- `force_login` asks the user to log in even if they already are, so that another account can authorize the app. If
+  they don't log in, they stay logged in as before.
+- `lang` is accepted, but the login and consent pages are only in English.
+
+### Tokens
+
 - Each authorization issues a new token rather than reusing the application's existing one.
 - Revoking an unknown token succeeds, rather than returning Mastodon's 403.
 - JSON bodies for `/oauth/token` and `/oauth/revoke` have a 64 KB limit. Larger bodies get 413. Repeated keys in JSON,
   repeated fields in forms, and JSON array values get 400 `invalid_request`. JSON object and null values are ignored.
 - When a request to `/oauth/token` or `/oauth/revoke` has a JSON body, parameters in its URL are ignored.
+
+### Applications
+
 - `POST /api/v1/apps` allows 30 registrations an hour from one address, not counting ones that get a 422, and then
   returns a 429 with a `Retry-After` header.
 - Elysium removes applications that go a day after registration without user authorization or a token. A token issued
@@ -122,6 +133,9 @@ Pleroma's clients also get these fields on every status.
   Mastodon exposes these IDs to anyone who can see the reply. Once a followers-only or direct parent is deleted,
   `in_reply_to_account_id` is null for everyone on replies from other accounts, and only its author's own replies keep
   it.
+
+#### Local-only statuses
+
 - `local_only=true` keeps a status on this server, as on glitch-soc, alongside any `visibility`.
   - It isn't sent to other servers, and only accounts on this server can see it, through an app or logged in to the
     website. Anyone else gets a 404, and it's left out of what they can list, such as the public timeline and an
@@ -129,6 +143,9 @@ Pleroma's clients also get these fields on every status.
   - A reply to, quote of, or boost of a local-only status is local-only too. A local-only status that quotes a status
     from another server gets a 422. An edit can't change it.
   - Statuses have `local_only`, which is always false for one from another server.
+
+#### Markdown
+
 - `content_type` can be `text/markdown` on a new status or in `PUT /api/v1/statuses/:id`, as on glitch-soc, Pleroma, and
   Akkoma, rather than `text/plain`, which is the default. Anything else, such as `text/html`, gets a 422.
   - An edit with no `content_type` keeps what the status was written in, and `GET /api/v1/statuses/:id/source` has
@@ -176,6 +193,8 @@ A status can have text in several languages, as ActivityPub's `contentMap` allow
 
 ### Emoji and hashtags
 
+#### Emoji
+
 - A status's `emojis` are this server's custom emoji that its text, content warning, or poll options name when it's
   posted or edited, so one an admin adds later isn't shown on statuses that named it before. A poll's `emojis` are those
   its options name.
@@ -186,10 +205,14 @@ A status can have text in several languages, as ActivityPub's `contentMap` allow
 - `GET /api/v1/custom_emojis` lists every emoji an admin has added, including those hidden from the picker, and no
   disabled ones, since an admin removes an emoji instead.
 - Pleroma's `GET /api/v1/pleroma/emoji`, and its older paths `GET /api/pleroma/emoji` and
-  `GET /api/pleroma/emoji.json`, list the emoji that pickers show, without a token. Emoji hidden from the picker are
-  left out. `image_url` is a path on this server, as on Pleroma, and `tags` has `pack:` followed by the emoji's
-  category, or `pack:Uncategorized` for one with none. Pleroma's emoji pack endpoints aren't supported, since admins
-  manage emoji on the admin pages.
+  `GET /api/pleroma/emoji.json`, list the emoji that pickers show, without a token.
+  - Emoji hidden from the picker are left out.
+  - `image_url` is a path on this server, as on Pleroma.
+  - `tags` has `pack:` followed by the emoji's category, or `pack:Uncategorized` for one with none.
+  - Pleroma's emoji pack endpoints aren't supported, since admins manage emoji on the admin pages.
+
+#### Hashtags
+
 - A hashtag needs a letter, and can be up to 100 characters. A status keeps at most 100 tags.
 - Tags are matched without regard to case or Unicode composition, and `tags[].name` is the normalized form: lowercase,
   in Unicode's NFKC form.
@@ -199,21 +222,13 @@ A status can have text in several languages, as ActivityPub's `contentMap` allow
 
 ### Instance
 
+#### Limits and features
+
 - `GET /api/v1/instance` reports the length limit in `max_toot_chars` and `configuration.statuses.max_characters`, and
   the media limits in `configuration.media_attachments`, where `video_size_limit` is the larger of the video and audio
   limits. `video_frame_rate_limit` and `video_matrix_limit` aren't enforced, since video isn't decoded.
 - `version` is a Mastodon version followed by `(compatible; Elysium)`.
 - `languages` in v1 and v2 is the `elysium.instance.languages` setting, `en` by default.
-- `GET /api/v1/instance` has Pleroma's `pleroma` object, which pleroma-fe and akkoma-fe need before they read the rest
-  of the response:
-  - `vapid_public_key` is the same key as `configuration.vapid.public_key` in v2.
-  - `stats.mau` is the same count as `usage.users.active_month` in v2.
-  - `metadata.account_activation_required` is true when anyone can sign up without an invite, since those sign-ups
-    confirm an email address first.
-  - `metadata.features` is the same as in [NodeInfo](../FEDERATION.md#nodeinfo).
-  - `metadata.federation` only has `enabled`, which is true, since Elysium has no MRF policies to describe.
-  - `metadata.fields_limits` and `metadata.post_formats` repeat the profile field limits and the formats in
-    `configuration`.
 - `invites_enabled` is always `false`, since only admins can make invites. Apps can still use an invite to [sign
   someone up](#signing-up).
 - `GET /api/v2/instance` has the same limits in `configuration`, and `api_versions.mastodon` is 7, which is what clients
@@ -226,6 +241,9 @@ A status can have text in several languages, as ActivityPub's `contentMap` allow
   every local account.
 - `GET /api/v1/instance/translation_languages` is `{}` without a translation service, and gets a 503 if the service
   can't be reached. It doesn't list the languages that authors write statuses in.
+
+#### Name, description, rules, and background
+
 - Admins set the server's name, description, icon, and thumbnail on the `/admin/branding` page.
   - `title` is the name, or the domain when there's none. `uri` in v1 and `domain` in v2 are always the domain.
   - `short_description` in v1 and `description` in v2 are a plain-text excerpt of the description, up to 200 characters
@@ -234,11 +252,26 @@ A status can have text in several languages, as ActivityPub's `contentMap` allow
   - `icon` in v2 has one 512 × 512 WebP image, or is empty.
 - `description` on `GET /api/v1/instance` contains the full description as HTML, and is empty when it's unset or
   cleared.
+- `GET /api/v1/instance/extended_description` is public. It returns the server's Markdown description rendered as HTML
+  in `content`, with raw HTML escaped. An unset or cleared description has empty `content`. `updated_at` gives the time
+  of its last change, or the time the description was initialized. It uses UTC with three fractional digits.
+- Admins set the server's rules on the `/admin/rules` page. `GET /api/v1/instance/rules` lists them in order, as do
+  `rules` in `GET /api/v1/instance` and `GET /api/v2/instance`. Their IDs are UUIDs rather than numbers, and they have
+  no `translations`. The sign-up page lists them too. A deleted rule leaves these lists, but reports that cite it keep
+  it.
+- Admins set the server's background on the `/admin/background` page. `GET /api/pleroma/frontend_configurations`, which
+  pleroma-fe and akkoma-fe read when they start, gives its URL as `pleroma_fe.background`, and `GET /api/v1/instance`
+  gives it as Pleroma's `background_image`. Without one, `pleroma_fe` has no `background`, so frontends keep their
+  own, and `background_image` is null. Neither needs a token.
+
+#### Other servers and activity
+
 - [`GET /api/v1/instance/peers`](https://docs.joinmastodon.org/methods/instance/#peers) is public and returns known
-  remote account domains in alphabetical order. Suspended servers, and domains known only from suspended or deleted
-  accounts, are excluded. Limited servers, and those with blocks that only reject media, can still appear. If the admin has turned the list
-  off with `elysium.peers.publish`, it returns 404. `stats.domain_count` in `GET /api/v1/instance` counts those domains
-  either way.
+  remote account domains in alphabetical order.
+  - Suspended servers, and domains known only from suspended or deleted accounts, are excluded. Limited servers, and
+    those with blocks that only reject media, can still appear.
+  - If the admin has turned the list off with `elysium.peers.publish`, it returns 404. `stats.domain_count` in
+    `GET /api/v1/instance` counts those domains either way.
 - [`GET /api/v1/instance/domain_blocks`](https://docs.joinmastodon.org/methods/instance/#domain_blocks) returns an empty
   404 by default. With `elysium.domain-blocks.publish=true`, anyone can list suspended and limited domains in
   alphabetical order. Each entry contains the full `domain`, its SHA-256 `digest`, `severity` set to `suspend` or
@@ -249,17 +282,19 @@ A status can have text in several languages, as ActivityPub's `contentMap` allow
   `statuses` counts existing statuses from local accounts for the week, excluding boosts, direct statuses, and posts
   from suspended accounts. `logins` counts local accounts that used the server that week. `registrations` counts
   accounts created that week that still exist. The endpoint returns 404 when `elysium.usage.publish` is off.
-- Admins set the server's rules on the `/admin/rules` page. `GET /api/v1/instance/rules` lists them in order, as do
-  `rules` in `GET /api/v1/instance` and `GET /api/v2/instance`. Their IDs are UUIDs rather than numbers, and they have
-  no `translations`. The sign-up page lists them too. A deleted rule leaves these lists, but reports that cite it keep
-  it.
-- `GET /api/v1/instance/extended_description` is public. It returns the server's Markdown description rendered as HTML
-  in `content`, with raw HTML escaped. An unset or cleared description has empty `content`. `updated_at` gives the time
-  of its last change, or the time the description was initialized. It uses UTC with three fractional digits.
-- Admins set the server's background on the `/admin/background` page. `GET /api/pleroma/frontend_configurations`, which
-  pleroma-fe and akkoma-fe read when they start, gives its URL as `pleroma_fe.background`, and `GET /api/v1/instance`
-  gives it as Pleroma's `background_image`. Without one, `pleroma_fe` has no `background`, so frontends keep their
-  own, and `background_image` is null. Neither needs a token.
+
+#### Pleroma's instance fields
+
+- `GET /api/v1/instance` has Pleroma's `pleroma` object, which pleroma-fe and akkoma-fe need before they read the rest
+  of the response:
+  - `vapid_public_key` is the same key as `configuration.vapid.public_key` in v2.
+  - `stats.mau` is the same count as `usage.users.active_month` in v2.
+  - `metadata.account_activation_required` is true when anyone can sign up without an invite, since those sign-ups
+    confirm an email address first.
+  - `metadata.features` is the same as in [NodeInfo](../FEDERATION.md#nodeinfo).
+  - `metadata.federation` only has `enabled`, which is true, since Elysium has no MRF policies to describe.
+  - `metadata.fields_limits` and `metadata.post_formats` repeat the profile field limits and the formats in
+    `configuration`.
 - `pleroma_fe.loginMethod` is always `token`, so that pleroma-fe and akkoma-fe log in through `/oauth/authorize`
   rather than with the `password` grant. The endpoint has no other settings.
 
@@ -278,9 +313,11 @@ A status can have text in several languages, as ActivityPub's `contentMap` allow
 - Bookmarks are private. Nobody else is told, including the status's author and other servers, and `bookmarked` is only
   true for the user who made it.
 - `GET /api/v1/bookmarks` pages by when each status was bookmarked, with the bookmarks' IDs as cursors in the `Link`
-  header, as on Mastodon. Bookmark IDs are whole numbers, given as strings, and a cursor that isn't one gets a 422. Statuses the user can no longer see, such as those of an account that blocks them, are left
-  out, so a page can be shorter than `limit` and still have more after it. Filters don't hide them, but are given in
-  `filtered`.
+  header, as on Mastodon.
+  - Bookmark IDs are whole numbers, given as strings, and a cursor that isn't one gets a 422.
+  - Statuses the user can no longer see, such as those of an account that blocks them, are left out, so a page can be
+    shorter than `limit` and still have more after it.
+  - Filters don't hide statuses, but are given in `filtered`.
 - Unbookmarking a status the user can no longer see still removes the bookmark, but answers 404.
 - A bookmark goes when its status is deleted.
 
@@ -382,6 +419,8 @@ Differences from Pleroma:
 
 ### Timelines
 
+#### Home timeline
+
 - `GET /api/v1/timelines/home` reads the statuses currently stored here and never returns 206. Following an account
   immediately includes its eligible statuses, including older ones.
   - A followed account's reply is only listed when it's to its author, to the user, or to someone they follow, as on
@@ -396,6 +435,9 @@ Differences from Pleroma:
     muted, or whose server they've blocked. Following a tag includes the statuses with it that are already stored
     here, and unfollowing it removes them.
   - It lists every boost from the accounts the user follows, even of a status that's already there.
+
+#### Public, bubble, and hashtag timelines
+
 - `GET /api/v1/timelines/public` lists public statuses from other servers too, as on Mastodon. With both `local` and
   `remote`, `local` wins. Boosts aren't listed there, as on Mastodon.
 - `GET /api/v1/timelines/bubble` is [Akkoma's bubble
@@ -411,13 +453,17 @@ Differences from Pleroma:
   others, as on Mastodon, with the same `local`, `remote`, and `only_media` as the public timeline.
   - `any[]`, `all[]`, and `none[]` each use their first 4 names, as on Mastodon.
   - A `:hashtag` that isn't a valid name, or a name in `all[]` that isn't one, gives an empty list.
-- `GET /api/v1/timelines/direct`, which Mastodon removed in 3.0 but Pleroma still has, is kept for clients such as
-  pleroma-fe. It lists the direct statuses the user wrote or is mentioned in, including from accounts they don't
-  follow, unlike the home timeline. Statuses from accounts the user has blocked or muted, or whose server they've
-  blocked, are left out. Filters don't apply, as with conversations, and Pleroma's extra parameters aren't supported.
-  It pages like the home timeline.
 - `only_media` works on the public, bubble, and hashtag timelines and on `GET /api/v1/accounts/:id/statuses`, and
   leaves out boosts.
+
+#### Direct timeline
+
+- `GET /api/v1/timelines/direct`, which Mastodon removed in 3.0 but Pleroma still has, is kept for clients such as
+  pleroma-fe. It pages like the home timeline.
+  - It lists the direct statuses the user wrote or is mentioned in, including from accounts they don't follow, unlike
+    the home timeline.
+  - Statuses from accounts the user has blocked or muted, or whose server they've blocked, are left out.
+  - Filters don't apply, as with conversations, and Pleroma's extra parameters aren't supported.
 
 ### Tags
 
@@ -455,14 +501,16 @@ Follows [Mastodon's trends API](https://docs.joinmastodon.org/methods/trends/) a
   `Link` header points to the previous page for any positive offset and the next page when the query fills the page.
 - Admins can [reject](#admin-trends) a tag, status, or link, which leaves it out. If the operator requires review, only
   what an admin has approved is listed.
-- Ranking is automatic and independent of language. Tags and links rank by how many different accounts used them in
-  the last 48 hours, with at least two accounts. Their seven days of history count eligible public statuses stored here.
-  Tags are identified by their normalized names, and their responses omit the numeric `id`.
-- Statuses from the past seven days rank by how many different accounts favourited or publicly boosted them in the
-  last 48 hours, with at least two accounts other than the author. Only public original statuses from discoverable
-  accounts are eligible. Replies, sensitive statuses, and statuses with content warnings are excluded. Quotes require
-  consent and a public, non-sensitive quoted status from a discoverable account. A user's public post filters can
-  shorten the returned page.
+- Ranking is automatic and independent of language.
+  - Tags and links rank by how many different accounts used them in the last 48 hours, with at least two accounts.
+  - Statuses from the past seven days rank by how many different accounts favourited or publicly boosted them in the
+    last 48 hours, with at least two accounts other than the author.
+- Tags' and links' seven days of history count eligible public statuses stored here. Tags are identified by their
+  normalized names, and their responses omit the numeric `id`.
+- Only public original statuses from discoverable accounts are eligible to trend. Replies, sensitive statuses, and
+  statuses with content warnings are excluded. Quotes require consent and a public, non-sensitive quoted status from a
+  discoverable account.
+- A user's public post filters can shorten the returned page of statuses.
 - Local-only statuses are excluded from all three lists. A signed-in user's blocks, mutes, and domain blocks are
   applied before ranking.
 - Link cards use the URL as the title and its host as the provider name. Page metadata and images are empty. Only links
@@ -488,6 +536,8 @@ Follows [Mastodon's trends API](https://docs.joinmastodon.org/methods/trends/) a
 
 ### Quotes
 
+#### Quoting a status
+
 - `quoted_status_id` quotes a status the user can see, and a boost's ID quotes the status it boosts. One that can't be
   found gets a 404, and one the user isn't allowed to quote a 422.
 - `quote_id`, as on Pleroma, is another name for `quoted_status_id` on a new status, which pleroma-fe sends. Both with
@@ -500,6 +550,17 @@ Follows [Mastodon's trends API](https://docs.joinmastodon.org/methods/trends/) a
   be asked.
 - The text starts with a `<p class="quote-inline">RE: …</p>` link to the quoted status unless it links to it already,
   as on Mastodon.
+- `PUT /api/v1/statuses/:id` can change or remove a quote. Mastodon ignores `quoted_status_id` on edit. Omit it or
+  send the current ID to keep the quote and its approval. Use null or an empty value to remove it.
+
+  A different ID starts approval again and uses the same 404 and 422 rules as a new status. An edit cannot make a
+  public or unlisted status quote a followers-only status. Quoting itself, quoting a remote status from a local-only
+  status, or quoting a local-only status from a federated status also gets 422. Removing a quote clears the
+  notification to the quoted author.
+- NodeInfo's `metadata.features` lists `quote_posting`, which pleroma-fe looks for before it offers quotes.
+
+#### Choosing who can quote
+
 - `quote_approval_policy` says whose quotes are approved automatically: `public`, `followers`, or `nobody`, meaning
   only the author. It's accepted on a new status, in `PUT /api/v1/statuses/:id`, and in
   `PUT /api/v1/statuses/:id/interaction_policy`. Missing means the account's `source[quote_policy]`, which is
@@ -516,22 +577,11 @@ Follows [Mastodon's trends API](https://docs.joinmastodon.org/methods/trends/) a
 - With `review`, `quote_approval.manual` has `public`, so a client shows `current_user` as `manual` for everyone whose
   quotes aren't approved automatically. With `followers`, `automatic` has `followers`, and with `nobody` it's empty.
   Changing either setting doesn't change the quotes approved or waiting already.
-- `PUT /api/v1/statuses/:id` can change or remove a quote. Mastodon ignores `quoted_status_id` on edit. Omit it or
-  send the current ID to keep the quote and its approval. Use null or an empty value to remove it.
 
-  A different ID starts approval again and uses the same 404 and 422 rules as a new status. An edit cannot make a
-  public or unlisted status quote a followers-only status. Quoting itself, quoting a remote status from a local-only
-  status, or quoting a local-only status from a federated status also gets 422. Removing a quote clears the
-  notification to the quoted author.
+#### Quote states
+
 - A quote of a status on another server is `pending` until that server approves it, and `rejected` if it refuses.
   A quote of a local status whose quotes need approval is `pending` until its author decides.
-- Elysium adds `POST /api/v1/statuses/:id/quote/request` to request approval again for what one of the user’s own
-  statuses quotes. It applies when `quote.state` is `pending`, `rejected`, or `revoked` and returns the updated
-  status. For a quote of a local status, Elysium applies the quoted author’s current policy. For a quote of a remote
-  status, it sends a new request and marks the quote `pending`.
-
-  The endpoint returns 422 if the quote is already accepted, a request was made in the past hour, or the author’s
-  policy disallows it. A status that belongs to someone else or quotes nothing gets 404.
 - A quote from another server is `pending` until this server has checked its approval, which can take a moment. One
   from a server that can't ask for approval is `accepted`, unless it quotes a local status whose policy wouldn't allow
   it.
@@ -540,18 +590,33 @@ Follows [Mastodon's trends API](https://docs.joinmastodon.org/methods/trends/) a
   once the quoted status is.
 - `quote_approval.automatic` and `manual` can have `unsupported_policy` for a status from another server, and
   `current_user` is `unknown` without a token.
+
+#### Asking for approval again
+
+- Elysium adds `POST /api/v1/statuses/:id/quote/request` to request approval again for what one of the user’s own
+  statuses quotes. It applies when `quote.state` is `pending`, `rejected`, or `revoked` and returns the updated
+  status. For a quote of a local status, Elysium applies the quoted author’s current policy. For a quote of a remote
+  status, it sends a new request and marks the quote `pending`.
+
+  The endpoint returns 422 if the quote is already accepted, a request was made in the past hour, or the author’s
+  policy disallows it. A status that belongs to someone else or quotes nothing gets 404.
+- A quote that was rejected or revoked can be asked for again, by its author here or by its server, once an hour, and
+  then waits for the quoted author to review it, even if their policy approves quotes automatically.
+
+#### Listing quotes
+
 - `quotes_count` only counts the accepted quotes this server knows of that anyone can see. `pleroma.quotes_count` is the
   same, for pleroma-fe, which reads it only from there.
 - `GET /api/v1/statuses/:id/quotes` lists the accepted quotes that the user can see, of any status they can see, not
   only their own. Pleroma's `GET /api/v1/pleroma/statuses/:id/quotes` is the same.
-- NodeInfo's `metadata.features` lists `quote_posting`, which pleroma-fe looks for before it offers quotes.
+
+#### Revoking quotes
+
 - `POST /api/v1/statuses/:id/quotes/:quoting_status_id/revoke` revokes any quote of the user's status, accepted or not,
   and gets a 404 for a status that doesn't quote it. Revoking a quote from a server that can't ask for approval only
   hides it here.
 - Blocking an account revokes its accepted and pending quotes of the user's statuses, which Mastodon doesn't do.
   Unblocking it doesn't bring them back.
-- A quote that was rejected or revoked can be asked for again, by its author here or by its server, once an hour, and
-  then waits for the quoted author to review it, even if their policy approves quotes automatically.
 
 ### Interaction requests
 
@@ -638,12 +703,28 @@ Follow [Mastodon's polls API](https://docs.joinmastodon.org/methods/polls/).
 Follow [Mastodon's scheduled statuses API](https://docs.joinmastodon.org/methods/scheduled_statuses/), with the
 `read:statuses` and `write:statuses` scopes.
 
+### Scheduling
+
 - `scheduled_at` in `POST /api/v1/statuses` has to be an ISO 8601 date and time with an offset, such as
   `2030-01-01T09:00:00Z`. It has to be more than a minute ahead, rather than Mastodon's 5 minutes. A user can have up
   to 300 scheduled, with at most 25 on one day in UTC, as on Mastodon. Anything else gets a 422.
 - A `scheduled_at` in the past posts the status now, and the response is a `Status`, as on Mastodon.
 - A scheduled status is checked when it's scheduled, as if it were posted then, and gets the same errors. It's checked
   again when it's posted, within about a minute of its time.
+- `params` has the fields the request gave, and also `quoted_status_id`, `quote_approval_policy`, `local_only`,
+  `content_type`, and `quote_others`. `idempotency`, `scheduled_at`, and `application_id` are always null, and a poll's `expires_in` is a
+  string, as on Mastodon.
+
+### Changing and cancelling
+
+- `PUT /api/v1/scheduled_statuses/:id` only changes `scheduled_at`, as on Mastodon, which is required, and has the same
+  limits. A time in the past gets a 422 there, as on Mastodon.
+- `DELETE /api/v1/scheduled_statuses/:id` makes its media unattached uploads for an hour by default, so that it can be
+  posted another way.
+
+### Posting at the scheduled time
+
+- A posted status's `created_at` is when it was posted, and a poll's `expires_in` counts from then.
 - A scheduled status that can no longer be posted is dropped, as on Mastodon, with no notification. That happens when
   what it replies to or quotes has been deleted or can't be seen, or it's no longer allowed to quote. Its media becomes
   unattached uploads for an hour by default, as a deleted status's does.
@@ -651,19 +732,14 @@ Follow [Mastodon's scheduled statuses API](https://docs.joinmastodon.org/methods
   once the suspension ends.
 - If posting one fails for some other reason, such as the database being unavailable, it's tried again later, waiting
   longer each time, and dropped after about an hour and a quarter.
+
+### Reserved media
+
 - Scheduled statuses reserve their media. Reserved uploads do not expire or count toward the unattached upload limit.
   Scheduling a status that would put the user over 100 reserved uploads gets 422.
 
   Reserved media cannot be attached to another status. `DELETE /api/v1/media/:id` gets 422 for reserved media, and
   `GET` and `PUT /api/v1/media/:id` do not find it.
-- `DELETE /api/v1/scheduled_statuses/:id` makes its media unattached uploads for an hour by default, so that it can be
-  posted another way.
-- `PUT /api/v1/scheduled_statuses/:id` only changes `scheduled_at`, as on Mastodon, which is required, and has the same
-  limits. A time in the past gets a 422 there, as on Mastodon.
-- `params` has the fields the request gave, and also `quoted_status_id`, `quote_approval_policy`, `local_only`,
-  `content_type`, and `quote_others`. `idempotency`, `scheduled_at`, and `application_id` are always null, and a poll's `expires_in` is a
-  string, as on Mastodon.
-- When it's posted, its `created_at` is when it was posted, and a poll's `expires_in` counts from then.
 
 ## Uploads
 
@@ -671,23 +747,35 @@ Follow [Mastodon's media API](https://docs.joinmastodon.org/methods/media/), wit
 
 - `POST /api/v2/media` and `POST /api/v1/media` process uploads before responding. On success both return 200 with a
   `url`.
-- Uploads can be PNG, JPEG, GIF, or WebP images, MP4, MOV, or WebM video, or MP3, M4A, Ogg, FLAC, or WAV audio. A file's
-  type is worked out from its content, and anything else gets a 422, whatever it's sent as.
+
+### Images
+
 - Images are re-encoded as WebP, without their metadata, and scaled down to fit 3840 × 2160 pixels in area. Their
   `preview_url` fits 640 × 360.
 - An animated GIF becomes an animated WebP of type `image`, never `gifv`.
 - An image with more than 30 million pixels gets a 422, and so does an animation with more than 300 frames, or with
   more than 25 million pixels in all its frames together, such as 100 frames of 500 × 500.
+- New image uploads and supplied thumbnails have a `blurhash`. Use it to show a blurred preview before revealing
+  sensitive media. `preview_remote_url` and `text_url` are always null.
+
+### Video and audio
+
 - Video and audio are kept as they were uploaded, so `meta` has no `original` for them, and they have no `preview_url`
   unless a `thumbnail` is uploaded with them. A `thumbnail` with an image gets a 422, and so does one in
   `PUT /api/v1/media/:id`.
+
+### Types and limits
+
+- Uploads can be PNG, JPEG, GIF, or WebP images, MP4, MOV, or WebM video, or MP3, M4A, Ogg, FLAC, or WAV audio. A file's
+  type is worked out from its content, and anything else gets a 422, whatever it's sent as.
 - The default size limits are 16 MB for images, 100 MB for video, and 40 MB for audio. Files over their limit get 422.
   The request budget adds the largest configured attachment limit, the image limit for a `thumbnail`, and 4 MB for
   form data. A body over that budget gets 413 before Elysium reads it.
 - A user can have at most 20 uploads waiting to be posted by default, and one more gets a 422. An upload that isn't
   posted within a day, by default, is deleted.
-- New image uploads and supplied thumbnails have a `blurhash`. Use it to show a blurred preview before revealing
-  sensitive media. `preview_remote_url` and `text_url` are always null.
+
+### Changing and deleting uploads
+
 - `GET` and `PUT /api/v1/media/:id` only find uploads that aren't attached to a status yet, as on Mastodon. In a `PUT`,
   a missing `description` or `focus` keeps what the upload has, and an empty `description` removes it.
 - `DELETE /api/v1/media/:id` gets a 422 for an upload that's attached to a status.
@@ -770,6 +858,8 @@ Follow Mastodon's [policy](https://docs.joinmastodon.org/methods/notifications/#
 [requests](https://docs.joinmastodon.org/methods/notifications/#get-requests) API, which needs `read:notifications` or
 `write:notifications`.
 
+#### Policy
+
 - The policy has Mastodon's V2 fields: `for_not_following`, `for_not_followers`, `for_new_accounts`,
   `for_private_mentions`, `for_limited_accounts`, and `for_bots`, each `accept`, `filter`, or `drop`, and `summary`. The
   V1 policy, with its `filter_*` booleans, isn't implemented.
@@ -779,6 +869,9 @@ Follow Mastodon's [policy](https://docs.joinmastodon.org/methods/notifications/#
   new-account, bot, and private-mention policies only apply to accounts the user doesn't follow. Admins' mentions are
   never filtered or dropped, nor are `status`, `update`, `quoted_update`, `poll`, `move`, `admin.report`, and
   `pending.quote`.
+
+#### Requests
+
 - Only filtered mentions and quotes make a request. Other filtered notifications are only seen with
   `include_filtered`. Filtered and dropped notifications aren't pushed or streamed.
 - In V2, filtered notifications are grouped apart from the rest, with group keys that start with `filtered-`, so a
@@ -791,6 +884,9 @@ Follow Mastodon's [policy](https://docs.joinmastodon.org/methods/notifications/#
 - Dismissing a request dismisses its notifications. Later ones from the sender are filtered again, into a new request.
 - Requests are listed newest first, 40 to a page and at most 80, and their IDs are UUIDs. The bulk accept and dismiss
   endpoints leave out IDs that aren't found.
+
+#### Pleroma's notification settings
+
 - Pleroma's `PUT /api/pleroma/notification_settings` takes `block_from_strangers` and `hide_notification_contents` as
   flags, in JSON, a form, or the query, needs `write:accounts`, and returns `{"status":"success"}`. Each one left out stays as
   it is. Both are returned in `pleroma.notification_settings`, only on the user's own account.
@@ -978,9 +1074,16 @@ Follows [Mastodon's streaming API](https://docs.joinmastodon.org/methods/streami
 
 - The token can be in the `Authorization` header, the `access_token` query parameter, or the `Sec-WebSocket-Protocol`,
   but the last two only work for streaming.
-- Pleroma's `{"type": "pleroma:authenticate", "token": …}` is answered as on Pleroma, with a message such as
-  `{"event": "pleroma:respond", "payload": "{\"type\":\"pleroma:authenticate\",\"result\":\"success\"}"}`. The result
-  is `success` for the token the connection was opened with. Otherwise it's `error`, with an `error` of
+- Pleroma's `{"type": "pleroma:authenticate", "token": …}` is answered as on Pleroma, with a `pleroma:respond` message:
+
+  ```json
+  {
+    "event": "pleroma:respond",
+    "payload": "{\"type\":\"pleroma:authenticate\",\"result\":\"success\"}"
+  }
+  ```
+
+  The result is `success` for the token the connection was opened with. Otherwise it's `error`, with an `error` of
   `already_authenticated` for a different token. A connection opened without a token can't be authenticated this way,
   and gets `unauthorized`.
 - A WebSocket can have up to 50 subscriptions, and more get an error.
@@ -1027,33 +1130,58 @@ Only these exist:
 token with `write:accounts`, including one from `client_credentials`. It follows the server's sign-up mode, as the
 `/signup` page does, and shares its limit of 5 sign-ups an hour from one address.
 
-- With `invite_code`, the account is created straight away, and `email` is optional. If the server can send email, the
-  address is emailed a link, and kept once that's opened. A taken or invalid one gets 422, and no account is made. If
-  the server can't send email, `email` is ignored. Without `invite_code`, sign-ups on
-  a server that only takes invites get 403 `This action is not allowed`. So do all sign-ups while the server has no
-  accounts, and those from an address with an [IP block](#admin-ip-blocks) on sign-ups.
-- Without `invite_code`, an `email` whose provider has an [email domain block](#admin-email-domain-blocks) gets 422 with
-  `ERR_BLOCKED`, or waits for an admin. One with an [address block](#admin-canonical-email-blocks) gets `ERR_TAKEN`. If
-  the server can't look up the provider's mail servers, the sign-up gets 503 and can be tried again.
-- Blocks are checked again when the person opens the emailed link. If the address has been blocked since, the token keeps
-  getting 403 `Your login is missing a confirmed e-mail address`, and `POST /api/v1/emails/confirmations` can give another
-  address.
+#### With an invite
+
+- With `invite_code`, the account is created straight away.
+- `email` is optional. If the server can send email, the address is emailed a link, and kept once that's opened. A taken
+  or invalid one gets 422, and no account is made. If the server can't send email, `email` is ignored.
 - From an address whose sign-ups need approval, sign-ups wait for an admin whatever the server's mode, even with
   `invite_code`. An invited one that gives no `email` waits straight away, without confirming anything.
-- The returned token is like Mastodon's for an account that's waiting. Until the person opens the emailed link and
-  confirms, it gets 403 `Your login is missing a confirmed e-mail address`. If the server approves sign-ups, it gets 403
-  `Your login is currently pending approval` until an admin approves. If the link expires after a day, or the sign-up is
-  rejected, the token gets 401.
-- The token has the application's scopes, except admin ones.
-- `locale`, `time_zone`, and `date_of_birth` are ignored, and emails are in English. `reason` is optional, even when
-  sign-ups need approval.
+
+#### Refused sign-ups
+
+| Sign-up                                                                                   | Response                                    |
+|-------------------------------------------------------------------------------------------|---------------------------------------------|
+| Without `invite_code`, on a server that only takes invites                                | 403 `This action is not allowed`            |
+| Any, while the server has no accounts                                                     | 403 `This action is not allowed`            |
+| From an address with an [IP block](#admin-ip-blocks) on sign-ups                          | 403 `This action is not allowed`            |
+| Without `invite_code`, and `email` has an [email domain block](#admin-email-domain-blocks) | 422 with `ERR_BLOCKED`, or waits for an admin |
+| Without `invite_code`, and `email` has an [address block](#admin-canonical-email-blocks)  | 422 with `ERR_TAKEN`                        |
+| Without `invite_code`, and the provider's mail servers can't be looked up                 | 503, and can be tried again                 |
+
+Blocks are checked again when the person opens the emailed link. If the address has been blocked since, the token keeps
+getting 403 `Your login is missing a confirmed e-mail address`, and `POST /api/v1/emails/confirmations` can give another
+address.
+
+#### The returned token
+
+The token is like Mastodon's for an account that's waiting. It has the application's scopes, except admin ones. Until the
+account is ready, requests with it get an error:
+
+| Sign-up                                        | Response                                                     |
+|------------------------------------------------|--------------------------------------------------------------|
+| Hasn't opened the emailed link                 | 403 `Your login is missing a confirmed e-mail address`       |
+| Confirmed, and waits for an admin's approval   | 403 `Your login is currently pending approval`               |
+| Rejected, or the link expired after a day      | 401                                                          |
+
+#### Parameters
+
+- `locale`, `time_zone`, and `date_of_birth` are ignored, and emails are in English.
+- `reason` is optional, even when sign-ups need approval.
 - Passwords are 8 to 128 characters, and usernames 1 to 30 letters, digits, or underscores.
-- `POST /api/v1/emails/confirmations` sends a new link while the sign-up waits for its address to be confirmed, to
-  `email` if it's given, which the sign-up then uses. The earlier link stops working, and the new one expires when it
-  would have, a day after the sign-up. It takes the token from `POST /api/v1/accounts` whatever its scopes. A sign-up
-  can ask for 5 emails an hour, and a request with `email` also counts toward the limit on sign-ups from one address. An
-  invalid, taken, or blocked `email` gets 422 with `details`, as signing up does, and a failure to send or to look up
-  its mail servers gets 503 and changes nothing. A token whose sign-up expired gets 401, since the sign-up is gone.
+
+#### Sending the link again
+
+`POST /api/v1/emails/confirmations` sends a new link while the sign-up waits for its address to be confirmed. It takes
+the token from `POST /api/v1/accounts` whatever its scopes.
+
+- The link goes to `email` if it's given, which the sign-up then uses.
+- The earlier link stops working, and the new one expires when it would have, a day after the sign-up.
+- A sign-up can ask for 5 emails an hour, and a request with `email` also counts toward the limit on sign-ups from one
+  address.
+- An invalid, taken, or blocked `email` gets 422 with `details`, as signing up does. A failure to send or to look up its
+  mail servers gets 503 and changes nothing.
+- A token whose sign-up expired gets 401, since the sign-up is gone.
 
 ### Resetting a password
 
@@ -1092,21 +1220,16 @@ Pleroma's `POST /auth/password` emails a link to choose a new password to the ac
 
 ### Profile
 
-- Pleroma's `fqn` is the full `user@domain` address. It includes the account domain for local accounts and equals
-  `acct` for remote ones.
-- On followers, following, blocks, mutes, `/api/v1/accounts/search` and `/api/v2/search`, use
-  `with_relationships=true` to include the viewer's `pleroma.relationship` on each account in the list.
-  It's omitted without a user token with `read:follows`, the scope for `/api/v1/accounts/relationships`.
-- Followers, following, blocks and mutes also accept the last listed account's ID as `max_id`, as pleroma-fe sends
-  it. The `Link` header still uses the follow, block or mute ID.
-- `pleroma.hide_follows` and `pleroma.hide_followers` follow `hide_collections` for local accounts and are false
-  for remote accounts. `pleroma.hide_follows_count` and `pleroma.hide_followers_count` are always false.
-  `pleroma.hide_favorites` is always true.
-- `update_credentials` can change `display_name`, `note`, `fields_attributes`, `avatar`, `header`, `locked`, `bot`,
-  `discoverable`, `indexable`, `hide_collections`, `is_cat`, `source[privacy]`, `source[language]`,
-  `source[quote_policy]`, `source[sensitive]`, and `source[quote_others]`, which Mastodon doesn't have, and which `source` has too.
-  It accepts Pleroma's settings too, which this section describes further down. `source` also has `discoverable`, and
-  `source[discoverable]` changes it as `discoverable` does, so that a client can send back the `source` it was given.
+#### Changing a profile
+
+- `update_credentials` can change these, and [Pleroma's settings](#pleromas-settings) too:
+  - `display_name`, `note`, `fields_attributes`, `avatar`, and `header`
+  - `locked`, `bot`, `discoverable`, `indexable`, `hide_collections`, and `is_cat`
+  - `source[privacy]`, `source[language]`, `source[quote_policy]`, and `source[sensitive]`
+  - `source[quote_others]`, which Mastodon doesn't have, and which `source` has too
+- `source` also has `discoverable`, and `source[discoverable]` changes it as `discoverable` does, so that a client can
+  send back the `source` it was given.
+- Some of these behave in their own way:
   - `source[sensitive]` isn't only a default for clients. While it's true, every status with media the user posts or
     edits is marked sensitive, even when `sensitive` is false. Statuses without media aren't affected.
   - `source[privacy]` can be `public`, `unlisted`, or `private`. `direct` gets a 422, as on Mastodon. The server uses it
@@ -1118,11 +1241,24 @@ Pleroma's `POST /auth/password` emails a link to choose a new password to the ac
     Misskey's `isCat` does, and Account entities include it for every account. Other servers see it as `isCat`.
   - Empty values are ignored, except that an empty `display_name`, `note`, or `source[language]` clears it, as on
     Mastodon.
-- `GET /api/v1/preferences` needs `read:accounts`, as on Mastodon. `posting:default:visibility` is `source[privacy]`,
-  `posting:default:language` is `source[language]`, or `null` for none, `posting:default:quote_policy` is
-  `source[quote_policy]`, and `posting:default:sensitive` is `source[sensitive]`. `reading:expand:media` and
-  `reading:expand:spoilers` are changed at `/settings`. Apps can't change them, as on Mastodon.
-  `reading:autoplay:gifs` can't be changed yet, so it's always `false`, as for a new account on Mastodon.
+- Turning `locked` off approves the requests that are waiting, as on Mastodon, but in the background, so they can still
+  be listed just after the response. Turning it on keeps the account's followers.
+
+#### Preferences
+
+- `GET /api/v1/preferences` needs `read:accounts`, as on Mastodon.
+
+  | Preference                                             | Value                                                     |
+  |--------------------------------------------------------|-----------------------------------------------------------|
+  | `posting:default:visibility`                           | `source[privacy]`                                         |
+  | `posting:default:language`                             | `source[language]`, or `null` for none                    |
+  | `posting:default:quote_policy`                         | `source[quote_policy]`                                    |
+  | `posting:default:sensitive`                            | `source[sensitive]`                                       |
+  | `reading:expand:media`, `reading:expand:spoilers`      | Set at `/settings`. Apps can't change them, as on Mastodon |
+  | `reading:autoplay:gifs`                                | Always `false`, as for a new account on Mastodon          |
+
+#### Profile fields
+
 - `fields_attributes` replaces all profile fields. Send a list or an object keyed by position in JSON. In a form, use
   `fields_attributes[0][name]` or `fields_attributes[][name]`. Fields with both name and value empty are omitted.
 - How many fields there can be is set by the admin, and defaults to 4. `GET /api/v1/instance` reports it in
@@ -1130,6 +1266,9 @@ Pleroma's `POST /auth/password` emails a link to choose a new password to the ac
 - A field whose value is only an `https` URL gets a `verified_at` once that page links back to the account with
   `rel="me"`. This server checks when the field is saved, and only follows 3 redirects. A field keeps its `verified_at`
   while its value stays the same.
+
+#### Profile images
+
 - `avatar` and `header` can only be uploaded in a multipart form, not as data in JSON. They have to be a PNG, JPEG, GIF,
   or WebP, 8 MB at most by default.
 - They're always re-encoded as WebP, which removes their metadata, and cropped to 400 × 400 and 1500 × 500. Animated
@@ -1146,6 +1285,31 @@ Pleroma's `POST /auth/password` emails a link to choose a new password to the ac
   `pleroma.background_image_description`, which is null then.
 - Every account has Pleroma's `pleroma.background_image`, its background's URL, or null. Backgrounds are sent to and
   read from other servers as Sharkey and Akkoma do, so an account on one of those can have one too.
+
+#### Roles
+
+- An account's `roles` are Mastodon's highlighted roles, but there are only two to show: an admin that turned on
+  `show_role` has `{"id": "admin", "name": "Admin", "color": ""}`, a moderator that did has
+  `{"id": "moderator", "name": "Moderator", "color": ""}`, and every other account has none. It isn't federated,
+  so an account on another server has none either.
+  - Pleroma's `pleroma.is_admin` and `pleroma.is_moderator` say which of the two `roles` has. Both are left out
+    for other accounts, except the user's own, which always has them, whether or not it shows its role.
+
+#### Relationships and paging
+
+- On followers, following, blocks, mutes, `/api/v1/accounts/search` and `/api/v2/search`, use
+  `with_relationships=true` to include the viewer's `pleroma.relationship` on each account in the list.
+  It's omitted without a user token with `read:follows`, the scope for `/api/v1/accounts/relationships`.
+- Followers, following, blocks and mutes also accept the last listed account's ID as `max_id`, as pleroma-fe sends
+  it. The `Link` header still uses the follow, block or mute ID.
+
+#### Pleroma's settings
+
+- Pleroma's `fqn` is the full `user@domain` address. It includes the account domain for local accounts and equals
+  `acct` for remote ones.
+- `pleroma.hide_follows` and `pleroma.hide_followers` follow `hide_collections` for local accounts and are false
+  for remote accounts. `pleroma.hide_follows_count` and `pleroma.hide_followers_count` are always false.
+  `pleroma.hide_favorites` is always true.
 - Pleroma's `pleroma_settings_store` keeps apps' own settings with the account, as pleroma-fe does. It's an object with
   a value for each app, such as `{"pleroma-fe": {…}}`, and can only be sent as JSON. Each value replaces that app's,
   null removes it, and other apps' are kept.
@@ -1157,7 +1321,7 @@ Pleroma's `POST /auth/password` emails a link to choose a new password to the ac
   - For apps registered as `PleromaFE`, `verify_credentials` supplies an empty `prefsStorage.simple.muteFilters`
     object when the app has no settings yet or its version 2 settings omit that field. This lets pleroma-fe open
     Settings. The default only appears in the response and leaves saved filters alone.
-- Pleroma's settings are accepted too, so that pleroma-fe can save the profile and its settings:
+- `update_credentials` accepts Pleroma's settings too, so that pleroma-fe can save the profile and its settings:
   - `hide_follows` and `hide_followers` both change `hide_collections`, since an account hides both lists or neither.
     Every local account has both in `pleroma`, with the same value. If one request gives them different values, it
     gets a 422.
@@ -1175,14 +1339,6 @@ Pleroma's `POST /auth/password` emails a link to choose a new password to the ac
   - Only the user's own account includes `pleroma.allow_following_move`, `pleroma.accepts_chat_messages`,
     `pleroma.show_birthday` and the settings in `source.pleroma`. pleroma-fe reads them there, and would otherwise
     send `show_role` as true.
-- An account's `roles` are Mastodon's highlighted roles, but there are only two to show: an admin that turned on
-  `show_role` has `{"id": "admin", "name": "Admin", "color": ""}`, a moderator that did has
-  `{"id": "moderator", "name": "Moderator", "color": ""}`, and every other account has none. It isn't federated,
-  so an account on another server has none either.
-  - Pleroma's `pleroma.is_admin` and `pleroma.is_moderator` say which of the two `roles` has. Both are left out
-    for other accounts, except the user's own, which always has them, whether or not it shows its role.
-- Turning `locked` off approves the requests that are waiting, as on Mastodon, but in the background, so they can still
-  be listed just after the response. Turning it on keeps the account's followers.
 
 ### Following
 
@@ -1195,13 +1351,9 @@ Pleroma's `POST /auth/password` emails a link to choose a new password to the ac
 - `reblogs` and `languages` apply to lists and the home timeline, as on Mastodon. A boost uses the original status’s
   language. Statuses with an unknown language always appear. Language matching ignores case, and `pt` also matches
   regional codes such as `pt-BR`.
-- `POST /api/v1/accounts/:id/endorse` gets a 422 unless the user follows the account, as on Mastodon, and an endorsement
-  ends when the follow does, including when the account moves. `/pin` and `/unpin` are the same as `/endorse` and
-  `/unendorse`. Endorsements aren't sent to other servers, and `GET /api/v1/accounts/:id/endorsements` doesn't exist.
-- `GET /api/v1/endorsements` pages by when each endorsement was made, like `/api/v1/mutes`, and leaves out suspended and
-  deleted accounts.
-- `POST /api/v1/accounts/:id/note` reads `comment` from the query, a form, or JSON, and gets a 422 if it isn't text, is
-  longer than 2,000 characters, or has a NUL character or an unpaired surrogate.
+
+#### Follow requests and follower lists
+
 - `GET /api/v1/follow_requests` pages by the request, like `:id/followers`, and leaves out suspended and deleted
   accounts. `authorize` and `reject` get a 404 when that account has no request waiting.
 - `:id/followers` and `:id/following` page by the follow, so a cursor from a follow that's since been removed gives an
@@ -1212,6 +1364,16 @@ Pleroma's `POST /auth/password` emails a link to choose a new password to the ac
 - A suspended account gets a 404 from `GET /api/v1/accounts/:id` and the lists, and is left out of `relationships`,
   even with `with_suspended`, and of followers and following. An account can still be unfollowed, or removed from
   followers, while it's suspended.
+
+#### Endorsements, notes, and pins
+
+- `POST /api/v1/accounts/:id/endorse` gets a 422 unless the user follows the account, as on Mastodon, and an endorsement
+  ends when the follow does, including when the account moves. `/pin` and `/unpin` are the same as `/endorse` and
+  `/unendorse`. Endorsements aren't sent to other servers, and `GET /api/v1/accounts/:id/endorsements` doesn't exist.
+- `GET /api/v1/endorsements` pages by when each endorsement was made, like `/api/v1/mutes`, and leaves out suspended and
+  deleted accounts.
+- `POST /api/v1/accounts/:id/note` reads `comment` from the query, a form, or JSON, and gets a 422 if it isn't text, is
+  longer than 2,000 characters, or has a NUL character or an unpaired surrogate.
 - `GET /api/v1/accounts/:id/statuses?pinned=true` lists the pins the viewer can see, the most recently pinned first,
   with no `Link` header, since they fit in one page. Only `limit` applies, and `max_id`, `since_id`, or `min_id` gets an
   empty list. An account on another server has the pins its server has told this one about, which are only kept for
@@ -1469,12 +1631,14 @@ as logging in. Too many attempts get 429 with `Retry-After` in seconds. A busy p
 
 - `POST /api/pleroma/change_password` signs out every browser and revokes all app access, including the token that
   made the request. Send `new_password` (8 to 128 characters) and a matching `new_password_confirmation`.
-- `POST /api/pleroma/change_email` sends a confirmation link to `email`. Success means the message was sent. The old
-  address stays in use until confirmation, which invalidates password reset links sent to it. The link expires after
-  a day, another request replaces it, and changing the password cancels it. An address already in use or reserved
-  can't be taken, and neither can one that an [email domain block](#admin-email-domain-blocks) or [address
-  block](#admin-canonical-email-blocks) refuses. The limit is 5 requests per account per hour. Without SMTP the change is
-  refused, and a failure to deliver the message or look up the address's mail servers gets 503.
+- `POST /api/pleroma/change_email` sends a confirmation link to `email`. Success means the message was sent.
+  - The old address stays in use until confirmation, which invalidates password reset links sent to it.
+  - The link expires after a day, another request replaces it, and changing the password cancels it.
+  - An address already in use or reserved can't be taken, and neither can one that an
+    [email domain block](#admin-email-domain-blocks) or [address block](#admin-canonical-email-blocks) refuses.
+  - The limit is 5 requests per account per hour.
+  - Without SMTP the change is refused, and a failure to deliver the message or look up the address's mail servers gets
+    503.
 - `POST /api/pleroma/delete_account` permanently deletes the account. The server's last admin can't delete their account.
 - `POST /api/pleroma/move_account` transfers followers to `target_account`. See [Moving your account](#moving-your-account).
 

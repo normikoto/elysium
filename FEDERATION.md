@@ -19,7 +19,7 @@ This reference describes what peers can send, receive, and fetch.
 - [FEP-2c59: Discovery of a WebFinger address from an ActivityPub actor](https://codeberg.org/fediverse/fep/src/branch/main/fep/2c59/fep-2c59.md),
   as [WebFinger](#webfinger) describes
 - [FEP-521a: Representing actor's public keys](https://codeberg.org/fediverse/fep/src/branch/main/fep/521a/fep-521a.md),
-  for the keys that check integrity proofs, as [Actors](#actors) describes, and Ed25519 and ML-DSA-44 RFC 9421
+  for the keys that check integrity proofs, as [Actor keys](#actor-keys) describes, and Ed25519 and ML-DSA-44 RFC 9421
   [HTTP signatures](#http-signatures)
 - [FEP-67ff: FEDERATION.md](https://codeberg.org/fediverse/fep/src/branch/main/fep/67ff/fep-67ff.md)
 - [FEP-8b32: Object Integrity Proofs](https://codeberg.org/fediverse/fep/src/branch/main/fep/8b32/fep-8b32.md), on
@@ -162,12 +162,24 @@ Admins can change the limits marked "by default" in [Configuration](docs/configu
 
 Local users are actors at `/users/{username}`. Their `type` is `Person`, or `Service` for a user who marks the account
 as a bot, as Mastodon sends bots. The type changes when the user changes that setting. A suspended user's document is
-always a `Person`. Request `application/activity+json` or `application/ld+json` in
-`Accept` to get the actor document. Elysium supports the standard
-`application/ld+json; profile="https://www.w3.org/ns/activitystreams"` and accepts other JSON-LD profiles too.
+always a `Person`.
 
-Requests that accept HTML without asking for ActivityPub, including `*/*` or a missing header, get the profile page. Other types get 406. The
-document’s `url` points to the profile page at the same URL. Any origin can read the document through CORS.
+The `Accept` header decides what a request gets:
+
+| `Accept`                                                               | Response           |
+|------------------------------------------------------------------------|--------------------|
+| `application/activity+json`, or `application/ld+json` with any profile | The actor document |
+| HTML without ActivityPub, `*/*`, or no header                          | The profile page   |
+| Anything else                                                          | `406`              |
+
+The standard `application/ld+json; profile="https://www.w3.org/ns/activitystreams"` is one of those profiles.
+
+The document’s `url` points to the profile page at the same URL. Any origin can read the document through CORS.
+
+Usernames are 1 to 30 letters, digits, or underscores, and are matched case-insensitively. A deleted account's username
+can't be used again, because other servers can still know its URI.
+
+#### Actor keys
 
 Actor documents include an RSA 2048 `publicKey` at `{actor-uri}#main-key` and `endpoints.sharedInbox` at
 [`/inbox`](#inboxes). With [authorized fetch](#authorized-fetch), an unsigned request gets a shorter document without
@@ -202,6 +214,8 @@ The `@context` defines `assertionMethod`, `Multikey`, `controller`, and `publicK
 `https://www.w3.org/ns/cid/v1` gives them, rather than naming that context. It's protected, and its definitions could
 clash with the ones for Mastodon's profile terms.
 
+#### Actor profiles
+
 An actor document also has the user's profile, as Mastodon sends it, and leaves out each part that's empty:
 
 - `name`, the display name, which is plain text of up to 30 characters.
@@ -209,16 +223,11 @@ An actor document also has the user's profile, as Mastodon sends it, and leaves 
   [the same markup as a status's](#objects). Everything else is escaped.
 - `tag`, a `Hashtag` for each hashtag in the bio, as a `Note` has them, and an `Emoji` for each
   [custom emoji](#custom-emoji) in the display name, bio, or fields.
-- `icon` and `image`, the avatar and header, as `Image`s with a `url` and a `mediaType` of `image/webp`. They're always WebP,
-  and can be animated. An avatar is 400 × 400, and a header 1500 × 500.
+- `icon` and `image`, the avatar and header, as `Image`s with a `url` and a `mediaType` of `image/webp`. They're always
+  WebP, and can be animated. An avatar is 400 × 400, and a header 1500 × 500.
 - `backgroundUrl`, the profile's background, as Sharkey and Akkoma send it. Despite its name, it's an `Image` like
   `icon` and `image`, scaled down to fit 3840 × 2160 pixels in area without being cropped.
-
-  ```json
-  "backgroundUrl": {"type": "Image", "mediaType": "image/webp", "url": "https://elysium.example/media/…webp",
-                    "name": "A starry sky"}
-  ```
-- Each of `icon`, `image`, and `backgroundUrl` has a `name` when its owner described it: what it shows, as plain text of
+- `name` in each of `icon`, `image`, and `backgroundUrl`, when its owner described it: what it shows, as plain text of
   up to 1,500 characters. It's left out otherwise.
 - `attachment`, the fields, as `PropertyValue`s (`schema:PropertyValue`), each with a `name` and a `value` that's HTML. A
   URL in a value is a link with `rel="me nofollow noopener noreferrer"`. Whether this server has verified the link isn't
@@ -227,74 +236,132 @@ An actor document also has the user's profile, as Mastodon sends it, and leaves 
 - `alsoKnownAs`, the accounts the user has added as aliases, which can [move here](#moving-accounts), and `movedTo`, the
   account the user has moved to.
 
-`manuallyApprovesFollowers` is always included, and is true when the user [approves followers by hand](#follows).
-`indexable` is always included too, as Mastodon sends it, and is true when the user lets anyone's search find their public
-statuses. It's false until they choose that. This server's own search follows other servers' actors' `indexable` in the
-same way. `discoverable` is always included as well, and is true when the user chooses to be listed in directories,
-including this server's. It's false until they choose that. Misskey's `isCat` is always included too, and is true when
-the user says they're a cat. A suspended user's document leaves out all three.
+A background looks like this:
 
-The `@context` adds `schema` (`http://schema.org#`), `PropertyValue`, and `value` (`schema:value`) for the fields,
-`Hashtag` (`as:Hashtag`), `manuallyApprovesFollowers` (`as:manuallyApprovesFollowers`), and `toot`
-(`http://joinmastodon.org/ns#`) with `featured` (`toot:featured`, an `@id`), `featuredTags` (`toot:featuredTags`, an
-`@id`), `indexable` (`toot:indexable`), `discoverable`
-(`toot:discoverable`), and `Emoji`
-(`toot:Emoji`), `misskey` (`https://misskey-hub.net/ns#`) with `isCat` (`misskey:isCat`), and `sharkey`
-(`https://joinsharkey.org/ns#`) with `backgroundUrl` (`sharkey:backgroundUrl`), as Sharkey defines it. Akkoma's
-definition adds `"@type": "@id"`, which only matters for a string value. It also adds `alsoKnownAs` (`as:alsoKnownAs`) and `movedTo` (`as:movedTo`), both `@id`s, as Mastodon
-defines them, rather than FEP-7628's IRIs. `featured` is the user's
-[pinned statuses](#pinned-statuses), at `/users/{username}/collections/featured`, and `featuredTags` is their
-[featured tags](#featured-tags), at `/users/{username}/collections/tags`. A suspended user's document leaves both out.
+```json
+"backgroundUrl": {
+  "type": "Image",
+  "mediaType": "image/webp",
+  "url": "https://elysium.example/media/…webp",
+  "name": "A starry sky"
+}
+```
 
-When a user changes their profile, whether they approve followers by hand, whether they're indexable, discoverable, a
-bot, or a cat, or
-their aliases, or
-stops being marked as moved, their followers' servers get an `Update` of the actor, signed by the actor, with the ID
-`{actor-uri}#profile/{milliseconds}`. It's addressed to the public, with the followers collection in `cc`, and its
-`object` is the actor document, without a `@context` of its own, as it is when it's sent. A save that changes nothing
-sends nothing, and neither does verifying a field. These aren't ordered, so a server that's been down can get an older
-`Update` last, and the actor's `updated` says which is newer.
+These are always included, even when they're false:
 
-When a field's value is only an `https` URL, this server fetches that page when the field is saved, to see whether it links
-back to the actor with `rel="me"`. These requests aren't signed, ask for `text/html`, follow up to 3 redirects, and only
-reach public addresses over HTTPS. A link back is an `<a>` or `<link>` whose `rel` includes `me`, and whose `href`
-resolves to the actor's URI, ignoring a trailing slash.
+| Property                    | True when the user                                                         |
+|-----------------------------|----------------------------------------------------------------------------|
+| `manuallyApprovesFollowers` | [Approves followers by hand](#follows)                                     |
+| `indexable`                 | Lets anyone's search find their public statuses, as Mastodon sends it      |
+| `discoverable`              | Chooses to be listed in directories, including this server's               |
+| `isCat`                     | Says they're a cat, as Misskey sends it                                    |
+
+`indexable` and `discoverable` are false until the user chooses otherwise. This server's own search follows other
+servers' actors' `indexable` in the same way.
+
+`featured` is the user's [pinned statuses](#pinned-statuses), at `/users/{username}/collections/featured`, and
+`featuredTags` is their [featured tags](#featured-tags), at `/users/{username}/collections/tags`.
+
+A suspended user's document leaves out `indexable`, `discoverable`, `isCat`, `featured`, and `featuredTags`.
+
+The `@context` defines these terms for the profile:
+
+| Term                        | IRI                                                          |
+|-----------------------------|--------------------------------------------------------------|
+| `schema`                    | `http://schema.org#`                                         |
+| `PropertyValue`, `value`    | `schema:PropertyValue`, `schema:value`                       |
+| `Hashtag`                   | `as:Hashtag`                                                 |
+| `manuallyApprovesFollowers` | `as:manuallyApprovesFollowers`                               |
+| `alsoKnownAs`, `movedTo`    | `as:alsoKnownAs`, `as:movedTo`, both `@id`s                  |
+| `toot`                      | `http://joinmastodon.org/ns#`                                |
+| `featured`, `featuredTags`  | `toot:featured`, `toot:featuredTags`, both `@id`s            |
+| `indexable`, `discoverable` | `toot:indexable`, `toot:discoverable`                        |
+| `Emoji`                     | `toot:Emoji`                                                 |
+| `misskey`                   | `https://misskey-hub.net/ns#`                                |
+| `isCat`                     | `misskey:isCat`                                              |
+| `sharkey`                   | `https://joinsharkey.org/ns#`                                |
+| `backgroundUrl`             | `sharkey:backgroundUrl`                                      |
+
+- `alsoKnownAs` and `movedTo` are as Mastodon defines them, rather than with FEP-7628's IRIs.
+- `backgroundUrl` is as Sharkey defines it. Akkoma's definition adds `"@type": "@id"`, which only matters for a string
+  value.
+
+#### Profile updates
+
+The followers' servers get an `Update` of the actor when a user:
+
+- changes their profile or their aliases
+- changes whether they approve followers by hand, or whether they're indexable, discoverable, a bot, or a cat
+- stops being marked as moved
+
+It's signed by the actor, with the ID `{actor-uri}#profile/{milliseconds}`, and addressed to the public, with the
+followers collection in `cc`. Its `object` is the actor document as it is when it's sent, without a `@context` of its
+own.
+
+A save that changes nothing sends nothing, and neither does verifying a field.
+
+These aren't ordered, so a server that's been down can get an older `Update` last. The actor's `updated` says which is
+newer.
+
+#### Profile link checks
+
+When a field's value is only an `https` URL, this server fetches that page when the field is saved, to see whether it
+links back to the actor with `rel="me"`.
+
+- These requests aren't signed, ask for `text/html`, follow up to 3 redirects, and only reach public addresses over
+  HTTPS.
+- A link back is an `<a>` or `<link>` whose `rel` includes `me`, and whose `href` resolves to the actor's URI, ignoring
+  a trailing slash.
+
+#### Followers and following
 
 An actor's `followers` and `following` are `OrderedCollection`s at `/users/{username}/followers` and
 `/users/{username}/following`. They're served as `application/activity+json` or `application/ld+json` with any profile,
-including for `*/*` or no `Accept` header, and any origin can read them through CORS. There's no web page at these URLs, so a
-request that only accepts HTML gets a 406.
+including for `*/*` or no `Accept` header, and any origin can read them through CORS. There's no web page at these URLs,
+so a request that only accepts HTML gets a 406.
 
-Each collection has a `totalItems` and a `first` page, at `?page=true`. A page is an `OrderedCollectionPage` with `partOf`,
-up to 40 `orderedItems`, which are actor URIs, newest follow first, and a `next` page if there are more, at
-`?page=true&max_id={cursor}`. Only accepted follows are counted or listed, and suspended actors are left out. A user can hide
-who's in their collections, and then a collection, or any page of it, only has its `totalItems`, with no `first` or items.
+Each collection has a `totalItems` and a `first` page, at `?page=true`. A page is an `OrderedCollectionPage` with:
 
-An actor's `outbox` is an `OrderedCollection` at `/users/{username}/outbox`, served like followers and following, with
-the same paging, 403, and 410. It lists the user's public and unlisted posts and boosts, newest first, and
-`totalItems` counts them. A post is the `Create` that was [sent](#statuses) for it, embedding the `Note` as it's
-served now, and a boost is its [`Announce`](#boosts). Followers-only and direct posts, followers-only boosts, and
-boosts of posts that can't be shown are left out, so a page can have fewer than 40 items and still have a `next`.
+- `partOf`
+- up to 40 `orderedItems`, which are actor URIs, newest follow first
+- a `next` page if there are more, at `?page=true&max_id={cursor}`
+
+Only accepted follows are counted or listed, and suspended actors are left out. A user can hide who's in their
+collections. Then a collection, or any page of it, only has its `totalItems`, with no `first` or items.
+
+#### Outbox
+
+An actor's `outbox` is an `OrderedCollection` at `/users/{username}/outbox`, served like
+[followers and following](#followers-and-following), with the same paging, 403, and 410. It lists the user's public and
+unlisted posts and boosts, newest first, and `totalItems` counts them.
+
+- A post is the `Create` that was [sent](#statuses) for it, embedding the `Note` as it's served now.
+- A boost is its [`Announce`](#boosts).
+- Followers-only and direct posts, followers-only boosts, and boosts of posts that can't be shown are left out, so a
+  page can have fewer than 40 items and still have a `next`.
 
 Any signature is ignored unless [signed fetches are required](#authorized-fetch). The [instance
 actor](#instance-actor)'s outbox, at `/actor/outbox`, is always empty.
-
-Usernames are 1 to 30 letters, digits, or underscores, and are matched case-insensitively. A deleted account's username
-can't be used again, because other servers can still know its URI.
 
 ### Instance actor
 
 The server itself is an `Application` actor at `/actor`, with the `preferredUsername` `instance.actor`. It's for
 signing requests that no user is behind, which so far means fetching keys and actor documents, and sending
-[reports](#reports). Its document is served as `application/activity+json` or `application/ld+json` with any profile,
-and any origin can read it through CORS. It never requires a signature.
+[reports](#reports).
 
-There's no web page at this URL, so its `url` links to the front page. Its key is identified as
-`{actor-uri}#main-key`, it has an Ed25519 key in `assertionMethod` as [a user does](#actors), its
-`endpoints.sharedInbox` is `/inbox`, and it isn't counted as a user. Its `name` is the server's name, or its domain when
-the admin hasn't [set one](docs/accounts.md#name-description-and-icon). Its `icon` is a WebP `Image`, and is omitted when there's
-none. No `Update` is sent when either changes, so other servers see a change when they fetch the actor again. It can't be followed, so a `Follow` of it is
-ignored, with no `Reject`.
+Its document is served as `application/activity+json` or `application/ld+json` with any profile, and any origin can read
+it through CORS. It never requires a signature. The document has:
+
+- `url`, a link to the front page, since there's no web page at the actor's own URL.
+- A key identified as `{actor-uri}#main-key`, and an Ed25519 key in `assertionMethod` as [a user does](#actor-keys).
+- `endpoints.sharedInbox`, which is `/inbox`.
+- `name`, the server's name, or its domain when the admin hasn't
+  [set one](docs/accounts.md#name-description-and-icon).
+- `icon`, a WebP `Image`, omitted when there's none.
+
+No `Update` is sent when the name or icon changes, so other servers see a change when they fetch the actor again.
+
+It isn't counted as a user. It can't be followed, so a `Follow` of it is ignored, with no `Reject`.
 
 The instance actor is linked from the NodeInfo well-known URL at `/.well-known/nodeinfo` for servers that look for such
 a thing per FEP-2677. Elysium currently does not do this with other servers.
@@ -306,20 +373,24 @@ served the same way as actor documents: the same `Accept` types get the object, 
 and any origin can read both through CORS. Public and unlisted statuses are served to anyone, unless they're
 [local-only](#local-only-statuses).
 
-A fetch of a `Note` doesn't need a signature unless [signed fetches are required](#authorized-fetch), but one is checked if it's sent, and the request is
-answered as the actor that owns the signing key:
+A fetch of a `Note` doesn't need a signature unless [signed fetches are required](#authorized-fetch), but one is checked
+if it's sent. The request is then answered as the actor that owns the signing key:
 
-- A followers-only status is served to an actor that follows its author and was sent its `Create`, including one that
-  has unfollowed and followed again since, and to the actors in its `Mention` tags, or in them before an edit. A former
-  follower isn't served it. For a status posted before this server version recorded who its `Create` went to, it's
-  served to followers who have been following since before it was posted.
-- A direct status is served to the actors in its `Mention` tags, or in them before an edit.
-- Only the signer counts. An instance actor, or any other actor, isn't served a status because other actors on its
-  server can see it. This matches Mastodon. Misskey's lookups, and Mastodon's and this server's searches, are signed as
-  their instance actor, so they can't find a followers-only or direct status that wasn't delivered to them.
-- Everyone else gets a 404, the same as for a status that never existed. A signature that can't be accepted, for any
-  reason, including a key on a [blocked domain](#domain-blocks), a suspended signer, or a key that can't be fetched right
-  now, gets the answer an unsigned request would, unless [signed fetches are required](#authorized-fetch), when it's refused. Key fetches count toward the same [limits](#inboxes) as for inboxes.
+- **Followers-only statuses** are served to an actor that follows the author and was sent the `Create`, including one
+  that has unfollowed and followed again since, and to the actors in the status's `Mention` tags, or in them before an
+  edit. A former follower isn't served it. For a status posted before this server version recorded who its `Create` went
+  to, it's served to followers who have been following since before it was posted.
+- **Direct statuses** are served to the actors in their `Mention` tags, or in them before an edit.
+- **Everyone else** gets a 404, the same as for a status that never existed.
+
+Only the signer counts. An instance actor, or any other actor, isn't served a status because other actors on its server
+can see it. This matches Mastodon. Misskey's lookups, and Mastodon's and this server's searches, are signed as their
+instance actor, so they can't find a followers-only or direct status that wasn't delivered to them.
+
+A signature that can't be accepted gets the answer an unsigned request would. That's for any reason, including a key on
+a [blocked domain](#domain-blocks), a suspended signer, or a key that can't be fetched right now. When
+[signed fetches are required](#authorized-fetch), it's refused instead. Key fetches count toward the same
+[limits](#inbox-limits) as for inboxes.
 
 Answers vary by `Signature`, and a followers-only or direct `Note` has `Cache-Control: no-store, private`. Browsers can't
 send a `Signature` header to these URLs from another origin, so what other sites can read through CORS is always the
@@ -357,24 +428,25 @@ A `Note` has `id`, `attributedTo`, `url`, `published`, `to`, `cc`, `content`, an
   Pleroma send it. `content` is still the HTML to show, and only uses the tags that
   [statuses from other servers](#receiving-statuses) keep, so headings are bold paragraphs and images are links. A plain
   text status has no `source`. A `source` that another server sends is ignored.
-- `tag`: a `Mention` for each account the status mentions, with the actor's ID as `href` and its full address, such as
-  `@bob@example.com`, as `name`. Mentioned accounts that have since been suspended or deleted are left out. Then a
-  `Hashtag` for each of its hashtags, up to 100, with `#` and the normalized name as `name`, such as `#café`, and this
-  server's page of public statuses with the tag, `/tags/{name}`, as `href`. A normalized name is lowercase, in
-  Unicode's NFKC form.
-
-  That page is HTML only, and isn't an ActivityPub collection. Then an `Emoji` for each [custom emoji](#custom-emoji)
-  that its text, content warning, or poll options name.
-- `attachment`: a `Document` for each of its images, video, and audio, up to 4, in order, as Mastodon sends them. Each
-  has `mediaType`, `url`, and, if it has them, `name` (the description, as plain text), `width` and `height` (images
-  only), and `focalPoint`. Images are always `image/webp`. Video and audio are the files as they were uploaded, so
-  their `mediaType` is one of `video/mp4`, `video/quicktime`, `video/webm`, `audio/mp4`, `audio/mpeg`, `audio/ogg`,
-  `audio/flac`, or `audio/wav`.
-
-  New image uploads and supplied thumbnails include `blurhash`. A status can have attachments and empty `content`.
-- `quote`, and once it's approved, `quoteUri`, `quoteUrl`, `_misskey_quote`, a `Link` tag, and `quoteAuthorization`: what
-  it [quotes](#quoting-a-status).
+- `tag`, with these in order:
+  - A `Mention` for each account the status mentions, with the actor's ID as `href` and its full address, such as
+    `@bob@example.com`, as `name`. Mentioned accounts that have since been suspended or deleted are left out.
+  - A `Hashtag` for each of its hashtags, up to 100, with `#` and the normalized name as `name`, such as `#café`. A
+    normalized name is lowercase, in Unicode's NFKC form. Its `href` is this server's page of public statuses with the
+    tag, `/tags/{name}`, which is HTML only, and isn't an ActivityPub collection.
+  - An `Emoji` for each [custom emoji](#custom-emoji) that its text, content warning, or poll options name.
+- `attachment`: a `Document` for each of its images, video, and audio, up to 4, in order, as Mastodon sends them. A
+  status can have attachments and empty `content`. Each `Document` has `mediaType` and `url`, and can have:
+  - `name`: the description, as plain text.
+  - `width` and `height`: for images only.
+  - `focalPoint`.
+  - `blurhash`: for new image uploads and supplied thumbnails.
+- `quote`: what it [quotes](#quoting-a-status). Once the quote is approved, `quoteUri`, `quoteUrl`, `_misskey_quote`, a
+  `Link` tag, and `quoteAuthorization` are there too.
 - `interactionPolicy`: who can [quote](#quote-policies) it, which every `Note` has.
+
+An image's `mediaType` is always `image/webp`. Video and audio are the files as they were uploaded, so theirs is one of
+`video/mp4`, `video/quicktime`, `video/webm`, `audio/mp4`, `audio/mpeg`, `audio/ogg`, `audio/flac`, or `audio/wav`.
 
 The `@context` also defines `quote` and `quoteAuthorization` in FEP-044f's namespace, `quoteUri` in Fedibird's,
 `quoteUrl` as `as:quoteUrl`, `_misskey_quote` in Misskey's, and `interactionPolicy`, `canQuote`, `automaticApproval`,
@@ -461,57 +533,80 @@ about it, so other servers keep the copies they have until they fetch what used 
 
 #### Receiving custom emoji
 
-Each `Emoji` in a `Note`'s or `Question`'s `tag` whose `name` is a shortcode between colons, and whose `icon` is an
-object with an HTTPS `url`, or that URL alone, is kept, up to 100. The first of each shortcode is taken. An emoji
-belongs to the server of the actor whose status used it, as on Mastodon, so a server can only define its own, whatever
-host its `id` or image is on. Its `id` is kept, and is the image's URL if there isn't one.
+An `Emoji` in a `Note`'s or `Question`'s `tag` is kept if its `name` is a shortcode between colons, and its `icon` is an
+object with an HTTPS `url`, or that URL alone. Up to 100 are kept, and the first of each shortcode is taken.
 
-An emoji that's new is downloaded shortly afterward, [as attachments are](#receiving-statuses), and counts toward the
-same hourly limit. Its image has to be within 256 KB by default, which an admin [can change](docs/configuration.md),
-and is kept as WebP. One that's too large or isn't an image is linked to instead. A later status or `Update` that
-gives an emoji with the same shortcode a different image, or an `updated` later than the one kept, replaces it, unless
-its `updated` is earlier than the one kept.
+An emoji belongs to the server of the actor whose status used it, as on Mastodon, so a server can only define its own,
+whatever host its `id` or image is on. Its `id` is kept, and is the image's URL if there isn't one.
+
+A new emoji is downloaded shortly afterward, [as attachments are](#receiving-attachments), and counts toward the same
+hourly limit. Its image has to be within 256 KB by default, which an admin
+[can change](docs/configuration.md#custom-emoji-settings), and is kept as WebP. One that's too large or isn't an image is linked to instead.
+
+A later status or `Update` replaces an emoji if it gives the same shortcode a different image, or an `updated` later
+than the one kept. It doesn't if its `updated` is earlier than the one kept.
 
 Emoji are also read from [actor documents](#profiles-from-other-servers). Emoji that no status, reaction, or profile
 here uses any more are removed.
 
 ### Inboxes
 
-Each local user has an inbox at `/users/{username}/inbox`, the instance actor has one at `/actor/inbox`, and there's a
-shared inbox at `/inbox`, which every actor document gives as its `endpoints.sharedInbox`. They all work the same way,
-since who an activity is for comes from the activity rather than the inbox it was sent to. They accept a `POST` with a
-`Content-Type` of `application/activity+json`, or `application/ld+json` with any profile, and a body of up to 1 MiB.
-Activities are read as plain JSON, without a JSON-LD processor, and no `@context` is ever fetched.
+There are three kinds of inbox:
+
+- Each local user's, at `/users/{username}/inbox`.
+- The instance actor's, at `/actor/inbox`.
+- A shared inbox at `/inbox`, which every actor document gives as its `endpoints.sharedInbox`.
+
+They all work the same way, since who an activity is for comes from the activity rather than the inbox it was sent to.
+They accept a `POST` with a `Content-Type` of `application/activity+json`, or `application/ld+json` with any profile,
+and a body of up to 1 MiB. Activities are read as plain JSON, without a JSON-LD processor, and no `@context` is ever
+fetched.
 
 Inboxes can't be read, so a `GET` gets a 403.
 
-| Status | Meaning                                                                                                      |
-|--------|--------------------------------------------------------------------------------------------------------------|
-| `202`  | The activity is queued, it's a repeat of one with the same `id`, it was [forwarded](#forwarded-activities) and will be fetched from its origin, or it was dropped |
-| `400`  | The signature or digest headers can't be read, the body isn't a UTF-8 JSON object with a string `id`, `type`, and `actor`, or the `id` isn't a valid URI or is over 2048 bytes. An `Add` or `Remove` can leave out its `id`, as Mastodon and Misskey send them |
-| `401`  | There's no signature in a supported format, or it isn't valid                                                |
-| `403`  | The activity's `id` is a valid URI, but not an HTTPS URL on the same host and port as its `actor`, or the signature's key is on a [blocked domain](#domain-blocks), or the request's address is [blocked](#limits) |
-| `404`  | The user doesn't exist                                                                                       |
-| `413`  | The body is too large                                                                                        |
-| `415`  | The `Content-Type` isn't one of those above                                                                  |
-| `429`  | This address has caused too many key fetches or had too many requests refused, or the signer's server has delivered too much, and `Retry-After` says when to try again |
-| `503`  | The sender's key can't be fetched right now                                                                  |
+| Status | Meaning                                                                                               |
+|--------|-------------------------------------------------------------------------------------------------------|
+| `202`  | The activity is [queued, or won't be processed](#activities)                                          |
+| `400`  | The signature or digest headers can't be read, or the body or the activity's `id` isn't valid         |
+| `401`  | There's no signature in a supported format, or it isn't valid                                         |
+| `403`  | The activity's `id` is on the wrong host, or the sender is blocked                                    |
+| `404`  | The user doesn't exist                                                                                |
+| `413`  | The body is too large                                                                                 |
+| `415`  | The `Content-Type` isn't one of those above                                                           |
+| `429`  | This address or the signer's server is over a limit below, and `Retry-After` says when to try again   |
+| `503`  | The sender's key can't be fetched right now                                                           |
 
-Key fetches are limited by address: requests from one address can start 30 a minute, with 4 running at once. A request only
-counts if it starts a fetch, so one signed with a key this server already has isn't limited, and neither is one waiting on
-a fetch that's already running. IPv6 addresses are counted by their /64 network.
+A `400` for the body or `id` means one of these:
 
-By default an address can have 60 refusals per minute. Only `413` and signature-related `400` or `401` responses
-count, including when Elysium cannot find the key document. A `401` for a key document that returns `410 Gone` is
-exempt. After the address reaches the limit, all its inbox requests get `429` until the minute ends, even valid
-deliveries, and Elysium skips reading their bodies.
+- The body isn't a UTF-8 JSON object with a string `id`, `type`, and `actor`. An `Add` or `Remove` can leave out its
+  `id`, as Mastodon and Misskey send them.
+- The `id` isn't a valid URI, or is over 2048 bytes.
+
+A `403` means one of these:
+
+- The activity's `id` is a valid URI, but not an HTTPS URL on the same host and port as its `actor`.
+- The signature's key is on a [blocked domain](#domain-blocks).
+- The request's address is [blocked](#limits).
+
+#### Inbox limits
+
+**Key fetches.** Requests from one address can start 30 key fetches a minute, with 4 running at once. A request only
+counts if it starts a fetch, so one signed with a key this server already has isn't limited, and neither is one waiting
+on a fetch that's already running. IPv6 addresses are counted by their /64 network.
+
+**Refused requests.** By default an address can have 60 refusals per minute. Only `413` and signature-related `400` or
+`401` responses count, including when Elysium cannot find the key document. A `401` for a key document that returns
+`410 Gone` is exempt. After the address reaches the limit, all its inbox requests get `429` until the minute ends, even
+valid deliveries, and Elysium skips reading their bodies.
 
 A recently changed key can cause a burst of refusals because Elysium does not immediately refresh recently fetched
 keys. Deleted actors whose key documents return `404` can cause refusals too. Admins can change the limit in
 [Configuration](docs/configuration.md#inbox-limits).
 
-Each server can deliver up to 120 activities per minute by default, with bodies totalling up to 20 MiB per hour.
-Admins can change these limits or exempt trusted servers in [Configuration](docs/configuration.md#inbox-limits).
+**Deliveries.** Each server can deliver up to 120 activities per minute by default, with bodies totalling up to 20 MiB
+per hour. Admins can change these limits or exempt trusted servers in
+[Configuration](docs/configuration.md#inbox-limits).
+
 Elysium groups signers by their actor’s registrable domain according to the [Public Suffix
 List](https://publicsuffix.org/). For example, `a.example.com` and `b.example.com` share a limit, while `a.github.io`
 and `b.github.io` have separate limits.
@@ -522,8 +617,12 @@ across a window boundary. `Retry-After` says when the limit resets, and restarti
 
 ### Activities
 
-A `202` acknowledges the delivery. Elysium may queue it for processing, fetch it from its origin, or drop it, as
-[described above](#inboxes). Elysium processes queued activities in no particular order.
+A `202` acknowledges the delivery, and means one of these:
+
+- The activity is queued for processing. Queued activities are processed in no particular order.
+- It's a repeat of one with the same `id`.
+- It was [forwarded](#forwarded-activities), and will be fetched from its origin.
+- It was dropped.
 
 [Activity support](#activity-support) lists the activity types Elysium handles, and it ignores the others.
 
@@ -533,11 +632,16 @@ verified.
 
 #### Forwarded activities
 
-When the HTTP signer differs from the activity’s `actor`, Elysium accepts the forwarded copy if it has a valid
-[integrity proof](#integrity-proofs) from that actor. It processes the activity as a direct delivery from the actor,
-with two exceptions. The delivery counts against the HTTP signer’s server’s [limits](#inboxes), and an `id` that
-would fail with `400` or `403` on direct delivery gets `202` and is dropped. For example, Mastodon may forward a
-reply to the followers of the account it replies to.
+An activity is forwarded when its HTTP signer differs from its `actor`. For example, Mastodon may forward a reply to the
+followers of the account it replies to.
+
+Elysium accepts the forwarded copy if it has a valid [integrity proof](#integrity-proofs) from the `actor`. It then
+processes the activity as a direct delivery from the actor, with two exceptions:
+
+- The delivery counts against the HTTP signer’s server’s [limits](#inbox-limits).
+- An `id` that would fail with `400` or `403` on direct delivery gets `202`, and the activity is dropped.
+
+##### Fetching from the origin
 
 Without a valid proof, Elysium queues eligible activities for fetching and responds with `202`. It fetches the
 `id` from the origin, signed as the [instance actor](#instance-actor). The ID is recorded as accepted only after the
@@ -545,38 +649,48 @@ origin answers, so receiving a forwarded copy leaves the original delivery eligi
 
 To qualify for a fetch, the `id` must be an HTTPS URL on the same host and port as the `actor`, on a remote server
 that Elysium has [not blocked](#domain-blocks). Other IDs are dropped with `202`. Eligible deliveries count toward the
-HTTP signer’s server’s [limits](#inboxes) and can get `429`.
+HTTP signer’s server’s [limits](#inbox-limits) and can get `429`.
 
 Elysium skips the fetch for IDs it has already accepted or queued. It uses the first delivery time, so an `Undo`
 received before the fetch still applies to a forwarded `Follow`.
 
 Elysium accepts an activity from the origin only if its `id` matches the fetched URL and it names one `actor` on the
-same host and port. The actor in the fetched activity takes precedence over the one in the forwarded copy. On a server
-error or timeout, Elysium retries. A `404`, `410`, or other refusal drops the activity, with the following exceptions
-for a status object on the actor’s host and port.
+same host and port. The actor in the fetched activity takes precedence over the one in the forwarded copy.
 
-- A `Delete`, such as Mastodon's, whose `id` has a fragment, has its `object` [checked with its own
-  server](#receiving-deletes) instead.
-- A `Create` has its `object` fetched instead, signed as the instance actor. It's kept only if what's served is a
-  [status object](#receiving-statuses) with exactly that `id`, attributed to the `actor` alone, and with a `published` no more than 3 days
-  before the first forwarded copy arrived. Who it's for comes from the fetched object's addressing, and nothing else from
-  the forwarded copy is kept. The real `Create` is still accepted if it's delivered later, and its object is then already
-  stored.
-- An `Update`, such as Mastodon's, whose `id` has a fragment, has its `object` fetched in the same way, and is kept if
-  what's served is a [status object](#receiving-statuses) with that `id`, attributed to the `actor` alone. What's served is then
-  [applied as an `Update`](#receiving-updates) would be, so its `updated` decides whether it's an edit, even if the same
-  version was applied before. An `Update` of the `actor` itself isn't fetched this way, so it's lost if its origin doesn't
-  serve it.
+On a server error or timeout, Elysium retries. A `404`, `410`, or other refusal drops the activity, except when its
+`object` is a status object on the actor’s host and port. Then the `object` is used instead:
 
-The sender chooses where these fetches go, so each host gets at most 60 of them a minute, with bursts of up to 60, counting
-the fetches of forwarded activities, of the objects of forwarded `Create`s and `Update`s, of objects
-[checked for a `Delete`](#receiving-deletes), and of [boosted statuses](#boosts) together, across all of this server's
-nodes. A fetch over that waits for its turn, and is dropped if that's more than an hour away. Each sending server, counted
-by its registrable domain, gets a quarter of that: 15 a minute, with bursts of up to 15, and a fetch of its is dropped if
-its turn is more than 15 minutes away. So one server sending many of these holds up others' fetches from the same host
-for 15 minutes at most. Fetches from the sending server itself, such as of its own outbox or pins, only count against
-the host's limit. No more than 4 requests to one host are made at once for fetches of any kind, and a fetch that
-would be over that is tried again later.
+- **`Delete`**, such as Mastodon's, whose `id` has a fragment: the `object` is
+  [checked with its own server](#receiving-deletes).
+- **`Create`**: the `object` is fetched, signed as the instance actor.
+  - It's kept only if what's served is a [status object](#receiving-statuses) with exactly that `id`, attributed to the
+    `actor` alone, and with a `published` no more than 3 days before the first forwarded copy arrived.
+  - Who it's for comes from the fetched object's addressing, and nothing else from the forwarded copy is kept.
+  - The real `Create` is still accepted if it's delivered later, and its object is then already stored.
+- **`Update`**, such as Mastodon's, whose `id` has a fragment: the `object` is fetched in the same way.
+  - It's kept if what's served is a [status object](#receiving-statuses) with that `id`, attributed to the `actor`
+    alone.
+  - It's then [applied as an `Update`](#receiving-updates) would be, so its `updated` decides whether it's an edit, even
+    if the same version was applied before.
+  - An `Update` of the `actor` itself isn't fetched this way, so it's lost if its origin doesn't serve it.
+
+##### Limits on these fetches
+
+The sender chooses where these fetches go, so they wait for a turn. The limits are shared by all of this server's nodes:
+
+| Fetches                                   | A minute | In a burst | Dropped if the wait is over |
+|-------------------------------------------|----------|------------|-----------------------------|
+| To one host                               | 60       | 60         | An hour                     |
+| To one host, caused by one sending server | 15       | 15         | 15 minutes                  |
+
+- They count the fetches of forwarded activities, of the objects of forwarded `Create`s and `Update`s, of objects
+  [checked for a `Delete`](#receiving-deletes), and of [boosted statuses](#boosts) together.
+- Sending servers are counted by their registrable domain. One server sending many of these holds up others' fetches
+  from the same host for 15 minutes at most.
+- Fetches from the sending server itself, such as of its own outbox or pins, only count against the host's limit.
+
+No more than 4 requests to one host are made at once, for fetches of any kind. A fetch that would be over that is tried
+again later.
 
 #### Reading activities
 
@@ -590,11 +704,13 @@ ignores unknown names and does not resolve aliases in `@context`. The following 
 - `content` and `summary` can be sent only in `contentMap` and `summaryMap`. A value with the language `und` is used first,
   and then the first one given.
 
-Who an activity is for is worked out from its addressing, along with that of the `object` embedded in a `Create` or
-`Update`: the local users named in any
-of the properties above, local users who follow its actor when the actor's `followers` collection is addressed, and the
-`object` of a `Follow`. Only the actor's own `followers` collection is recognized, as given in its actor document, and
-collections of other actors aren't fetched.
+An activity is for these local users, going by its addressing and that of the `object` embedded in a `Create` or
+`Update`:
+
+- Those named in any of the addressing properties above.
+- Those who follow its actor, when the actor's `followers` collection is addressed. Only the actor's own `followers`
+  collection is recognized, as given in its actor document. Collections of other actors aren't fetched.
+- The `object` of a `Follow`.
 
 ### Follows
 
@@ -623,16 +739,17 @@ is stored. If an older copy is stored, it's used when the fetch fails, unless th
   without refusing the actor.
 - Is on a different domain from this server.
 
-Each `Follow` that's accepted gets an `Accept`, signed as the user being followed, and sent to the follower's `inbox`. This
-includes another `Follow` from someone who's already following, since their server may have lost track, whether or not it
-has a new `id`, and whether or not the user approves followers by hand. The `Accept`'s `id` is
-`{actor-uri}#accepts/follows/{hash}`, where the hash is the SHA-256 of the `Follow`'s `id`, and its `object` is the `Follow`
-with its `id`, `type`, `actor`, and `object`:
+Each `Follow` that's accepted gets an `Accept`, signed as the user being followed, and sent to the follower's `inbox`.
+This includes another `Follow` from someone who's already following, since their server may have lost track. It doesn't
+matter whether that one has a new `id`, or whether the user approves followers by hand.
+
+The `Accept`'s `id` is `{actor-uri}#accepts/follows/{hash}`, where the hash is the SHA-256 of the `Follow`'s `id`. Its
+`object` is the `Follow` with its `id`, `type`, `actor`, and `object`:
 
 ```json
 {
   "@context": "https://www.w3.org/ns/activitystreams",
-  "id": "https://elysium.example/users/alice#accepts/follows/2c26b46b68ffc68ff99b453c1d30413413422d706483bfa0f98a5e886266e7ae",
+  "id": "https://elysium.example/users/alice#accepts/follows/{sha256-of-follow-id}",
   "type": "Accept",
   "actor": "https://elysium.example/users/alice",
   "object": {
@@ -644,11 +761,14 @@ with its `id`, `type`, `actor`, and `object`:
 }
 ```
 
-A `Follow` that waits for the user gets no answer until they decide, however often it's repeated, and the follower
-doesn't count as one meanwhile: it's left out of the followers collection, gets no activities sent to followers, and
-can't fetch followers-only statuses. A newer `Follow` from the same actor while it's waiting takes its place, and the
-answer names that one. If the user approves it, the follower gets an `Accept` as above. Followers-only statuses posted
-before then aren't served to it.
+A `Follow` that waits for the user gets no answer until they decide, however often it's repeated. A newer `Follow` from
+the same actor while it's waiting takes its place, and the answer names that one.
+
+Meanwhile the follower doesn't count as one. It's left out of the followers collection, gets no activities sent to
+followers, and can't fetch followers-only statuses.
+
+If the user approves it, the follower gets an `Accept` as above. Followers-only statuses posted before then aren't
+served to it.
 
 If the user refuses it, the follower gets a `Reject`, with the `id` `{actor-uri}#rejects/follows/{hash}` and the
 `Follow` as its `object`, in the same form as an `Accept`:
@@ -656,7 +776,7 @@ If the user refuses it, the follower gets a `Reject`, with the `id` `{actor-uri}
 ```json
 {
   "@context": "https://www.w3.org/ns/activitystreams",
-  "id": "https://elysium.example/users/alice#rejects/follows/2c26b46b68ffc68ff99b453c1d30413413422d706483bfa0f98a5e886266e7ae",
+  "id": "https://elysium.example/users/alice#rejects/follows/{sha256-of-follow-id}",
   "type": "Reject",
   "actor": "https://elysium.example/users/alice",
   "object": {
@@ -668,12 +788,18 @@ If the user refuses it, the follower gets a `Reject`, with the `id` `{actor-uri}
 }
 ```
 
-A user can also remove an accepted follower, which gets a `Reject` of the same form. A repeat of a refused or removed
-`Follow`'s `id` is ignored for about 34 days, as for one that's been undone, and a `Follow` with a
-new `id` is a new request. When the user stops approving followers by hand, every request that's waiting is approved,
-apart from limited actors' ones, and when they choose to accept actors they follow straight away, those actors' requests
-that are waiting are approved.
-Turning it on doesn't change who's already following.
+A user can also remove an accepted follower, which gets a `Reject` of the same form.
+
+A repeat of a refused or removed `Follow`'s `id` is ignored for about 34 days, as for one that's been undone. A `Follow`
+with a new `id` is a new request.
+
+Changing these settings can answer requests that are waiting:
+
+- When the user stops approving followers by hand, every waiting request is approved, apart from limited actors' ones.
+  Turning it on doesn't change who's already following.
+- When the user chooses to accept actors they follow straight away, those actors' waiting requests are approved.
+
+#### Undoing a follow
 
 An `Undo` removes a follow, or a request that's waiting, if its `object` names the `Follow` that created it, by `id`, or
 as an embedded `Follow` with an `id`. An embedded `Follow` with no `id` removes the follow between its actor and its
@@ -738,10 +864,10 @@ was stored before. A part that can't be used is left out, without refusing the a
 After a profile is stored, its unverified fields that contain only an HTTPS URL can be checked in the background.
 If the URL is an HTML link, its text has to match its destination. The linked page has to link back with `rel="me"` to
 the actor's URI or its `url` on the same HTTPS origin, matching the case of the path and query. Requests are rate
-limited and otherwise follow the same rules as [link checks for local profiles](#actors).
+limited and otherwise follow the same rules as [link checks for local profiles](#profile-link-checks).
 
-Avatars, headers, and backgrounds are downloaded [as attachments are](#receiving-statuses), and count toward the same hourly limit.
-Each has to be within 8 MB by default, which an admin [can change](docs/configuration.md), and is kept as WebP. One
+Avatars, headers, and backgrounds are downloaded [as attachments are](#receiving-attachments), and count toward the same hourly limit.
+Each has to be within 8 MB by default, which an admin [can change](docs/configuration.md#post-and-profile-settings), and is kept as WebP. One
 that's too large or isn't an image is linked to instead, until its URL changes. A new URL replaces the copy.
 
 Copies are kept for 30 days by default, after which the image is downloaded again when someone here next views it, or
@@ -752,16 +878,20 @@ A suspended or deleted actor's profile isn't changed, and a domain block removes
 
 ### Following other actors
 
-A local user can follow an actor on another server, which they find by its `username@domain` or URL. This server looks
-up the address with an unsigned WebFinger request to `https://{domain}/.well-known/webfinger`, and takes the `self`
-link of type `application/activity+json`, or `application/ld+json` with the ActivityStreams profile. It then fetches
-the actor document as described in [Follows](#follows), with the same checks. An actor can confirm the address with
-its verified [`webfinger`](#webfinger) property. Elysium also accepts a match on the actor's `preferredUsername` and
-domain, ignoring case in the username, or a WebFinger answer from the actor's own domain that gives the address
-looked up as the `subject` and links to the actor.
+A local user can follow an actor on another server, which they find by its `username@domain` or URL.
 
-A URL is fetched as an ActivityPub document, and if that's an actor whose `id` is a different URL, such as a profile
-page's, the actor is fetched again from its `id`.
+**By address:** this server sends an unsigned WebFinger request to `https://{domain}/.well-known/webfinger`. It takes
+the `self` link of type `application/activity+json`, or `application/ld+json` with the ActivityStreams profile, and
+fetches the actor document as described in [Follows](#follows), with the same checks. One of these has to confirm the
+address:
+
+- The actor's verified [`webfinger`](#webfinger) property.
+- The actor's `preferredUsername` and domain, ignoring case in the username.
+- A WebFinger answer from the actor's own domain that gives the address looked up as the `subject` and links to the
+  actor.
+
+**By URL:** the URL is fetched as an ActivityPub document. If that's an actor whose `id` is a different URL, such as a
+profile page's, the actor is fetched again from its `id`.
 
 The follow then waits for an answer, and a `Follow` signed as the user is sent to the actor's `inbox`. Its `id` is
 `{actor-uri}#follows/{uuid}`, which is new each time the user follows, so an answer to an earlier request doesn't count for
@@ -778,11 +908,15 @@ only changing the follow's options, such as whether they're notified of new post
 }
 ```
 
-An `Accept` or `Reject` is only acted on if the actor that signed it is the one being followed, and its `object` names
-a `Follow` from here by its `id`, or embeds one with that `id`. An embedded `Follow` with no `id`, or with an `id`
-that isn't from this server, counts for whatever follow there is between its `actor` and the signer, if its `object`
-is the signer or missing. An `Accept` makes the follow active, and a `Reject` removes it, whether it was waiting or
-already accepted. Repeats of either are processed again.
+An `Accept` or `Reject` is only acted on if the actor that signed it is the one being followed, and its `object` is one
+of these:
+
+- A `Follow` from here, named by its `id` or embedded with that `id`.
+- An embedded `Follow` with no `id`, or with an `id` that isn't from this server. It counts for whatever follow there is
+  between its `actor` and the signer, if its `object` is the signer or missing.
+
+An `Accept` makes the follow active, and a `Reject` removes it, whether it was waiting or already accepted. Repeats of
+either are processed again.
 
 Anything else is ignored, including an `Accept` or `Reject` of another type of activity.
 
@@ -815,38 +949,43 @@ When a `Follow` from here is accepted, the followed actor's `outbox` is fetched,
 for several follows of the same actor at the same time. Fetches share the per-host [turns](#forwarded-activities) of other
 fetches made on another server's word.
 
-- The `outbox` given in the actor document is only used if it's an HTTPS URL on the same host and port as the actor.
-  It has to be an `OrderedCollection` or `Collection` whose `id` is the URL fetched. Its `first` page can be embedded,
-  or an ID on the actor's host, which is fetched and has to be an `OrderedCollectionPage` or `CollectionPage` with
-  that `id`. A collection with no `first` is read for its own items.
-
+- **The outbox:** the `outbox` given in the actor document is only used if it's an HTTPS URL on the same host and port as
+  the actor. It has to be an `OrderedCollection` or `Collection` whose `id` is the URL fetched.
+- **Its first page:** `first` can be embedded, or an ID on the actor's host, which is fetched and has to be an
+  `OrderedCollectionPage` or `CollectionPage` with that `id`. A collection with no `first` is read for its own items.
   Only that first page is read, and `next` is never followed.
-- Up to 40 items of `orderedItems`, or `items`, are read. Only a `Create` whose `actor` is the followed actor is used,
-  and `Announce`s, items that are only an ID, and other activities are skipped. The `Create`'s `object` can be an
-  embedded `Note`, as Mastodon and Misskey send it, or the `Note`'s ID, as GoToSocial sends it. An ID on the actor's
-  host and port that isn't stored here is fetched, signed as the instance actor, each taking its own turn, and has to
-  come back with the same `id`.
-
-  Either way, the `Note` has to be attributed to that actor alone, with an `id` on its host and port, and be public or
+- **Its items:** up to 40 of `orderedItems`, or `items`, are read. Only a `Create` whose `actor` is the followed actor
+  is used. `Announce`s, items that are only an ID, and other activities are skipped.
+- **Each `Create`'s `object`** can be an embedded `Note`, as Mastodon and Misskey send it, or the `Note`'s ID, as
+  GoToSocial sends it. An ID on the actor's host and port that isn't stored here is fetched, signed as the instance
+  actor, each taking its own turn, and has to come back with the same `id`.
+- **Each `Note`** has to be attributed to that actor alone, with an `id` on its host and port, and be public or
   unlisted, read [as for a `Create`](#receiving-statuses). It also needs a `published`.
-- These are stored as if they'd been sent then, with the same checks on content and repeats, except that they're sorted by
+- **Storing:** these are stored as if they'd been sent then, with the same checks on content and repeats, except that they're sorted by
   their `published` time, so they don't look newer than statuses that arrived before them. Local accounts they mention
   aren't notified.
-- A `404`, `410`, or other refusal ends the backfill, and a server error or timeout is tried again later. Nothing is fetched
+- **Failures:** a `404`, `410`, or other refusal ends the backfill, and a server error or timeout is tried again later. Nothing is fetched
   if no local account still follows the actor, or the actor is suspended or on a blocked domain.
 
 ### Statuses
 
-When a local user posts a public, unlisted, or followers-only status, it's sent to their followers on other servers,
-signed as the user, and to the actors on other servers that it mentions. A direct status is only sent to the actors it
-mentions. Each server's shared inbox is used for the recipients that have one, so that they share one delivery, and
-other recipients' `inbox` is used otherwise. A public or unlisted reply to a status from another server is also sent
-to that status's author.
+A new status is sent as a `Create`, signed as the user:
 
-A mention of `@user@domain` is looked up through WebFinger when the status is posted, as [Following other
-actors](#following-other-actors) describes, and one that can't be found stays as text, and isn't sent anything.
-Followers are worked out shortly after posting, and statuses from before someone followed aren't sent. A
-followers-only status only goes to those who were already following when it was posted.
+| Status                                     | Sent to actors on other servers                              |
+|--------------------------------------------|--------------------------------------------------------------|
+| Public, unlisted, or followers-only        | The user's followers, and those it mentions                  |
+| Direct                                     | Those it mentions                                            |
+| Public or unlisted reply to a remote status | Those above, and the author of the status it replies to     |
+
+Each server's shared inbox is used for the recipients that have one, so that they share one delivery. Other recipients'
+`inbox` is used otherwise.
+
+A mention of `@user@domain` is looked up through WebFinger when the status is posted, as
+[Following other actors](#following-other-actors) describes. One that can't be found stays as text, and isn't sent
+anything.
+
+Followers are worked out shortly after posting, and statuses from before someone followed aren't sent. A followers-only
+status only goes to those who were already following when it was posted.
 
 Each copy of this server sends at most 3 activities at a time to one server, and any others wait for their turn. A
 delivery that gets a `5xx`, `408`, or `429`, or no answer, is retried for up to 3 days, honouring `Retry-After`. So is
@@ -884,11 +1023,15 @@ The `object` is the same `Note` that's described in [Objects](#objects). The `id
 the `Note` instead, if the `Note` can be fetched. In rare cases, such as after a failure, a `Create` can be sent again with the
 same `id`.
 
-When a local user edits a status, an `Update` of it is sent, signed as the user, to everyone its `Delete` would be
-sent to, as described below. That includes the actors it mentioned before the edit, who can still fetch it, and those
-it now mentions, who haven't been sent its `Create`. For a followers-only status, it only goes to the followers who
-still follow the author. Its `id` is `{note-uri}#updates/{milliseconds}`, it's addressed like the `Note`, and its
-`object` is the `Note` as it is when the `Update` is sent, with `updated` set.
+#### Sending edits
+
+When a local user edits a status, an `Update` of it is sent, signed as the user, to everyone its
+[`Delete`](#sending-deletes) would be sent to. That includes the actors it mentioned before the edit, who can still
+fetch it, and those it now mentions, who haven't been sent its `Create`. For a followers-only status, it only goes to
+the followers who still follow the author.
+
+Its `id` is `{note-uri}#updates/{milliseconds}`, it's addressed like the `Note`, and its `object` is the `Note` as it is
+when the `Update` is sent, with `updated` set.
 
 Each edit's `updated` is at least a second later than the version before, and an edit that changes nothing sends
 nothing. A user can change the text, content warning, sensitivity, and language, but not the visibility or
@@ -924,12 +1067,19 @@ is newer. A repeat, or an `Update` sent after a later edit, can carry a newer `N
 that hasn't been sent to a server yet carries the latest edit, and an `Update` doesn't overtake a `Create` that's being
 sent to the same server.
 
-When a local user deletes a status, or an admin removes it, any delivery of its `Create` or `Update`s that hasn't started is cancelled, and a
-`Delete` is sent to their followers on other servers and the actors it mentioned, the same way as a `Create`. It's addressed like the `Create`,
-except that it doesn't address the author of a parent status, though it's sent to them if the `Create` was. The `Delete` of
-a followers-only status goes to the followers its `Create` was sent to, including any who have unfollowed since, or
-unfollowed and followed again, so that it can't tell anyone else that the status existed. For a followers-only status posted
-before this server version recorded that, it only goes to followers who are still following since before it was posted.
+#### Sending deletes
+
+When a local user deletes a status, or an admin removes it, any delivery of its `Create` or `Update`s that hasn't
+started is cancelled. A `Delete` is then sent to their followers on other servers and the actors it mentioned, the same
+way as a `Create`.
+
+It's addressed like the `Create`, except that it doesn't address the author of a parent status, though it's sent to them
+if the `Create` was.
+
+The `Delete` of a followers-only status goes to the followers its `Create` was sent to, so that it can't tell anyone
+else that the status existed. That includes any who have unfollowed since, or unfollowed and followed again. For a
+followers-only status posted before this server version recorded that, it only goes to followers who are still
+following since before it was posted.
 
 A `Delete` doesn't overtake a `Create` or `Update` that's already being sent: it waits until that request to the same
 server has ended, which takes at most 30 seconds. This server can only control when each is sent, so a server that handles activities out of order
@@ -999,20 +1149,21 @@ applies to each of them. Other object types are ignored.
   A public or unlisted `Note` lists every local user it tags. Actors on other servers are only listed as mentioned if
   they're already known here, and they're never fetched for this.
 - **Hashtags:** a `Hashtag` tag's `name`, with or without its `#`, is the tag, up to 100 of them. Its `href` isn't
-  read. Names are matched without regard to case or Unicode composition, and one that needs no letter, has characters
-  other than letters, marks, digits, `_`, and an inner `·` or zero-width non-joiner, or is longer than 100 characters,
-  is ignored. Hashtag links in the `content` don't count, as on Mastodon.
-- In `content`, Elysium keeps `p`, `br`, `span`, `a`, `del`, `s`, `pre`, `code`, `em`, `strong`, `b`, `i`, `u`, `ul`,
+  read. Names are matched without regard to case or Unicode composition. One is ignored if it has no letter, has
+  characters other than letters, marks, digits, `_`, and an inner `·` or zero-width non-joiner, or is longer than 100
+  characters. Hashtag links in the `content` don't count, as on Mastodon.
+- **Content:** Elysium keeps `p`, `br`, `span`, `a`, `del`, `s`, `pre`, `code`, `em`, `strong`, `b`, `i`, `u`, `ul`,
   `ol`, `li`, and `blockquote`. Headings become bold paragraphs, and other elements become plain text.
-  An `ol` keeps its `start`. Links keep only HTTP and HTTPS `href` values and get `rel="nofollow noopener noreferrer"`. Elysium keeps only
-  Mastodon’s `h-card`, `mention`, `hashtag`, `u-url`, `invisible`, and `ellipsis` classes and removes other
-  attributes.
-
-  Elysium displays `summary` as a plain-text content warning and marks the status sensitive. It also marks a status with
-  attachments sensitive when an admin has [marked its author's media sensitive](docs/accounts.md#marking-media-sensitive).
-- **Other properties.** Elysium keeps an HTTP or HTTPS `url` or a `Link` to one with `text/html` or no `mediaType`. If
+  - An `ol` keeps its `start`.
+  - Links keep only HTTP and HTTPS `href` values and get `rel="nofollow noopener noreferrer"`.
+  - Only Mastodon’s `h-card`, `mention`, `hashtag`, `u-url`, `invisible`, and `ellipsis` classes are kept, and other
+    attributes are removed.
+- **Content warnings:** Elysium displays `summary` as a plain-text content warning and marks the status sensitive. It
+  also marks a status with attachments sensitive when an admin has
+  [marked its author's media sensitive](docs/accounts.md#marking-media-sensitive).
+- **Other properties:** Elysium keeps an HTTP or HTTPS `url` or a `Link` to one with `text/html` or no `mediaType`. If
   `published` is absent, it uses the arrival time.
-- **Languages.** The status language is the `contentMap` language whose value equals `content`. If none does, it's the
+- **Languages:** the status language is the `contentMap` language whose value equals `content`. If none does, it's the
   first language other than `und`. Without `content`, the text and language come from the same `contentMap` entry: `und`
   first, with no language, and then the first one given.
 
@@ -1020,38 +1171,44 @@ applies to each of them. Other object types are ignored.
   one's content warning is its `summaryMap` value, or the status's `summary` if it has none there. A status without a
   language keeps no others, and nor does an [object that's converted](#other-object-types).
 
-  `inReplyTo` links the status to its parent once both are stored, even if the parent arrives later. Elysium reads
-  only `Mention`, `Hashtag`, and [`Emoji`](#receiving-custom-emoji) tags.
+- **Replies:** `inReplyTo` links the status to its parent once both are stored, even if the parent arrives later.
+- **Tags:** only `Mention`, `Hashtag`, and [`Emoji`](#receiving-custom-emoji) tags are read.
 - **Attachments:** each `Document`, `Image`, `Video`, or `Audio` in `attachment`, one object or an array, up to 16 in
-  order, as Misskey allows. Its `url` is a string, a `Link`, or an array of them, and the first HTTP or HTTPS one is
-  taken. One without such a URL is left out. Its `mediaType` decides whether it's shown as an image, video, or audio,
-  and its type does only when there's no `mediaType`.
-
-  Other attachments appear as links. `name` is the plain-text description, up to 1500 characters. Elysium keeps valid
-  `width`, `height`, `blurhash`, and two-number `focalPoint` values.
-
-  Elysium attempts an unsigned HTTPS `GET` shortly after receipt, with its usual `User-Agent`. It follows up to 3
-  redirects within 2 minutes and determines the file type from its bytes. The default limits are 16 MB for images, 100
-  MB for video, and 40 MB for audio. Elysium leaves oversized or unsupported files as links and stops trying to fetch
-  them.
-
-  Elysium retries a `5xx`, `408`, or `429`. Any other result besides `200` leaves a link and ends retries. Only one
-  file is downloaded from a host at a time. Attachments count toward the author’s server’s hourly download budget, 2
-  GB by default, regardless of the file’s host.
-
-  Once a server reaches its budget, its attachments appear as links until the budget has room and someone views them
-  again. Copies are kept for 30 days by default.
-
-  One that hasn't been downloaded yet, or whose copy was removed, is downloaded when someone here views it, so a file
-  can be fetched long after its `Note` arrived, more than once. A request for it that's past the hourly limit, or that
-  gets a `5xx`, `408`, or `429`, is linked for that view, and tried again on a later one.
+  order, as Misskey allows. [Receiving attachments](#receiving-attachments) says how they're read and downloaded.
 - **Repeats:** a `Note` whose `id` is already stored is ignored, so it can't be changed by sending it again. An
   [`Update`](#receiving-updates) is how it's changed.
 - **Edits:** a `Note` that has an `updated` later than its `published`, and no more than an hour ahead of this server's
   clock, is stored as edited at that time, so an `Update` that isn't newer can't replace it.
 
-What happens to the statuses of [suspended](#suspended-and-deleted-accounts) actors and [blocked](#domain-blocks) servers is
-described with those.
+What happens to the statuses of [suspended](#suspended-and-deleted-accounts) actors and [blocked](#domain-blocks)
+servers is described with those.
+
+##### Receiving attachments
+
+An attachment is read like this:
+
+- Its `url` is a string, a `Link`, or an array of them, and the first HTTP or HTTPS one is taken. One without such a URL
+  is left out.
+- Its `mediaType` decides whether it's shown as an image, video, or audio, and its type does only when there's no
+  `mediaType`. Other attachments appear as links.
+- Its `name` is the plain-text description, up to 1500 characters.
+- Valid `width`, `height`, `blurhash`, and two-number `focalPoint` values are kept.
+
+Elysium attempts an unsigned HTTPS `GET` shortly after receipt, with its usual `User-Agent`. It follows up to 3
+redirects within 2 minutes and determines the file type from its bytes. Only one file is downloaded from a host at a
+time.
+
+- **Size:** the default limits are 16 MB for images, 100 MB for video, and 40 MB for audio. Elysium leaves oversized or
+  unsupported files as links and stops trying to fetch them.
+- **Errors:** Elysium retries a `5xx`, `408`, or `429`. Any other result besides `200` leaves a link and ends retries.
+- **Budget:** attachments count toward the author’s server’s hourly download budget, 2 GB by default, regardless of the
+  file’s host. Once a server reaches its budget, its attachments appear as links until the budget has room and someone
+  views them again.
+
+Copies are kept for 30 days by default. An attachment that hasn't been downloaded yet, or whose copy was removed, is
+downloaded when someone here views it. So a file can be fetched long after its `Note` arrived, more than once. If that
+request is past the hourly limit, or gets a `5xx`, `408`, or `429`, the attachment is linked for that view, and tried
+again on a later one.
 
 ##### Other object types
 
@@ -1072,40 +1229,48 @@ this server keeps its `content`. An object whose `type` also includes `Note` or 
 
 An `Update`'s `object` can be an ID, an embedded object, or an array of one of those.
 
-- **Actors:** an `Update` whose `object` has the `actor`'s own `id` makes this server fetch the actor's document
-  again, signed as the [instance actor](#instance-actor), however recently it was fetched, and again 5 minutes later,
-  since Mastodon serves actor documents from a cache for 3 minutes. The embedded object isn't read, since not every
-  server says when an actor changed, so the document's server is the only one that knows what's current. What's stored
-  is [what a `Follow` stores](#follows): the username, inboxes, `followers` collection, key, and
-  [profile](#profiles-from-other-servers). A key that the new document has dropped, or has with a different value,
-  isn't used for signatures from then on, and is fetched again when it's next needed, as is a key on the actor's
-  server that it now lists and that couldn't be found before.
+##### Updates of actors
 
-  This holds even if the rest of the new document can't be used. A server error or timeout is tried again later. Other
-  failures, including a `404` or `410`, keep the older copy, since only a [`Delete`](#receiving-deletes) removes an
-  actor. An `Update` of an actor that isn't stored, or of another actor, is ignored.
-- For an `Update` of a `Note`, Elysium applies [the same checks as for `Create`](#receiving-statuses).
-  The `Note` must be attributed to the `actor` alone and have an `id` on the same host and port. Elysium fetches an
-  object sent by ID. It applies the edit to a stored status by the same author.
+An `Update` whose `object` has the `actor`'s own `id` makes this server fetch the actor's document again, signed as the
+[instance actor](#instance-actor), however recently it was fetched. It's fetched once more 5 minutes later, since
+Mastodon serves actor documents from a cache for 3 minutes. The embedded object isn't read, since not every server says
+when an actor changed, so the document's server is the only one that knows what's current.
 
-  It replaces `content`, `summary`, `sensitive`, languages, `Hashtag` and `Emoji` tags, and attachments as for a
-  `Create`. An `Update` that only changes the other languages replaces them without counting as an edit. The other
-  languages are only replaced by an `Update` whose `updated` is later than the one they came from. Attachments with the same `url` are updated in place. The edit leaves visibility, `inReplyTo`, `url`, and
-  `published` intact.
+- **Stored:** [what a `Follow` stores](#follows), which is the username, inboxes, `followers` collection, key, and
+  [profile](#profiles-from-other-servers).
+- **Keys:** a key that the new document has dropped, or has with a different value, isn't used for signatures from then
+  on, and is fetched again when it's next needed. So is a key on the actor's server that the document now lists and that
+  couldn't be found before. This holds even if the rest of the new document can't be used.
+- **Failures:** a server error or timeout is tried again later. Other failures, including a `404` or `410`, keep the
+  older copy, since only a [`Delete`](#receiving-deletes) removes an actor.
+- **Ignored:** an `Update` of an actor that isn't stored, or of another actor.
 
-  A `Question` is read the same way, and its [poll](#receiving-polls) is replaced too. Other object types are ignored.
+##### Updates of statuses
+
+For an `Update` of a `Note`, Elysium applies [the same checks as for `Create`](#receiving-statuses). The `Note` must be
+attributed to the `actor` alone and have an `id` on the same host and port. Elysium fetches an object sent by ID. It
+applies the edit to a stored status by the same author.
+
+- **Replaced:** `content`, `summary`, `sensitive`, languages, `Hashtag` and `Emoji` tags, and attachments, as for a
+  `Create`. Attachments with the same `url` are updated in place.
+- **Left as they are:** visibility, `inReplyTo`, `url`, and `published`.
+- **Other languages:** an `Update` that only changes these replaces them without counting as an edit. They're only
+  replaced by an `Update` whose `updated` is later than the one they came from.
+- **Polls:** a `Question` is read the same way, and its [poll](#receiving-polls) is replaced too. Other object types are
+  ignored.
 - **Order:** the `Note` needs an `updated`, and is only applied if that's later than its `published` and the edit stored
-  last. Activities are processed in no order, so one that's older is ignored, and one without `updated` is ignored too, as
-  is one more than an hour ahead of this server's clock, which would keep later edits from being applied. One that changes
-  none of what's replaced isn't kept as a version, so the status doesn't show as edited. What it
-  [quotes](#receiving-quotes), and who can quote it, are applied whatever its `updated` says.
+  last. Activities are processed in no order, so these are ignored:
+  - One that's older, or has no `updated`.
+  - One more than an hour ahead of this server's clock, which would keep later edits from being applied.
+- **No changes:** one that changes none of what's replaced isn't kept as a version, so the status doesn't show as
+  edited.
+- **Quotes:** what it [quotes](#receiving-quotes), and who can quote it, are applied whatever its `updated` says.
 - **Before its `Create`:** an `Update` of a `Note` that isn't stored is treated as its `Create`, with the same checks,
-  including who it's for. The `Create` is then ignored when it's processed. If its `published` is 3 days or more
-  before the `Update` arrived, it's ordered by its `published` instead of by when it arrived, nobody here is notified
-  of it, and a direct one is ignored, so that editing an old post doesn't make it look new here. A `Note` with no
-  `published` is ignored.
-
-  Mastodon ignores an `Update` of a status it doesn't have if its `published` is more than a day old.
+  including who it's for. The `Create` is then ignored when it's processed. A `Note` with no `published` is ignored.
+- **Old posts:** if the `published` of a `Note` that isn't stored is 3 days or more before the `Update` arrived, it's
+  ordered by its `published` instead of by when it arrived. Nobody here is notified of it, and a direct one is ignored.
+  So editing an old post doesn't make it look new here. Mastodon ignores an `Update` of a status it doesn't have if its
+  `published` is more than a day old.
 - **Forwarded:** an `Update` is [fetched from its origin](#forwarded-activities) like any forwarded activity. Mastodon's
   `Update` IDs have a fragment, so the status is fetched from its own server instead. A forwarded `Update` of an actor
   is only accepted if its origin serves it.
@@ -1123,21 +1288,32 @@ the same host and port as the `actor`, and anything else is dropped. Its `type` 
   quote's `Note` names it.
 - **Removed by an admin:** a status that an admin removes here is never stored again, whatever later sends it. No `Delete`
   is sent for it, but local accounts that boosted it send an `Undo` of their `Announce`, as when its author deletes it.
-- **Actors:** a `Delete` whose `object` is its own `actor` deletes that actor, if it's stored, and removes its statuses and
-  its follows in both directions and likes. Nothing is sent back. This is for good: the actor's URI is refused from then on, with a
-  `403` for deliveries signed with its key, even if its server later gives the URI to a new actor. A `Delete` of an actor
-  that isn't stored is ignored.
-- **Checked with the object's server:** when a `Delete` can't be shown to come from its actor, its `object` is
-  fetched, signed as the [instance actor](#instance-actor), and it's only acted on if that serves a `Tombstone` with
-  the same `id`, or answers `404` or `410` for an actor, or for a public or unlisted status that's stored here.
-  Servers give the same answer for a followers-only status they won't show the instance actor, so a `404` or `410`
-  doesn't remove one, or keep a status that isn't stored yet from being stored. A server error or timeout is tried
-  again later. This is done for a forwarded `Delete` that its origin doesn't serve, and for a `Delete` of an actor by
-  itself whose signature isn't accepted: because its key now answers `404` or `410`, as Mastodon's do, or because the
-  actor is [suspended](#suspended-and-deleted-accounts) here.
+- **Actors:** a `Delete` whose `object` is its own `actor` deletes that actor, if it's stored, and removes its statuses,
+  its follows in both directions, and its likes. Nothing is sent back. A `Delete` of an actor that isn't stored is
+  ignored.
 
-  Such a `Delete` is answered with a `202`, but only if the actor is stored here and not already deleted. Otherwise it
-  gets the `401` or `403` it would have.
+  This is for good. The actor's URI is refused from then on, with a `403` for deliveries signed with its key, even if
+  its server later gives the URI to a new actor.
+
+##### Checks with the object's server
+
+When a `Delete` can't be shown to come from its actor, its `object` is fetched, signed as the
+[instance actor](#instance-actor). This is done for:
+
+- A forwarded `Delete` that its origin doesn't serve.
+- A `Delete` of an actor by itself whose signature isn't accepted, because its key now answers `404` or `410`, as
+  Mastodon's do, or because the actor is [suspended](#suspended-and-deleted-accounts) here. It's answered with a `202`,
+  but only if the actor is stored here and not already deleted. Otherwise it gets the `401` or `403` it would have.
+
+The `Delete` is only acted on if the server:
+
+- serves a `Tombstone` with the same `id`, or
+- answers `404` or `410` for an actor, or for a public or unlisted status that's stored here.
+
+Servers give the same answer for a followers-only status they won't show the instance actor. So a `404` or `410` doesn't
+remove one, or keep a status that isn't stored yet from being stored.
+
+A server error or timeout is tried again later.
 
 #### Looking up statuses
 
@@ -1159,9 +1335,11 @@ lookups of accounts, a minute.
 #### Fetching threads
 
 When a local user views a status's thread, what it's missing is fetched in the background, signed as the
-[instance actor](#instance-actor), each fetch once its host has a [turn](#forwarded-activities). When a `Create` or
-`Update` stores a reply whose `inReplyTo` isn't stored here, its parents are fetched the same way, but not its replies.
-A reply that isn't for anyone here can [wait for its parent](#receiving-statuses) first.
+[instance actor](#instance-actor), each fetch once its host has a [turn](#forwarded-activities).
+
+When a `Create` or `Update` stores a reply whose `inReplyTo` isn't stored here, its parents are fetched the same way,
+but not its replies. A reply that isn't for anyone here can [wait for its parent](#receiving-statuses) first.
+
 A status's thread is fetched at most every 15 minutes, and fetching a new reply's parents counts. Nothing is fetched
 from this server or a [blocked](#domain-blocks) one.
 
@@ -1169,32 +1347,41 @@ from this server or a [blocked](#domain-blocks) one.
   40 ancestors are stored. Each has to come back as a [status object](#receiving-statuses) with the `id` fetched, attributed to one actor on
   the same host and port. Fetching stops at the first that isn't stored.
 - **Replies:** for a status from another server, its `id` is fetched again, and has to come back with that `id`,
-  attributed to its author. If it has a `context` that could be fetched, that's read instead, as **Context** describes
-  and FEP-f228 says. Otherwise, or if the `context` can't be read, its `replies` are. They can be embedded or an ID, and
-  so can the collection's `first`, and each page's `next` is followed, up to 10 pages, counting a collection fetched by
-  its ID. The collection and its pages have to be on the same host and port as the status, and one fetched by its ID has
-  to be a `Collection`, `OrderedCollection`, `CollectionPage`, or `OrderedCollectionPage` with the `id` fetched. Up to
-  20 of each one's `orderedItems`, or `items`, are read, as IDs or objects with one, and an embedded reply is only read
-  for its `id`.
-
-  Each reply is fetched from its `id`, checked as a parent is, and kept only if its `inReplyTo` is the status whose
-  collection listed it. A reply's own `replies` are read the same way, down to 20 replies deep, including for a reply
-  that was already stored. Fetching stops once 60 replies to the status, and replies to those, are stored.
-- **Context:** the `context` is fetched by its ID, which can be on any server other than this one or a blocked one. It
-  has to come back as an `OrderedCollection` or `Collection` with that `id`, or the status's `replies` are read
-  instead. Its own items are read, then its `first` page, embedded or an ID, and each page's `next`, up to 10 pages,
-  counting the collection. Pages fetched by their ID have to be on the same host and port as the
-  collection, and be an `OrderedCollectionPage` or `CollectionPage` with the `id` fetched. Items can be IDs or objects
-  with one, and only the `id` is read. Up to 100 posts that aren't stored here are fetched, each from its `id`, and checked
-  as a parent is.
-
-  A post is kept only if its own `context` is the collection's `id`, or if it's linked by `inReplyTo` to what's stored of
-  the thread: it's the parent of a status there, or its `inReplyTo` is. A post whose `inReplyTo` isn't stored is fetched
-  once more a minute later, in case the collection listed its parent after it. The posts' own `replies` aren't read.
+  attributed to its author. If it has a `context` that could be fetched,
+  [that's read](#threads-read-from-context), as FEP-f228 says. Otherwise, or if the `context` can't be read, its
+  [`replies` are](#threads-read-from-replies).
 - **Storing:** only a public or unlisted status with a `published` is stored, read [as for a `Create`](#receiving-statuses).
   As with [backfill](#backfill), it's sorted by its `published` time, and local accounts it mentions aren't notified.
 - **Failures:** a `404`, `410`, or other refusal skips what was fetched, and what it would have led to. A server error or
   timeout is tried again later.
+
+##### Threads read from `replies`
+
+- `replies` can be embedded or an ID, and so can the collection's `first`. Each page's `next` is followed, up to 10
+  pages, counting a collection fetched by its ID.
+- The collection and its pages have to be on the same host and port as the status. One fetched by its ID has to be a
+  `Collection`, `OrderedCollection`, `CollectionPage`, or `OrderedCollectionPage` with the `id` fetched.
+- Up to 20 of each one's `orderedItems`, or `items`, are read, as IDs or objects with one. An embedded reply is only
+  read for its `id`.
+- Each reply is fetched from its `id`, checked as a parent is, and kept only if its `inReplyTo` is the status whose
+  collection listed it.
+- A reply's own `replies` are read the same way, down to 20 replies deep, including for a reply that was already stored.
+- Fetching stops once 60 replies to the status, and replies to those, are stored.
+
+##### Threads read from `context`
+
+- The `context` is fetched by its ID, which can be on any server other than this one or a blocked one. It has to come
+  back as an `OrderedCollection` or `Collection` with that `id`, or the status's `replies` are read instead.
+- Its own items are read, then its `first` page, embedded or an ID, and each page's `next`, up to 10 pages, counting the
+  collection.
+- Pages fetched by their ID have to be on the same host and port as the collection, and be an `OrderedCollectionPage` or
+  `CollectionPage` with the `id` fetched.
+- Items can be IDs or objects with one, and only the `id` is read. Up to 100 posts that aren't stored here are fetched,
+  each from its `id`, and checked as a parent is. The posts' own `replies` aren't read.
+- A post is kept only if its own `context` is the collection's `id`, or if it's linked by `inReplyTo` to what's stored
+  of the thread: it's the parent of a status there, or its `inReplyTo` is.
+- A post whose `inReplyTo` isn't stored is fetched once more a minute later, in case the collection listed its parent
+  after it.
 
 ### Local-only statuses
 
@@ -1237,7 +1424,7 @@ when they arrived here: an `Undo` covers that actor's likes of the status that a
 stops a `Like` it names from counting if that's processed later, for about 34 days.
 
 A `Note`'s `likes` collection is an `OrderedCollection` with a `totalItems` and a `first` page, paged like [followers
-and following](#actors), with up to 40 `Like` activities a page, newest first. Each has the `id` it was received with.
+and following](#followers-and-following), with up to 40 `Like` activities a page, newest first. Each has the `id` it was received with.
 It's served with the same media types as the `Note`, and any origin can read it through CORS, but a request that
 accepts HTML is redirected to the status's page, and any signature is ignored unless [signed fetches are
 required](#authorized-fetch). Only public and unlisted statuses have one, and others get a 404, or a 403 if the author
@@ -1256,8 +1443,11 @@ does in a `Note`](#custom-emoji). The `@context` defines `EmojiReact` in LitePub
 
 ```json
 {
-  "@context": ["https://www.w3.org/ns/activitystreams",
-    {"toot": "http://joinmastodon.org/ns#", "Emoji": "toot:Emoji", "EmojiReact": "http://litepub.social/ns#EmojiReact"}],
+  "@context": ["https://www.w3.org/ns/activitystreams", {
+    "toot": "http://joinmastodon.org/ns#",
+    "Emoji": "toot:Emoji",
+    "EmojiReact": "http://litepub.social/ns#EmojiReact"
+  }],
   "id": "https://elysium.example/users/alice#reactions/5d6e7f80-1a2b-4c3d-8e9f-0a1b2c3d4e5f",
   "type": "EmojiReact",
   "actor": "https://elysium.example/users/alice",
@@ -1312,14 +1502,18 @@ followers-only, and a boost of a followers-only status is always followers-only.
 cancels the `Announce` if it hasn't been sent, and sends an `Undo` that embeds it, after any request with the
 `Announce` to the same server has ended.
 
-So does deleting the boosted status, here or on its server. The `Undo` goes to the status's author and to whoever
+Deleting the boosted status, here or on its server, sends an `Undo` too. It goes to the status's author and to whoever
 follows the booster at the time, or for a followers-only boost, to the followers its `Announce` was sent to, including
 any who have unfollowed since, or unfollowed and followed again. A local status's `Delete` also goes to the followers
 of local users who boosted it.
 
-An `Announce` is only read for its `object`'s ID, and an embedded copy is never used. A boost of a local public or
-unlisted status is always kept. A boost of another server's status is only kept if it's addressed to the booster's
-`followers` collection and a local user follows the booster. Naming a local user isn't enough, as on Mastodon.
+#### Receiving boosts
+
+An `Announce` is only read for its `object`'s ID, and an embedded copy is never used.
+
+- A boost of a local public or unlisted status is always kept.
+- A boost of another server's status is only kept if it's addressed to the booster's `followers` collection and a local
+  user follows the booster. Naming a local user isn't enough, as on Mastodon.
 
 If that status isn't stored here, it's fetched from its `id`, signed as the [instance actor](#instance-actor), once
 its host has a [turn](#forwarded-activities). It has to come back as a `Note` with exactly that `id`, attributed to
@@ -1328,11 +1522,15 @@ server error or timeout is tried again later. The `Note` is then stored as that 
 
 A followers-only or direct status can only be boosted by its author.
 
-The `Announce`'s visibility comes from its own `to` and `cc`, read as for a `Note`, and a direct one is ignored. A boost keeps
-the `Announce`'s `id`, and a later `Announce` of the same status from the same actor takes it over, so an `Undo` of the older
-one leaves the boost in place. An `Undo` or a `Delete` of a boost has to name the `Announce`'s `id`, embedded or alone, and
-only the actor that sent it can withdraw it. One that arrives before its `Announce` stops it from being stored, or what it
-boosts from being fetched, for about 34 days.
+The `Announce`'s visibility comes from its own `to` and `cc`, read as for a `Note`, and a direct one is ignored. A boost
+keeps the `Announce`'s `id`. A later `Announce` of the same status from the same actor takes it over, so an `Undo` of the
+older one leaves the boost in place.
+
+An `Undo` or a `Delete` of a boost has to name the `Announce`'s `id`, embedded or alone, and only the actor that sent it
+can withdraw it. One that arrives before its `Announce` stops it from being stored, or what it boosts from being
+fetched, for about 34 days.
+
+#### Shares collections
 
 A `Note`'s `shares` collection is served like its `likes`, and counts and lists only public and unlisted boosts, as embedded
 `Announce`s whose only addressing is the public collection, in `to` for a public boost and in `cc` for an unlisted one.
@@ -1344,7 +1542,7 @@ ends.
 A local user can pin up to 5 of their own public, unlisted, or followers-only statuses. Their actor's `featured` collection,
 at `/users/{username}/collections/featured`, is an `OrderedCollection` that lists the public and unlisted ones, the most
 recently pinned first. It isn't paged: each item is the status's `Note`, embedded in `orderedItems` as it's served on its
-own, and `totalItems` counts them. It's served like the [outbox](#actors), with the same media types, CORS, 403, and 410.
+own, and `totalItems` counts them. It's served like the [outbox](#outbox), with the same media types, CORS, 403, and 410.
 
 A signature is read if there is one, as for a [`Note`](#objects). A signer is also listed the followers-only pins it could
 fetch as `Note`s, and that answer has `Cache-Control: no-store, private`. A signer that the user blocks,
@@ -1372,36 +1570,51 @@ Its `id` is new for each pin, and can't be fetched. Unpinning cancels the `Add` 
 `Remove` with the `id` `{add-id}/remove` and the same `object` and `target`, after any request with the `Add` to the same
 server has ended. Deleting a pinned status only sends its `Delete`, as on Mastodon.
 
-An `Add` or `Remove` from another server is acted on if its `target` is the `featured` collection given in its actor's
-document, and its `object` is the ID of a status on the actor's host and port, alone or embedded as a [status object](#receiving-statuses).
+#### Receiving pins
+
+An `Add` or `Remove` from another server is acted on if:
+
+- its `target` is the `featured` collection given in its actor's document, which is only used if it's an HTTPS URL on
+  the same host and port as the actor
+- its `object` is the ID of a status on the actor's host and port, alone or embedded as a
+  [status object](#receiving-statuses)
+
 An `Add` or `Remove` of a `Hashtag` is a change to the actor's [featured tags](#featured-tags), and anything else is
-ignored, including Mastodon's `Add`s of its own collections. The `featured` collection
-in an actor document is only used if it's an HTTPS URL on the same host and port as the actor. An `Add` or `Remove`
-without an `id`, as Mastodon and Misskey send them, is only accepted from the actor that signed it, and can't be
-[forwarded](#forwarded-activities).
+ignored, including Mastodon's `Add`s of its own collections. One without an `id`, as Mastodon and Misskey send them, is
+only accepted from the actor that signed it, and can't be [forwarded](#forwarded-activities).
 
-An `Add` pins the status if it's stored here and attributed to the actor. One that isn't stored is fetched from its
+**An `Add`** pins the status if it's stored here and attributed to the actor. One that isn't stored is fetched from its
 `id`, signed as the local account that has followed the actor the longest, once its host has a
-[turn](#forwarded-activities), and pinned if it comes back as a public, unlisted, or followers-only `Note` with that
-`id`, attributed to the actor alone, with a `published`. A followers-only one is shown to the actor's followers here.
-It's stored as [backfill](#backfill) stores statuses.
+[turn](#forwarded-activities). Nothing is fetched if no local account follows the actor.
 
-Nothing is fetched if no local account follows the actor. A `Remove` unpins the status whether or not it's stored. A
-repeat of either is processed again, since pinning a status a second time sends the same `Add` as the first time, and
-they're ordered by when they last arrived here: a `Remove` stops an `Add` that arrived before it from pinning the
-status if that's processed later, for about 34 days. At most 40 pins are kept for an actor.
+It's pinned if it comes back as a public, unlisted, or followers-only `Note` with that `id`, attributed to the actor
+alone, with a `published`. A followers-only one is shown to the actor's followers here. It's stored as
+[backfill](#backfill) stores statuses.
 
-When a `Follow` from here is accepted, and when an actor sends an `Update` of itself, its `featured` collection is
-fetched, signed as the local account that has followed the actor the longest, as Mastodon signs it as one of its
-followers, with a turn of its own, and replaces the actor's pins. This is how pins from before a follow are learned,
-and the only way at all from servers that don't send `Add`s, such as GoToSocial. The collection is read like an outbox
-for [backfill](#backfill): it has to be an `OrderedCollection` or `Collection` with the `id` that was fetched, its
-`first` page can be embedded or fetched, and up to 40 items of `orderedItems` or `items` are read, the first as the
-most recently pinned. An item can be an embedded `Note` attributed to the actor, which is stored if an `Add` could pin
-it, or the ID of a status on the actor's host and port, which is fetched like a status an `Add` names if it isn't
-stored.
+**A `Remove`** unpins the status whether or not it's stored.
 
-Other items are skipped. An actor whose document has no `featured` has no pins.
+A repeat of either is processed again, since pinning a status a second time sends the same `Add` as the first time.
+They're ordered by when they last arrived here: a `Remove` stops an `Add` that arrived before it from pinning the status
+if that's processed later, for about 34 days. At most 40 pins are kept for an actor.
+
+#### Reading `featured` collections
+
+An actor's `featured` collection is fetched when a `Follow` from here is accepted, and when the actor sends an `Update`
+of itself. What's listed replaces the actor's pins. This is how pins from before a follow are learned, and the only way
+at all from servers that don't send `Add`s, such as GoToSocial.
+
+The fetch is signed as the local account that has followed the actor the longest, as Mastodon signs it as one of its
+followers, with a turn of its own. The collection is read like an outbox for [backfill](#backfill):
+
+- It has to be an `OrderedCollection` or `Collection` with the `id` that was fetched, and its `first` page can be
+  embedded or fetched.
+- Up to 40 items of `orderedItems` or `items` are read, the first as the most recently pinned.
+- An item can be an embedded `Note` attributed to the actor, which is stored if an `Add` could pin it.
+- An item can also be the ID of a status on the actor's host and port. If it isn't stored, it's fetched like a status an
+  `Add` names.
+- Other items are skipped.
+
+An actor whose document has no `featured` has no pins.
 
 ### Featured tags
 
@@ -1442,21 +1655,31 @@ the `Remove`, and are addressed to `as:Public`, with the followers in `cc`. A `R
 }
 ```
 
+#### Receiving featured tags
+
 An actor from another server features the hashtags its `featuredTags` collection lists, as Mastodon serves them. The
-collection is only used if it's an HTTPS URL on the same host and port as the actor. It's fetched when a `Follow` from
-here is accepted, when the actor sends an `Update` of itself, and when it sends an `Add` or `Remove` of a `Hashtag`
-whose `target` is its `featured` or `featuredTags` collection, as Mastodon sends one when a tag is featured or no longer
-is. The `Add` or `Remove` only starts the fetch, so the collection decides which tags are featured, whatever order these
+collection is only used if it's an HTTPS URL on the same host and port as the actor. It's fetched when:
+
+- A `Follow` from here is accepted.
+- The actor sends an `Update` of itself.
+- The actor sends an `Add` or `Remove` of a `Hashtag` whose `target` is its `featured` or `featuredTags` collection, as
+  Mastodon sends one when a tag is featured or no longer is.
+
+The `Add` or `Remove` only starts the fetch, so the collection decides which tags are featured, whatever order these
 arrive in. It's fetched once more a minute later, in case a fetch that was already running read it from before the
 change.
 
 The fetch is signed as this server's [instance actor](#instance-actor), since featured tags are public, with a turn of
-its own, so an actor nobody here follows can have them too. The collection is read as [pins](#pinned-statuses) are:
-it has to be an `OrderedCollection` or `Collection` with the `id` that was fetched, and its `first` page can be embedded
-or fetched. Of the first 10 items of `orderedItems` or `items`, each `Hashtag` with a valid tag name in its `name`, with
-or without its `#`, is featured, and the others are skipped. What's listed replaces what was featured. A collection that
-can't be fetched, or isn't one, leaves the tags as they were, and an actor whose document has no `featuredTags` features
-none.
+its own, so an actor nobody here follows can have them too. The collection is read as [pins](#reading-featured-collections)
+are:
+
+- It has to be an `OrderedCollection` or `Collection` with the `id` that was fetched, and its `first` page can be
+  embedded or fetched.
+- The first 10 items of `orderedItems` or `items` are read. Each `Hashtag` with a valid tag name in its `name`, with or
+  without its `#`, is featured, and the others are skipped.
+- What's listed replaces what was featured.
+- A collection that can't be fetched, or isn't one, leaves the tags as they were. An actor whose document has no
+  `featuredTags` features none.
 
 ### Quotes
 
@@ -1480,33 +1703,47 @@ A local quote's `Note` has the quoted status's ID in `quote`, and, once the quot
 ```
 
 Servers that only read those can't tell an approved quote from one that isn't, so they're left out until it's approved.
-An approved quote of someone else's status also has the approval in `quoteAuthorization`. The `content` starts with
-Mastodon's fallback, `<p class="quote-inline">RE: <a href="…">…</a></p>`, unless the text already links to the quoted
-status. So does each language in `contentMap`, unless its own text links to it. The quoted status's author is addressed in `cc`, or in `to` for a direct status, without a `Mention` tag, so that
-their server can see a followers-only quote.
+An approved quote of someone else's status also has the approval in `quoteAuthorization`.
+
+The `content` starts with Mastodon's fallback, `<p class="quote-inline">RE: <a href="…">…</a></p>`, unless the text
+already links to the quoted status. So does each language in `contentMap`, unless its own text links to it.
+
+The quoted status's author is addressed in `cc`, or in `to` for a direct status, without a `Mention` tag, so that their
+server can see a followers-only quote.
+
+##### Asking for approval
 
 A quote of another server's status is pending until its author's server answers a `QuoteRequest`, signed as the quoting
 user and sent to the quoted author's own `inbox`, with the quote embedded as its `instrument`:
 
 ```json
 {
-  "@context": ["https://www.w3.org/ns/activitystreams", {"QuoteRequest": "https://w3id.org/fep/044f#QuoteRequest"}],
+  "@context": ["https://www.w3.org/ns/activitystreams", {
+    "QuoteRequest": "https://w3id.org/fep/044f#QuoteRequest"
+  }],
   "id": "https://elysium.example/users/alice/statuses/019a0000-0000-7000-8000-000000000002#quote_request",
   "type": "QuoteRequest",
   "actor": "https://elysium.example/users/alice",
   "to": ["https://example.com/users/bob"],
   "object": "https://example.com/users/bob/statuses/1",
-  "instrument": {"id": "https://elysium.example/users/alice/statuses/019a0000-0000-7000-8000-000000000002", "type": "Note", "quote": "https://example.com/users/bob/statuses/1"}
+  "instrument": {
+    "id": "https://elysium.example/users/alice/statuses/019a0000-0000-7000-8000-000000000002",
+    "type": "Note",
+    "quote": "https://example.com/users/bob/statuses/1"
+  }
 }
 ```
 
 The real `@context` and `instrument` have every term and property that a `Note` has. The `Create` is sent straight
-away, as on Mastodon, rather than after the answer. An `Accept` has to be signed by the quoted author, name the
-request by its `id`, alone or embedded, and have a `QuoteAuthorization` on the quoted author's host and port as its
-`result`, which isn't fetched. A `Reject` from the quoted author rejects the quote, and an `Accept` that follows it
-approves it.
+away, as on Mastodon, rather than after the answer.
 
-Either way, an `Update` of the quote follows, as below, unless a rejection only changes a quote that was never shown.
+- **An `Accept`** has to be signed by the quoted author, and name the request by its `id`, alone or embedded. Its
+  `result` has to be a `QuoteAuthorization` on the quoted author's host and port, which isn't fetched.
+- **A `Reject`** from the quoted author rejects the quote. An `Accept` that follows it approves it.
+
+Either way, an `Update` of the quote [follows](#updates-of-quotes), unless a rejection only changes a quote that was
+never shown.
+
 A request whose status is deleted first isn't sent. A request that's still unanswered a minute after it was delivered
 is sent once more, under the same `id`, since Mastodon can drop one that it reads while it's still storing the
 `Create`.
@@ -1515,45 +1752,66 @@ A local user can ask again for a quote that's pending, rejected, or revoked, at 
 `QuoteRequest` under a new `id`, `{status-uri}#quote_request/{milliseconds}`, since a server answers a repeat of the
 same request the same way. Only the newest request's answer counts.
 
-An edit that removes a quote sends an `Update` whose `Note` has none of the properties above. One that quotes another
-status sends an `Update` with the new quote, and approval is asked for as for a new quote, except that a `QuoteRequest`
-has a new `id`, as when asking again, so an answer to an earlier request doesn't count. The quoted author of a quote
-that's removed or replaced stays addressed in `cc`, or in `to` for a direct status, so their server gets the `Update`.
+##### Quotes that need no approval
 
 A status on a server that doesn't say who can quote it, with an `interactionPolicy`, is taken to be from a server that
-can't approve quotes, so a quote of it is shown, and sent with all of the properties above, straight away. Its
-`QuoteRequest` is still sent, and a `Reject` still rejects it. A status that does say who can quote it can't be quoted by
+can't approve quotes. So a quote of it is shown, and sent with all of the [quote properties](#quoting-a-status), straight
+away. Its `QuoteRequest` is still sent, and a `Reject` still rejects it.
+
+A status that does say who can quote it can't be quoted by
 anyone it leaves out, and is pending otherwise. A local user's quote of their own status needs no approval.
 
-When a local quote is approved, rejected, or has its approval withdrawn, or a local user changes who can quote a status,
-an `Update` of the `Note` goes to everyone its `Create` went to. Its ID is `{status-uri}#updates/{milliseconds}`, like an
-edit's, and its `updated` is when that happened, a second later than any version sent before, so a server that applies
-edits by `updated` takes it as the newest. A fetched `Note`'s `updated` is still only when it was last edited.
+##### Updates of quotes
+
+An edit that removes a quote sends an `Update` whose `Note` has none of the quote properties. One that quotes another
+status sends an `Update` with the new quote. Approval is asked for as for a new quote, except that the `QuoteRequest` has
+a new `id`, as when asking again, so an answer to an earlier request doesn't count. The quoted author of a quote that's
+removed or replaced stays addressed in `cc`, or in `to` for a direct status, so their server gets the `Update`.
+
+An `Update` of the `Note` also goes to everyone its `Create` went to when a local quote is approved, rejected, or has its
+approval withdrawn, or when a local user changes who can quote a status. Its ID is
+`{status-uri}#updates/{milliseconds}`, like an edit's. Its `updated` is when that happened, a second later than any
+version sent before, so a server that applies edits by `updated` takes it as the newest. A fetched `Note`'s `updated` is
+still only when it was last edited.
 
 #### Quote policies
 
 Each local `Note` says who can quote it in an `interactionPolicy`, as Mastodon sends it:
 
 ```json
-"interactionPolicy": {"canQuote": {"automaticApproval": ["https://www.w3.org/ns/activitystreams#Public"]}}
+"interactionPolicy": {
+  "canQuote": {"automaticApproval": ["https://www.w3.org/ns/activitystreams#Public"]}
+}
 ```
 
-`automaticApproval` holds the public collection, the author's `followers` collection, or, when only the author's
-quotes are approved automatically, the author. A followers-only or direct status, or one posted before this server
-supported quotes, can only be quoted by its author. A local user can choose, for each status or for all of their new
-ones, whether the quotes that aren't approved automatically are rejected or wait for them to approve by hand. When
-they wait, `manualApproval` has the public collection.
+`automaticApproval` holds the public collection, the author's `followers` collection, or, when only the author's quotes
+are approved automatically, the author. A followers-only or direct status, or one posted before this server supported
+quotes, can only be quoted by its author.
+
+A local user can choose, for each status or for all of their new ones, whether the quotes that aren't approved
+automatically are rejected or wait for them to approve by hand. When they wait, `manualApproval` has the public
+collection.
 
 When nobody else's quotes are approved automatically:
 
 ```json
-"interactionPolicy": {"canQuote": {"automaticApproval": ["https://elysium.example/users/bob"], "manualApproval": ["https://www.w3.org/ns/activitystreams#Public"]}}
+"interactionPolicy": {
+  "canQuote": {
+    "automaticApproval": ["https://elysium.example/users/bob"],
+    "manualApproval": ["https://www.w3.org/ns/activitystreams#Public"]
+  }
+}
 ```
 
 When their followers' quotes are approved automatically:
 
 ```json
-"interactionPolicy": {"canQuote": {"automaticApproval": ["https://elysium.example/users/bob/followers"], "manualApproval": ["https://www.w3.org/ns/activitystreams#Public"]}}
+"interactionPolicy": {
+  "canQuote": {
+    "automaticApproval": ["https://elysium.example/users/bob/followers"],
+    "manualApproval": ["https://www.w3.org/ns/activitystreams#Public"]
+  }
+}
 ```
 
 The policy is what decides, at the time of the request. Changing it doesn't change what's been approved, or what's
@@ -1566,24 +1824,32 @@ neither, or empty arrays, counts as none.
 
 #### Answering a `QuoteRequest`
 
-A `QuoteRequest` of a local status is answered by its author's policy. It has to have an `object` that's a public or
-unlisted local status, and an `instrument` that's the `actor`'s own `Note`, attributed to the `actor` alone, with an
-`id` on the same host and port, whose quote is that `object`. One sent as an ID is fetched. Anything else is ignored.
+A `QuoteRequest` of a local status is answered by its author's policy. It has to have:
 
-A followers-only or direct status is only quoted by its author, so a request for one is ignored, as on Mastodon.
+- An `object` that's a public or unlisted local status. A followers-only or direct status is only quoted by its author,
+  so a request for one is ignored, as on Mastodon.
+- An `instrument` that's the `actor`'s own `Note`, attributed to the `actor` alone, with an `id` on the same host and
+  port, whose quote is that `object`. One sent as an ID is fetched.
 
-A request that the policy refuses, including from an actor the author has blocked, gets a `Reject` that embeds it, and
-nothing is stored. One that it allows stores the `instrument` as the actor's status, if it isn't stored already, as
-long as it's public or unlisted, or names the quoted author in `to` or `cc`. A request the policy approves
-automatically then gets an `Accept`. One the author approves by hand gets nothing until they decide, which can be any
-time later, and then an `Accept` or a `Reject` as below.
+Anything else is ignored. The answer depends on the policy:
 
-A repeat while it's waiting gets nothing either. The `Accept` is signed as the quoted author and sent to the actor's
-own `inbox`:
+| Request                                                                  | Answer                                       |
+|--------------------------------------------------------------------------|----------------------------------------------|
+| Refused by the policy, or from an actor the author has blocked           | A `Reject` that embeds it                    |
+| Approved automatically                                                   | An `Accept`                                  |
+| Approved by hand                                                         | Nothing until the author decides, at any time later. Then an `Accept` or a `Reject` |
+| A repeat of one that's waiting                                           | Nothing                                      |
+
+Nothing is stored for a refused request. One that the policy allows stores the `instrument` as the actor's status, if it
+isn't stored already, as long as it's public or unlisted, or names the quoted author in `to` or `cc`.
+
+The `Accept` is signed as the quoted author and sent to the actor's own `inbox`:
 
 ```json
 {
-  "@context": ["https://www.w3.org/ns/activitystreams", {"QuoteRequest": "https://w3id.org/fep/044f#QuoteRequest"}],
+  "@context": ["https://www.w3.org/ns/activitystreams", {
+    "QuoteRequest": "https://w3id.org/fep/044f#QuoteRequest"
+  }],
   "id": "https://elysium.example/users/bob#accepts/quote_requests/{sha256-of-request-id}",
   "type": "Accept",
   "actor": "https://elysium.example/users/bob",
@@ -1613,7 +1879,12 @@ or `application/ld+json` with any profile, and has `Vary: Signature`. It names b
 
 ```json
 {
-  "@context": ["https://www.w3.org/ns/activitystreams", {"QuoteAuthorization": "https://w3id.org/fep/044f#QuoteAuthorization", "gts": "https://gotosocial.org/ns#", "interactingObject": {"@id": "gts:interactingObject", "@type": "@id"}, "interactionTarget": {"@id": "gts:interactionTarget", "@type": "@id"}}],
+  "@context": ["https://www.w3.org/ns/activitystreams", {
+    "QuoteAuthorization": "https://w3id.org/fep/044f#QuoteAuthorization",
+    "gts": "https://gotosocial.org/ns#",
+    "interactingObject": {"@id": "gts:interactingObject", "@type": "@id"},
+    "interactionTarget": {"@id": "gts:interactionTarget", "@type": "@id"}
+  }],
   "id": "https://elysium.example/users/bob/quote_authorizations/019a0000-0000-7000-8000-000000000003",
   "type": "QuoteAuthorization",
   "attributedTo": "https://elysium.example/users/bob",
@@ -1622,10 +1893,11 @@ or `application/ld+json` with any profile, and has `Vary: Signature`. It names b
 }
 ```
 
-One for a public or unlisted quote is served to anyone. One for a followers-only or direct quote is only served to a
-signer who can see the quote: its author, or an actor it mentions or was addressed to, and for a local quote, whoever
-its `Note` is served to. Everyone else gets a `404`, as does an approval that's been revoked, or whose statuses are
-gone. A suspended user's approvals get a `403`, and a deleted user's a `410`.
+- One for a public or unlisted quote is served to anyone.
+- One for a followers-only or direct quote is only served to a signer who can see the quote: its author, or an actor it
+  mentions or was addressed to, and for a local quote, whoever its `Note` is served to.
+- Everyone else gets a `404`, as does an approval that's been revoked, or whose statuses are gone.
+- A suspended user's approvals get a `403`, and a deleted user's a `410`.
 
 Each approval has its own `id`, which is never served again once it's revoked.
 
@@ -1639,11 +1911,19 @@ for approval has no `QuoteAuthorization`, so revoking it only hides it here.
 
 #### Receiving quotes
 
-A remote `Note` quotes the first status named by `quote`, `_misskey_quote`, `quoteUrl`, or `quoteUri`, in that order, or
-else by a `Link` tag whose `rel` is `https://misskey-hub.net/ns#_misskey_quote`, or Misskey's other spelling of it,
-`https://misskey-hub.net/ns/#_misskey_quote`. Each can be an ID, an object with one, or an array, whose first item is
-read. A `Note` that quotes something is stored if it would be anyway, or if it's public or unlisted and quotes a local
-user's status, unless that user blocks its author. It's shown as a quote once it's been checked:
+A remote `Note` quotes the first status named by one of these, in this order:
+
+1. `quote`
+2. `_misskey_quote`
+3. `quoteUrl`
+4. `quoteUri`
+5. A `Link` tag whose `rel` is `https://misskey-hub.net/ns#_misskey_quote`, or Misskey's other spelling of it,
+   `https://misskey-hub.net/ns/#_misskey_quote`
+
+Each property can be an ID, an object with one, or an array, whose first item is read.
+
+A `Note` that quotes something is stored if it would be anyway, or if it's public or unlisted and quotes a local user's
+status, unless that user blocks its author. It's shown as a quote once it's been checked:
 
 - **Its author's own:** a quote of a status by the same actor is approved.
 - **A local status:** the quote is approved through a `QuoteRequest`, above. A quote with only the older properties, from a
@@ -1692,10 +1972,13 @@ arrives first is remembered for 34 days, like a status's, and a quote that names
 
 ### Polls
 
-Polls are `Question` objects, as on Mastodon. A local status with a poll is a `Question` rather than a `Note`, everywhere a
-`Note` is sent or served, with its options in `oneOf`, or in `anyOf` when more than one can be chosen. Each option is an
-anonymous `Note` with the option in `name`, and its votes in `replies.totalItems`. `endTime` is when voting closes, `closed`
-is added once it has, with the same time, and Mastodon's `votersCount` is how many actors have voted:
+Polls are `Question` objects, as on Mastodon. A local status with a poll is a `Question` rather than a `Note`,
+everywhere a `Note` is sent or served. Its other properties are a `Note`'s, and it adds:
+
+- `oneOf`, its options, or `anyOf` when more than one can be chosen. Each option is an anonymous `Note` with the option
+  in `name`, and its votes in `replies.totalItems`.
+- `endTime`, when voting closes. `closed` is added once it has, with the same time.
+- `votersCount`, how many actors have voted, as Mastodon has it.
 
 ```json
 {
@@ -1714,7 +1997,7 @@ is added once it has, with the same time, and Mastodon's `votersCount` is how ma
 }
 ```
 
-Its other properties are a `Note`'s. A local poll has 2 to 4 options, of up to 50 characters, and is open for 5 minutes to a
+A local poll has 2 to 4 options, of up to 50 characters, and is open for 5 minutes to a
 month. Counts are always sent, even for a poll whose totals are hidden from local users until it ends.
 
 #### Voting in a local poll
@@ -1740,12 +2023,16 @@ A vote is a `Create` of a `Note` whose `name` is the option chosen, exactly, and
 }
 ```
 
-It has [the same checks as any `Create`](#receiving-statuses): the `Note` has to be attributed to the `actor` alone,
-with an `id` on the same host and port. The voter has to be an actor that would be [served](#objects) the poll. A
-followers-only poll also takes votes from anyone on a server it was sent to, since that server can show it to accounts
-that don't follow its author. The poll has to be open. A vote is counted once for each option, and once in all for a
-poll that allows one choice, so later votes, and a repeat of the same `id`, are ignored. A vote that isn't counted is
-dropped, rather than stored as a reply, and nothing is sent back.
+A vote has [the same checks as any `Create`](#receiving-statuses): the `Note` has to be attributed to the `actor` alone,
+with an `id` on the same host and port. It's counted if:
+
+- The voter is an actor that would be [served](#objects) the poll. A followers-only poll also takes votes from anyone on
+  a server it was sent to, since that server can show it to accounts that don't follow its author.
+- The poll is open.
+- It's the voter's first for that option, or their first of all in a poll that allows one choice. Later votes, and a
+  repeat of the same `id`, are ignored.
+
+A vote that isn't counted is dropped, rather than stored as a reply, and nothing is sent back.
 
 About 3 minutes after a vote, an `Update` of the `Question` with its new counts goes to everyone its
 [`Create`](#statuses) went to, and to the servers of the actors that voted in it. Votes in those 3 minutes share one
@@ -1764,17 +2051,18 @@ be fetched. A user can vote once, as on Mastodon.
 #### Receiving polls
 
 A `Question` is stored as a status with a poll, everywhere a `Note` is: from a `Create` or an `Update`, a boost, a
-quote, or backfill, with the same checks. Its options are read from `oneOf`, or from `anyOf` when that has any, which
-makes it multiple choice. Each needs a `name`, or a `nameMap`, and options without one are left out. Its votes are
-`replies.totalItems`, and it's stored as a plain status if no option is left.
+quote, or backfill, with the same checks.
 
-Up to 32 options are kept, of up to 1000 characters each, and the rest are cut off. `endTime` is when it closes,
-`closed` as a time closes it then, and `closed: true` closes it now. `votersCount` is read too.
+- **Options** are read from `oneOf`, or from `anyOf` when that has any, which makes it multiple choice. Each needs a
+  `name`, or a `nameMap`, and options without one are left out. Up to 32 are kept, of up to 1000 characters each, and
+  the rest are cut off. It's stored as a plain status if no option is left.
+- **Votes** are each option's `replies.totalItems`, and `votersCount` is read too. Counts are what its server last sent,
+  and a local vote adds to them until then.
+- **Closing:** `endTime` is when it closes, `closed` as a time closes it then, and `closed: true` closes it now.
 
-Its counts are what its server last sent. A local vote adds to them until then. An `Update` of the `Question` replaces
-its counts, `endTime`, `closed`, and `votersCount` whatever its `updated` says, as long as its options and whether
-it's multiple choice are the same. One that changes those is an edit, with the [usual order](#receiving-updates),
-which drops the votes from here, as on Mastodon.
+An `Update` of the `Question` replaces its counts, `endTime`, `closed`, and `votersCount` whatever its `updated` says, as
+long as its options and whether it's multiple choice are the same. One that changes those is an edit, with the
+[usual order](#receiving-updates), which drops the votes from here, as on Mastodon.
 
 The `Question` is also fetched again, signed as the [instance actor](#instance-actor), when it ends, and when a local
 user views it more than 5 minutes after it was last fetched, unless it had ended by then. What's fetched has to have
@@ -1784,7 +2072,7 @@ the same `id`, attributed to the status's author.
 
 When a local user blocks an actor on another server, a `Block` signed as the user is sent to that actor's own `inbox`, never
 a shared one, and addressed only to them. Its `id` is `{actor-uri}#blocks/{uuid}`, which is new each time. Admins can
-[turn this off](docs/configuration.md) with `elysium.federation.send-blocks`.
+[turn this off](docs/configuration.md#federation-settings) with `elysium.federation.send-blocks`.
 
 ```json
 {
@@ -1797,12 +2085,17 @@ a shared one, and addressed only to them. Its `id` is `{actor-uri}#blocks/{uuid}
 }
 ```
 
-Whether or not the `Block` is sent, the follows between them end, as on Mastodon: the user's follow of the actor, or request
-to follow, is withdrawn with an `Undo` of the `Follow`, the same as [unfollowing](#following-other-actors), and the actor's
-follow of the user gets a `Reject` of its `Follow`, accepted or not, shaped like the one in [follows](#follows). A `Follow`
-from a blocked actor is answered with a `Reject` and not stored, so it can be sent again once the block is lifted. A user
-can also block a whole server for themselves. That isn't sent anywhere, but each of their followers on that server gets a
-`Reject`, and that server's `Follow`s of them are refused the same way.
+Whether or not the `Block` is sent, the follows between them end, as on Mastodon:
+
+- The user's follow of the actor, or request to follow, is withdrawn with an `Undo` of the `Follow`, the same as
+  [unfollowing](#following-other-actors).
+- The actor's follow of the user gets a `Reject` of its `Follow`, accepted or not, shaped like the one in
+  [follows](#follows).
+- A later `Follow` from the blocked actor is answered with a `Reject` and not stored, so it can be sent again once the
+  block is lifted.
+
+A user can also block a whole server for themselves. That isn't sent anywhere, but each of their followers on that server
+gets a `Reject`, and that server's `Follow`s of them are refused the same way.
 
 Unblocking cancels the `Block` if it hasn't been sent, and sends an `Undo` either way, with the `id` `{block-id}/undo` and the
 `Block` embedded, after any request with the `Block` to the same server has ended. Follows don't come back.
@@ -1810,20 +2103,27 @@ Unblocking cancels the `Block` if it hasn't been sent, and sends an `Undo` eithe
 A user can set a block to expire. The `Block` doesn't say so, and the same `Undo` is sent within about a minute of when it
 expires. Changing when a block ends sends nothing.
 
+#### Receiving blocks
+
 A `Block` from another server is stored if its `object` is a local user, and its actor's follow of the user is removed
 without an answer. The user's follow of the actor, or request to follow, is withdrawn with an `Undo`. While it stands,
-the user can't follow the actor. An `Undo` lifts it if its `object` names the `Block` by `id`, embeds it, or embeds a
-`Block` with no `id` whose `object` is the user.
+the user can't follow the actor.
 
-Only the actor that sent the `Block` can undo it, and activities are ordered by when they arrived here, as for
-[likes](#likes).
+An `Undo` lifts it if its `object` names the `Block` by `id`, embeds it, or embeds a `Block` with no `id` whose `object`
+is the user. Only the actor that sent the `Block` can undo it, and activities are ordered by when they arrived here, as
+for [likes](#likes).
 
-While either blocks the other, nothing new by the user goes straight to the actor's inbox: a status's `Create` and `Update`s
-leave out a blocked actor it mentions or replies to, though its `Delete` doesn't, since the actor can have it from before. A
-user who blocks an actor or its server isn't a recipient of anything that actor sends, and a signed fetch of the user's `Note`
-by that actor, or by any actor on that server, gets a `404`. A blocked actor's server can still get the user's public
-statuses through a shared inbox, for its other users who follow them, and unless [signed fetches are required](#authorized-fetch), anyone can fetch public
-statuses without a signature.
+#### Effects while a block stands
+
+- **Deliveries:** while either blocks the other, nothing new by the user goes straight to the actor's inbox. A status's
+  `Create` and `Update`s leave out a blocked actor it mentions or replies to. Its `Delete` doesn't, since the actor can
+  have it from before.
+- **What the actor sends:** a user who blocks an actor or its server isn't a recipient of anything that actor sends.
+- **Fetches:** a signed fetch of the user's `Note` by an actor the user blocks, or by any actor on a server they block,
+  gets a `404`.
+
+A blocked actor's server can still get the user's public statuses through a shared inbox, for its other users who follow
+them. Unless [signed fetches are required](#authorized-fetch), anyone can fetch public statuses without a signature.
 
 ### Reports
 
@@ -1957,55 +2257,76 @@ for good. A deleted account's `Note`s all get the same answer, whatever their ID
 
 A suspended account's actor document has no profile: no `name`, `summary`, `icon`, `image`, `attachment`, or `updated`.
 
-- **Suspending a local account:** Its followers' servers get an `Update` of the actor with `suspended: true`, and an
-  `Update` without it if the suspension ends, each signed by the actor, with its own ID. They aren't ordered, so if a
-  server is down through a quick suspension and its end, the older `Update` can arrive last, and that server has it
-  wrong until it next refreshes the actor. Followers are kept. A status's `Create` or `Update` still queued is
-  dropped, and isn't sent if the suspension ends.
+#### Suspending a local account
 
-  Other activities still queued, such as a status's `Delete` or a follow's `Accept`, wait and are sent within 10
-  minutes of the suspension ending, unless that takes more than 33 days. A `Follow` of a suspended account gets no
-  answer, and an `Undo` of one works as usual.
-- **Deleting a local account:** Its followers' servers get a `Delete` signed by the actor, whose `object` is the
-  actor's URI, with the ID `{actor-uri}#delete`. No `Delete` is sent for each status. The actor document answers `410`
-  straight away, so a server has to verify the `Delete` with a key it already has. Deliveries can be retried for up to
-  34 days.
+Its followers' servers get an `Update` of the actor with `suspended: true`, and an `Update` without it if the suspension
+ends, each signed by the actor, with its own ID. They aren't ordered, so if a server is down through a quick suspension
+and its end, the older `Update` can arrive last. That server then has it wrong until it next refreshes the actor.
 
-  Who's told comes from who follows the account then, so a server whose followers have all left keeps its copy. Each
-  account on another server that it follows, or has asked to follow, also gets an `Undo` of the `Follow`, the same as
-  for [unfollowing](#following-other-actors).
-- **Suspending a remote actor:** A delivery signed with its key gets a `403`, and its activities are refused,
-  including any still queued, apart from its own `Delete` of itself, which is [checked with its
-  server](#receiving-deletes). Its document isn't fetched or refreshed. Its follows are removed, and aren't restored
-  if the suspension ends, so it would have to follow again. Nothing more is sent to its personal inbox, but a shared
-  inbox still gets activities for other followers.
+- Followers are kept. A `Follow` of a suspended account gets no answer, and an `Undo` of one works as usual.
+- A status's `Create` or `Update` still queued is dropped, and isn't sent if the suspension ends.
+- Other activities still queued, such as a status's `Delete` or a follow's `Accept`, wait and are sent within 10 minutes
+  of the suspension ending, unless that takes more than 33 days.
 
-  Its stored statuses stop being shown, and come back if the suspension ends. Its own server isn't told. Only an actor
-  that's already stored can be suspended.
-- **Deleting a remote actor:** this happens when its server [sends a `Delete`](#receiving-deletes) of it, and is treated
-  like a suspension that can't end, except that its statuses are removed too.
+#### Deleting a local account
+
+Its followers' servers get a `Delete` signed by the actor, whose `object` is the actor's URI, with the ID
+`{actor-uri}#delete`. No `Delete` is sent for each status. The actor document answers `410` straight away, so a server
+has to verify the `Delete` with a key it already has. Deliveries can be retried for up to 34 days.
+
+Who's told comes from who follows the account then, so a server whose followers have all left keeps its copy. Each
+account on another server that it follows, or has asked to follow, also gets an `Undo` of the `Follow`, the same as for
+[unfollowing](#following-other-actors).
+
+#### Suspending a remote actor
+
+Only an actor that's already stored can be suspended. Its own server isn't told.
+
+- A delivery signed with its key gets a `403`, and its activities are refused, including any still queued. The exception
+  is its own `Delete` of itself, which is [checked with its server](#checks-with-the-objects-server).
+- Its document isn't fetched or refreshed.
+- Its follows are removed, and aren't restored if the suspension ends, so it would have to follow again.
+- Nothing more is sent to its personal inbox, but a shared inbox still gets activities for other followers.
+- Its stored statuses stop being shown, and come back if the suspension ends.
+
+#### Deleting a remote actor
+
+This happens when its server [sends a `Delete`](#receiving-deletes) of it, and is treated like a suspension that can't
+end, except that its statuses are removed too.
 
 ### Domain blocks
 
 Admins can [block a domain](docs/accounts.md#domain-blocks), which also covers its subdomains and every port. Domains
-are compared in lowercase ASCII, without a trailing dot. A block is a suspension, which is what most of this section
-describes, a limit (Mastodon's `silence`), or no action (Mastodon's `noop`), which only rejects what it says.
+are compared in lowercase ASCII, without a trailing dot. There are three kinds of block:
+
+| Block      | Mastodon's name | Effect                                                                               |
+|------------|-----------------|--------------------------------------------------------------------------------------|
+| Suspension | `suspend`       | Stops federation, and removes data, as [Suspended servers](#suspended-servers) describes |
+| Limit      | `silence`       | [Keeps the server's actors](#limited-servers) out of public timelines and trends     |
+| No action  | `noop`          | Federates as usual, apart from [rejected media](#rejected-media)                     |
+
+A block also covers a stored actor whose [verified address](#webfinger) is on the blocked domain, whatever server hosts
+it, as Mastodon's blocks cover the domain in an account's `acct`.
+
+These are an admin's blocks. A user's own block of a server [isn't federated](#blocks), apart from the `Reject`s it sends.
+
+#### Limited servers
 
 A limited server federates as usual, and nothing is removed. Its actors' `Follow`s of local users
 [wait for approval](#follows), and their statuses are left out of public timelines and trends here, but they're
-delivered, accepted, and served as before. An admin can also limit a single actor, local or remote, with the same
-effects. Limits aren't sent to other servers. A server with no action federates as usual.
+delivered, accepted, and served as before.
 
-If its media is rejected, its actors' attachments aren't downloaded, and are shown as links to their server, whatever
-the file's host is, and neither are its custom emoji. An admin can also reject the media of one account on another
-server, which doesn't cover emoji, since they belong to the server. A suspension rejects media too.
+An admin can also limit a single actor, local or remote, with the same effects. Limits aren't sent to other servers.
 
-A block also covers a stored actor whose [verified address](#webfinger) is on the blocked domain, whatever server hosts
-it, as Mastodon's blocks cover the domain in an account's `acct`. Its activities and signed fetches are refused, nothing
-new is sent to an inbox that only such actors use, and its data is removed as for the blocked domain's own actors. It
-isn't fetched again while the block lasts, so that its server can't drop the address to get out from under the block.
-Deliveries already queued to its inbox are still sent. An actor that isn't stored yet is only checked by its host, and an
-address on a blocked domain isn't verified.
+#### Rejected media
+
+If a server's media is rejected, its actors' attachments aren't downloaded, and are shown as links to their server,
+whatever the file's host is. Its custom emoji aren't downloaded either. A suspension rejects media too.
+
+An admin can also reject the media of one account on another server. That doesn't cover emoji, since they belong to the
+server.
+
+#### Suspended servers
 
 - **Inbound:** A delivery signed with a key on a blocked domain gets a `403`, before any key is fetched, so it doesn't use up
   any limits. This also applies to keys this server has already cached. A signature that's malformed or out of date still
@@ -2021,18 +2342,34 @@ address on a blocked domain isn't verified.
   blocked isn't delivered. Following again counts as a new follow, and that server isn't sent a `Delete` for a followers-only
   status it was sent before the block, so it keeps any copy it has.
 
-An admin can also turn on [allowlist mode](docs/accounts.md#allowlist-mode), as Mastodon's limited federation mode
-does. While it's on, every server that no allow covers is treated as suspended, as described here, and
-[signed fetches are required](#authorized-fetch). Allows cover subdomains and every port, as blocks do. A server reached
-by its IP address can't be allowed. Allowed servers' attachments and emoji are still downloaded from other hosts, and
-pages that profiles link to are still fetched to verify them, unless the host is suspended. Turning the mode on, or
-removing an allow while it's on, removes existing data as a new suspension does.
+For a stored actor that's only covered because its [verified address](#webfinger) is on the suspended domain:
 
-These are an admin's blocks. A user's own block of a server [isn't federated](#blocks), apart from the `Reject`s it sends.
+- Its activities and signed fetches are refused, and its data is removed as for the blocked domain's own actors.
+- Nothing new is sent to an inbox that only such actors use. Deliveries already queued to its inbox are still sent.
+- It isn't fetched again while the block lasts, so that its server can't drop the address to get out from under the
+  block.
+- An actor that isn't stored yet is only checked by its host, and an address on a blocked domain isn't verified.
 
-A block doesn't stop a server's users from reading this server's public pages, or its documents unless
-[signed fetches are required](#authorized-fetch), or recall a delivery that's already being sent. It only covers names, so it doesn't apply to a server that moves to an unrelated
-domain, or that's reached by its IP address, and IP addresses can't be blocked.
+A suspension doesn't:
+
+- stop a server's users from reading this server's public pages, or its documents unless
+  [signed fetches are required](#authorized-fetch)
+- recall a delivery that's already being sent
+- apply to a server that moves to an unrelated domain, or that's reached by its IP address, since a domain block only
+  covers names
+
+#### Allowlist mode
+
+An admin can also turn on [allowlist mode](docs/accounts.md#allowlist-mode), as Mastodon's limited federation mode does.
+While it's on, every server that no allow covers is treated as [suspended](#suspended-servers), and
+[signed fetches are required](#authorized-fetch).
+
+- Allows cover subdomains and every port, as blocks do. A server reached by its IP address can't be allowed.
+- Allowed servers' attachments and emoji are still downloaded from other hosts, and pages that profiles link to are still
+  fetched to verify them, unless the host is suspended.
+- Turning the mode on, or removing an allow while it's on, removes existing data as a new suspension does.
+
+#### Finding out about a suspension
 
 Admins can [publish the list of suspended and limited domains](docs/accounts.md#domain-blocks). Anyone can check whether a domain
 is suspended even when the list is hidden. The `403` comes before the signature is checked, so a request naming a key
@@ -2040,12 +2377,22 @@ on that domain gets one regardless of where it came from. Mastodon and GoToSocia
 
 ### HTTP Signatures
 
-The server supports [draft-cavage-http-signatures-12](https://datatracker.ietf.org/doc/html/draft-cavage-http-signatures-12)
-and [RFC 9421](https://www.rfc-editor.org/rfc/rfc9421) HTTP Message Signatures, including RFC 9421 signatures made
-with Ed25519 or with post-quantum ML-DSA-44, as [httpsig-pq v1.0.1](https://c2sp.org/httpsig-pq@v1.0.1) defines it. Inboxes require signatures, fetches of
-`Note`s check one if it's sent, and fetches of most documents [require one](#authorized-fetch) unless an admin turns that off. This server signs its fetches of keys, actors, collections, activities, statuses, and quote approvals, and its
-deliveries of the activities that [Activity support](#activity-support) lists as sent. Its WebFinger lookups, downloads
-of attachments, profile images, and custom emoji, and [checks of profile links](#actors) aren't signed.
+The server supports two signature formats:
+
+- [draft-cavage-http-signatures-12](https://datatracker.ietf.org/doc/html/draft-cavage-http-signatures-12)
+- [RFC 9421](https://www.rfc-editor.org/rfc/rfc9421) HTTP Message Signatures, including ones made with Ed25519 or with
+  post-quantum ML-DSA-44, as [httpsig-pq v1.0.1](https://c2sp.org/httpsig-pq@v1.0.1) defines it
+
+Inboxes require signatures. Fetches of `Note`s check one if it's sent, and fetches of most documents
+[require one](#authorized-fetch) unless an admin turns that off.
+
+This server signs:
+
+- its fetches of keys, actors, collections, activities, statuses, and quote approvals
+- its deliveries of the activities that [Activity support](#activity-support) lists as sent
+
+It doesn't sign its WebFinger lookups, its downloads of attachments, profile images, and custom emoji, or its
+[checks of profile links](#profile-link-checks).
 
 - **Signing:** Requests are signed with draft-cavage first, as Mastodon does. If the answer is a `400`, `401`, or
   `403`, the same request is sent once more, signed with RFC 9421 instead. Which format a server accepted isn't
@@ -2082,13 +2429,16 @@ of attachments, profile images, and custom emoji, and [checks of profile links](
 
 ### Integrity proofs
 
-Every activity this server sends has an integrity proof, as [FEP-8b32](https://codeberg.org/fediverse/fep/src/branch/main/fep/8b32/fep-8b32.md)
-describes, made with the `eddsa-jcs-2022` cryptosuite and the sender's Ed25519 key from [`assertionMethod`](#actors).
-A server can also be [set](docs/configuration.md#ml-dsa-proofs) to add a second proof, made with the
-`mldsa44-jcs-2024` cryptosuite and the sender's ML-DSA-44 key, which its actor documents then list. That's off by
-default.
-Activities with no user behind them, such as forwarded reports, are signed by the [instance actor](#instance-actor). A
-server that's sent an activity by someone else can check it with the proof, without fetching it.
+Every activity this server sends has an integrity proof, as
+[FEP-8b32](https://codeberg.org/fediverse/fep/src/branch/main/fep/8b32/fep-8b32.md) describes. A server that's sent an
+activity by someone else can check it with the proof, without fetching it.
+
+The proof is made with the `eddsa-jcs-2022` cryptosuite and the sender's Ed25519 key from
+[`assertionMethod`](#actor-keys). Activities with no user behind them, such as forwarded reports, are signed by the
+[instance actor](#instance-actor).
+
+A server can also be [set](docs/configuration.md#ml-dsa-proofs) to add a second proof, made with the `mldsa44-jcs-2024`
+cryptosuite and the sender's ML-DSA-44 key, which its actor documents then list. That's off by default.
 
 - `https://w3id.org/security/data-integrity/v2` is added at the end of the activity's `@context`. It's protected, so it
   comes after the terms the activity defines.
@@ -2124,11 +2474,13 @@ fetches the activity from the origin.
 - `type` is `DataIntegrityProof`, `cryptosuite` is `eddsa-jcs-2022` or `mldsa44-jcs-2024`, and `proofPurpose` is
   `assertionMethod`.
 - `proofValue` is base58btc (`z`) for `eddsa-jcs-2022`, and base64url without padding (`u`) for `mldsa44-jcs-2024`.
-- `verificationMethod` is a `Multikey` in the `assertionMethod` of the `actor`'s document, as FEP-521a describes,
-  with the `actor` as its `controller`. It's an Ed25519 key for `eddsa-jcs-2022`, and an ML-DSA-44 key in base64url for
-  `mldsa44-jcs-2024`. It's looked up as an HTTP signature's key is, so it has to be on the `actor`'s
-  host, and the key has to be in the document, rather than only its ID. A key that's only in `assertionMethod` isn't
-  accepted for HTTP signatures, and a key in `publicKey` isn't accepted for proofs.
+- `verificationMethod` is a `Multikey` in the `assertionMethod` of the `actor`'s document, as FEP-521a describes, with
+  the `actor` as its `controller`.
+  - It's an Ed25519 key for `eddsa-jcs-2022`, and an ML-DSA-44 key in base64url for `mldsa44-jcs-2024`.
+  - It's looked up as an HTTP signature's key is, so it has to be on the `actor`'s host, and the key has to be in the
+    document, rather than only its ID.
+  - A key that's only in `assertionMethod` isn't accepted for draft-cavage signatures, and a key in `publicKey` isn't
+    accepted for proofs.
 - `created` is there, no more than an hour ahead of this server's clock, and less than about 34 days old, since a repeat
   of an older activity, such as a deleted post's `Create`, might no longer be recognized. `expires`, if it's there, is no
   more than an hour behind the clock.
@@ -2137,7 +2489,7 @@ fetches the activity from the origin.
 - The signature matches the activity, without its `proof`, and without any `signature`, which FEP-8b32 has made after the
   proof.
 
-Fetching the key counts against the sending address's [limit on key fetches](#inboxes), as an HTTP signature's key
+Fetching the key counts against the sending address's [limit on key fetches](#inbox-limits), as an HTTP signature's key
 does. If `proof` is an array, only the first two proofs with a `verificationMethod` on the `actor`'s host are checked,
 since FEP-8b32 says an object shouldn't have more than one.
 
@@ -2149,8 +2501,11 @@ when it cannot verify a proof.
 
 ### Authorized fetch
 
-Signed fetches are required by default, as they are on Mastodon when `AUTHORIZED_FETCH` is on. An admin can [turn this
-off](docs/configuration.md#authorized-fetch), except in [allowlist mode](#domain-blocks), where it's always on. When it's on, a `GET` or `HEAD` of these needs a signature, in either [format](#http-signatures):
+Signed fetches are required by default, as they are on Mastodon when `AUTHORIZED_FETCH` is on. An admin can
+[turn this off](docs/configuration.md#authorized-fetch), except in [allowlist mode](#allowlist-mode), where it's always
+on.
+
+When it's on, a `GET` or `HEAD` of these needs a signature, in either [format](#http-signatures):
 
 - A user's actor document, and their `followers`, `following`, `outbox`, `featured`, and `featuredTags` collections and
   their pages.
@@ -2176,13 +2531,14 @@ the same URLs as the documents above, never need a signature.
 
 An actor document only answers with the `403`.
 
-These are checked before the document is looked up, so a refusal doesn't say whether it exists. Any other valid signature
-is accepted, including an instance actor's, or one from an actor this server hasn't seen before, and gets what an
-unsigned request gets when this is off, apart from followers-only and direct [`Note`s](#objects), and
-followers-only [pins](#pinned-statuses). Key fetches count toward
-the same [limits](#inboxes) as for inboxes.
+These are checked before the document is looked up, so a refusal doesn't say whether it exists. Key fetches count toward
+the same [limits](#inbox-limits) as for inboxes.
 
-Answers from these URLs vary by `Signature` whether or not this is on, and when it's on, a signed answer has
+Any other valid signature is accepted, including an instance actor's, or one from an actor this server hasn't seen
+before. It gets what an unsigned request gets when this is off, apart from followers-only and direct
+[`Note`s](#objects), and followers-only [pins](#pinned-statuses).
+
+Answers from these URLs vary by `Signature` whether or not this is on. When it's on, a signed answer has
 `Cache-Control: no-store, private`. Browsers can't send a `Signature` header to these URLs from another origin, so what
 other sites can read through CORS is the unsigned answer: a `401`, or the shorter actor document.
 
@@ -2246,13 +2602,16 @@ login session in the last 30 and 180 days. The counts can be up to an hour old a
 `elysium.usage.publish` is off.
 
 `openRegistrations` is `true` when anyone can request an account, including when approval is required.
-`metadata.features` advertises Pleroma’s `pleroma_emoji_reactions` and `custom_emoji_reactions` for clients that check
-before offering [emoji reactions](#emoji-reactions), `polls`, `editing`, `quote_posting`,
-`pleroma:bookmark_folders`, and `pleroma:block_expiration`, and Akkoma's `bubble_timeline` while `localBubbleInstances`
-isn't empty.
-`metadata.nodeName` is the server's name or, without one, its domain.
-`metadata.nodeDescription` is a plain-text excerpt of the server's description, up to 200 characters including an
-ellipsis when shortened, or empty if no description is set.
+
+`metadata.nodeName` is the server's name or, without one, its domain. `metadata.nodeDescription` is a plain-text excerpt
+of the server's description, up to 200 characters including an ellipsis when shortened, or empty if no description is
+set.
+
+`metadata.features` advertises features for clients that check before offering them:
+
+- Pleroma’s `pleroma_emoji_reactions` and `custom_emoji_reactions`, for [emoji reactions](#emoji-reactions)
+- `polls`, `editing`, `quote_posting`, `pleroma:bookmark_folders`, and `pleroma:block_expiration`
+- Akkoma's `bubble_timeline`, while `localBubbleInstances` isn't empty
 
 The rest of `metadata` is Pleroma's, for Pleroma frontends such as akkoma-fe, which doesn't start without it:
 

@@ -88,7 +88,8 @@ curl -fLO https://github.com/normikoto/elysium/releases/latest/download/applicat
 install -d -m 755 /opt/elysium
 install -m 644 elysium.jar /opt/elysium/elysium.jar
 
-# Install your config, which only the elysium group can read because it contains your database password
+# Install your config, which only the elysium group can read, because it
+# contains your database password
 install -d -m 750 -g elysium /etc/elysium
 install -m 640 -g elysium application.properties.example /etc/elysium/application.properties
 # Edit /etc/elysium/application.properties...
