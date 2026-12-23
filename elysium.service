@@ -9,6 +9,12 @@ After=network-online.target postgresql.service
 Wants=network-online.target
 
 [Service]
+# The server tells systemd when it's ready, so systemctl start and restart wait for that, and report a failed start. It
+# does so by running systemd-notify, and NotifyAccess=all is what accepts that from a program other than Java itself.
+Type=notify
+NotifyAccess=all
+# Migrating the database during an upgrade can take a long time, and the default limit would kill the server partway.
+TimeoutStartSec=infinity
 # Create this user and group first: see "Running as a service" in docs/installation.md.
 User=elysium
 Group=elysium

@@ -98,6 +98,10 @@ systemctl daemon-reload
 systemctl enable --now elysium.service
 ```
 
+`systemctl start` and `systemctl restart` wait until the server is ready, and report an error if it fails to start. This
+can take a while after an upgrade that changes the database. To follow its progress, run `journalctl -fu elysium` in
+another terminal.
+
 Use `systemctl edit elysium` for service overrides so they survive upgrades.
 
 To keep secrets out of `application.properties`, set them in `/etc/elysium/elysium.env` before starting the service.

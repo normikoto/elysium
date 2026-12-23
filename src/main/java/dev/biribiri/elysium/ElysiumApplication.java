@@ -17,7 +17,9 @@ public class ElysiumApplication {
         if (CommandRunner.isCommand(args)) {
             System.exit(CommandRunner.run(args));
         }
-        SpringApplication.run(ElysiumApplication.class, args);
+        var application = new SpringApplication(ElysiumApplication.class);
+        application.addListeners(new SystemdReadiness());
+        application.run(args);
     }
 
 }
