@@ -17,8 +17,9 @@ Use the same command form for each CLI task, depending on [how you run the serve
 # Docker Compose
 docker compose run --rm app create-user alice
 
-# Running as a service, as root. This loads the service's settings, without putting secrets on the command line. To pipe
-# in a password, use --pipe instead of --pty.
+# Running as a service, as root. This loads the service's settings, without
+# putting secrets on the command line. To pipe in a password, use --pipe
+# instead of --pty.
 systemd-run --pty --wait --collect --uid=elysium --gid=elysium \
     -p EnvironmentFile=-/etc/elysium/elysium.env \
     -p Environment=SPRING_CONFIG_ADDITIONAL_LOCATION=/etc/elysium/application.properties \
@@ -33,6 +34,8 @@ Docker Compose may print JVM startup messages before or after the command output
 
 ## Passwords
 
+### Changing a password
+
 People can change their password at `/settings/password` by entering their current password. This signs out every
 other browser and revokes app access until they authorize the apps again. Admins can run `reset-password alice` to
 replace the password, revoke app access, and sign out every browser.
@@ -40,14 +43,20 @@ replace the password, revoke app access, and sign out every browser.
 Changing a password from a Pleroma app signs out every browser and revokes access for every app, including that one.
 Changing or resetting a password also cancels any pending email confirmation.
 
+### Changing an email address
+
 With SMTP configured, people can add or change their email address from a Pleroma app by entering their password.
 They have a day to confirm the new address. Until then the old address still receives password resets. Confirmation
 invalidates any reset link sent to the old address.
 
+### Resetting a forgotten password
+
 If the server can send [email](configuration.md#email), people who forget their password can follow "Forgot your
-password?" on the login page, or the same form in pleroma-fe, and enter their account's email address. They're emailed
-a link that works once, for an hour, to choose a new password, which signs out every browser and revokes app access in
-the same way. Asking again replaces the earlier link, and changing the password any other way stops it working.
+password?" on the login page, or the same form in pleroma-fe, and enter their account's email address.
+
+They're emailed a link to choose a new password. It works once, for an hour. The new password signs out every browser
+and revokes app access in the same way. Asking again replaces the earlier link, and changing the password any other way
+stops it working.
 
 - Only an account's confirmed address gets a link. Accounts made with `create-user`, and invited accounts that gave no
   address or never confirmed it, have none, so an admin has to run `reset-password` for them.
@@ -59,7 +68,7 @@ the same way. Asking again replaces the earlier link, and changing the password 
 ## Sign-ups
 Once the first account exists, people can create their own at `/signup`, or in apps that offer sign-up, which follow
 the same rules. Who can depends on
-[`elysium.registration.mode`](configuration.md):
+[`elysium.registration.mode`](configuration.md#sign-up-and-email-settings):
 
 | Mode               | Who can sign up                                                                     |
 |--------------------|-------------------------------------------------------------------------------------|
@@ -92,10 +101,15 @@ in the list.
 Invites let someone sign up in any mode, without having to give an email address, or waiting for approval. So with
 `closed`, the server doesn't need an SMTP server at all. Only admins can make them, at `/admin/invites` or with a command:
 ```shell
-java -jar elysium.jar create-invite                                 # Works for any number of accounts, forever
-java -jar elysium.jar create-invite --max-uses 1 --expires-in 7d    # One account, within a week
+# Works for any number of accounts, forever
+java -jar elysium.jar create-invite
+
+# One account, within a week
+java -jar elysium.jar create-invite --max-uses 1 --expires-in 7d
+
+# Lists invites, and revokes one by the ID shown there
 java -jar elysium.jar list-invites
-java -jar elysium.jar revoke-invite 5f0c6c1e-...                    # By the ID that list-invites shows
+java -jar elysium.jar revoke-invite 5f0c6c1e-...
 ```
 
 Copy the `/signup` link from the page or `create-invite` when you create it. The server only shows it once. Anyone
@@ -116,9 +130,9 @@ In `approval` mode, the sign-up form asks why the person wants to join. After em
 their reason appear at `/admin/sign-ups`. Approval creates the account and rejection frees the username and email
 address. Elysium emails the person either way.
 
-In any mode, an [IP address block](#ip-address-blocks) or [email domain block](#email-blocks) can make a sign-up wait here
-too. Someone who used an invite may not
-have given an email address. The page says so, and they aren't told what you decide, so they have to try logging in.
+In any mode, an [IP address block](#ip-address-blocks) or [email domain block](#email-blocks) can make a sign-up wait
+here too. Someone who used an invite may not have given an email address. The page says so, and they aren't told what you
+decide, so they have to try logging in.
 
 ```shell
 java -jar elysium.jar list-sign-ups
@@ -170,48 +184,52 @@ CLI commands also work when the web server is unavailable.
 ```shell
 java -jar elysium.jar suspend-account alice
 java -jar elysium.jar unsuspend-account alice
-java -jar elysium.jar suspend-account https://other.example/users/bob   # An account on another server, by its URI
-java -jar elysium.jar delete-account alice                              # Asks you to type the username, unless given --yes
+
+# An account on another server, by its URI
+java -jar elysium.jar suspend-account https://other.example/users/bob
+
+# Asks you to type the username, unless given --yes
+java -jar elysium.jar delete-account alice
 ```
 
 The changes take effect immediately. When you run a CLI command, other servers may be notified up to about 10 minutes
 later.
 
-**Suspending a local account** keeps its data for as long as it's suspended. While it's suspended:
-- It can't log in, and its applications can't use it. If the account may be compromised, also run `reset-password`, because
-  its applications' access comes back when the suspension ends.
+Nobody can suspend or delete the server's last admin, so [choose another](#admins) first. Admins also can't suspend or
+delete themselves from the admin page or the API.
+
+### Suspending a local account
+
+A suspension keeps the account's data for as long as it lasts. While an account is suspended:
+
+- It can't log in, and its applications can't use it. If the account may be compromised, also run `reset-password`,
+  because its applications' access comes back when the suspension ends.
 - Its posts and profile are hidden.
 - Its email address is [blocked](#email-blocks), so the person can't sign up again with a variant of it.
-- Other servers [are told](../FEDERATION.md#suspended-and-deleted-accounts), and it keeps its followers. New posts that were
-  still being sent are dropped.
+- Other servers [are told](../FEDERATION.md#suspended-and-deleted-accounts), and it keeps its followers. New posts that
+  were still being sent are dropped.
 
-**Suspending a remote account** permanently removes its follows. During suspension, Elysium hides its stored posts and
-stops exchanging activities with it. Ending the suspension restores the posts. To suspend a whole server, use a
-[domain block](#domain-blocks).
+### Suspending a remote account
 
-**Rejecting media** at `/admin/accounts` removes cached attachments for a remote account and displays links to the
+Suspending a remote account permanently removes its follows. During suspension, Elysium hides its stored posts and stops
+exchanging activities with it. Ending the suspension restores the posts.
+
+To suspend a whole server, use a [domain block](#domain-blocks).
+
+### Rejecting a remote account's media
+
+Rejecting media at `/admin/accounts` removes cached attachments for a remote account and displays links to the
 originals. If you allow its media again, Elysium displays and downloads attachments on demand, except those it could
 not cache before.
 
-**Deleting a local account** permanently removes its posts and follows. Elysium asks other servers to delete the
-account, but they may keep copies. The username stays reserved because other servers may still know it. For remote
-accounts, use suspension.
+### Deleting a local account
 
-People can permanently delete their account by entering their password at `/settings/delete-account` or in a Pleroma
-app. At `/settings`, they can hide their follower and following lists from other people and servers while leaving the
-counts visible.
+Deleting an account permanently removes its posts and follows. Elysium asks other servers to delete the account, but
+they may keep copies. The username stays reserved because other servers may still know it. For remote accounts, use
+suspension.
 
-People can turn on manual follow approval at `/settings` or in an app and handle requests in an app. Pending requests
-give no access to followers-only posts. Turning approval off accepts all pending requests, apart from those of
-[limited accounts](#limiting-accounts), and turning it on keeps
-existing followers. At `/settings`, they can also turn on automatic approval for people they follow, including their
-pending requests.
-
-At `/settings` or in an app, people can let anyone find their public posts in search. This is off by default. People
-on this server can always find posts they wrote, favourited, bookmarked, or are mentioned in.
-
-Elysium shares the choice with other servers, which decide how to apply it. General search includes remote public
-posts only if their authors opted in.
+People can permanently delete their own account by entering their password at `/settings/delete-account` or in a Pleroma
+app.
 
 ## Limiting accounts
 Admins can limit a local or remote account at `/admin/accounts`, through the [API](api.md), or from the command line, as
@@ -303,10 +321,20 @@ Other servers only move their people's follows if the new account lists the old 
 an account on another server is acted on each week.
 
 ## Profiles
-People can change their profile at `/settings`, or from an app: a display name of up to 30 characters, a bio of up to 500,
-an avatar, a header, a background, and up to 4 fields, each a name and a value. You can change how many fields there can
-be with [`elysium.profiles.max-fields`](configuration.md). Lowering it doesn't remove anyone's fields, but they can't save
-their fields again until they've removed enough.
+People can change their profile at `/settings`, or from an app. A profile has:
+
+- a display name of up to 30 characters
+- a bio of up to 500 characters
+- an avatar, a header, and a background
+- up to 4 fields, each a name and a value
+
+You can change how many fields there can be with
+[`elysium.profiles.max-fields`](configuration.md#post-and-profile-settings). Lowering it doesn't remove anyone's fields,
+but they can't save their fields again until they've removed enough.
+
+Other servers that follow the account are told about each change.
+
+### Posting settings
 
 People can also choose how their posts are made, at `/settings` or in an app. Changing these leaves their earlier posts
 as they are.
@@ -320,74 +348,117 @@ as they are.
 - **Who can quote their posts,** and whether quotes from anyone else are refused or wait for their approval. These are
   used for new posts whenever their app doesn't say.
 
-They can choose how other people's posts are shown, too, but only at `/settings`, as on Mastodon. Apps that support
+### Viewing settings
+
+People can choose how other people's posts are shown, too, but only at `/settings`, as on Mastodon. Apps that support
 these settings follow them, and so do this server's pages while they're logged in.
 
 - **Media:** hide only media marked sensitive, which is the default, always show media, or always hide it.
 - **Always expand posts marked with content warnings:** posts with a warning start open, rather than showing only the
   warning.
 
-Profile images can be PNG, JPEG, GIF, or WebP, up to [`elysium.profiles.max-image-size`](configuration.md). Elysium
-converts them to WebP, strips metadata such as location, and preserves animation. It crops avatars and headers and
-scales down backgrounds as needed.
+### Follow requests and hidden lists
 
-Each image can have a description of up to 1,500 characters, for people who can't see it. A replaced image keeps its
-description, and a removed one loses it. Descriptions are sent to other servers with the images, and descriptions from
-other servers show in apps and on profile pages.
+People can turn on manual follow approval at `/settings` or in an app and handle requests in an app. Pending requests
+give no access to followers-only posts.
 
-Backgrounds appear on local profile pages and in apps that support Pleroma backgrounds. They're also sent to other
-servers, and Sharkey and Akkoma show them. Backgrounds from those servers show in apps too. Elysium deletes replaced images and images from deleted accounts. Images from suspended accounts remain accessible by their
-URLs even though the profile is hidden.
+- Turning approval on keeps existing followers. Turning it off accepts all pending requests, apart from those of
+  [limited accounts](#limiting-accounts).
+- At `/settings`, people can also turn on automatic approval for people they follow, including their pending requests.
+
+At `/settings`, people can hide their follower and following lists from other people and servers while leaving the
+counts visible.
+
+### Finding posts in search
+
+At `/settings` or in an app, people can let anyone find their public posts in search. This is off by default. People
+on this server can always find posts they wrote, favourited, bookmarked, or are mentioned in.
+
+Elysium shares the choice with other servers, which decide how to apply it. General search includes remote public
+posts only if their authors opted in.
+
+### Profile images
+
+Profile images can be PNG, JPEG, GIF, or WebP, up to
+[`elysium.profiles.max-image-size`](configuration.md#post-and-profile-settings). Elysium converts them to WebP, strips
+metadata such as location, and preserves animation. It crops avatars and headers and scales down backgrounds as needed.
+
+- **Descriptions:** each image can have a description of up to 1,500 characters, for people who can't see it. A replaced
+  image keeps its description, and a removed one loses it. Descriptions are sent to other servers with the images, and
+  descriptions from other servers show in apps and on profile pages.
+- **Backgrounds** appear on local profile pages and in apps that support Pleroma backgrounds. They're also sent to other
+  servers, and Sharkey and Akkoma show them. Backgrounds from those servers show in apps too.
+- **Deletion:** Elysium deletes replaced images and images from deleted accounts. Images from suspended accounts remain
+  accessible by their URLs even though the profile is hidden.
+
+### Verified links
 
 A field whose value is only a link starting with `https://` is marked as verified if the page there links back to the
 profile with `rel="me"`. The server fetches each of these pages when the profile is saved, which means anyone who can
 save a profile can make your server fetch a page. It only fetches public addresses.
 
-Other servers that follow the account are told about each change.
+### Bots, cats, and role badges
 
-At `/settings` or in an app, people can mark their account as a bot, for one that posts automatically. Their profile
-page, apps, and other servers show it as a bot. They can also say they're a cat, which their profile page shows, and
-which Misskey and the servers based on it show as cat ears. Both are off by default, and other servers are told when
-either changes.
+At `/settings` or in an app, people can choose these. All are off by default.
 
-Admins and moderators can show an Admin or Moderator badge on their profile, at `/settings` or in an app. Their profile
-page and apps show it, but other servers aren't told. It's off by default, and regular users have no badge to show.
+- **Bot:** for an account that posts automatically. Their profile page, apps, and other servers show it as a bot.
+- **Cat:** their profile page shows it, and Misskey and the servers based on it show it as cat ears.
+- **Admin or Moderator badge:** only for admins and moderators. Their profile page and apps show it, but other servers
+  aren't told.
 
-People can choose to be listed in the directory, at `/settings` or from an app. Anyone can browse this server's listed
-accounts at `/directory`, and apps can list them along with the accounts on other servers that have chosen the same.
-Other servers are told about the choice, and Mastodon lists the account in its own directory. It's off by default. You can
-turn the directory off with [`elysium.profiles.directory`](configuration.md), which keeps everyone's choice, and other
-servers still see it.
+Other servers are told when someone changes whether they're a bot or a cat.
 
-Each account has a feed of its 20 newest posts, in RSS at `/users/alice.rss`, in Atom at `/users/alice.atom`, and in
-[JSON Feed](https://www.jsonfeed.org/) at `/users/alice.feed.json`. It lists only public and unlisted posts, without
-boosts or replies to other people, and anyone can read it without logging in. Readers list a post with a content warning
-by its warning, and show the post once it's opened. In Atom, other posts are listed by the start of their text, and in
-Atom and JSON Feed an edited post shows when it was edited. Profile pages link to all three feeds, so feed readers find
-them from a profile's address. A suspended or deleted account's feeds are gone.
+### Directory
 
-Signed-in users can follow an account from its profile page. A visitor from another server can enter their address,
-such as `@alice@mastodon.social`, to follow from their own server if it supports remote follow, as Mastodon, Akkoma,
-and Misskey do. Otherwise, Elysium directs them to search for the profile in their app. Local users who enter their
-address on another server’s remote-follow form return to Elysium to follow the account.
+People can choose to be listed in the directory, at `/settings` or from an app. It's off by default. Anyone can browse
+this server's listed accounts at `/directory`, and apps can list them along with the accounts on other servers that have
+chosen the same. Other servers are told about the choice, and Mastodon lists the account in its own directory.
 
-When someone looks up an account on another server, this server asks that server about it. Each person can make 30 of these
-lookups a minute, so that nobody can use this server to flood another one with requests.
+You can turn the directory off with [`elysium.profiles.directory`](configuration.md#post-and-profile-settings), which
+keeps everyone's choice, and other servers still see it.
 
-Nobody can suspend or delete the server's last admin, so [choose another](#admins) first. Admins also can't suspend or delete
-themselves from the admin page or the API.
+### Feeds
+
+Each account has a feed of its 20 newest posts, which anyone can read without logging in:
+
+| Format                                 | Address                  |
+|----------------------------------------|--------------------------|
+| RSS                                    | `/users/alice.rss`       |
+| Atom                                   | `/users/alice.atom`      |
+| [JSON Feed](https://www.jsonfeed.org/) | `/users/alice.feed.json` |
+
+- Feeds list only public and unlisted posts, without boosts or replies to other people.
+- Readers list a post with a content warning by its warning, and show the post once it's opened. In Atom, other posts
+  are listed by the start of their text.
+- In Atom and JSON Feed, an edited post shows when it was edited.
+- Profile pages link to all three feeds, so feed readers find them from a profile's address.
+- A suspended or deleted account's feeds are gone.
+
+### Following from profile pages
+
+Signed-in users can follow an account from its profile page.
+
+A visitor from another server can enter their address, such as `@alice@mastodon.social`, to follow from their own server
+if it supports remote follow, as Mastodon, Akkoma, and Misskey do. Otherwise, Elysium directs them to search for the
+profile in their app. Local users who enter their address on another server’s remote-follow form return to Elysium to
+follow the account.
+
+### Looking up accounts on other servers
+
+When someone looks up an account on another server, this server asks that server about it. Each person can make 30 of
+these lookups a minute, so that nobody can use this server to flood another one with requests.
 
 ## Blocks and mutes
 People can block, mute, endorse, or write notes about other accounts, and block whole servers, from an app. These are their own
 choices, separate from an admin's [domain blocks](#domain-blocks), and other people can't see them.
 
 - **Blocking** someone ends the follows between them both ways, removes the notifications between them, and stops either
-  from following the other or seeing the other's posts here. Someone on another server is told about the block, so that
-  their server can do the same, unless you turn that off with
-  [`elysium.federation.send-blocks`](configuration.md). With it off, their server is only told that the follows ended,
-  and can keep showing them public posts. Either way, anyone can still read public posts without signing in.
-  A block can be set to end after a while, from apps that support it, such as pleroma-fe. The other server is then told
-  that it ended, and the follows don't come back.
+  from following the other or seeing the other's posts here. Anyone can still read public posts without signing in.
+  - Someone on another server is told about the block, so that their server can do the same. You can turn that off with
+    [`elysium.federation.send-blocks`](configuration.md#federation-settings). Then their server is only told that the
+    follows ended, and can keep showing them public posts.
+  - A block can be set to end after a while, from apps that support it, such as pleroma-fe. The other server is then told
+    that it ended, and the follows don't come back.
 - **Muting** someone hides their posts and, unless the person chooses otherwise, their notifications, but leaves follows as
   they are, and the muted person isn't told. A mute can be set to end after a while.
 - **Notes** are private notes people write about an account, which only they see. Nobody else is told, including the
@@ -456,7 +527,7 @@ reviewed, including those that aren't allowed to trend.
 - Reviewing doesn't change the post, tag, or link anywhere else. It still shows in timelines and search.
 
 Without a decision, everything that ranks trends. Set `elysium.trends.review-required` to `true` so that only what you
-approve trends, as on Mastodon. See [Configuration](configuration.md).
+approve trends, as on Mastodon. See [Configuration](configuration.md#statistics-trends-and-public-lists).
 
 ## Announcements
 Admins write announcements at `/admin/announcements`. Apps that support them, such as Mastodon's web interface, show
@@ -482,7 +553,7 @@ Admins set the server's name, description, icon, and thumbnail at `/admin/brandi
 - Browsers show the icon on tabs and bookmarks, and apps show it beside the name. It's cropped to a 512-pixel square.
 - Apps show the thumbnail in server listings, and sites show it in previews of links to the front page. It's cropped to
   1200 × 630 pixels.
-- Images can be PNG, GIF, WebP, or JPEG of up to [`elysium.profiles.max-image-size`](configuration.md), which defaults
+- Images can be PNG, GIF, WebP, or JPEG of up to [`elysium.profiles.max-image-size`](configuration.md#post-and-profile-settings), which defaults
   to 8 MB. They're stored as WebP, and an animated image shows only its first frame.
 - Replacing or removing an image deletes the old one.
 
@@ -493,22 +564,28 @@ Admins set the server's background at `/admin/background`. Apps such as pleroma-
 everything, in place of their own, unless the person using them chose a background of their own. Without one, apps show
 their own.
 
-- It can be a PNG, GIF, WebP, or JPEG of up to [`elysium.profiles.max-image-size`](configuration.md), which defaults to
+- It can be a PNG, GIF, WebP, or JPEG of up to [`elysium.profiles.max-image-size`](configuration.md#post-and-profile-settings), which defaults to
   8 MB. It's stored as WebP and keeps its animation.
 - Replacing or removing it deletes the old image.
 
 ## Custom emoji
 Admins manage custom emoji at `/admin/custom-emojis`. People can type a shortcode such as `:blobcat:` in posts,
 display names, bios, and profile fields. Images are stored as WebP and keep their animation. The 256 KB default limit
-applies to local and remote emoji and can be changed with [`elysium.custom-emojis.max-image-size`](configuration.md).
+applies to local and remote emoji and can be changed with [`elysium.custom-emojis.max-image-size`](configuration.md#custom-emoji-settings).
 
 Apps list custom emoji in their pickers. People can still type the shortcodes of emoji hidden from the picker.
 
 An emoji can have a category, and apps show each category as its own section of their pickers, with the uncategorized
-emoji together, usually as "Custom". The admin page lists the emoji by category, with the uncategorized ones last. You can
-rename a category, which merges it with another if you give it that one's name, or make all its emoji uncategorized, and
-move several emoji at once by selecting them. A category can't be called "Uncategorized", which is what the page calls
-the emoji with none.
+emoji together, usually as "Custom". The admin page lists the emoji by category, with the uncategorized ones last. There
+you can:
+
+- rename a category, which merges it with another if you give it that one's name
+- make all of a category's emoji uncategorized
+- move several emoji at once by selecting them
+
+A category can't be called "Uncategorized", which is what the page calls the emoji with none.
+
+Adding and removing emoji has these effects:
 
 - Posts only show the emoji that existed when they were written or last edited, so adding an emoji doesn't change older
   posts that happened to use its shortcode.
@@ -532,15 +609,19 @@ Importing skips existing shortcodes unless you choose to replace them. A replace
 category in existing posts and reactions. Other servers keep the original image.
 
 The page accepts packs up to 50 MB with up to 1,000 files. Change these limits with
-[`elysium.custom-emojis.max-pack-size` and `max-pack-files`](configuration.md). Use `import-emojis` for larger packs
+[`elysium.custom-emojis.max-pack-size` and `max-pack-files`](configuration.md#custom-emoji-settings). Use `import-emojis` for larger packs
 or imports that outlast the proxy timeout. The command has neither limit.
 
 ```shell
-java -jar elysium.jar import-emojis blobs.zip                       # Skip emoji that already exist
+# Skip emoji that already exist
+java -jar elysium.jar import-emojis blobs.zip
+
+# Replace emoji that already exist, and put the pack in one category
 java -jar elysium.jar import-emojis blobs.zip --replace --category Blobs
 
 # Docker Compose: the pack has to be mounted into the container
-docker compose run --rm -v "$PWD/blobs.zip:/tmp/blobs.zip:ro" app import-emojis /tmp/blobs.zip
+docker compose run --rm -v "$PWD/blobs.zip:/tmp/blobs.zip:ro" \
+    app import-emojis /tmp/blobs.zip
 ```
 
 **Exporting** downloads every emoji as one .zip, from the link on the admin page or with
@@ -550,9 +631,11 @@ that they're hidden, and they're shown in pickers after an import. The export ca
 - **On Misskey**, at *Control panel → Custom emoji → Import*, once the .zip is uploaded to the admin's drive. Categories
   are kept.
 - **On Akkoma or Pleroma**, by unzipping it into a folder of its own in the server's `emoji` directory, such as
-  `instance/static/emoji/myserver/`, and then reloading emoji, or restarting. Pleroma 2.10 and later can also import the .zip
-  through its admin API. Akkoma doesn't support categories, so every emoji goes in the pack's category. Don't upload the
-  .zip as files to an existing Akkoma pack, which would make an emoji of each file in it, the manifests included.
+  `instance/static/emoji/myserver/`, and then reloading emoji, or restarting.
+  - Pleroma 2.10 and later can also import the .zip through its admin API.
+  - Akkoma doesn't support categories, so every emoji goes in the pack's category.
+  - Don't upload the .zip as files to an existing Akkoma pack, which would make an emoji of each file in it, the
+    manifests included.
 
 Mastodon can't import it, since `tootctl emoji import` only takes PNG and GIF, and emoji are kept here as WebP.
 
@@ -580,9 +663,9 @@ the account, as on Mastodon, and so do users' own server blocks. For such an acc
 `/admin/reports` show the server that hosts it next to its address, as in "On social.example".
 
 - **Suspending** a server permanently removes its follows and posts and stops deliveries in both directions. If you
-  lift the suspension or ease it, users on that server have to follow again. The server can't fetch
-  your users' profiles and posts as ActivityPub documents unless you turn off [authorized fetch](configuration.md#authorized-fetch). See the other
-  effects in the [federation reference](../FEDERATION.md#domain-blocks).
+  lift the suspension or ease it, users on that server have to follow again. The server can't fetch your users' profiles
+  and posts as ActivityPub documents unless you turn off [authorized fetch](configuration.md#authorized-fetch). See the
+  other effects in the [federation reference](../FEDERATION.md#suspended-servers).
 - **Limiting** a server [limits each of its accounts](#limiting-accounts), as limiting one account does. It federates as
   usual, and nothing is removed.
 - **No action** lets a server federate as usual, apart from what you choose to reject.
@@ -593,7 +676,7 @@ account's media does.
 
 Comments on a block are only shown to admins. By default the list of suspended and limited domains is hidden, though
 anyone can test whether a particular domain is suspended. Admins can publish the list with `elysium.domain-blocks.publish=true`.
-See [Configuration](configuration.md).
+See [Configuration](configuration.md#statistics-trends-and-public-lists).
 
 ## IP address blocks
 Admins can block an IP address, or a range such as `192.0.2.0/24`, at `/admin/ip-blocks` or through the
@@ -628,10 +711,19 @@ A running server follows a change made this way within a minute.
 
 ## Email blocks
 Admins can block email providers at `/admin/email-domain-blocks`, and single addresses at `/admin/email-blocks`, or
-through the [API](api.md#admin-email-domain-blocks). Blocks apply to new sign-ups, and when someone changes their account's
-address. They also stop people who have signed up but haven't confirmed their address yet. Existing accounts keep the
-address they have, sign-ups that are already waiting for your approval stay in the list, and people with an
-[invite](#invites) can sign up with any address.
+through the [API](api.md#admin-email-domain-blocks).
+
+Blocks apply to:
+
+- new sign-ups
+- people who have signed up but haven't confirmed their address yet
+- changes to an account's address
+
+They don't apply to:
+
+- the address an existing account already has
+- sign-ups that are already waiting for your approval, which stay in the list
+- people with an [invite](#invites), who can sign up with any address
 
 **Email domain blocks** cover a domain and its subdomains. They also cover every domain whose email is received by a server
 under the blocked domain, which many throwaway providers' domains have in common.
@@ -709,7 +801,7 @@ contain no post text.
 - **Servers that keep failing:** After 3 failures in a row, sending to that server waits, for up to 6 hours. These jobs show
   as scheduled, not failed.
 - **Limits:** Each copy of the server sends at most 3 activities at a time to another server. How fast a large backlog
-  for one server drains depends on how fast that server answers: from about 180 a minute for each copy, for a server that
+  for one server drains depends on how fast that server answers. For each copy, it's about 180 a minute for a server that
   takes a second or more, up to about 900 a minute for one that takes a fifth of a second or less. A job that's waited
   3 days for its turn gives up, as for a server that keeps failing.
 
@@ -747,45 +839,56 @@ Anyone can register an app, without logging in. An app that nobody has authorize
 removed, and has to register again. Once someone authorizes an app, it's kept, even if they revoke it later.
 
 ## Rate limits
-Logins, sign-ups, app registrations, API requests without a token, feeds, and translations are limited, and requests over a limit get
-a `429` response:
+Logins, sign-ups, app registrations, API requests without a token, feeds, and translations are limited. Requests over a
+limit get a `429` response.
 
-| Attempts                                         | Limit             |
-|--------------------------------------------------|-------------------|
-| Failed logins from one address                   | 20 per 15 minutes |
-| Failed logins for one username from one address  | 5 per 15 minutes  |
-| Failed logins for one username from any address  | 50 per hour       |
-| Wrong two-factor codes for one account from one address | 5 per 15 minutes |
-| Wrong two-factor codes for one account from any address | 50 per hour |
-| Sign-ups from one address                        | 5 per hour        |
-| Email address changes requested by one account   | 5 per hour        |
-| Password reset requests from one address         | 5 per hour        |
-| Password reset emails to one account, from any address | 3 per hour  |
-| Apps registered from one address                 | 30 per hour       |
-| Follows from a profile page by visitors from other servers, from one address | 10 per minute |
-| Client API requests without a token from one address | 300 per 5 minutes |
-| [Feeds](#profiles) from one address               | 60 per 5 minutes  |
-| New [translations](configuration.md#translation) for one account | 60 per 5 minutes |
+| Attempts                                                    | Counted for each        | Limit             |
+|-------------------------------------------------------------|-------------------------|-------------------|
+| Failed logins                                               | IP address              | 20 per 15 minutes |
+| Failed logins                                               | Username and IP address | 5 per 15 minutes  |
+| Failed logins                                               | Username                | 50 per hour       |
+| Wrong two-factor codes                                      | Account and IP address  | 5 per 15 minutes  |
+| Wrong two-factor codes                                      | Account                 | 50 per hour       |
+| Sign-ups                                                    | IP address              | 5 per hour        |
+| Email address changes requested                             | Account                 | 5 per hour        |
+| Password reset requests                                     | IP address              | 5 per hour        |
+| Password reset emails                                       | Account                 | 3 per hour        |
+| Apps registered                                             | IP address              | 30 per hour       |
+| Follows from a profile page, by visitors from other servers | IP address              | 10 per minute     |
+| Client API requests without a token                         | IP address              | 300 per 5 minutes |
+| [Feeds](#feeds)                                             | IP address              | 60 per 5 minutes  |
+| New [translations](configuration.md#translation)            | Account                 | 60 per 5 minutes  |
 
 Wrong two-factor codes also count toward the limit for their address. After 5 wrong codes in a row, logging in starts again
 from the password, and so does waiting more than 5 minutes after typing it.
 
-API requests with a token still count toward password, email, and translation limits. They skip the general API request limit.
-A server that seems to be behind a misconfigured reverse proxy, because it gets
-requests from its own host or private network, doesn't limit API requests or feeds from those addresses, so that one
-client can't lock everyone else out.
+API requests with a token still count toward password, email, and translation limits. They skip the general API request
+limit.
 
-IPv6 addresses are counted by their /64 network. Someone trying many passwords can stop a username from logging in until the
-hour is up, including its owner. Counts are kept in memory, so restarting resets them, and each copy of the server counts on
-its own.
+IPv6 addresses are counted by their /64 network. Someone trying many passwords can stop a username from logging in until
+the hour is up, including its owner. Counts are kept in memory, so restarting resets them, and each copy of the server
+counts on its own.
+
+### Rate limits behind a reverse proxy
 
 If the server is behind a reverse proxy, it has to be [set up correctly](configuration.md#reverse-proxies). Otherwise all
 clients can share one limit, or clients can get around the limits by making up their addresses.
 
-To turn the limits off, because you enforce your own elsewhere, set `elysium.rate-limit.enabled=false`. This doesn't turn off
-the [limit on inboxes](../FEDERATION.md#inboxes), which can't be replaced by one elsewhere, the limit on follows from
-profile pages, since each one makes this server send a request to a server the visitor chooses, or the limit on
-[password reset emails](#passwords) to one account, since a limit elsewhere can only count by address.
+A server that gets requests from its own host or private network seems to be behind a misconfigured proxy. It doesn't
+limit API requests or feeds from those addresses, so that one client can't lock everyone else out.
+
+### Turning the limits off
+
+To turn the limits off, because you enforce your own elsewhere, set `elysium.rate-limit.enabled=false`. These limits stay
+on:
+
+- The [limit on inboxes](../FEDERATION.md#inbox-limits), which can't be replaced by one elsewhere.
+- The limit on follows from profile pages, since each one makes this server send a request to a server the visitor
+  chooses.
+- The limit on [password reset emails](#resetting-a-forgotten-password) to one account, since a limit elsewhere can only
+  count by address.
+
+### Attacks from many addresses
 
 These limits only slow down abuse from a small number of addresses. To stop people with many addresses, use
 [`approval` or `closed`](#sign-ups). To refuse particular addresses, [block them](#ip-address-blocks).

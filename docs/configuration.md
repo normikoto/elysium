@@ -4,60 +4,132 @@ Put only the settings you want to override in `application.properties`. The JAR 
 update them on upgrade. Use `SPRING_CONFIG_ADDITIONAL_LOCATION` to load your file alongside those defaults.
 `SPRING_CONFIG_LOCATION` replaces them, which can break parts of the server.
 
-Set these in your `application.properties`:
+Set these in your `application.properties`.
 
-| Property                           | Description                                                                                                                                             |
-|------------------------------------|---------------------------------------------------------------------------------------------------------------------------------------------------------|
-| `elysium.instance.base-url`        | Required. The server's public HTTPS URL, with no path, such as `https://social.example`. Other servers know your users by it, so don't change it after federating. |
-| `elysium.instance.account-domain`  | Optional. Domain in users’ addresses, such as `social.example`. Defaults to the base URL’s host. See [Account domain](#account-domain) for setup and WebFinger redirects. |
-| `elysium.instance.languages`       | Optional. The languages of the server and its staff, as comma-separated ISO 639-1 codes with the main one first, such as `de,en`. Defaults to `en`. Apps show them, and pleroma-fe and akkoma-fe show their interface in the first one unless the browser asks for another one listed. |
-| `elysium.registration.mode`        | Optional. Who can create an account at `/signup` or in an app: `open`, `approval`, or `closed`. Defaults to `closed`. See [Sign-ups](accounts.md#sign-ups) for what each allows and what it needs. |
-| `spring.mail.host`                 | Optional. The SMTP host for sign-up and password reset emails. Unset by default, which disables email. See [Email](#email). |
-| `elysium.mail.from`                | Required once `spring.mail.host` is set. The address that email comes from, which your SMTP server has to allow. |
-| `elysium.rate-limit.enabled`       | Optional. Set to `false` to turn off the limits on logins, sign-ups, app registrations, API requests without a token, feeds, and translations, if you enforce your own elsewhere. Defaults to `true`. See [Rate limits](accounts.md#rate-limits). |
-| `elysium.usage.publish`            | Optional. Set to `false` to hide [account activity and weekly counts](#usage-statistics). Defaults to `true`. Elysium still records account activity when publishing is off. |
-| `elysium.peers.publish`            | Optional. Set to `false` to make [`GET /api/v1/instance/peers`](api.md#instance) return 404 instead of listing the servers Elysium knows accounts from. Defaults to `true`. `stats.domain_count` in `GET /api/v1/instance` still counts them. |
-| `elysium.domain-blocks.publish`    | Optional. Set to `true` to publish suspended and limited domain names at [`GET /api/v1/instance/domain_blocks`](api.md#instance). Defaults to `false`. Comments remain private. |
-| `elysium.trends.enabled`           | Optional. Whether apps can see [trending tags, posts, and links](api.md#trends). Defaults to `true`. When set to `false`, the trends lists are empty. Elysium keeps tracking links in public posts. |
-| `elysium.trends.review-required`   | Optional. Set to `true` so that only the tags, links, and posts an admin approves can trend. Defaults to `false`, so everything that ranks trends unless an admin rejects it. See [Trends](accounts.md#trends). |
-| `elysium.statuses.max-characters`  | Optional. Character limit for new posts, including the content warning and [URL counting rules](api.md#length-and-links). Defaults to `5000`. Existing posts keep their text. |
-| `elysium.statuses.remote-retention` | Optional. Removes other servers' posts once they've been stored this long, such as `90d`, unless people here interacted with them. At least `1d`. Unset by default, which keeps them for good. See [Posts from other servers](#posts-from-other-servers). |
-| `elysium.profiles.max-fields`      | Optional. How many fields each profile can have, from 0 to 50. Defaults to `4`, as on Mastodon. Lowering it doesn't remove any, but a profile with more can't save its fields until it has few enough. |
-| `elysium.profiles.directory`       | Optional. Whether the directory lists the accounts that choose to be in it, at `/directory` and for apps. Defaults to `true`. Turning it off keeps each account's choice, which other servers still see. |
-| `elysium.profiles.max-image-size`  | Optional. The largest avatar, header, or background that can be uploaded, or downloaded from another server, such as `4MB`. Defaults to `8MB`. Larger ones from other servers are linked to their server. |
-| `elysium.custom-emojis.max-image-size` | Optional. The largest image a [custom emoji](accounts.md#custom-emoji) can have, before it's re-encoded, for those admins add and those downloaded from other servers. Defaults to `256KB`, as on Mastodon. Other servers' emoji with larger images are linked to their server. |
-| `elysium.custom-emojis.max-pack-size` | Optional. The largest [emoji pack](accounts.md#importing-and-exporting-packs) that can be imported on the admin page. Defaults to `50MB`. The `import-emojis` command has no limit. |
-| `elysium.custom-emojis.max-pack-files` | Optional. How many files an emoji pack imported on the admin page can have, since each image is converted while the page waits. Defaults to `1000`. The `import-emojis` command has no limit. |
-| `elysium.attachments.max-image-size` | Optional. Maximum image attachment size before re-encoding, such as `10MB`. Defaults to `16MB`. |
-| `elysium.attachments.max-video-size` | Optional. Maximum video attachment size, such as `80MB`. Defaults to `100MB`. |
-| `elysium.attachments.max-audio-size` | Optional. Maximum audio attachment size, such as `20MB`. Defaults to `40MB`. |
-| `elysium.attachments.max-unattached-uploads` | Optional. Maximum unattached uploads per account. Defaults to `20`. |
-| `elysium.attachments.unattached-retention` | Optional. How long an upload is kept for a post, such as `12h`. Defaults to `1d`. |
-| `elysium.attachments.redraft-retention` | Optional. How long a deleted post's attachments are kept, so that it can be posted again, such as `30m`. Defaults to `1h`. |
-| `elysium.attachments.remote-cache-enabled` | Optional. Set to `false` to link to other servers' attachments rather than keep copies of them. Defaults to `true`. See [Media](#media). |
-| `elysium.attachments.remote-cache-retention` | Optional. How long a copy of another server's attachment, avatar, header, or background is kept, such as `7d`. Defaults to `30d`. See [Media](#media). |
-| `elysium.attachments.remote-download-budget` | Optional. How much each other server's attachments can add up to in an hour, such as `500MB`. Defaults to `2GB`. |
-| `elysium.translation.deepl.api-key` | Optional. A [DeepL API](https://www.deepl.com/pro-api) key, from the free or paid plan, for translating posts. Unset by default, which turns DeepL off. See [Translation](#translation). |
-| `elysium.translation.libretranslate.url` | Optional. The address of a [LibreTranslate](https://libretranslate.com) server for translating posts, such as `http://localhost:5000`. Unset by default, which turns LibreTranslate off. It can't be set along with a DeepL key. See [Translation](#translation). |
-| `elysium.translation.libretranslate.api-key` | Optional. The key for a LibreTranslate server that asks for one. Unset by default. |
-| `elysium.media.directory`          | Optional. Writable directory for uploaded images, video, and audio. Defaults to `media` in the working directory. Back up the directory with the database, using the path set by `compose.yaml` or `elysium.service` if applicable. |
+## Server settings
+
+| Property                            | Description                                                                                                                                                                    |
+|-------------------------------------|--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| `elysium.instance.base-url`         | Required. The server's public HTTPS URL, with no path, such as `https://social.example`. Other servers know your users by it, so don't change it after federating.             |
+| `elysium.instance.account-domain`   | Optional. Domain in users’ addresses, such as `social.example`. Defaults to the base URL’s host. See [Account domain](#account-domain) for setup and WebFinger redirects.      |
+| `elysium.instance.languages`        | Optional. The languages of the server and its staff, as comma-separated ISO 639-1 codes with the main one first, such as `de,en`. Defaults to `en`.                            |
+| `elysium.media.directory`           | Optional. Writable directory for uploaded images, video, and audio. Defaults to `media` in the working directory.                                                              |
+| `server.servlet.session.timeout`    | Optional. How long a login session lasts without a request. Defaults to `30m`. See [Login sessions](accounts.md#login-sessions).                                               |
+| `elysium.rate-limit.enabled`        | Optional. Set to `false` to turn off [rate limits](accounts.md#rate-limits), if you enforce your own elsewhere. Defaults to `true`.                                            |
 | `elysium.streaming.max-connections` | Optional. How many [streaming](#streaming) connections can be open at once, from all clients together. Past that, new ones are refused until others close. Defaults to `1000`. |
-| `server.servlet.session.timeout`   | Optional. How long a login session lasts without a request. Defaults to `30m`. See [Login sessions](accounts.md#login-sessions). |
-| `elysium.federation.inbox-limits.activities-per-minute` | Optional. How many activities each other server can deliver a minute. Defaults to `120`. See [Inbox limits](#inbox-limits). |
-| `elysium.federation.inbox-limits.data-per-hour` | Optional. How much data each other server's activities can add up to in an hour, such as `50MB`. It can't be less than `1MB`. Defaults to `20MB`. |
-| `elysium.federation.inbox-limits.exempt-domains` | Optional. Comma-separated domains, such as `mastodon.social`, exempt from delivery limits along with their subdomains. Use bare domains without schemes, wildcards, or public suffixes such as `co.uk`. Defaults to an empty list. |
-| `elysium.federation.inbox-limits.refused-per-minute` | Optional. How many requests to the inboxes each address can have refused a minute, for being unsigned, having a signature that's wrong, or being too large. Defaults to `60`. |
-| `elysium.federation.send-blocks` | Optional. Set to `false` to stop sending user blocks to other servers. Defaults to `true`. See the effects in [Blocks and mutes](accounts.md#blocks-and-mutes). |
-| `elysium.federation.authorized-fetch` | Optional. Set to `false` to let other servers read your users' profiles, posts, and follower lists without signing their requests. Defaults to `true`. See [Authorized fetch](#authorized-fetch). |
-| `elysium.federation.ml-dsa-proofs` | Optional. Set to `true` to publish each account's post-quantum ML-DSA-44 key and add an integrity proof made with it to every activity sent. Defaults to `false`. Breaks federation with Fedify servers. See [ML-DSA proofs](#ml-dsa-proofs). |
-| `elysium.federation.allowed-private-networks` | Optional, and should not normally be set. A comma-separated list of private networks, such as `172.30.0.0/24`, that requests to other servers may reach. Anyone can make the server send requests, so this would let them reach anything on these networks. Only for testing with servers on a private network. |
-| `db-scheduler.polling-strategy` | Optional, and experimental. Set to `LOCK_AND_FETCH` to change how background jobs are picked up, which may help with more than one copy of the server. Defaults to `FETCH`. See [Background jobs](#background-jobs). |
-| `db-scheduler.polling-strategy-upper-limit-fraction-of-threads` | Set to `1.0` along with `LOCK_AND_FETCH`. Leave it unset otherwise. |
-| `logging.level.dev.biribiri.elysium.federation` | Optional. Set to `DEBUG` to log why each activity from another server was refused or ignored. Defaults to `INFO`. See [Federation logs](#federation-logs). |
-| `management.server.port` | Optional. A second port, such as `9090`, that serves [metrics](#metrics) for Prometheus. Unset by default, which serves no metrics. Anyone who can reach this port can read them, without logging in. |
-| `management.server.address` | Optional. The address the metrics port listens on, such as `127.0.0.1`. Defaults to every address. Ignored unless `management.server.port` is set. |
 
 You also need to point `spring.datasource.*` at your PostgreSQL database. Migrations run automatically on startup.
+
+- **Languages:** apps show them. pleroma-fe and akkoma-fe show their interface in the first one, unless the browser asks
+  for another one listed.
+- **Media directory:** back it up with the database, using the path set by `compose.yaml` or `elysium.service` if
+  applicable.
+
+## Sign-up and email settings
+
+| Property                    | Description                                                                                                                                                                                        |
+|-----------------------------|----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| `elysium.registration.mode` | Optional. Who can create an account at `/signup` or in an app: `open`, `approval`, or `closed`. Defaults to `closed`. See [Sign-ups](accounts.md#sign-ups) for what each allows and what it needs. |
+| `spring.mail.host`          | Optional. The SMTP host for sign-up and password reset emails. Unset by default, which disables email. See [Email](#email).                                                                        |
+| `elysium.mail.from`         | Required once `spring.mail.host` is set. The address that email comes from, which your SMTP server has to allow.                                                                                   |
+
+## Statistics, trends, and public lists
+
+| Property                         | Description                                                                                                                                                                     |
+|----------------------------------|---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| `elysium.usage.publish`          | Optional. Set to `false` to hide [account activity and weekly counts](#usage-statistics). Defaults to `true`. Elysium still records account activity when publishing is off.    |
+| `elysium.peers.publish`          | Optional. Set to `false` to make [`GET /api/v1/instance/peers`](api.md#instance) return 404 instead of listing the servers Elysium knows accounts from. Defaults to `true`.     |
+| `elysium.domain-blocks.publish`  | Optional. Set to `true` to publish suspended and limited domain names at [`GET /api/v1/instance/domain_blocks`](api.md#instance). Defaults to `false`. Comments remain private. |
+| `elysium.trends.enabled`         | Optional. Whether apps can see [trending tags, posts, and links](api.md#trends). Defaults to `true`.                                                                            |
+| `elysium.trends.review-required` | Optional. Set to `true` so that only the tags, links, and posts an admin approves can trend. Defaults to `false`. See [Trends](accounts.md#trends).                             |
+
+- **Known servers:** `stats.domain_count` in `GET /api/v1/instance` still counts them when the list is off.
+- **Trends:** when they're off, the trends lists are empty, and Elysium keeps tracking links in public posts. Without
+  review, everything that ranks trends unless an admin rejects it.
+
+## Post and profile settings
+
+| Property                            | Description                                                                                                                                                                                                                                               |
+|-------------------------------------|-----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| `elysium.statuses.max-characters`   | Optional. Character limit for new posts, including the content warning and [URL counting rules](api.md#length-and-links). Defaults to `5000`. Existing posts keep their text.                                                                             |
+| `elysium.statuses.remote-retention` | Optional. Removes other servers' posts once they've been stored this long, such as `90d`, unless people here interacted with them. At least `1d`. Unset by default, which keeps them for good. See [Posts from other servers](#posts-from-other-servers). |
+| `elysium.profiles.max-fields`       | Optional. How many fields each profile can have, from 0 to 50. Defaults to `4`, as on Mastodon.                                                                                                                                                           |
+| `elysium.profiles.max-image-size`   | Optional. The largest avatar, header, or background that can be uploaded, or downloaded from another server, such as `4MB`. Defaults to `8MB`.                                                                                                            |
+| `elysium.profiles.directory`        | Optional. Whether the directory lists the accounts that choose to be in it, at `/directory` and for apps. Defaults to `true`.                                                                                                                             |
+
+- **Profile fields:** lowering the limit doesn't remove any, but a profile with more can't save its fields until it has
+  few enough.
+- **Profile images:** larger ones from other servers are linked to their server.
+- **Directory:** turning it off keeps each account's choice, which other servers still see.
+
+## Custom emoji settings
+
+| Property                               | Description                                                                                                                                   |
+|----------------------------------------|-----------------------------------------------------------------------------------------------------------------------------------------------|
+| `elysium.custom-emojis.max-image-size` | Optional. The largest image a [custom emoji](accounts.md#custom-emoji) can have, before it's re-encoded. Defaults to `256KB`, as on Mastodon. |
+| `elysium.custom-emojis.max-pack-size`  | Optional. The largest [emoji pack](accounts.md#importing-and-exporting-packs) that can be imported on the admin page. Defaults to `50MB`.     |
+| `elysium.custom-emojis.max-pack-files` | Optional. How many files an emoji pack imported on the admin page can have. Defaults to `1000`.                                               |
+
+The image limit applies to emoji that admins add and to those downloaded from other servers. Other servers' emoji with
+larger images are linked to their server.
+
+The pack limits only apply to the admin page, which converts each image while the page waits. The `import-emojis` command
+has no limit.
+
+## Attachment settings
+
+| Property                                     | Description                                                                                                                                            |
+|----------------------------------------------|--------------------------------------------------------------------------------------------------------------------------------------------------------|
+| `elysium.attachments.max-image-size`         | Optional. Maximum image attachment size before re-encoding, such as `10MB`. Defaults to `16MB`.                                                        |
+| `elysium.attachments.max-video-size`         | Optional. Maximum video attachment size, such as `80MB`. Defaults to `100MB`.                                                                          |
+| `elysium.attachments.max-audio-size`         | Optional. Maximum audio attachment size, such as `20MB`. Defaults to `40MB`.                                                                           |
+| `elysium.attachments.max-unattached-uploads` | Optional. Maximum unattached uploads per account. Defaults to `20`.                                                                                    |
+| `elysium.attachments.unattached-retention`   | Optional. How long an upload is kept for a post, such as `12h`. Defaults to `1d`.                                                                      |
+| `elysium.attachments.redraft-retention`      | Optional. How long a deleted post's attachments are kept, so that it can be posted again, such as `30m`. Defaults to `1h`.                             |
+| `elysium.attachments.remote-cache-enabled`   | Optional. Set to `false` to link to other servers' attachments rather than keep copies of them. Defaults to `true`. See [Media](#media).               |
+| `elysium.attachments.remote-cache-retention` | Optional. How long a copy of another server's attachment, avatar, header, or background is kept, such as `7d`. Defaults to `30d`. See [Media](#media). |
+| `elysium.attachments.remote-download-budget` | Optional. How much each other server's attachments can add up to in an hour, such as `500MB`. Defaults to `2GB`.                                       |
+
+## Translation settings
+
+Set either a DeepL key or a LibreTranslate address, not both.
+
+| Property                                     | Description                                                                                                                                                                                                               |
+|----------------------------------------------|---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| `elysium.translation.deepl.api-key`          | Optional. A [DeepL API](https://www.deepl.com/pro-api) key, from the free or paid plan, for translating posts. Unset by default, which turns DeepL off. See [Translation](#translation).                                  |
+| `elysium.translation.libretranslate.url`     | Optional. The address of a [LibreTranslate](https://libretranslate.com) server for translating posts, such as `http://localhost:5000`. Unset by default, which turns LibreTranslate off. See [Translation](#translation). |
+| `elysium.translation.libretranslate.api-key` | Optional. The key for a LibreTranslate server that asks for one. Unset by default.                                                                                                                                        |
+
+## Federation settings
+
+| Property                                                | Description                                                                                                                                                                                       |
+|---------------------------------------------------------|---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| `elysium.federation.authorized-fetch`                   | Optional. Set to `false` to let other servers read your users' profiles, posts, and follower lists without signing their requests. Defaults to `true`. See [Authorized fetch](#authorized-fetch). |
+| `elysium.federation.send-blocks`                        | Optional. Set to `false` to stop sending user blocks to other servers. Defaults to `true`. See the effects in [Blocks and mutes](accounts.md#blocks-and-mutes).                                   |
+| `elysium.federation.ml-dsa-proofs`                      | Optional. Set to `true` to add post-quantum integrity proofs to every activity sent. Defaults to `false`. Breaks federation with Fedify servers. See [ML-DSA proofs](#ml-dsa-proofs).             |
+| `elysium.federation.inbox-limits.activities-per-minute` | Optional. How many activities each other server can deliver a minute. Defaults to `120`. See [Inbox limits](#inbox-limits).                                                                       |
+| `elysium.federation.inbox-limits.data-per-hour`         | Optional. How much data each other server's activities can add up to in an hour, such as `50MB`. It can't be less than `1MB`. Defaults to `20MB`.                                                 |
+| `elysium.federation.inbox-limits.refused-per-minute`    | Optional. How many requests to the inboxes each address can have refused a minute, for being unsigned, having a signature that's wrong, or being too large. Defaults to `60`.                     |
+| `elysium.federation.inbox-limits.exempt-domains`        | Optional. Comma-separated domains, such as `mastodon.social`, exempt from delivery limits along with their subdomains. Defaults to an empty list.                                                 |
+| `elysium.federation.allowed-private-networks`           | Optional, and only for testing. Comma-separated private networks, such as `172.30.0.0/24`, that requests to other servers may reach. Defaults to an empty list.                                   |
+
+Write exempt domains as bare domains, without schemes, wildcards, or public suffixes such as `co.uk`.
+
+**Warning:** Don't set `elysium.federation.allowed-private-networks` on a public server. Anyone can make the server send
+requests, so this would let them reach anything on these networks. It's only for testing with servers on a private
+network.
+
+## Job, log, and metrics settings
+
+| Property                                                        | Description                                                                                                                                                                                                          |
+|-----------------------------------------------------------------|----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| `db-scheduler.polling-strategy`                                 | Optional, and experimental. Set to `LOCK_AND_FETCH` to change how background jobs are picked up, which may help with more than one copy of the server. Defaults to `FETCH`. See [Background jobs](#background-jobs). |
+| `db-scheduler.polling-strategy-upper-limit-fraction-of-threads` | Set to `1.0` along with `LOCK_AND_FETCH`. Leave it unset otherwise.                                                                                                                                                  |
+| `logging.level.dev.biribiri.elysium.federation`                 | Optional. Set to `DEBUG` to log why each activity from another server was refused or ignored. Defaults to `INFO`. See [Federation logs](#federation-logs).                                                           |
+| `management.server.port`                                        | Optional. A second port, such as `9090`, that serves [metrics](#metrics) for Prometheus. Unset by default, which serves no metrics.                                                                                  |
+| `management.server.address`                                     | Optional. The address the metrics port listens on, such as `127.0.0.1`. Defaults to every address. Ignored unless `management.server.port` is set.                                                                   |
+
+Anyone who can reach the metrics port can read the metrics, without logging in.
 
 ## Usage statistics
 
@@ -104,9 +176,13 @@ they use the base URL. Other servers pick up the new addresses when they refresh
 Addresses on the old account domain stop resolving unless it is the base URL’s domain. Elysium refuses to start if it
 already knows remote accounts on the proposed domain.
 
-To check the redirect, run `curl -L
-'https://social.example/.well-known/webfinger?resource=acct:alice@social.example'`. Expect `acct:alice@social.example`
-as the `subject` and `https://elysium.social.example/users/alice` as the `self` link.
+To check the redirect, run:
+
+```shell
+curl -L 'https://social.example/.well-known/webfinger?resource=acct:alice@social.example'
+```
+
+Expect `acct:alice@social.example` as the `subject` and `https://elysium.social.example/users/alice` as the `self` link.
 
 ## Email
 Email is needed for the `open` and `approval` [sign-up modes](accounts.md#sign-ups), and for people to
@@ -149,6 +225,8 @@ Uploads require a content length. Chunked requests without one get a 411. Browse
 supplies it by buffering the request. A proxy such as Caddy may pass a chunked upload through as it arrives, so
 Elysium rejects it.
 
+### Media from other servers
+
 Elysium caches attachments from the remote posts it stores so your users can load the copies without exposing their
 addresses to the remote server. It applies the same checks, size limits, and re-encoding as for uploads. Oversized or
 unsupported files appear as links to the originals.
@@ -160,16 +238,18 @@ and someone views them again.
 Lowering retention saves disk space but can make frequently viewed attachments download more often. If disk space is
 limited, you can turn off caching.
 
-Remote avatars, headers, and backgrounds use the same cache and hourly budget. Elysium downloads expired copies when someone views
-the account or when its profile is refreshed. It replaces copies when the account changes its images and removes them
-when the server is suspended or its media is rejected.
+Remote avatars, headers, and backgrounds use the same cache and hourly budget. Elysium downloads expired copies when
+someone views the account or when its profile is refreshed. It replaces copies when the account changes its images and
+removes them when the server is suspended or its media is rejected.
 
 ## Posts from other servers
 
 Removed posts can't be restored from your server, but they're stored again if they're fetched or delivered again, such
-as when someone opens a link to one or searches for it. Elysium keeps the posts it receives from other servers for good
-unless you set `elysium.statuses.remote-retention`. Once you set it, Elysium removes other servers' posts that have been
-stored for longer, a batch at a time, so a large backlog takes a while to clear.
+as when someone opens a link to one or searches for it.
+
+Elysium keeps the posts it receives from other servers for good unless you set `elysium.statuses.remote-retention`. Once
+you set it, Elysium removes other servers' posts that have been stored for longer, a batch at a time, so a large backlog
+takes a while to clear.
 
 Elysium keeps a post if:
 
@@ -286,10 +366,8 @@ You should see lines starting with `elysium_`. Requests to `/actuator/prometheus
 
 Besides the usual metrics for the JVM, HTTP requests, and database connections, these show how federation is doing:
 
-- `elysium_federation_deliveries_seconds` times each attempt to deliver an activity to another server, by `outcome`:
-  `delivered`, `refused` for an answer that won't change, `retryable` for an error or a busy server, `unreachable`,
-  `too_large`, `no_connection` when all of Elysium's own connections were in use, `not_allowed` for an inbox on a
-  private network or a blocked server, `invalid_inbox`, or `error`.
+- `elysium_federation_deliveries_seconds` times each attempt to deliver an activity to another server, by
+  [`outcome`](#delivery-outcomes).
 - `elysium_federation_inbox_requests_total` counts deliveries from other servers by `outcome`, such as `accepted`,
   `rate_limited`, `signature_rejected`, or `error` for one that failed with a 500.
 - `elysium_jobs_queued` counts background jobs by `task` and `state`: `due` is waiting for a worker, and a steady rise
@@ -299,6 +377,20 @@ Besides the usual metrics for the JVM, HTTP requests, and database connections, 
 
 With more than one instance, each reports the whole job queue, so take the maximum of `elysium_jobs_*` rather than the
 sum. The job counts can be up to 30 seconds old.
+
+### Delivery outcomes
+
+| `outcome`       | Meaning                                                                      |
+|-----------------|------------------------------------------------------------------------------|
+| `delivered`     | The other server accepted the activity                                       |
+| `refused`       | An answer that won't change                                                  |
+| `retryable`     | An error or a busy server, so it's tried again                               |
+| `unreachable`   | The other server couldn't be reached                                         |
+| `too_large`     | The other server's answer was too large                                      |
+| `no_connection` | All of Elysium's own connections were in use                                 |
+| `not_allowed`   | The inbox is on a private network or a blocked server                        |
+| `invalid_inbox` | The inbox's URL can't be used                                                |
+| `error`         | Anything else that went wrong                                                |
 
 ## Streaming
 Apps stream new posts and notifications at `/api/v1/streaming`. To pass WebSocket connections through nginx, add this
@@ -322,33 +414,18 @@ Each instance streams only the updates it handles, so apps can miss updates when
 refuses new connections once it reaches `elysium.streaming.max-connections`.
 
 ## Reverse proxies
-Use a reverse proxy to handle HTTPS for a public server. A proxy limit can stop floods before Elysium
-applies its own [inbox limits](#inbox-limits). Allow enough traffic for valid deliveries because large servers can send them from just a few addresses. With
-nginx, use a rule like this.
-```nginx
-# In the http block
-limit_req_zone $binary_remote_addr zone=elysium_inbox:10m rate=10r/s;
+Use a reverse proxy to handle HTTPS for a public server.
 
-# In the server block, next to your other location blocks for Elysium
-location ~ ^/(inbox|actor/inbox|users/[^/]+/inbox)$ {
-    limit_req zone=elysium_inbox burst=200 nodelay;
-    limit_req_status 429;
-    # The same proxy_pass and proxy_set_header lines as the server's other locations
-}
-```
+**Warning:** If Elysium trusts forwarded addresses supplied by clients, they can bypass IP-based rate limits. Apply
+all of the [forwarded header settings](#forwarded-headers).
 
-nginx's default `client_max_body_size` of `1m` already matches the largest activity the server accepts, but it also
-refuses larger uploads, such as images and video attached to posts. Raise it in the server block to a little over your
-largest upload limit, such as `client_max_body_size 125m;` for the defaults, which allow a 100 MB video with a 16 MB
-thumbnail, and keep `1m` in the inbox location. Caddy needs a third-party module, such as `caddy-ratelimit`, to limit
-requests.
+### Forwarded headers
 
 Set `server.request.header.forwarded.strategy=web-server` behind a reverse proxy. This lets Elysium use the public URL
 for redirects, including Swagger UI’s OAuth redirect, and the client address for [rate limits](accounts.md#rate-limits).
 Otherwise clients can share the proxy’s limit and block each other’s logins or deliveries.
 
-**Warning:** If Elysium trusts forwarded addresses supplied by clients, they can bypass IP-based rate limits. Apply
-all of the following proxy settings.
+All of these have to be true:
 
 - **The proxy must be the only way to reach the server.** Anyone who can reach it directly can send any header.
 - **The proxy must add the client's real address to `X-Forwarded-For`,** and not just pass on what the client sent. It
@@ -365,3 +442,29 @@ all of the following proxy settings.
 If the server logs a warning about requests from a private or loopback address, it's probably seeing the proxy's address
 instead of the client's. That's expected if you're testing from the same host or network. It can't warn about made-up
 addresses.
+
+### Request limits in the proxy
+
+A proxy limit can stop floods before Elysium applies its own [inbox limits](#inbox-limits). Allow enough traffic for
+valid deliveries, because large servers can send them from just a few addresses. With nginx, use a rule like this.
+
+```nginx
+# In the http block
+limit_req_zone $binary_remote_addr zone=elysium_inbox:10m rate=10r/s;
+
+# In the server block, next to your other location blocks for Elysium
+location ~ ^/(inbox|actor/inbox|users/[^/]+/inbox)$ {
+    limit_req zone=elysium_inbox burst=200 nodelay;
+    limit_req_status 429;
+    # The same proxy_pass and proxy_set_header lines as the server's other locations
+}
+```
+
+Caddy needs a third-party module, such as `caddy-ratelimit`, to limit requests.
+
+### Upload size in nginx
+
+nginx's default `client_max_body_size` of `1m` already matches the largest activity the server accepts, but it also
+refuses larger uploads, such as images and video attached to posts. Keep `1m` in the inbox location, and raise it in the
+server block to a little over your largest upload limit. For the defaults, which allow a 100 MB video with a 16 MB
+thumbnail, use `client_max_body_size 125m;`.
