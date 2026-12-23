@@ -617,6 +617,21 @@ class LocalAccounts implements UserDetailsService, Staff {
         return emails;
     }
 
+    /**
+     * @return the confirmed address of each suspended account that has one
+     */
+    Map<UUID, String> emailsOfSuspended() {
+        var emails = new HashMap<UUID, String>();
+        jdbc.sql("""
+                        SELECT credential.actor_id, credential.email
+                        FROM account_credential credential JOIN actor ON actor.id = credential.actor_id
+                        WHERE credential.email IS NOT NULL AND actor.suspended_at IS NOT NULL AND actor.deleted_at IS NULL
+                        """)
+                .query((rs, rowNum) -> emails.put(rs.getObject("actor_id", UUID.class), rs.getString("email")))
+                .list();
+        return emails;
+    }
+
     private Optional<Credential> credential(UUID actorId) {
         return jdbc.sql("SELECT password_hash, role, disabled_at FROM account_credential WHERE actor_id = :actorId")
                 .param("actorId", actorId)

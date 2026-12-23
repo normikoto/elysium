@@ -68,8 +68,18 @@ public class CanonicalEmailBlockRepository {
         return jdbc.sql("DELETE FROM canonical_email_block WHERE id = :id").param("id", id).update() > 0;
     }
 
-    public void deleteByAccount(UUID accountId) {
-        jdbc.sql("DELETE FROM canonical_email_block WHERE actor_id = :actorId").param("actorId", accountId).update();
+    /**
+     * @return the hashes that were blocked
+     */
+    public List<String> deleteByAccount(UUID accountId) {
+        return jdbc.sql("DELETE FROM canonical_email_block WHERE actor_id = :actorId RETURNING email_hash")
+                .param("actorId", accountId)
+                .query((rs, row) -> rs.getString("email_hash"))
+                .list();
+    }
+
+    public void forgetAccountOf(String hash) {
+        jdbc.sql("UPDATE canonical_email_block SET actor_id = NULL WHERE email_hash = :hash").param("hash", hash).update();
     }
 
     public void forgetAccount(UUID accountId) {

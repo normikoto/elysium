@@ -210,6 +210,34 @@ class EmailBlockSignUpIntegrationTests {
     }
 
     @Test
+    void endingASuspensionKeepsTheBlockForAnotherSuspendedAccount() throws Exception {
+        var first = account("ebfirst", "ebshared@mail.example");
+        var second = account("ebsecond", "ebshared+2@mail.example");
+        moderation.suspend(first, Optional.empty());
+        moderation.suspend(second, Optional.empty());
+
+        moderation.unsuspend(first, Optional.empty());
+        assertThat(addresses.matching("ebshared@mail.example").orElseThrow().accountId()).isEqualTo(second);
+
+        moderation.unsuspend(second, Optional.empty());
+        assertThat(addresses.matching("ebshared@mail.example")).isEmpty();
+    }
+
+    @Test
+    void anAddressConfirmedDuringASuspensionIsBlocked() throws Exception {
+        signUp("eblate", "eblate@mail.example", TestAccounts.invite(jdbc)).andExpect(status().is3xxRedirection());
+        var id = actors.findLocalByUsername("eblate").orElseThrow().id();
+        moderation.suspend(id, Optional.empty());
+        assertThat(addresses.matching("eblate@mail.example")).isEmpty();
+
+        confirm("eblate@mail.example").andExpect(status().isOk());
+        assertThat(addresses.matching("eblate@mail.example").orElseThrow().accountId()).isEqualTo(id);
+
+        moderation.unsuspend(id, Optional.empty());
+        assertThat(addresses.matching("eblate@mail.example")).isEmpty();
+    }
+
+    @Test
     void endingASuspensionKeepsABlockAnAdminMade() throws Exception {
         var id = account("ebmanual", "ebmanual@mail.example");
         var block = addresses.create("ebmanual@mail.example");
@@ -229,6 +257,19 @@ class EmailBlockSignUpIntegrationTests {
         removals.forEach(removal -> removal.removeForDeleted(id));
 
         assertThat(addresses.matching("ebdeleted@mail.example").orElseThrow().accountId()).isNull();
+    }
+
+    @Test
+    void aDeletedAccountsBlockStaysWhenAnotherAccountHasIt() throws Exception {
+        var first = account("ebkept", "ebkept@mail.example");
+        var second = account("ebgone", "ebkept+2@mail.example");
+        moderation.suspend(first, Optional.empty());
+        moderation.suspend(second, Optional.empty());
+
+        moderation.delete(second, Optional.empty());
+        moderation.unsuspend(first, Optional.empty());
+
+        assertThat(addresses.matching("ebkept@mail.example")).isPresent();
     }
 
     private UUID account(String username, String email) throws Exception {

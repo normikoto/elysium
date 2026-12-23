@@ -62,6 +62,8 @@ class AccountModeration implements AccountActions {
             refuseIfLastAdmin(accountId, "This server's last admin can't be suspended. Choose another admin first.");
             // Only when this starts the suspension, so that suspending again doesn't restore a block an admin has removed.
             if (actors.suspend(accountId)) {
+                // Waits for an address that's being confirmed right now, which would otherwise be missed.
+                accounts.lockRoles(List.of(accountId));
                 // Keeps them from signing up again with a variant of the same address.
                 accounts.emailsOf(List.of(accountId)).values()
                         .forEach(email -> emailBlocks.createForSuspended(accountId, email));
@@ -145,11 +147,13 @@ class AccountModeration implements AccountActions {
             return false;
         }
         transaction.executeWithoutResult(status -> {
+            // Otherwise an account with a variant of the address that's being suspended meanwhile could end up without a block.
+            accounts.lockRoleManagers();
             refuseIfOutranked(account.get(), actingAccount);
             if (!actors.unsuspend(accountId)) {
                 throw new AccountActionRefusedException("That account isn't suspended.");
             }
-            emailBlocks.removeForUnsuspended(accountId);
+            emailBlocks.removeForUnsuspended(accountId, accounts.emailsOfSuspended());
         });
         return true;
     }
@@ -250,7 +254,11 @@ class AccountModeration implements AccountActions {
             accounts.lockRoleManagers();
             refuseIfOutranked(account, actingAccount);
             refuseIfLastAdmin(account.id(), "This server's last admin can't be deleted. Choose another admin first.");
+            var suspendedEmail = accounts.emailsOfSuspended().get(account.id());
             if (actors.markDeleted(account.id())) {
+                if (suspendedEmail != null) {
+                    emailBlocks.keepForDeleted(suspendedEmail);
+                }
                 accounts.removeCredentials(account.id());
             }
         });

@@ -118,6 +118,7 @@ class EmailBlocksIntegrationTests {
     @Test
     void readsPagesAndDeletesDomainBlocks() throws Exception {
         var first = domains.create("one.example", false).id();
+        waitForTheNextMillisecond();
         var second = domains.create("two.example", false).id();
         readsPagesAndDeletes(DOMAINS, first.toString(), second.toString());
         assertThat(domains.find(second)).isPresent();
@@ -177,6 +178,7 @@ class EmailBlocksIntegrationTests {
     @Test
     void readsPagesAndDeletesAddressBlocks() throws Exception {
         var first = addresses.create("one@mail.example").id();
+        waitForTheNextMillisecond();
         var second = addresses.create("two@mail.example").id();
         readsPagesAndDeletes(ADDRESSES, first.toString(), second.toString());
         assertThat(addresses.find(second)).isPresent();
@@ -260,6 +262,16 @@ class EmailBlocksIntegrationTests {
     }
 
     // Helpers
+
+    /**
+     * IDs made in the same millisecond sort in a random order.
+     */
+    private static void waitForTheNextMillisecond() {
+        var start = System.currentTimeMillis();
+        while (System.currentTimeMillis() <= start) {
+            Thread.onSpinWait();
+        }
+    }
 
     private void readsPagesAndDeletes(String path, String first, String second) throws Exception {
         mockMvc.perform(withToken(get(path + "/" + first), read()))

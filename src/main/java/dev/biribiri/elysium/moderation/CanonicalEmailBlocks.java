@@ -10,6 +10,7 @@ import java.time.Instant;
 import java.time.temporal.ChronoUnit;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 import java.util.regex.Pattern;
@@ -57,8 +58,28 @@ public class CanonicalEmailBlocks {
         CanonicalEmail.hash(email).ifPresent(hash -> insert(hash, accountId));
     }
 
-    public void removeForUnsuspended(UUID accountId) {
-        blocks.deleteByAccount(accountId);
+    /**
+     * Removes the blocks that suspending an account made. One that also covers the address of another suspended account
+     * becomes that account's, since each address has only one block, which the first of them to be suspended got.
+     *
+     * @param stillSuspended the addresses of the other suspended accounts
+     */
+    public void removeForUnsuspended(UUID accountId, Map<UUID, String> stillSuspended) {
+        var removed = blocks.deleteByAccount(accountId);
+        if (removed.isEmpty()) {
+            return;
+        }
+        // Only for the hashes removed here, so that this doesn't restore a block an admin has removed.
+        stillSuspended.forEach((other, email) ->
+                CanonicalEmail.hash(email).filter(removed::contains).ifPresent(hash -> insert(hash, other)));
+    }
+
+    /**
+     * Keeps the block on a suspended account's address once the account is deleted, even if another suspended account with
+     * a variant of the address has the block, and its suspension ends. A block an admin has removed isn't restored.
+     */
+    public void keepForDeleted(String email) {
+        CanonicalEmail.hash(email).ifPresent(blocks::forgetAccountOf);
     }
 
     /**
