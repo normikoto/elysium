@@ -63,6 +63,8 @@ headers](configuration.md#reverse-proxies) to stop clients from bypassing IP-bas
 Compose passes every setting in `.env` to the server, except the ones `compose.yaml` sets itself: the database
 connection, the upload directory, and the forwarded headers.
 
+Before upgrading, check the [changelog](../CHANGELOG.md) for steps that the new release needs.
+
 To upgrade, keep your `.env` and replace `compose.yaml` with the release copy. Then pull and start the new image.
 ```shell
 docker compose pull

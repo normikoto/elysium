@@ -38,7 +38,7 @@ public class TestcontainersConfiguration {
      * free in its own namespace, and then fails if it's taken on the host, so every port was another chance of a clash. With one
      * container, a clash can be retried by starting it again.
      */
-    private static final PostgreSQLContainer POSTGRES = new PostgreSQLContainer(DockerImageName.parse("postgres:18-alpine"))
+    private static final PostgreSQLContainer POSTGRES = new PostgreSQLContainer(DockerImageName.parse("postgres:19-alpine"))
             .withStartupAttempts(3)
             // Every cached context keeps its own connection pool open in the same server. Setting a command replaces
             // Testcontainers' own, so fsync=off has to be repeated.
