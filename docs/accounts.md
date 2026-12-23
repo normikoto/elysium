@@ -629,7 +629,9 @@ A running server follows a change made this way within a minute.
 ## Email blocks
 Admins can block email providers at `/admin/email-domain-blocks`, and single addresses at `/admin/email-blocks`, or
 through the [API](api.md#admin-email-domain-blocks). Blocks apply to new sign-ups, and when someone changes their account's
-address. Existing accounts keep the address they have, and people with an [invite](#invites) can sign up with any address.
+address. They also stop people who have signed up but haven't confirmed their address yet. Existing accounts keep the
+address they have, sign-ups that are already waiting for your approval stay in the list, and people with an
+[invite](#invites) can sign up with any address.
 
 **Email domain blocks** cover a domain and its subdomains. They also cover every domain whose email is received by a server
 under the blocked domain, which many throwaway providers' domains have in common.

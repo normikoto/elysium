@@ -421,7 +421,12 @@ class SignUps {
     /**
      * Confirms a sign-up's email address. It becomes an account unless an admin has to approve it first.
      *
+     * <p>One without an invite is checked against {@link EmailBlocks} again, since someone could otherwise ask for many
+     * accounts and still get them after being blocked. A refused one stays until it expires, so that an app can give another
+     * address, or the link can work again if the block is removed.
+     *
      * @throws FirstAccountRefusedException if no other account exists
+     * @throws MailServersUnknownException  if DNS couldn't say whether the address is blocked, and the link still works
      */
     Confirmed confirm(@Nullable String token) {
         var found = findUnconfirmed(token);
@@ -429,13 +434,25 @@ class SignUps {
             return Confirmed.NOT_FOUND;
         }
         var pending = found.get();
-        if (needsApproval(pending.requiresApproval())) {
+        var requiresApproval = pending.requiresApproval();
+        if (!pending.invited()) {
+            switch (emailBlocks.check(Objects.requireNonNull(pending.email(), "Only an invited sign-up can have no address"))) {
+                case PROVIDER_BLOCKED, ADDRESS_BLOCKED -> {
+                    return Confirmed.EMAIL_BLOCKED;
+                }
+                case NEEDS_APPROVAL -> requiresApproval = true;
+                case ALLOWED -> {
+                }
+            }
+        }
+        if (needsApproval(requiresApproval)) {
             var confirmed = jdbc.sql("""
                             UPDATE pending_sign_up
-                            SET verified_at = now(), verification_token_hash = NULL
+                            SET verified_at = now(), verification_token_hash = NULL, requires_approval = :requiresApproval
                             WHERE id = :id AND verification_token_hash IS NOT NULL
                             """)
                     .param("id", pending.id())
+                    .param("requiresApproval", requiresApproval)
                     .update() > 0;
             return confirmed ? Confirmed.AWAITING_APPROVAL : Confirmed.NOT_FOUND;
         }
@@ -686,7 +703,7 @@ class SignUps {
     }
 
     enum Confirmed {
-        CREATED, AWAITING_APPROVAL, NOT_FOUND
+        CREATED, AWAITING_APPROVAL, EMAIL_BLOCKED, NOT_FOUND
     }
 
     enum Waiting {

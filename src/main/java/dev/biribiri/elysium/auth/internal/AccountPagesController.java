@@ -267,17 +267,23 @@ class AccountPagesController {
         if (pending.isEmpty()) {
             return linkExpired(response, model);
         }
+        return confirmPage(pending.get(), token, csrf, model);
+    }
+
+    private String confirmPage(SignUps.Pending pending, @Nullable String token, CsrfToken csrf, Model model) {
         addCsrf(model, csrf);
         model.addAttribute("token", token);
-        model.addAttribute("username", pending.get().username());
-        model.addAttribute("approvalRequired",
-                pending.get().requiresApproval() || registration.approvalRequired());
+        model.addAttribute("username", pending.username());
+        model.addAttribute("approvalRequired", pending.requiresApproval() || registration.approvalRequired());
         return "signup-confirm";
     }
 
     @PostMapping(SecurityConfig.SIGNUP_VERIFY_PATH)
     String confirm(
-            @RequestParam(required = false) @Nullable String token, Model model, HttpServletResponse response) {
+            @RequestParam(required = false) @Nullable String token,
+            CsrfToken csrf,
+            Model model,
+            HttpServletResponse response) {
         if (emailConfirmations.confirm(token)) {
             return "email-confirmed";
         }
@@ -285,10 +291,22 @@ class AccountPagesController {
             return switch (signUps.confirm(token)) {
                 case CREATED -> "redirect:" + SecurityConfig.LOGIN_PATH + "?registered";
                 case AWAITING_APPROVAL -> "signup-awaiting-approval";
+                case EMAIL_BLOCKED -> {
+                    response.setStatus(HttpStatus.FORBIDDEN.value());
+                    yield "signup-email-blocked";
+                }
                 case NOT_FOUND -> linkExpired(response, model);
             };
         } catch (FirstAccountRefusedException e) {
             return signupUnavailable(response);
+        } catch (MailServersUnknownException e) {
+            var pending = signUps.findUnconfirmed(token);
+            if (pending.isEmpty()) {
+                return linkExpired(response, model);
+            }
+            response.setStatus(HttpStatus.SERVICE_UNAVAILABLE.value());
+            model.addAttribute("error", "The server couldn't check your email address. Try again later.");
+            return confirmPage(pending.get(), token, csrf, model);
         }
     }
 

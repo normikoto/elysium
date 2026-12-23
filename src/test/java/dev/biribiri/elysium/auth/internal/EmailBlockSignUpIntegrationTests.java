@@ -179,6 +179,50 @@ class EmailBlockSignUpIntegrationTests {
     }
 
     @Test
+    void aBlockStopsSignUpsWaitingToBeConfirmed() throws Exception {
+        signUp("ebprovider", "ebprovider@later.example", null).andExpect(status().isOk());
+        signUp("ebaddress", "ebaddress+1@mail.example", null).andExpect(status().isOk());
+        var domain = domains.create("later.example", false);
+        addresses.create("ebaddress@mail.example");
+
+        for (var email : List.of("ebprovider@later.example", "ebaddress+1@mail.example")) {
+            confirm(email).andExpect(status().isForbidden())
+                    .andExpect(content().string(containsString("sign up with this email address")));
+        }
+        assertThat(actors.findAnyLocalByUsername("ebprovider")).isEmpty();
+        assertThat(actors.findAnyLocalByUsername("ebaddress")).isEmpty();
+
+        domains.delete(domain.id());
+        confirm("ebprovider@later.example").andExpect(redirectedUrl("/login?registered"));
+    }
+
+    @Test
+    void aBlockCanMakeAWaitingSignUpNeedApproval() throws Exception {
+        signUp("ebapprovelater", "ebapprovelater@approve.example", null).andExpect(status().isOk());
+        domains.create("approve.example", true);
+
+        confirm("ebapprovelater@approve.example").andExpect(status().isOk());
+
+        assertThat(actors.findAnyLocalByUsername("ebapprovelater")).isEmpty();
+        assertThat(signUps.findAwaitingApproval("ebapprovelater").orElseThrow().requiresApproval()).isTrue();
+    }
+
+    @Test
+    void aLinkStillWorksAfterDnsDidntAnswer() throws Exception {
+        signUp("ebretry", "ebretry@slow.example", null).andExpect(status().isOk());
+        domains.create("blocked.example", false);
+        mailServers.setFailing(true);
+
+        confirm("ebretry@slow.example").andExpect(status().isServiceUnavailable())
+                .andExpect(content().string(containsString("check your email address. Try again later.")))
+                .andExpect(content().string(containsString("name=\"token\"")));
+        assertThat(actors.findAnyLocalByUsername("ebretry")).isEmpty();
+
+        mailServers.setFailing(false);
+        confirm("ebretry@slow.example").andExpect(redirectedUrl("/login?registered"));
+    }
+
+    @Test
     void anAccountCantSwitchToABlockedAddress() throws Exception {
         accounts.createAccount("ebswitch", PASSWORD).orElseThrow();
         var token = TestOAuth.userToken(mockMvc, "ebswitch", PASSWORD, "write");

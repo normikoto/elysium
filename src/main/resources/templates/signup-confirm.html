@@ -1,6 +1,7 @@
 <!doctype html>
 <html xmlns:th="http://www.thymeleaf.org" th:replace="~{layout :: page('Confirm your email address', ~{::content})}">
 <th:block th:fragment="content">
+    <p class="notice" role="alert" th:if="${error != null}" th:text="${error}"></p>
     <p>Confirm your email address for the account <strong th:text="'@' + ${username}"></strong>.</p>
     <p th:if="${approvalRequired}">After that, an admin has to approve your account before you can log in.</p>
     <form method="post" action="/signup/verify">

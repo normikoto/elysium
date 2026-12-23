@@ -1035,6 +1035,9 @@ token with `write:accounts`, including one from `client_credentials`. It follows
 - Without `invite_code`, an `email` whose provider has an [email domain block](#admin-email-domain-blocks) gets 422 with
   `ERR_BLOCKED`, or waits for an admin. One with an [address block](#admin-canonical-email-blocks) gets `ERR_TAKEN`. If
   the server can't look up the provider's mail servers, the sign-up gets 503 and can be tried again.
+- Blocks are checked again when the person opens the emailed link. If the address has been blocked since, the token keeps
+  getting 403 `Your login is missing a confirmed e-mail address`, and `POST /api/v1/emails/confirmations` can give another
+  address.
 - From an address whose sign-ups need approval, sign-ups wait for an admin whatever the server's mode, even with
   `invite_code`. An invited one that gives no `email` waits straight away, without confirming anything.
 - The returned token is like Mastodon's for an account that's waiting. Until the person opens the emailed link and

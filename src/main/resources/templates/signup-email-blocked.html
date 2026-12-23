@@ -1,0 +1,7 @@
+<!doctype html>
+<html xmlns:th="http://www.thymeleaf.org" th:replace="~{layout :: page('Email address not accepted', ~{::content})}">
+<th:block th:fragment="content">
+    <p>You can't sign up with this email address, so your account wasn't created.</p>
+    <p><a href="/signup">Sign up with another address</a></p>
+</th:block>
+</html>
