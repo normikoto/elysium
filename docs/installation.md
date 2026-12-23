@@ -102,7 +102,18 @@ systemctl enable --now elysium.service
 can take a while after an upgrade that changes the database. To follow its progress, run `journalctl -fu elysium` in
 another terminal.
 
+After an error, systemd keeps trying to start the server every few seconds. If the cause was temporary, such as
+PostgreSQL still starting, the server may come up without you doing anything.
+
 Use `systemctl edit elysium` for service overrides so they survive upgrades.
+
+With a systemd older than 246, `systemctl start` may never finish, even though the server is running. Check your version
+with `systemctl --version`. If it's older, run `systemctl edit elysium` before starting the service and add these lines.
+`systemctl start` then doesn't wait for the server to be ready.
+```ini
+[Service]
+Type=simple
+```
 
 To keep secrets out of `application.properties`, set them in `/etc/elysium/elysium.env` before starting the service.
 For example, put the database password in `SPRING_DATASOURCE_PASSWORD`. systemd reads this file as root.

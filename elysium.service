@@ -4,13 +4,15 @@
 [Unit]
 Description=Elysium server
 # Only affects the start order if PostgreSQL is on this host. It doesn't wait for PostgreSQL to accept connections, so
-# Restart below covers the server starting too early.
+# Restart below covers the server starting too early. systemctl start still reports an error for that first attempt.
 After=network-online.target postgresql.service
 Wants=network-online.target
 
 [Service]
 # The server tells systemd when it's ready, so systemctl start and restart wait for that, and report a failed start. It
 # does so by running systemd-notify, and NotifyAccess=all is what accepts that from a program other than Java itself.
+# Before systemd 246, systemd-notify can exit before systemd works out which service it belongs to, and the message is
+# lost. Set Type=simple there.
 Type=notify
 NotifyAccess=all
 # Migrating the database during an upgrade can take a long time, and the default limit would kill the server partway.

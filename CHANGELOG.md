@@ -126,8 +126,8 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 - With the new `elysium.service`, `systemctl start` and `systemctl restart` wait until the server is ready, and report an
   error if it fails to start. If you run Elysium as a service, replace the JAR first, then install the new
   `elysium.service`, run `systemctl daemon-reload`, and restart it. With an older JAR, the new service file never
-  finishes starting. The old service file still works. See [Running as a
-  service](docs/installation.md#running-as-a-service).
+  finishes starting. The old service file still works. A systemd older than 246 needs an override for the new one. See
+  [Running as a service](docs/installation.md#running-as-a-service).
 - `compose.yaml` runs PostgreSQL 19, which can't read a database made by PostgreSQL 18. If you use Docker Compose, move
   your database when upgrading, or it won't start. To stay on PostgreSQL 18 for now, change the image in the new
   `compose.yaml` back to `postgres:18-alpine`. Servers that use their own PostgreSQL don't need to do anything.
