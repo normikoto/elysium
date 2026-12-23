@@ -6,20 +6,24 @@ import org.springframework.stereotype.Component;
 import java.util.UUID;
 
 /**
- * Removes the reports by and about deleted actors, and those of a blocked server's actors.
+ * Removes the reports by and about deleted actors, and those of a blocked server's actors. A block on a deleted account's
+ * email address stays, without saying whose it was.
  */
 @Component
-class ReportRemoval implements ActorDataRemoval {
+class ModerationRemoval implements ActorDataRemoval {
 
     private final Reports reports;
+    private final CanonicalEmailBlocks emailBlocks;
 
-    ReportRemoval(Reports reports) {
+    ModerationRemoval(Reports reports, CanonicalEmailBlocks emailBlocks) {
         this.reports = reports;
+        this.emailBlocks = emailBlocks;
     }
 
     @Override
     public void removeForDeleted(UUID actorId) {
         reports.removeForActor(actorId);
+        emailBlocks.forgetAccount(actorId);
     }
 
     @Override

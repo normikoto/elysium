@@ -9,6 +9,8 @@ import dev.biribiri.elysium.auth.PendingAccount;
 import dev.biribiri.elysium.auth.Role;
 import dev.biribiri.elysium.mail.MailNotSentException;
 import dev.biribiri.elysium.mail.Mailer;
+import dev.biribiri.elysium.moderation.EmailBlocks;
+import dev.biribiri.elysium.moderation.MailServersUnknownException;
 import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -38,7 +40,8 @@ import java.util.regex.Pattern;
  * {@link EmailConfirmations} until it's confirmed. One without, or from an address whose sign-ups an IP block makes wait for
  * approval, waits in
  * {@code pending_sign_up} until its email address is confirmed, and then until an admin approves it if the registration mode
- * asks for that. A pending sign-up has no actor, so nothing else on the server can see it, and it can't log in.
+ * asks for that. Only one without an invite is checked against {@link EmailBlocks}, as on Mastodon, since an admin gave out
+ * the invite. A pending sign-up has no actor, so nothing else on the server can see it, and it can't log in.
  */
 @Service
 class SignUps {
@@ -70,6 +73,7 @@ class SignUps {
     private final ActorService actors;
     private final Invites invites;
     private final EmailConfirmations emailConfirmations;
+    private final EmailBlocks emailBlocks;
     private final Mailer mailer;
     private final JdbcClient jdbc;
     private final TransactionTemplate transaction;
@@ -81,6 +85,7 @@ class SignUps {
             ActorService actors,
             Invites invites,
             EmailConfirmations emailConfirmations,
+            EmailBlocks emailBlocks,
             Mailer mailer,
             JdbcClient jdbc,
             TransactionTemplate transaction,
@@ -90,6 +95,7 @@ class SignUps {
         this.actors = actors;
         this.invites = invites;
         this.emailConfirmations = emailConfirmations;
+        this.emailBlocks = emailBlocks;
         this.mailer = mailer;
         this.jdbc = jdbc;
         this.transaction = transaction;
@@ -165,6 +171,7 @@ class SignUps {
      * @param reason           why they want to join, for an admin to read, or null
      * @param requiresApproval whether an admin has to approve it, even if the registration mode doesn't ask for that
      * @throws MailNotSentException         if the email couldn't be sent, in which case nothing is stored
+     * @throws MailServersUnknownException  if DNS couldn't say whether the address is blocked
      * @throws PasswordHashingBusyException if too many passwords are being hashed already
      */
     Requested request(
@@ -177,6 +184,19 @@ class SignUps {
      */
     Requested request(
             UUID id, String username, String email, String password, @Nullable String reason, boolean requiresApproval) {
+        var verdict = emailBlocks.check(email);
+        switch (verdict) {
+            case PROVIDER_BLOCKED -> {
+                return Requested.PROVIDER_BLOCKED;
+            }
+            // As on Mastodon, it doesn't say that it's blocked.
+            case ADDRESS_BLOCKED -> {
+                return Requested.EMAIL_TAKEN;
+            }
+            case ALLOWED, NEEDS_APPROVAL -> {
+            }
+        }
+        var needsAdmin = requiresApproval || verdict == EmailBlocks.Verdict.NEEDS_APPROVAL;
         var hash = accounts.hash(password);
         var token = SecretCodes.generate();
         var result = transaction.execute(status -> {
@@ -189,7 +209,7 @@ class SignUps {
             if (accounts.isEmailTaken(email)) {
                 return Requested.EMAIL_TAKEN;
             }
-            insertPending(id, username, email, hash, reason, token, false, requiresApproval);
+            insertPending(id, username, email, hash, reason, token, false, needsAdmin);
             return Requested.SENT;
         });
         if (result != Requested.SENT) {
@@ -197,7 +217,7 @@ class SignUps {
         }
 
         try {
-            sendConfirmation(username, email, token, requiresApproval);
+            sendConfirmation(username, email, token, needsAdmin);
         } catch (RuntimeException e) {
             // Nobody can confirm it, and it would hold on to the username and address until it expired.
             jdbc.sql("DELETE FROM pending_sign_up WHERE id = :id").param("id", id).update();
@@ -313,7 +333,8 @@ class SignUps {
      * username or address for longer.
      *
      * @param email the address to use from now on, already checked with {@link #isValidEmail}, or null to keep its own
-     * @throws MailNotSentException if the email couldn't be sent, in which case nothing changes
+     * @throws MailNotSentException        if the email couldn't be sent, in which case nothing changes
+     * @throws MailServersUnknownException if DNS couldn't say whether the address is blocked, and nothing changes
      */
     Resent resend(UUID id, @Nullable String email) {
         var found = pendingById(id).filter(pending -> !pending.confirmed() && pending.createdAt().isAfter(cutoff().toInstant()));
@@ -325,6 +346,7 @@ class SignUps {
         var address = email == null ? ownAddress : email;
         // Its own row has the address it already gave, in any case.
         var newAddress = !address.equalsIgnoreCase(ownAddress);
+        var needsAdmin = pending.requiresApproval();
         // Checked here as well, so that a taken address doesn't get an email. An expired sign-up stays until the next
         // cleanup, and would otherwise still hold on to its address here.
         if (newAddress) {
@@ -332,13 +354,27 @@ class SignUps {
             if (accounts.isEmailTaken(address)) {
                 return Resent.EMAIL_TAKEN;
             }
+            if (!pending.invited()) {
+                switch (emailBlocks.check(address)) {
+                    case PROVIDER_BLOCKED -> {
+                        return Resent.PROVIDER_BLOCKED;
+                    }
+                    case ADDRESS_BLOCKED -> {
+                        return Resent.EMAIL_TAKEN;
+                    }
+                    case NEEDS_APPROVAL -> needsAdmin = true;
+                    case ALLOWED -> {
+                    }
+                }
+            }
         }
+        var requiresApproval = needsAdmin;
 
         // Sending first means a failure leaves the earlier link working. The update below can still find the sign-up gone,
         // or the address taken, and then the new link never works, which is no worse than the earlier one expiring.
         var token = SecretCodes.generate();
         mailer.send(address, "Confirm your email address for " + instance.accountDomain(),
-                confirmationEmail(pending.username(), token, needsApproval(pending.requiresApproval()), "The link stops working at %s, a day after the sign-up."
+                confirmationEmail(pending.username(), token, needsApproval(requiresApproval), "The link stops working at %s, a day after the sign-up."
                         .formatted(EXPIRY_TIME.format(pending.createdAt().plus(CONFIRMATION_EXPIRY)))));
         return transaction.execute(status -> {
             if (newAddress) {
@@ -350,12 +386,13 @@ class SignUps {
             }
             var updated = jdbc.sql("""
                             UPDATE pending_sign_up
-                            SET email = :email, verification_token_hash = :tokenHash
+                            SET email = :email, verification_token_hash = :tokenHash, requires_approval = :requiresApproval
                             WHERE id = :id AND verified_at IS NULL AND created_at > :cutoff
                             """)
                     .param("id", id)
                     .param("email", address)
                     .param("tokenHash", SecretCodes.hash(token))
+                    .param("requiresApproval", requiresApproval)
                     .param("cutoff", cutoff())
                     .update() > 0;
             return updated ? Resent.SENT : Resent.NOT_WAITING;
@@ -384,7 +421,12 @@ class SignUps {
     /**
      * Confirms a sign-up's email address. It becomes an account unless an admin has to approve it first.
      *
+     * <p>One without an invite is checked against {@link EmailBlocks} again, since someone could otherwise ask for many
+     * accounts and still get them after being blocked. A refused one stays until it expires, so that an app can give another
+     * address, or the link can work again if the block is removed.
+     *
      * @throws FirstAccountRefusedException if no other account exists
+     * @throws MailServersUnknownException  if DNS couldn't say whether the address is blocked, and the link still works
      */
     Confirmed confirm(@Nullable String token) {
         var found = findUnconfirmed(token);
@@ -392,13 +434,25 @@ class SignUps {
             return Confirmed.NOT_FOUND;
         }
         var pending = found.get();
-        if (needsApproval(pending.requiresApproval())) {
+        var requiresApproval = pending.requiresApproval();
+        if (!pending.invited()) {
+            switch (emailBlocks.check(Objects.requireNonNull(pending.email(), "Only an invited sign-up can have no address"))) {
+                case PROVIDER_BLOCKED, ADDRESS_BLOCKED -> {
+                    return Confirmed.EMAIL_BLOCKED;
+                }
+                case NEEDS_APPROVAL -> requiresApproval = true;
+                case ALLOWED -> {
+                }
+            }
+        }
+        if (needsApproval(requiresApproval)) {
             var confirmed = jdbc.sql("""
                             UPDATE pending_sign_up
-                            SET verified_at = now(), verification_token_hash = NULL
+                            SET verified_at = now(), verification_token_hash = NULL, requires_approval = :requiresApproval
                             WHERE id = :id AND verification_token_hash IS NOT NULL
                             """)
                     .param("id", pending.id())
+                    .param("requiresApproval", requiresApproval)
                     .update() > 0;
             return confirmed ? Confirmed.AWAITING_APPROVAL : Confirmed.NOT_FOUND;
         }
@@ -641,15 +695,15 @@ class SignUps {
     }
 
     enum Requested {
-        SENT, USERNAME_TAKEN, EMAIL_TAKEN
+        SENT, USERNAME_TAKEN, EMAIL_TAKEN, PROVIDER_BLOCKED
     }
 
     enum Resent {
-        SENT, NOT_WAITING, EMAIL_TAKEN
+        SENT, NOT_WAITING, EMAIL_TAKEN, PROVIDER_BLOCKED
     }
 
     enum Confirmed {
-        CREATED, AWAITING_APPROVAL, NOT_FOUND
+        CREATED, AWAITING_APPROVAL, EMAIL_BLOCKED, NOT_FOUND
     }
 
     enum Waiting {

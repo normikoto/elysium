@@ -12,6 +12,8 @@
         <p th:if="${can.contains('MANAGE_FEDERATION')}"><a href="/admin/domain-blocks">Domain blocks</a>: cut off or limit other servers</p>
         <p th:if="${can.contains('MANAGE_FEDERATION')}"><a href="/admin/domain-allows">Domain allows</a>: federate only with the servers you choose</p>
         <p th:if="${can.contains('MANAGE_BLOCKS')}"><a href="/admin/ip-blocks">IP blocks</a>: keep addresses from signing up, or off this server</p>
+        <p th:if="${can.contains('MANAGE_BLOCKS')}"><a href="/admin/email-domain-blocks">Email domain blocks</a>: refuse or approve sign-ups from email providers</p>
+        <p th:if="${can.contains('MANAGE_BLOCKS')}"><a href="/admin/email-blocks">Email address blocks</a>: keep single addresses from signing up</p>
         <p th:if="${can.contains('MANAGE_TAXONOMIES')}"><a href="/admin/trends">Trends</a>: approve or hide trending tags, links, and posts</p>
         <h2 th:if="${can.contains('MANAGE_SETTINGS') || can.contains('MANAGE_RULES') || can.contains('MANAGE_ANNOUNCEMENTS') || can.contains('MANAGE_FEDERATION') || can.contains('MANAGE_CUSTOM_EMOJIS') || can.contains('VIEW_DEVOPS')}">Server</h2>
         <p th:if="${can.contains('MANAGE_SETTINGS')}"><a href="/admin/branding">Name, description, and icon</a>: how the server appears on the web and in apps</p>

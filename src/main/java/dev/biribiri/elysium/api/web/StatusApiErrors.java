@@ -69,6 +69,8 @@ import java.util.Map;
         DomainAllowsController.class,
         DomainBlocksController.class,
         IpBlocksController.class,
+        EmailDomainBlocksController.class,
+        CanonicalEmailBlocksController.class,
         FiltersController.class,
         ListsController.class,
         V1FiltersController.class,

@@ -123,6 +123,11 @@ final class RequestParameters {
         return page(limit, maxId, sinceId, minId, PageLimits.IP_BLOCKS, PageLimits.MAX_IP_BLOCKS);
     }
 
+    static IdPage emailBlockPage(
+            @Nullable String limit, @Nullable String maxId, @Nullable String sinceId, @Nullable String minId) {
+        return page(limit, maxId, sinceId, minId, PageLimits.EMAIL_BLOCKS, PageLimits.MAX_EMAIL_BLOCKS);
+    }
+
     /**
      * @param byDefault the limit when none is given
      * @param max       what a larger limit is clamped to, as a smaller one is to 1

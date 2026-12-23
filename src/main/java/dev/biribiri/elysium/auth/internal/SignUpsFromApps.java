@@ -13,6 +13,7 @@ import dev.biribiri.elysium.auth.SignUpUnavailableException;
 import dev.biribiri.elysium.mail.MailNotSentException;
 import dev.biribiri.elysium.moderation.IpBlock;
 import dev.biribiri.elysium.moderation.IpBlocks;
+import dev.biribiri.elysium.moderation.MailServersUnknownException;
 import jakarta.servlet.http.HttpServletRequest;
 import org.jspecify.annotations.Nullable;
 import org.springframework.security.oauth2.core.AuthorizationGrantType;
@@ -39,6 +40,7 @@ import java.util.UUID;
 class SignUpsFromApps implements AppSignUps {
 
     private static final String MAIL_FAILED = "The server couldn't send the email to confirm your address. Try again later.";
+    private static final String CHECK_FAILED = "The server couldn't check your email address. Try again later.";
 
     private final DefaultBearerTokenResolver bearerTokens = new DefaultBearerTokenResolver();
     private final LocalAccounts accounts;
@@ -119,6 +121,7 @@ class SignUpsFromApps implements AppSignUps {
                     case SENT -> null;
                     case USERNAME_TAKEN -> InvalidSignUpException.of("username", Problem.TAKEN);
                     case EMAIL_TAKEN -> InvalidSignUpException.of("email", Problem.TAKEN);
+                    case PROVIDER_BLOCKED -> InvalidSignUpException.of("email", Problem.BLOCKED);
                 };
             }
         } catch (InviteUnusableException e) {
@@ -132,6 +135,9 @@ class SignUpsFromApps implements AppSignUps {
         } catch (MailNotSentException e) {
             limits.signUpNotCounted(request);
             throw new SignUpUnavailableException(MAIL_FAILED);
+        } catch (MailServersUnknownException e) {
+            limits.signUpNotCounted(request);
+            throw new SignUpUnavailableException(CHECK_FAILED);
         } catch (RuntimeException e) {
             // Such as the database being down, which shouldn't use up the attempts of people retrying.
             limits.signUpNotCounted(request);
@@ -174,6 +180,9 @@ class SignUpsFromApps implements AppSignUps {
         } catch (MailNotSentException e) {
             notCounted(request);
             throw new SignUpUnavailableException(MAIL_FAILED);
+        } catch (MailServersUnknownException e) {
+            notCounted(request);
+            throw new SignUpUnavailableException(CHECK_FAILED);
         } catch (RuntimeException e) {
             notCounted(request);
             throw e;
@@ -182,6 +191,7 @@ class SignUpsFromApps implements AppSignUps {
             case SENT -> {
             }
             case EMAIL_TAKEN -> throw InvalidSignUpException.of("email", Problem.TAKEN);
+            case PROVIDER_BLOCKED -> throw InvalidSignUpException.of("email", Problem.BLOCKED);
             // It was confirmed or expired since the token was checked. An expired one is gone, as when it's found expired
             // before sending.
             case NOT_WAITING -> {

@@ -83,6 +83,8 @@ class SignUpController {
                     the emailed link is opened and confirmed, and then with "Your login is currently pending approval" \
                     until an admin approves the account, if the server asks for that. If the link expires or the \
                     sign-up is rejected, the token stops working, and gets 401.
+                    - A block on an email provider can make sign-ups wait for an admin, or refuse them, but not with \
+                    `invite_code`.
                     - An IP block can make sign-ups from its addresses wait for an admin, even with `invite_code`.
                     - The token never has admin scopes.
                     - `locale`, `time_zone`, and `date_of_birth` are ignored. Emails are in English.
@@ -94,13 +96,14 @@ class SignUpController {
                             The token has none of the scopes listed, sign-ups need an invite, an IP block \
                             stops them from this address, or the server's first account hasn't been created yet."""),
                     @ApiResponse(responseCode = "422", description = """
-                            A field is missing or invalid, the username or email address is taken, `agreement` isn't \
-                            true, or the invite doesn't work. `details` says which, by field, with Mastodon's codes."""),
+                            A field is missing or invalid, the username or email address is taken, the email provider \
+                            is blocked, `agreement` isn't true, or the invite doesn't work. `details` says which, by field, with Mastodon's codes."""),
                     @ApiResponse(responseCode = "429", description = "Too many sign-ups from this address.",
                             headers = @Header(name = "Retry-After", description = "Seconds before retrying.",
                                     schema = @Schema(type = "integer"))),
                     @ApiResponse(responseCode = "503", description = """
-                            The server is too busy, or couldn't send the email to confirm the address.""")
+                            The server is too busy, couldn't send the email to confirm the address, or couldn't look up \
+                            the address's mail servers.""")
             })
     @io.swagger.v3.oas.annotations.parameters.RequestBody(required = true, content = @Content(
             mediaType = MediaType.APPLICATION_JSON_VALUE, schema = @Schema(implementation = SignUpBody.class)))

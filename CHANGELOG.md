@@ -9,6 +9,11 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Added
 
+- Admins can block email providers at `/admin/email-domain-blocks`, and single addresses at `/admin/email-blocks`, or from
+  apps that support Mastodon's admin API. A block on a provider can refuse sign-ups or make them wait for approval, and
+  covers domains that use its mail servers. Suspending an account now blocks its address until the suspension ends. This
+  doesn't cover accounts that were suspended before you upgraded, so block their addresses yourself if you want to stop
+  variants of them. See [Email blocks](docs/accounts.md#email-blocks).
 - Admins can block IP addresses and ranges, at `/admin/ip-blocks` or from apps that support Mastodon's admin API. A block
   can refuse every request, stop sign-ups, or make sign-ups wait for approval, and can expire. The `list-ip-blocks` and
   `remove-ip-block` commands help an admin who's blocked themselves. Behind a reverse proxy, check that it's [set up

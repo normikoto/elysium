@@ -39,6 +39,12 @@ final class PageLimits {
     static final int IP_BLOCKS = 100;
     static final int MAX_IP_BLOCKS = 200;
 
+    /**
+     * For the admin API's blocks on email domains and on addresses, as Mastodon's.
+     */
+    static final int EMAIL_BLOCKS = 100;
+    static final int MAX_EMAIL_BLOCKS = 200;
+
     static final int FOLLOWED_TAGS = 100;
     static final int MAX_FOLLOWED_TAGS = 200;
 

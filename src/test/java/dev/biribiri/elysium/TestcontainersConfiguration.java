@@ -91,6 +91,15 @@ public class TestcontainersConfiguration {
     }
 
     /**
+     * Keeps tests that block an email domain from asking real DNS servers about their addresses.
+     */
+    @Bean
+    @Primary
+    RecordingMailServers recordingMailServers() {
+        return new RecordingMailServers();
+    }
+
+    /**
      * Lets a test keep using a {@code MockHttpSession} to stay logged in across requests. Spring Session only looks at cookies, and
      * would ignore it, so this makes the {@code MockHttpSession} act as a browser's cookie jar, for the session cookie and the
      * others a visitor gets before logging in. Requests go through the real cookies and the sessions in the database. This runs

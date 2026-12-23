@@ -6,6 +6,7 @@ import dev.biribiri.elysium.actor.InstanceProperties;
 import dev.biribiri.elysium.auth.AccountSettings.Refused;
 import dev.biribiri.elysium.mail.MailNotSentException;
 import dev.biribiri.elysium.mail.Mailer;
+import dev.biribiri.elysium.moderation.CanonicalEmailBlocks;
 import org.jspecify.annotations.Nullable;
 import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.simple.JdbcClient;
@@ -27,9 +28,12 @@ import java.util.UUID;
 @Service
 class EmailConfirmations {
 
+    static final String TAKEN = "That email address is already taken.";
+
     private final LocalAccounts accounts;
     private final ActorService actors;
     private final Mailer mailer;
+    private final CanonicalEmailBlocks emailBlocks;
     private final JdbcClient jdbc;
     private final TransactionTemplate transaction;
     private final InstanceProperties instance;
@@ -38,12 +42,14 @@ class EmailConfirmations {
             LocalAccounts accounts,
             ActorService actors,
             Mailer mailer,
+            CanonicalEmailBlocks emailBlocks,
             JdbcClient jdbc,
             TransactionTemplate transaction,
             InstanceProperties instance) {
         this.accounts = accounts;
         this.actors = actors;
         this.mailer = mailer;
+        this.emailBlocks = emailBlocks;
         this.jdbc = jdbc;
         this.transaction = transaction;
         this.instance = instance;
@@ -66,7 +72,7 @@ class EmailConfirmations {
             }
             jdbc.sql("DELETE FROM unconfirmed_email WHERE actor_id = :id").param("id", actor.id()).update();
             if (accounts.isEmailTaken(email)) {
-                throw new Refused(HttpStatus.UNPROCESSABLE_CONTENT, "That email address is already taken.");
+                throw new Refused(HttpStatus.UNPROCESSABLE_CONTENT, TAKEN);
             }
             return hold(actor.id(), email);
         });
@@ -166,6 +172,10 @@ class EmailConfirmations {
                         .param("email", found.email())
                         .update();
                 accounts.removePasswordResets(found.actorId());
+                // Suspending could only block the address the account had then.
+                if (actors.findAnyLocalById(found.actorId()).filter(Actor::isSuspended).isPresent()) {
+                    emailBlocks.createForSuspended(found.actorId(), found.email());
+                }
             });
             return held.isPresent();
         }));
