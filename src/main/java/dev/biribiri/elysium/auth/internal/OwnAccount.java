@@ -9,6 +9,8 @@ import dev.biribiri.elysium.actor.RemoteActorResolver;
 import dev.biribiri.elysium.auth.AccountActionRefusedException;
 import dev.biribiri.elysium.auth.AccountSettings;
 import dev.biribiri.elysium.mail.MailNotSentException;
+import dev.biribiri.elysium.moderation.EmailBlocks;
+import dev.biribiri.elysium.moderation.MailServersUnknownException;
 import dev.biribiri.elysium.ratelimit.RateLimiter;
 import jakarta.servlet.http.HttpServletRequest;
 import org.jspecify.annotations.Nullable;
@@ -41,12 +43,13 @@ class OwnAccount implements AccountSettings {
     private final AccountMigrations migrations;
     private final MigrationTargets targets;
     private final EmailConfirmations emails;
+    private final EmailBlocks emailBlocks;
     private final TwoFactorAccounts twoFactor;
     private final InstanceProperties instance;
 
     OwnAccount(ActorService actors, LocalAccounts accounts, AccountModeration moderation, AuthRateLimits limits,
                AccountMigrations migrations, MigrationTargets targets, EmailConfirmations emails,
-               TwoFactorAccounts twoFactor, InstanceProperties instance) {
+               EmailBlocks emailBlocks, TwoFactorAccounts twoFactor, InstanceProperties instance) {
         this.actors = actors;
         this.accounts = accounts;
         this.moderation = moderation;
@@ -54,6 +57,7 @@ class OwnAccount implements AccountSettings {
         this.migrations = migrations;
         this.targets = targets;
         this.emails = emails;
+        this.emailBlocks = emailBlocks;
         this.twoFactor = twoFactor;
         this.instance = instance;
     }
@@ -94,10 +98,20 @@ class OwnAccount implements AccountSettings {
         check(request, account, () -> accounts.passwordMatches(id, password));
         limits.beginConfirmationEmail(request, id).ifPresent(OwnAccount::tooMany);
         try {
-            emails.change(account, email.strip(), generation);
+            // Otherwise someone could sign up with an allowed address and then switch.
+            switch (emailBlocks.check(email.strip())) {
+                case PROVIDER_BLOCKED ->
+                        throw invalid("You can't use that email provider here. Use an address from another one.");
+                case ADDRESS_BLOCKED -> throw invalid(EmailConfirmations.TAKEN);
+                // The account already exists, so there's nothing left to approve.
+                case ALLOWED, NEEDS_APPROVAL -> emails.change(account, email.strip(), generation);
+            }
         } catch (MailNotSentException e) {
             limits.confirmationEmailNotCounted(request);
             throw new Refused(HttpStatus.SERVICE_UNAVAILABLE, "Couldn't send the confirmation email.");
+        } catch (MailServersUnknownException e) {
+            limits.confirmationEmailNotCounted(request);
+            throw new Refused(HttpStatus.SERVICE_UNAVAILABLE, "Couldn't check that email address. Try again later.");
         } catch (Refused e) {
             throw e;
         } catch (RuntimeException e) {

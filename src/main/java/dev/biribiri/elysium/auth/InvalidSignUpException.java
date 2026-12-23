@@ -50,6 +50,7 @@ public class InvalidSignUpException extends RuntimeException {
         public static final Problem BLANK = new Problem("ERR_BLANK", "can't be blank");
         public static final Problem INVALID = new Problem("ERR_INVALID", "is invalid");
         public static final Problem TAKEN = new Problem("ERR_TAKEN", "has already been taken");
+        public static final Problem BLOCKED = new Problem("ERR_BLOCKED", "uses a disallowed e-mail provider");
         public static final Problem NOT_ACCEPTED = new Problem("ERR_ACCEPTED", "must be accepted");
 
         public static Problem tooShort(int minimum) {

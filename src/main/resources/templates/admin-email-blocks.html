@@ -1,0 +1,39 @@
+<!doctype html>
+<html xmlns:th="http://www.thymeleaf.org" th:replace="~{layout :: page('Email address blocks', ~{::content})}">
+<th:block th:fragment="content">
+    <div class="wide">
+        <p>
+            Nobody can sign up with a blocked address, unless they have an invite. A block also covers variants of the
+            address, with other dots or with a + and more text before the @. Suspending an account blocks its address until
+            the suspension ends.
+        </p>
+        <p>
+            Only a hash of each address is kept, so this page can't show the addresses. To find the block on one, enter the
+            address and choose Find.
+        </p>
+        <p class="notice" role="alert" th:if="${error != null}" th:text="${error}"></p>
+        <form method="post" th:action="@{/admin/email-blocks}">
+            <label for="email">Email address</label>
+            <input type="email" id="email" name="email" th:value="${email}" placeholder="someone@mail.example" required autofocus>
+            <button type="submit">Block</button>
+            <button type="submit" th:formaction="@{/admin/email-blocks/find}">Find</button>
+        </form>
+
+        <h2 th:text="${searched == null ? 'Blocked addresses' : 'Block on ' + searched}"></h2>
+        <p th:if="${blocks.isEmpty()}" th:text="${searched == null ? 'No addresses are blocked.' : 'That address isn''t blocked.'}"></p>
+        <div class="status" th:each="block : ${blocks}">
+            <p class="status-meta">
+                <strong th:text="${block.username() == null ? 'Added by an admin, or from a deleted account' : 'From the suspended account @' + block.username()}"></strong>
+                <time th:datetime="${block.createdAt()}" th:text="${block.createdAt()}"></time>
+            </p>
+            <p class="status-content"><code th:text="${block.hash()}"></code></p>
+            <form class="actions" method="post" th:action="@{/admin/email-blocks/{id}/delete(id=${block.id()})}">
+                <button type="submit">Remove</button>
+            </form>
+        </div>
+        <p th:if="${older != null}"><a th:href="@{/admin/email-blocks(max_id=${older})}">Older blocks</a></p>
+        <p th:if="${searched != null}"><a href="/admin/email-blocks">All blocks</a></p>
+        <p><a href="/admin">Back to admin</a></p>
+    </div>
+</th:block>
+</html>

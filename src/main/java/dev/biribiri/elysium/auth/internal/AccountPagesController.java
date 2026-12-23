@@ -4,6 +4,7 @@ import dev.biribiri.elysium.actor.RegistrationProperties;
 import dev.biribiri.elysium.mail.MailNotSentException;
 import dev.biribiri.elysium.moderation.IpBlock;
 import dev.biribiri.elysium.moderation.IpBlocks;
+import dev.biribiri.elysium.moderation.MailServersUnknownException;
 import dev.biribiri.elysium.moderation.Rules;
 import dev.biribiri.elysium.ratelimit.RateLimiter;
 import jakarta.servlet.http.HttpServletRequest;
@@ -208,6 +209,8 @@ class AccountPagesController {
                             }
                             case USERNAME_TAKEN -> error = "That username is taken.";
                             case EMAIL_TAKEN -> error = "That email address is already in use.";
+                            case PROVIDER_BLOCKED -> error = "You can't sign up with that email provider. Use an address "
+                                    + "from another one.";
                         }
                     }
                 } catch (InviteUnusableException e) {
@@ -223,6 +226,10 @@ class AccountPagesController {
                     limits.signUpNotCounted(request);
                     status = HttpStatus.SERVICE_UNAVAILABLE;
                     error = "The server couldn't send the email to confirm your address. Try again later.";
+                } catch (MailServersUnknownException e) {
+                    limits.signUpNotCounted(request);
+                    status = HttpStatus.SERVICE_UNAVAILABLE;
+                    error = "The server couldn't check your email address. Try again later.";
                 } catch (RuntimeException e) {
                     // Such as the database being down, which shouldn't use up the attempts of people retrying.
                     limits.signUpNotCounted(request);

@@ -27,6 +27,8 @@ import java.util.UUID;
 @Service
 class EmailConfirmations {
 
+    static final String TAKEN = "That email address is already taken.";
+
     private final LocalAccounts accounts;
     private final ActorService actors;
     private final Mailer mailer;
@@ -66,7 +68,7 @@ class EmailConfirmations {
             }
             jdbc.sql("DELETE FROM unconfirmed_email WHERE actor_id = :id").param("id", actor.id()).update();
             if (accounts.isEmailTaken(email)) {
-                throw new Refused(HttpStatus.UNPROCESSABLE_CONTENT, "That email address is already taken.");
+                throw new Refused(HttpStatus.UNPROCESSABLE_CONTENT, TAKEN);
             }
             return hold(actor.id(), email);
         });

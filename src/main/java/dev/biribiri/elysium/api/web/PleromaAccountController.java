@@ -87,6 +87,7 @@ public class PleromaAccountController {
     @Operation(operationId = "changeEmail", summary = "Request a new email address",
             description = "Requires SMTP. Confirm the new address within a day. The old address works until then. "
                     + "At most five requests per account per hour. Confirmation invalidates old password reset links. "
+                    + "An address or provider that an admin has blocked is refused. "
                     + CHECK,
             externalDocs = @ExternalDocumentation(url = DOCS + "#apipleromachange_email"),
             responses = {
@@ -94,7 +95,8 @@ public class PleromaAccountController {
                     @ApiResponse(responseCode = "413", description = LARGE),
                     @ApiResponse(responseCode = "422", description = INVALID),
                     @ApiResponse(responseCode = "429", description = LIMIT),
-                    @ApiResponse(responseCode = "503", description = "The server is busy or cannot send mail.")
+                    @ApiResponse(responseCode = "503", description = "The server is busy, cannot send mail, or cannot look up "
+                            + "the address's mail servers.")
             })
     @RequestBody(content = @Content(mediaType = MediaType.APPLICATION_JSON_VALUE,
             schema = @Schema(implementation = ChangeEmailBody.class)))

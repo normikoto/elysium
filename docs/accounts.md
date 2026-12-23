@@ -83,6 +83,7 @@ then relies on the confirmation link, so it can't stop someone with many address
 `approval` mode can.
 
 [IP address blocks](#ip-address-blocks) can stop sign-ups from some addresses, or make them wait for approval in any mode.
+[Email blocks](#email-blocks) do the same for email providers, and can stop sign-ups with a single email address.
 
 Changing to `closed` stops links that haven't been opened yet from working, but sign-ups that are waiting for approval stay
 in the list.
@@ -104,6 +105,7 @@ Revoking an invite leaves existing accounts in place.
 
 An [IP address block](#ip-address-blocks) can stop someone from signing up even with an invite, or make them wait for
 approval. If they wait, the invite counts as used, even if you reject them or they never confirm their email address.
+[Email blocks](#email-blocks) don't apply to people with an invite.
 
 If the server has an SMTP server, people signing up with an invite can also give an email address. Their account is
 ready straight away, and the address is kept once they open the link emailed to it, within a day. Until then, it can't
@@ -114,7 +116,8 @@ In `approval` mode, the sign-up form asks why the person wants to join. After em
 their reason appear at `/admin/sign-ups`. Approval creates the account and rejection frees the username and email
 address. Elysium emails the person either way.
 
-In any mode, an [IP address block](#ip-address-blocks) can make a sign-up wait here too. Someone who used an invite may not
+In any mode, an [IP address block](#ip-address-blocks) or [email domain block](#email-blocks) can make a sign-up wait here
+too. Someone who used an invite may not
 have given an email address. The page says so, and they aren't told what you decide, so they have to try logging in.
 
 ```shell
@@ -178,6 +181,7 @@ later.
 - It can't log in, and its applications can't use it. If the account may be compromised, also run `reset-password`, because
   its applications' access comes back when the suspension ends.
 - Its posts and profile are hidden.
+- Its email address is [blocked](#email-blocks), so the person can't sign up again with a variant of it.
 - Other servers [are told](../FEDERATION.md#suspended-and-deleted-accounts), and it keeps its followers. New posts that were
   still being sent are dropped.
 
@@ -621,6 +625,34 @@ java -jar elysium.jar remove-ip-block 192.0.2.0/24
 ```
 
 A running server follows a change made this way within a minute.
+
+## Email blocks
+Admins can block email providers at `/admin/email-domain-blocks`, and single addresses at `/admin/email-blocks`, or
+through the [API](api.md#admin-email-domain-blocks). Blocks apply to new sign-ups, and when someone changes their account's
+address. Existing accounts keep the address they have, and people with an [invite](#invites) can sign up with any address.
+
+**Email domain blocks** cover a domain and its subdomains. They also cover every domain whose email is received by a server
+under the blocked domain, which many throwaway providers' domains have in common.
+
+- **Block sign-ups** refuses addresses from the provider.
+- **Approve sign-ups first** makes new accounts wait for [approval](#approving-sign-ups), in any sign-up mode. It doesn't
+  affect address changes.
+
+Blocking a large email host also stops the organizations that use it for their own domains. For example, blocking
+`google.com` stops everyone whose company uses Google for its email.
+
+While you have any email domain blocks, sign-ups need working DNS on the server. If DNS doesn't answer, people are asked to
+try again later.
+
+**Address blocks** also cover variants of the address, with other dots or with a `+` and more text before the `@`, such as
+`a.lice+2@mail.example` for `alice@mail.example`. The person is told that the address is already in use. The server only
+keeps a hash of each address, so `/admin/email-blocks` can't list them, but you can enter an address there to find its
+block.
+
+[Suspending](#suspending-and-deleting-accounts) a local account blocks its address. Ending the suspension removes that
+block, unless an admin had blocked the address already. If you delete the account while it's suspended, the block stays.
+
+Blocks don't stop someone who gets an address from another provider.
 
 ## Allowlist mode
 Allowlist mode makes this server federate only with the servers an admin allows, as Mastodon's limited federation

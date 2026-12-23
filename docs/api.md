@@ -1032,6 +1032,9 @@ token with `write:accounts`, including one from `client_credentials`. It follows
   the server can't send email, `email` is ignored. Without `invite_code`, sign-ups on
   a server that only takes invites get 403 `This action is not allowed`. So do all sign-ups while the server has no
   accounts, and those from an address with an [IP block](#admin-ip-blocks) on sign-ups.
+- Without `invite_code`, an `email` whose provider has an [email domain block](#admin-email-domain-blocks) gets 422 with
+  `ERR_BLOCKED`, or waits for an admin. One with an [address block](#admin-canonical-email-blocks) gets `ERR_TAKEN`. If
+  the server can't look up the provider's mail servers, the sign-up gets 503 and can be tried again.
 - From an address whose sign-ups need approval, sign-ups wait for an admin whatever the server's mode, even with
   `invite_code`. An invited one that gives no `email` waits straight away, without confirming anything.
 - The returned token is like Mastodon's for an account that's waiting. Until the person opens the emailed link and
@@ -1046,8 +1049,8 @@ token with `write:accounts`, including one from `client_credentials`. It follows
   `email` if it's given, which the sign-up then uses. The earlier link stops working, and the new one expires when it
   would have, a day after the sign-up. It takes the token from `POST /api/v1/accounts` whatever its scopes. A sign-up
   can ask for 5 emails an hour, and a request with `email` also counts toward the limit on sign-ups from one address. An
-  invalid or taken `email` gets 422 with `details`, as signing up does, and a failure to send gets 503 and changes
-  nothing. A token whose sign-up expired gets 401, since the sign-up is gone.
+  invalid, taken, or blocked `email` gets 422 with `details`, as signing up does, and a failure to send or to look up
+  its mail servers gets 503 and changes nothing. A token whose sign-up expired gets 401, since the sign-up is gone.
 
 ### Resetting a password
 
@@ -1372,6 +1375,32 @@ with the `admin:read:ip_blocks` and `admin:write:ip_blocks` scopes.
 - `comment` can be up to 1000 characters.
 - Clients at a `no_access` address get a 403 with a plain-text body for every request, before their token is read.
 
+## Admin email domain blocks
+
+Follow [Mastodon's admin API](https://docs.joinmastodon.org/methods/admin/email_domain_blocks/), under
+`/api/v1/admin/email_domain_blocks`, with the `admin:read:email_domain_blocks` and `admin:write:email_domain_blocks` scopes.
+
+- `allow_with_approval`, which Mastodon accepts and returns but doesn't document, makes sign-ups wait for an admin instead
+  of refusing them. It defaults to `false`.
+- A block covers subdomains, and domains whose MX records point to a host it covers.
+- Blocks apply when an account [changes its address](#managing-your-account) too, unless they have `allow_with_approval`.
+- `history` is always empty, since sign-up attempts aren't counted.
+- Domains are read as [domain blocks](#admin-domain-blocks)' are, so a domain with only one label such as `com` gets a 422.
+  So does one that already has a block.
+
+## Admin canonical email blocks
+
+Follow [Mastodon's admin API](https://docs.joinmastodon.org/methods/admin/canonical_email_blocks/), under
+`/api/v1/admin/canonical_email_blocks`, with the `admin:read:canonical_email_blocks` and
+`admin:write:canonical_email_blocks` scopes.
+
+- Hashes are the same as Mastodon's, so blocks can be copied from one server to another.
+- `canonical_email_hash` has to be 64 hexadecimal digits, and is ignored if there's an `email`. A missing or invalid value
+  gets a 422, as does an address that's already blocked.
+- `POST /test` answers a missing or invalid `email` with a 422.
+- Blocks apply when an account [changes its address](#managing-your-account) too.
+- Suspending a local account adds a block on its address, and ending the suspension removes it.
+
 ## Admin accounts
 
 Follow [Mastodon's admin API](https://docs.joinmastodon.org/methods/admin/accounts/), under `/api/v1/admin/accounts`,
@@ -1440,8 +1469,9 @@ as logging in. Too many attempts get 429 with `Retry-After` in seconds. A busy p
 - `POST /api/pleroma/change_email` sends a confirmation link to `email`. Success means the message was sent. The old
   address stays in use until confirmation, which invalidates password reset links sent to it. The link expires after
   a day, another request replaces it, and changing the password cancels it. An address already in use or reserved
-  can't be taken. The limit is 5 requests per account per hour. Without SMTP the change is refused, and a delivery
-  failure gets 503.
+  can't be taken, and neither can one that an [email domain block](#admin-email-domain-blocks) or [address
+  block](#admin-canonical-email-blocks) refuses. The limit is 5 requests per account per hour. Without SMTP the change is
+  refused, and a failure to deliver the message or look up the address's mail servers gets 503.
 - `POST /api/pleroma/delete_account` permanently deletes the account. The server's last admin can't delete their account.
 - `POST /api/pleroma/move_account` transfers followers to `target_account`. See [Moving your account](#moving-your-account).
 

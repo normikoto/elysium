@@ -1,0 +1,41 @@
+<!doctype html>
+<html xmlns:th="http://www.thymeleaf.org" th:replace="~{layout :: page('Email domain blocks', ~{::content})}">
+<th:block th:fragment="content">
+    <div class="wide">
+        <p>
+            A block covers addresses at a domain and its subdomains, such as those of a throwaway email provider. People
+            with an invite can still sign up, and existing accounts keep their addresses.
+        </p>
+        <p>
+            It also covers every domain whose email is received by a server under the blocked domain. So blocking a large
+            host such as google.com also stops the many organizations that use it for their own domains.
+        </p>
+        <p class="notice" role="alert" th:if="${error != null}" th:text="${error}"></p>
+        <form method="post" th:action="@{/admin/email-domain-blocks}">
+            <label for="domain">Domain</label>
+            <input type="text" id="domain" name="domain" th:value="${domain}" placeholder="mail.example" required autofocus>
+            <label for="action">What to do</label>
+            <select id="action" name="action">
+                <option value="block">Block sign-ups</option>
+                <option value="approve" th:selected="${allowWithApproval}">Approve sign-ups first</option>
+            </select>
+            <button type="submit">Block</button>
+        </form>
+
+        <h2>Blocked domains</h2>
+        <p th:if="${blocks.isEmpty()}">No email domains are blocked.</p>
+        <div class="status" th:each="block : ${blocks}">
+            <p class="status-meta">
+                <strong th:text="${block.domain()}"></strong>
+                <span th:text="${block.allowWithApproval() ? 'Approve sign-ups first' : 'Block sign-ups'}"></span>
+                <time th:datetime="${block.createdAt()}" th:text="${block.createdAt()}"></time>
+            </p>
+            <form class="actions" method="post" th:action="@{/admin/email-domain-blocks/{id}/delete(id=${block.id()})}">
+                <button type="submit" th:aria-label="|Remove the block on ${block.domain()}|">Remove</button>
+            </form>
+        </div>
+        <p th:if="${older != null}"><a th:href="@{/admin/email-domain-blocks(max_id=${older})}">Older blocks</a></p>
+        <p><a href="/admin">Back to admin</a></p>
+    </div>
+</th:block>
+</html>

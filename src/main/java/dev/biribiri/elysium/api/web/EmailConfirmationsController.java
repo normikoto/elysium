@@ -77,14 +77,14 @@ class EmailConfirmationsController {
                             address."""),
                     @ApiResponse(responseCode = "413", description = "The body is too large."),
                     @ApiResponse(responseCode = "422", description = """
-                            `email` is invalid or taken. `details` says which, with Mastodon's codes."""),
+                            `email` is invalid or taken, or its provider is blocked. `details` says which, with Mastodon's codes."""),
                     @ApiResponse(responseCode = "429", description = """
                             The sign-up has asked for too many emails, or, with `email`, too many sign-ups came from \
                             this address.""",
                             headers = @Header(name = "Retry-After", description = "Seconds before retrying.",
                                     schema = @Schema(type = "integer"))),
                     @ApiResponse(responseCode = "503", description = """
-                            The email couldn't be sent. The earlier link and address still work.""")
+                            The email couldn't be sent, or the server couldn't look up the address's mail servers. The earlier link and address still work.""")
             })
     @RequestBody(content = @Content(
             mediaType = MediaType.APPLICATION_JSON_VALUE, schema = @Schema(implementation = ConfirmationBody.class)))
