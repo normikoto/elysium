@@ -123,6 +123,32 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Changed
 
+- `compose.yaml` runs PostgreSQL 19, which can't read a database made by PostgreSQL 18. If you use Docker Compose, move
+  your database when upgrading, or it won't start. To stay on PostgreSQL 18 for now, change the image in the new
+  `compose.yaml` back to `postgres:18-alpine`. Servers that use their own PostgreSQL don't need to do anything.
+
+  Before replacing `compose.yaml`, stop Elysium and save the database to a file. Check that the last command didn't
+  report an error before going on.
+  ```shell
+  docker compose stop app
+  docker compose exec -T postgres sh -c 'pg_dump -Fc -U "$POSTGRES_USER" -d "$POSTGRES_DB"' > elysium.dump
+  ```
+
+  Then stop PostgreSQL with `docker compose down`, without `-v`, which would delete your data. Replace `compose.yaml`
+  with the release copy, set the old database aside, and restore the file into a new one.
+  ```shell
+  docker compose run --rm --no-deps postgres mv /var/lib/postgresql/18/docker /var/lib/postgresql/18/docker-old
+  docker compose up -d --wait postgres
+  docker compose exec -T postgres sh -c 'pg_restore --exit-on-error -U "$POSTGRES_USER" -d "$POSTGRES_DB"' < elysium.dump
+  docker compose pull
+  docker compose up -d
+  ```
+
+  Once [the server works](docs/installation.md#checking-that-it-works), you can delete `elysium.dump`, which holds
+  private data, and the old database. Deleting them can't be undone.
+  ```shell
+  docker compose exec postgres rm -r /var/lib/postgresql/18
+  ```
 - Authorized fetch is on by default, so other servers have to sign their requests to read your users' profiles, posts,
   and follower lists. Blocked servers and suspended accounts on other servers can't read them, and neither can servers
   that never sign their requests. Web pages stay public. When upgrading, set

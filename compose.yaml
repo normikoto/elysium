@@ -31,7 +31,7 @@ services:
       - 'media-data:/home/cnb'
 
   postgres:
-    image: 'postgres:18-alpine'
+    image: 'postgres:19-alpine'
     restart: unless-stopped
     environment:
       POSTGRES_DB: '${POSTGRES_DB:-elysium}'
@@ -44,7 +44,7 @@ services:
       timeout: 5s
       retries: 10
     volumes:
-      # PostgreSQL 18 images keep their data in a versioned directory under this path, not in its data subdirectory.
+      # PostgreSQL images since 18 keep their data in a versioned directory under this path, not in its data subdirectory.
       - 'postgres-data:/var/lib/postgresql'
 
 volumes:
