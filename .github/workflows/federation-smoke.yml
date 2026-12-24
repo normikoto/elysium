@@ -17,7 +17,7 @@ permissions:
 jobs:
   smoke:
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 45
     env:
       GOTOSOCIAL_IMAGE: ${{ inputs.use-latest-images && 'docker.io/superseriousbusiness/gotosocial:latest' || '' }}
       MASTODON_IMAGE: ${{ inputs.use-latest-images && 'ghcr.io/mastodon/mastodon:latest' || '' }}

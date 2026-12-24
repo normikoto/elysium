@@ -28,6 +28,7 @@ services:
           - elysium.test
           - gts.test
           - mastodon.test
+          - mastodon2.test
           - misskey.test
 
   elysium:
@@ -127,6 +128,55 @@ services:
     command: ['bundle', 'exec', 'sidekiq']
     env_file: federation/mastodon.env
     depends_on: *mastodon-depends-on
+    volumes:
+      - 'certs:/certs:ro'
+    networks:
+      - lab
+
+  # A second Mastodon, for replies that the first one forwards. It shares the first one's PostgreSQL and Redis, with a
+  # database of its own in each.
+  mastodon2-setup:
+    image: *mastodon-image
+    profiles: ['mastodon']
+    command: ['bin/rails', 'db:prepare']
+    env_file: federation/mastodon.env
+    environment: &mastodon2-environment
+      LOCAL_DOMAIN: mastodon2.test
+      DB_NAME: mastodon2
+      REDIS_DB: '1'
+      # Mastodon only adds Linked Data signatures to posts with this off, and only forwards replies that have one.
+      AUTHORIZED_FETCH: 'false'
+    depends_on:
+      mastodon-db:
+        condition: service_healthy
+      mastodon-redis:
+        condition: service_healthy
+    networks:
+      - lab
+
+  mastodon2-web:
+    image: *mastodon-image
+    profiles: ['mastodon']
+    command: ['bundle', 'exec', 'puma', '-C', 'config/puma.rb']
+    env_file: federation/mastodon.env
+    environment: *mastodon2-environment
+    depends_on: &mastodon2-depends-on
+      certs:
+        condition: service_completed_successfully
+      mastodon2-setup:
+        condition: service_completed_successfully
+    volumes:
+      - 'certs:/certs:ro'
+    networks:
+      - lab
+
+  mastodon2-sidekiq:
+    image: *mastodon-image
+    profiles: ['mastodon']
+    command: ['bundle', 'exec', 'sidekiq']
+    env_file: federation/mastodon.env
+    environment: *mastodon2-environment
+    depends_on: *mastodon2-depends-on
     volumes:
       - 'certs:/certs:ro'
     networks:

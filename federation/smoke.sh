@@ -8,7 +8,9 @@
 # boosts, and it backfills a followed account's older post from its outbox. Elysium quotes the other server's post, and
 # Mastodon and Misskey quote Elysium's, with Mastodon's approvals and a revocation checked on both sides, and quotes that
 # alice reviews by hand. On Mastodon, alice edits her quote to quote another post, and then to quote nothing. Each server forwards a report to the other. On Mastodon, each server shows the other's custom emoji, and on Misskey, each server
-# shows the other's emoji reactions.
+# shows the other's emoji reactions. Each server also shows the other's avatars, headers, profile fields, and profile emoji. On
+# Mastodon, Elysium takes an account's Delete whose key is gone, takes a second Mastodon's reply that the first one forwards, with
+# its edit and deletion, and accounts move from each server to the other and between two on Mastodon.
 # Usage: federation/smoke.sh gotosocial|mastodon|misskey
 #
 # The lab keeps running afterward, so that it can be looked into. See federation/README.md.
@@ -262,7 +264,7 @@ follow_from_elysium() {
     "$post"
     expect_home_status "$domain" "$read_token"
     boost_other_from_peer "$domain" "$read_token"
-    rename_lab "$domain"
+    update_lab_profile "$domain" "$read_token" "$lab_id"
 
     driver curl -fsS -o /dev/null -X POST "https://elysium.test/api/v1/accounts/$lab_id/unfollow" \
         -H "Authorization: Bearer $write_token"
@@ -270,6 +272,28 @@ follow_from_elysium() {
     status=$(elysium_get -f "$expected_actor/following" | jq -r .totalItems)
     [[ $status == 0 ]] || fail "alice's following collection still has $status items after unfollowing"
     echo "lab@$domain took alice's Undo"
+}
+
+# Follows an account as alice, and waits for its server to accept. The fourth argument, if given, is a function that approves
+# the request there.
+follow_from_alice() {
+    local account_id=$1 read_token=$2 write_token=$3 approve=${4:-}
+    driver curl -fsS -o /dev/null -X POST "https://elysium.test/api/v1/accounts/$account_id/follow" \
+        -H "Authorization: Bearer $write_token"
+    [[ -z $approve ]] || "$approve"
+    expect_alice_following "$account_id" true "$read_token"
+}
+
+expect_alice_following() {
+    local account_id=$1 expected=$2 read_token=$3 following=''
+    echo "Waiting for alice's following of $account_id to be $expected"
+    for _ in $(seq 1 60); do
+        following=$(driver curl -fsS -G https://elysium.test/api/v1/accounts/relationships \
+            -H "Authorization: Bearer $read_token" --data-urlencode "id[]=$account_id" | jq -r '.[0].following')
+        [[ $following == "$expected" ]] && return
+        sleep 2
+    done
+    fail "alice's following of $account_id is $following, not $expected. Check /admin/db-scheduler"
 }
 
 # The lab user boosts a post by another account on its server, which Elysium hasn't been sent, so Elysium has to fetch it
@@ -667,53 +691,77 @@ gotosocial_expect_edited() {
     fail "GoToSocial shows $edited_uri as '$found', without the edit"
 }
 
-display_name='Alice in the lab'
+display_name='Alice in the lab :labface:'
 
-# The other server's lab user still follows alice, so it gets the Update, and has to show the new name.
+# The other server's lab user still follows alice, so it gets the Update, and has to show her new name, avatar, header, field,
+# and emoji.
 update_profile_from_elysium() {
     local actor
+    driver sh /federation/elysium-emoji.sh alice "$password" labface /federation/fixtures/image.png \
+        || fail "Couldn't add an emoji to Elysium"
     driver curl -fsS -o /dev/null -X PATCH https://elysium.test/api/v1/accounts/update_credentials \
-        -H "Authorization: Bearer $elysium_token" --data-urlencode "display_name=$display_name"
+        -H "Authorization: Bearer $elysium_token" -F "display_name=$display_name" \
+        -F 'avatar=@/federation/fixtures/image.png;type=image/png' -F 'header=@/federation/fixtures/image.png;type=image/png' \
+        -F 'fields_attributes[0][name]=Purpose' -F 'fields_attributes[0][value]=Testing federation'
     actor=$(elysium_get -f "$expected_actor")
-    [[ $(jq -r .name <<<"$actor") == "$display_name" ]] || fail "The actor document doesn't have the new name: $actor"
+    jq -e --arg name "$display_name" '.name == $name and (.icon.url | startswith("https://elysium.test/media/"))
+            and (.image.url | startswith("https://elysium.test/media/"))
+            and any(.attachment[]; .type == "PropertyValue" and .name == "Purpose")
+            and any(.tag[]; .type == "Emoji" and .name == ":labface:")' <<<"$actor" >/dev/null \
+        || fail "The actor document doesn't have the new profile: $actor"
     expect_delivered "$expected_actor#profile/%"
-    "${target}_expect_display_name"
-    echo "$target shows alice's new display name"
+    "${target}_expect_profile"
+    echo "$target shows alice's new name, field, avatar, header, and emoji"
 }
 
-gotosocial_expect_display_name() {
-    local found=''
+gotosocial_expect_profile() {
+    local account=''
     for _ in $(seq 1 60); do
-        found=$(driver curl -fsS "https://gts.test/api/v1/accounts/$alice_id" -H "Authorization: Bearer $token" \
-            | jq -r .display_name)
-        [[ $found == "$display_name" ]] && return
+        account=$(driver curl -fsS "https://gts.test/api/v1/accounts/$alice_id" -H "Authorization: Bearer $token")
+        # An account with no images has ones from /assets/ instead.
+        jq -e --arg name "$display_name" '.display_name == $name
+                and (.avatar | startswith("https://gts.test/fileserver/"))
+                and (.header | startswith("https://gts.test/fileserver/"))
+                and any(.fields[]; .name == "Purpose" and (.value | contains("Testing federation")))
+                and any(.emojis[]; .shortcode == "labface")' <<<"$account" >/dev/null && return
         sleep 2
     done
-    fail "GoToSocial shows alice's display name as '$found', not '$display_name'"
+    fail "GoToSocial doesn't show alice's new profile: $account"
 }
 
-mastodon_expect_display_name() {
+mastodon_expect_profile() {
     local output
     output=$(docker compose exec -T -e ACTOR_URI="$expected_actor" -e EXPECTED="$display_name" mastodon-web bin/rails runner '
-        name = nil
+        found = nil
+        expected = [ENV["EXPECTED"], true, true, ["Purpose"], ["labface"]]
         60.times do
-            name = Account.uncached { Account.find_by(uri: ENV["ACTOR_URI"]) }&.display_name
-            break if name == ENV["EXPECTED"]
+            alice = Account.uncached { Account.find_by(uri: ENV["ACTOR_URI"]) }
+            downloaded = lambda do |image, url|
+                image.present? && url.to_s.start_with?("https://elysium.test/media/")
+            end
+            found = alice && [alice.display_name, downloaded.call(alice.avatar, alice.avatar_remote_url),
+                downloaded.call(alice.header, alice.header_remote_url), alice.fields.map(&:name),
+                alice.emojis.map(&:shortcode)]
+            break if found == expected
             sleep 2
         end
-        puts "NAME #{name}"')
+        puts "PROFILE #{found == expected} #{found.inspect}"')
     echo "$output"
-    grep -qxF "NAME $display_name" <<<"$output" || fail "Mastodon didn't take alice's new display name"
+    grep -q '^PROFILE true ' <<<"$output" || fail "Mastodon didn't take alice's new profile"
 }
 
-misskey_expect_display_name() {
-    local found=''
+misskey_expect_profile() {
+    local user=''
     for _ in $(seq 1 60); do
-        found=$(misskey_api users/show "$(misskey_user_body)" | jq -r .name)
-        [[ $found == "$display_name" ]] && return
+        user=$(misskey_api users/show "$(misskey_user_body)")
+        # A user with no avatar has a generated one from /identicon/ instead.
+        jq -e --arg name "$display_name" '.name == $name
+                and .avatarUrl != null and (.avatarUrl | contains("/identicon/") | not) and .bannerUrl != null
+                and any(.fields[]; .name == "Purpose" and (.value | contains("Testing federation")))
+                and (.emojis | has("labface"))' <<<"$user" >/dev/null && return
         sleep 2
     done
-    fail "Misskey shows alice's display name as '$found', not '$display_name'"
+    fail "Misskey doesn't show alice's new profile: $user"
 }
 
 # Waits for the jobs that send an activity to finish. A refused delivery is kept as a failed job, so this also means that the
@@ -1134,44 +1182,63 @@ expect_follower() {
     fail "$username@$server never followed alice. Check Elysium's failed jobs and logs"
 }
 
-# Passing means that Elysium took the other server's Update of the lab user, fetched its actor again, and stored its new
-# display name. This runs while alice follows the lab user, because servers send these to followers.
-rename_lab() {
-    local domain=$1 tries=60 before found
-    before=$(docker compose exec -T postgres psql -U elysium -d elysium -tAc \
-        "SELECT updated_at FROM actor WHERE domain = '$domain' AND username = 'lab'")
-    [[ -n $before ]] || fail "Elysium has no lab@$domain"
+# Passing means that Elysium took the other server's Update of the lab user, fetched its actor again, stored its new display
+# name and field, and downloaded its avatar, header, and emoji. This runs while alice follows the lab user, because servers
+# send these to followers.
+update_lab_profile() {
+    local domain=$1 read_token=$2 lab_id=$3 tries=60 account admin_token file_id
     case "$domain" in
         mastodon.test)
             docker compose exec -T mastodon-web bin/rails runner '
+                STDIN.binmode
+                image = STDIN.read
+                file = lambda do |name|
+                    Tempfile.new([name, ".png"], binmode: true).tap { |file| file.write(image); file.rewind }
+                end
+                CustomEmoji.find_or_create_by!(shortcode: "labface", domain: nil) { |emoji| emoji.image = file.call("labface") }
                 lab = Account.find_local("lab")
-                UpdateAccountService.new.call(lab, { display_name: "Renamed lab" })
-                ActivityPub::UpdateDistributionWorker.new.perform(lab.id)'
+                UpdateAccountService.new.call(lab, {
+                    display_name: "Renamed lab :labface:", avatar: file.call("avatar"), header: file.call("header"),
+                    fields_attributes: { "0" => { name: "Purpose", value: "Testing federation" } } }, raise_error: true)
+                ActivityPub::UpdateDistributionWorker.new.perform(lab.id)' <federation/fixtures/image.png
             ;;
         gts.test)
+            admin_token=$(driver sh /federation/gotosocial-token.sh lab@gts.test "$password" 'read write admin')
+            [[ -n $admin_token ]] || fail "Couldn't get a GoToSocial admin token"
+            driver curl -fsS -o /dev/null https://gts.test/api/v1/admin/custom_emojis \
+                -H "Authorization: Bearer $admin_token" -F 'shortcode=labface' -F 'image=@/federation/fixtures/image.png'
             driver curl -fsS -o /dev/null -X PATCH https://gts.test/api/v1/accounts/update_credentials \
-                -H "Authorization: Bearer $token" --data-urlencode 'display_name=Renamed lab'
+                -H "Authorization: Bearer $token" -F 'display_name=Renamed lab :labface:' \
+                -F 'avatar=@/federation/fixtures/image.png' -F 'header=@/federation/fixtures/image.png' \
+                -F 'fields_attributes[0][name]=Purpose' -F 'fields_attributes[0][value]=Testing federation'
             ;;
         misskey.test)
-            misskey_api i/update '{"name": "Renamed lab"}' >/dev/null
+            file_id=$(driver curl -fsS https://misskey.test/api/drive/files/create -F "i=$token" \
+                -F 'file=@/federation/fixtures/image.png' | jq -r .id)
+            misskey_api admin/emoji/add "$(jq -cn --arg id "$file_id" '{name: "labface", fileId: $id}')" >/dev/null
+            misskey_api i/update "$(jq -cn --arg id "$file_id" '{name: "Renamed lab :labface:", avatarId: $id, bannerId: $id,
+                fields: [{name: "Purpose", value: "Testing federation"}]}')" >/dev/null
             ;;
     esac
-    # Mastodon serves its actor documents from a cache for 3 minutes, so the new name only arrives with the fetch that
+    # Mastodon serves its actor documents from a cache for 3 minutes, so the new profile only arrives with the fetch that
     # Elysium makes again 5 minutes after the Update.
     [[ $domain == mastodon.test ]] && tries=240
-    echo "Waiting for Elysium to fetch lab@$domain again"
+    echo "Waiting for Elysium to show lab@$domain's new profile"
     for _ in $(seq 1 "$tries"); do
-        found=$(docker compose exec -T postgres psql -U elysium -d elysium -tAc \
-            "SELECT count(*) FROM actor a JOIN profile p ON p.actor_id = a.id
-             WHERE a.domain = '$domain' AND a.username = 'lab' AND a.updated_at > '$before'
-               AND p.display_name = 'Renamed lab'")
-        if [[ $found -eq 1 ]]; then
-            echo "Elysium fetched lab@$domain again after its Update, with its new name"
+        account=$(driver curl -fsS "https://elysium.test/api/v1/accounts/$lab_id" -H "Authorization: Bearer $read_token")
+        # The images link to their own server until they're downloaded.
+        if jq -e '.display_name == "Renamed lab :labface:"
+                and any(.fields[]; .name == "Purpose" and (.value | contains("Testing federation")))
+                and (.avatar | startswith("https://elysium.test/media/"))
+                and (.header | startswith("https://elysium.test/media/"))
+                and any(.emojis[]; .shortcode == "labface" and (.url | startswith("https://elysium.test/media/")))' \
+            <<<"$account" >/dev/null; then
+            echo "Elysium shows lab@$domain's new name, field, avatar, header, and emoji after its Update"
             return
         fi
         sleep 2
     done
-    fail "Elysium didn't fetch lab@$domain again, or store its new name, after its Update. Check /admin/db-scheduler, and its logs at debug level"
+    fail "Elysium doesn't show lab@$domain's new profile after its Update: $account. Check /admin/db-scheduler, and its logs at debug level"
 }
 
 # Passing means that Elysium took the other server's Update of its status that mentions alice.
@@ -1451,7 +1518,7 @@ check_reactions() {
 # Pins alice's public status, which the other server has, and the lab user's status that mentions alice, which Elysium has.
 # alice follows the lab user again meanwhile, since servers only send their pins, or their Updates, to followers.
 check_pins() {
-    local server=$1 write_token read_token follow_token remote_uri remote_actor_id body featured following
+    local server=$1 write_token read_token follow_token remote_uri remote_actor_id body featured
     write_token=$(driver sh /federation/elysium-token.sh alice "$password" write:accounts)
     read_token=$(driver sh /federation/elysium-token.sh alice "$password" read)
     body=$(driver curl -fsS -X POST "https://elysium.test/api/v1/statuses/${public_uri##*/}/pin" \
@@ -1472,17 +1539,11 @@ check_pins() {
     remote_actor_id=$(docker compose exec -T postgres psql -U elysium -d elysium -tAc \
         "SELECT actor_id FROM status WHERE uri = '$remote_uri'")
     follow_token=$(driver sh /federation/elysium-token.sh alice "$password" write:follows)
-    driver curl -fsS -o /dev/null -X POST "https://elysium.test/api/v1/accounts/$remote_actor_id/follow" \
-        -H "Authorization: Bearer $follow_token"
-    [[ $target != gotosocial ]] || gotosocial_approve
-    following=false
-    for _ in $(seq 1 60); do
-        following=$(driver curl -fsS -G https://elysium.test/api/v1/accounts/relationships \
-            -H "Authorization: Bearer $read_token" --data-urlencode "id[]=$remote_actor_id" | jq -r '.[0].following')
-        [[ $following == true ]] && break
-        sleep 2
-    done
-    [[ $following == true ]] || fail "lab@$server never accepted alice's Follow again"
+    if [[ $target == gotosocial ]]; then
+        follow_from_alice "$remote_actor_id" "$read_token" "$follow_token" gotosocial_approve
+    else
+        follow_from_alice "$remote_actor_id" "$read_token" "$follow_token"
+    fi
     pin_from_peer "$remote_uri" pin
     expect_elysium_pinned "$remote_actor_id" "$remote_uri" true "$read_token"
     pin_from_peer "$remote_uri" unpin
@@ -2433,9 +2494,202 @@ delete_account_from_mastodon() {
     expect_actor_deleted mastodon.test gone
 }
 
+# Passing means that Elysium took a Delete whose signature it couldn't check, because the key went with the account, after
+# finding the actor gone from its server. Elysium only keeps keys in memory, so restarting it stands in for the day that it
+# would otherwise remember this one. Sidekiq is stopped meanwhile, so that the Delete only arrives after both.
+delete_account_with_gone_key() {
+    local uri status found
+    docker compose exec -T mastodon-web bin/tootctl accounts create forgotten --email forgotten@mastodon.test --confirmed --approve
+    docker compose exec -T mastodon-web bin/rails runner '
+        FollowService.new.call(Account.find_local("forgotten"), ResolveAccountService.new.call("alice@elysium.test"))'
+    expect_follower mastodon.test forgotten
+    uri=$(docker compose exec -T postgres psql -U elysium -d elysium -tAc \
+        "SELECT uri FROM actor WHERE domain = 'mastodon.test' AND username = 'forgotten'")
+
+    docker compose stop mastodon-sidekiq
+    # Keeps the account's record, as Mastodon does by default, since the delivery is signed with its key.
+    docker compose exec -T mastodon-web bin/rails runner 'DeleteAccountService.new.call(Account.find_local("forgotten"))'
+    status=$(driver curl -sS -o /dev/null -w '%{http_code}' -H 'Accept: application/activity+json' "$uri")
+    [[ $status == 410 ]] || fail "Mastodon answers a $status, not a 410, for the deleted $uri"
+    docker compose restart elysium
+    wait_for https://elysium.test/actuator/health
+    docker compose start mastodon-sidekiq
+
+    expect_actor_deleted mastodon.test forgotten
+    # One whose signature was verified is stored.
+    found=$(docker compose exec -T postgres psql -U elysium -d elysium -tAc \
+        "SELECT count(*) FROM inbound_activity WHERE type = 'Delete' AND actor_uri = '$uri'")
+    [[ $found -eq 0 ]] || fail "Elysium verified the signature of $uri's Delete, so this didn't check one whose key is gone"
+    echo "Elysium took a Delete whose key is gone, once Mastodon said that its actor is too"
+}
+
+# Waits for a query of Elysium's database to print t.
+expect_in_elysium() {
+    local what=$1 query=$2 found=''
+    echo "Waiting for $what"
+    for _ in $(seq 1 60); do
+        found=$(docker compose exec -T postgres psql -U elysium -d elysium -tAc "$query")
+        [[ $found == t ]] && return
+        sleep 2
+    done
+    fail "Never happened: $what. Check /admin/db-scheduler, and Elysium's logs at debug level"
+}
+
+# A user on a second Mastodon replies to the lab user, whom alice follows, and then edits and deletes the reply. Nobody here
+# follows that user or is mentioned, so the second Mastodon sends Elysium nothing, and the first one forwards all three to the
+# lab user's followers. Elysium ignores their Linked Data signatures and asks the second Mastodon about each, which only
+# serves the Create: the Update is checked by fetching the note, and the Delete by finding it gone.
+check_forwarded_replies() {
+    local read_token write_token lab_id parent_uri reply_uri replier_uri output
+    read_token=$(driver sh /federation/elysium-token.sh alice "$password" read)
+    write_token=$(driver sh /federation/elysium-token.sh alice "$password" write:follows)
+    wait_for https://mastodon2.test/health
+    docker compose exec -T mastodon2-web bin/tootctl accounts create replier --email replier@mastodon2.test --confirmed --approve
+    lab_id=$(driver curl -fsS -G https://elysium.test/api/v1/accounts/lookup \
+        -H "Authorization: Bearer $read_token" --data-urlencode "acct=lab@mastodon.test" | jq -r .id)
+    follow_from_alice "$lab_id" "$read_token" "$write_token"
+
+    output=$(docker compose exec -T mastodon-web bin/rails runner '
+        status = PostStatusService.new.call(Account.find_local("lab"), text: "Reply to this from another server")
+        puts "URI #{ActivityPub::TagManager.instance.uri_for(status)}"')
+    parent_uri=$(sed -n 's/^URI //p' <<<"$output")
+    [[ -n $parent_uri ]] || fail "Mastodon couldn't post a status to reply to: $output"
+    expect_in_elysium "Elysium to store $parent_uri" "SELECT count(*) = 1 FROM status WHERE uri = '$parent_uri'"
+
+    output=$(docker compose exec -T -e PARENT_URI="$parent_uri" mastodon2-web bin/rails runner '
+        replier = Account.find_local("replier")
+        parent = ActivityPub::FetchRemoteStatusService.new.call(ENV["PARENT_URI"])
+        raise "No status at #{ENV["PARENT_URI"]}" if parent.nil?
+        reply = PostStatusService.new.call(replier, text: "@lab@mastodon.test A forwarded reply", thread: parent)
+        puts "URI #{ActivityPub::TagManager.instance.uri_for(reply)}"
+        puts "ACTOR #{ActivityPub::TagManager.instance.uri_for(replier)}"')
+    reply_uri=$(sed -n 's/^URI //p' <<<"$output")
+    replier_uri=$(sed -n 's/^ACTOR //p' <<<"$output")
+    [[ -n $reply_uri && -n $replier_uri ]] || fail "The second Mastodon couldn't reply: $output"
+    expect_in_elysium "Elysium to fetch the forwarded Create of $reply_uri" \
+        "SELECT EXISTS (SELECT FROM status WHERE uri = '$reply_uri' AND text LIKE '%A forwarded reply%')
+            AND EXISTS (SELECT FROM inbound_activity WHERE activity_id = '$reply_uri/activity' AND type = 'Create')
+            AND EXISTS (SELECT FROM scheduled_execution_logs WHERE task_name = 'forwarded-activity' AND succeeded
+                AND convert_from(task_data, 'UTF8')::json ->> 'activityId' = '$reply_uri/activity')"
+    echo 'Elysium fetched a forwarded reply from its origin'
+
+    docker compose exec -T mastodon2-web bin/rails runner '
+        replier = Account.find_local("replier")
+        UpdateStatusService.new.call(replier.statuses.order(:id).last, replier.id,
+            text: "@lab@mastodon.test A forwarded reply, edited")'
+    expect_in_elysium "Elysium to apply the forwarded edit of $reply_uri" \
+        "SELECT EXISTS (SELECT FROM status WHERE uri = '$reply_uri' AND text LIKE '%reply, edited%' AND edited_at IS NOT NULL)
+            AND EXISTS (SELECT FROM inbound_activity WHERE activity_id LIKE '$replier_uri#forwarded-update/%')"
+    echo "Elysium applied a forwarded edit, from the note that its origin serves"
+
+    # Discarded first, as when a user deletes it, so that it's already gone when Elysium asks.
+    docker compose exec -T mastodon2-web bin/rails runner '
+        status = Account.find_local("replier").statuses.order(:id).last
+        status.discard_with_reblogs
+        RemoveStatusService.new.call(status)'
+    expect_status_removed mastodon2.test "$reply_uri"
+    expect_in_elysium "no Delete to be stored as if $replier_uri had sent it here" \
+        "SELECT count(*) = 0 FROM inbound_activity WHERE type = 'Delete' AND actor_uri = '$replier_uri'"
+    echo "Elysium took a forwarded Delete, once the reply was gone from its origin"
+
+    driver curl -fsS -o /dev/null -X POST "https://elysium.test/api/v1/accounts/$lab_id/unfollow" \
+        -H "Authorization: Bearer $write_token"
+}
+
+# Moves a Mastodon account to another, by address, which has to list it as an alias already.
+move_from_mastodon() {
+    local output
+    output=$(docker compose exec -T -e OLD="$1" -e NEW="$2" mastodon-web bin/rails runner '
+        MoveService.new.call(AccountMigration.create!(account: Account.find_local(ENV["OLD"]), acct: ENV["NEW"]))
+        puts "MOVED"' 2>&1) || true
+    grep -qxF MOVED <<<"$output" || fail "Mastodon couldn't move $1 to $2: $output"
+}
+
+alias_on_mastodon() {
+    docker compose exec -T -e NEW="$1" -e OLD="$2" mastodon-web bin/rails runner '
+        AccountAlias.create!(account: Account.find_local(ENV["NEW"]), acct: ENV["OLD"])' \
+        || fail "Mastodon couldn't add $2 as an alias of $1"
+}
+
+# Waits for Mastodon's lab user to follow the new account rather than the old one, and for the old one to be shown as moved.
+mastodon_expect_moved() {
+    local output
+    output=$(docker compose exec -T -e OLD="$1" -e NEW="$2" mastodon-web bin/rails runner '
+        lab = Account.find_local("lab")
+        find = ->(acct) { Account.uncached { Account.find_remote(*acct.split("@")) || Account.find_local(acct.split("@").first) } }
+        found = nil
+        60.times do
+            old, new = find.call(ENV["OLD"]), find.call(ENV["NEW"])
+            found = Follow.uncached do
+                [Follow.exists?(account: lab, target_account: old), Follow.exists?(account: lab, target_account: new),
+                    new.present? && old&.moved_to_account_id == new.id]
+            end
+            break if found == [false, true, true]
+            sleep 2
+        end
+        puts "FOLLOWS OLD, FOLLOWS NEW, MOVED #{found.inspect}"')
+    echo "$output"
+    grep -qxF 'FOLLOWS OLD, FOLLOWS NEW, MOVED [false, true, true]' <<<"$output" \
+        || fail "Mastodon didn't move its lab user from $1 to $2"
+}
+
+# Each move is between accounts of its own, since both servers limit how often an account can move, and Mastodon serves actor
+# documents from a cache for 3 minutes. That's also why an alias is added before Elysium first fetches an account.
+check_moves() {
+    local read_token write_token old_id new_id user_token body name
+    read_token=$(driver sh /federation/elysium-token.sh alice "$password" read)
+    write_token=$(driver sh /federation/elysium-token.sh alice "$password" write:follows)
+    for name in mover moved emigrant haven; do
+        docker compose exec -T mastodon-web bin/tootctl accounts create "$name" --email "$name@mastodon.test" --confirmed --approve
+    done
+    for name in newcomer leaver; do
+        printf '%s\n' "$password" | docker compose run --rm -T elysium create-user "$name"
+    done
+
+    alias_on_mastodon moved mover@mastodon.test
+    old_id=$(driver curl -fsS -G https://elysium.test/api/v1/accounts/lookup \
+        -H "Authorization: Bearer $read_token" --data-urlencode 'acct=mover@mastodon.test' | jq -r .id)
+    new_id=$(driver curl -fsS -G https://elysium.test/api/v1/accounts/lookup \
+        -H "Authorization: Bearer $read_token" --data-urlencode 'acct=moved@mastodon.test' | jq -r .id)
+    follow_from_alice "$old_id" "$read_token" "$write_token"
+    move_from_mastodon mover moved@mastodon.test
+    expect_alice_following "$new_id" true "$read_token"
+    expect_alice_following "$old_id" false "$read_token"
+    body=$(driver curl -fsS "https://elysium.test/api/v1/accounts/$old_id" -H "Authorization: Bearer $read_token")
+    [[ $(jq -r .moved.id <<<"$body") == "$new_id" ]] || fail "Elysium doesn't show mover@mastodon.test as moved: $body"
+    echo "Elysium took Mastodon's Move, and moved alice's follow"
+
+    docker compose exec -T mastodon-web bin/rails runner '
+        FollowService.new.call(Account.find_local("lab"), Account.find_local("emigrant"))'
+    user_token=$(driver sh /federation/elysium-token.sh newcomer "$password" write:accounts)
+    driver curl -fsS -o /dev/null -X PUT https://elysium.test/api/pleroma/aliases \
+        -H "Authorization: Bearer $user_token" -H 'Content-Type: application/json' -d '{"alias": "emigrant@mastodon.test"}'
+    move_from_mastodon emigrant newcomer@elysium.test
+    mastodon_expect_moved emigrant@mastodon.test newcomer@elysium.test
+    expect_in_elysium "lab@mastodon.test to follow newcomer" \
+        "SELECT count(*) = 1 FROM follow f JOIN actor a ON a.id = f.follower_id JOIN actor b ON b.id = f.followed_id
+         WHERE f.state = 'accepted' AND a.domain = 'mastodon.test' AND a.username = 'lab'
+           AND b.is_local AND b.username = 'newcomer'"
+    echo "Mastodon read an alias from Elysium, and moved its account's follower here"
+
+    alias_on_mastodon haven leaver@elysium.test
+    docker compose exec -T mastodon-web bin/rails runner '
+        FollowService.new.call(Account.find_local("lab"), ResolveAccountService.new.call("leaver@elysium.test"))'
+    expect_in_elysium "lab@mastodon.test to follow leaver" \
+        "SELECT count(*) = 1 FROM follow f JOIN actor a ON a.id = f.follower_id JOIN actor b ON b.id = f.followed_id
+         WHERE f.state = 'accepted' AND a.domain = 'mastodon.test' AND a.username = 'lab'
+           AND b.is_local AND b.username = 'leaver'"
+    user_token=$(driver sh /federation/elysium-token.sh leaver "$password" write:accounts)
+    driver curl -fsS -o /dev/null https://elysium.test/api/pleroma/move_account \
+        -H "Authorization: Bearer $user_token" -H 'Content-Type: application/json' \
+        -d "$(jq -cn --arg password "$password" '{password: $password, target_account: "haven@mastodon.test"}')"
+    mastodon_expect_moved leaver@elysium.test haven@mastodon.test
+    echo "Mastodon took Elysium's Move, and moved its lab user's follow"
+}
+
 # GoToSocial only tells a deleted account's followers, and withdraws its follows first, so here alice follows it instead.
 delete_account_from_gotosocial() {
-    local gone_token lab_token read_token write_token gone_id following
+    local gone_token lab_token read_token write_token gone_id
     gts_admin account create --username gone --email gone@gts.test --password "$password"
     gts_admin account confirm --username gone
     gone_token=$(driver sh /federation/gotosocial-token.sh gone@gts.test "$password")
@@ -2445,20 +2699,10 @@ delete_account_from_gotosocial() {
     gone_id=$(driver curl -fsS -G https://elysium.test/api/v1/accounts/lookup \
         -H "Authorization: Bearer $read_token" --data-urlencode "acct=gone@gts.test" | jq -r .id) \
         || fail "Elysium couldn't find gone@gts.test"
-    driver curl -fsS -o /dev/null -X POST "https://elysium.test/api/v1/accounts/$gone_id/follow" \
-        -H "Authorization: Bearer $write_token"
     lab_token=$token
     token=$gone_token
-    gotosocial_approve
+    follow_from_alice "$gone_id" "$read_token" "$write_token" gotosocial_approve
     token=$lab_token
-    echo "Waiting for gone@gts.test to accept alice's Follow"
-    for _ in $(seq 1 60); do
-        following=$(driver curl -fsS -G https://elysium.test/api/v1/accounts/relationships \
-            -H "Authorization: Bearer $read_token" --data-urlencode "id[]=$gone_id" | jq -r '.[0].following')
-        [[ $following == true ]] && break
-        sleep 2
-    done
-    [[ $following == true ]] || fail "gone@gts.test never accepted alice's Follow"
     driver curl -fsS -o /dev/null https://gts.test/api/v1/accounts/delete \
         -H "Authorization: Bearer $gone_token" --data-urlencode "password=$password"
     expect_actor_deleted gts.test gone
@@ -2649,6 +2893,9 @@ case "$target" in
         media_from_mastodon
         emoji_from_mastodon
         delete_account_from_mastodon
+        delete_account_with_gone_key
+        check_forwarded_replies
+        check_moves
         post_from_elysium
         mastodon_expect_statuses
         check_likes mastodon.test
@@ -2695,4 +2942,7 @@ case "$target" in
         ;;
 esac
 
-echo "PASSED: $target can discover alice@elysium.test, deliver to it, follow and unfollow it, have its requests held, refused, and approved while it's locked, take its Block and Undo, including when a Block expires, be followed and unfollowed by it, send it statuses and reach its home timeline, receive its statuses, their edits, and profile changes, exchange likes and unlikes, boosts and unboosts, pins, quotes, including ones reviewed by hand where it can quote, polls and votes, and reports, have its boosts of other posts fetched and its older posts backfilled, and accept its suspension and deletion, and Elysium takes $target's profile changes and any status edits, and removes the status and account that $target deleted"
+echo "PASSED: $target can discover alice@elysium.test, deliver to it, follow and unfollow it, have its requests held, refused, and approved while it's locked, take its Block and Undo, including when a Block expires, be followed and unfollowed by it, send it statuses and reach its home timeline, receive its statuses, their edits, and profile changes, exchange likes and unlikes, boosts and unboosts, pins, quotes, including ones reviewed by hand where it can quote, polls and votes, and reports, have its profile images, fields, and emoji shown and show Elysium's, have its boosts of other posts fetched and its older posts backfilled, and accept its suspension and deletion, and Elysium takes $target's profile changes and any status edits, and removes the status and account that $target deleted"
+if [[ $target == mastodon ]]; then
+    echo "PASSED: Elysium also takes a Delete whose key is gone, and replies that Mastodon forwards from another server, and accounts can move from Mastodon, to it, and between its accounts"
+fi
