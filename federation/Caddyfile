@@ -23,6 +23,11 @@ mastodon.test:443 {
 	reverse_proxy mastodon-web:3000
 }
 
+mastodon2.test:443 {
+	import lab_tls
+	reverse_proxy mastodon2-web:3000
+}
+
 misskey.test:443 {
 	import lab_tls
 	reverse_proxy misskey:3000

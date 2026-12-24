@@ -53,7 +53,9 @@ The script makes these checks, in this order.
 
   Alice’s `following` collection then lists `lab`.
 
-  When `lab` changes its display name, Elysium receives the `Update` and refetches the actor. After the follow is
+  `lab` changes its display name and adds an avatar, header, profile field, and custom emoji. Elysium receives the
+  `Update`, refetches the actor, and serves its own copies of the images. On Mastodon this takes 5 minutes, since it
+  caches actor documents. After the follow is
   accepted, a post that predates the follow and was never delivered to Elysium appears among `lab`’s statuses. That
   confirms Elysium read its outbox. When Alice unfollows, the peer accepts the `Undo`.
 ### Statuses
@@ -65,6 +67,14 @@ The script makes these checks, in this order.
 
   The new account follows Alice, or Alice follows it on GoToSocial, which sends account deletions only to followers.
   When the peer deletes `gone`, Elysium marks the actor as deleted and removes its follows.
+- **Receiving a delete whose key is gone:** Mastodon deletes a `forgotten` account while Sidekiq is stopped, and Elysium
+  restarts before the `Delete` is sent. Elysium only keeps keys in memory, so it can't check the signature. It has to
+  delete the actor after Mastodon answers `410` for it, without storing the `Delete` as verified.
+- **Forwarded replies:** `replier`, on a [second Mastodon](#the-second-mastodon), replies to a `lab` post while Alice
+  follows `lab`. Only the first Mastodon tells Elysium, by forwarding the reply, its edit, and its deletion.
+
+  Elysium has to check each with the second Mastodon. It fetches the `Create`, fetches the edited note, and finds the
+  deleted one gone.
 - **Sending statuses:** Alice posts a public and a followers-only status. The peer accepts both signed `Create`
   activities and stores each with the correct visibility. An unsigned fetch of the followers-only status returns
   `401`.
@@ -123,8 +133,20 @@ The script makes these checks, in this order.
   Elysium on Mastodon and GoToSocial.
 - **Receiving media:** on Mastodon, `lab` posts the same image in a status mentioning alice, and Elysium has to show the status with one
   `image` attachment, its description, and a `remote_url` on Mastodon, once it's downloaded and served from Elysium.
-- **Changing a profile:** alice changes her display name through the client API, while the other server's `lab` user
-  still follows her. The other server has to accept the signed `Update` of her actor, and show the new name.
+- **Changing a profile:** alice changes her display name through the client API, and adds an avatar, header, profile field,
+  and custom emoji, while the other server's `lab` user still follows her. The other server has to accept the signed
+  `Update` of her actor, and show all of them.
+- **Moving accounts:** On Mastodon, before the checks of sent statuses, three accounts move, and their followers have to
+  follow the new account instead of the old one:
+
+  | From       | To         | Follower |
+  |------------|------------|----------|
+  | `mover`    | `moved`    | `alice`  |
+  | `emigrant` | `newcomer` | `lab`    |
+  | `leaver`   | `haven`    | `lab`    |
+
+  `newcomer` and `leaver` are on Elysium, and the others are on Mastodon. So each server has to read the other's
+  `alsoKnownAs` and take its `Move`.
 - **Suspending and deleting accounts:** Another admin suspends alice, ends the suspension, and deletes alice's account through the
   admin API. The other server has to accept the signed `Update` and `Delete` for these, including the `Delete` while alice's
   actor document answers `410`. Mastodon also has to mark the account as suspended, then not suspended, and then remove it.
@@ -172,6 +194,16 @@ Two settings let Elysium reach peers inside the lab. The rest of the federation 
   `172.30.0.0/24`. Don't add an on/off switch or allow plain HTTP.
 - **Trusting the lab's CA:** `generate-certs.sh` writes the CA to a service binding, which the image's buildpack adds to the
   JVM's trust store at startup.
+
+### The second Mastodon
+
+The Mastodon lab also runs `mastodon2.test`, only for forwarded replies. It has its own database in the first one's
+PostgreSQL and Redis.
+
+It has `AUTHORIZED_FETCH` off, unlike the first. Mastodon only adds Linked Data signatures to posts with it off, and only
+forwards replies that have one. Elysium ignores those signatures.
+
+To see its logs, use `docker compose logs mastodon2-web mastodon2-sidekiq`.
 
 ## In CI
 
