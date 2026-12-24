@@ -361,7 +361,6 @@ public class InstanceController {
         var current = branding.current();
         var thumbnail = current.thumbnailUrl();
         var icon = current.iconUrl();
-        var statusPage = instance.statusPageUrl();
         return new InstanceV2Response(
                 instance.accountDomain(),
                 current.name(),
@@ -376,7 +375,7 @@ public class InstanceController {
                 new InstanceV2Response.Configuration(
                         new InstanceV2Response.Urls(
                                 instance.baseUrl().toString().replaceFirst("^http", "ws"),
-                                statusPage == null ? null : statusPage.toString()),
+                                instance.statusPageUrl()),
                         new InstanceResponse.Accounts(FeaturedTags.MAX_PER_ACCOUNT, StatusPinService.MAX_PER_ACCOUNT, profiles.maxFields()),
                         new InstanceResponse.Statuses(
                                 maxCharacters, MediaAttachments.MAX_PER_STATUS, statuses.charactersReservedPerUrl(),

@@ -15,10 +15,11 @@ import java.util.Locale;
  *                      authority, and can differ, as Mastodon's {@code LOCAL_DOMAIN} can, when that domain sends its
  *                      WebFinger requests here. Unlike the base URL it can change later, since actor URIs don't use it.
  * @param statusPageUrl the page that says whether this server is up, which is usually hosted elsewhere, or null if there
- *                      isn't one. Clients link to it, so only an http(s) URL is accepted.
+ *                      isn't one. Clients link to it, so only an http(s) URL is accepted. It's text because
+ *                      Spring escapes the percent signs in a setting it converts to a URI, which would change the link.
  */
 @ConfigurationProperties("elysium.instance")
-public record InstanceProperties(URI baseUrl, String accountDomain, @Nullable URI statusPageUrl) {
+public record InstanceProperties(URI baseUrl, String accountDomain, @Nullable String statusPageUrl) {
 
     public InstanceProperties(URI baseUrl) {
         this(baseUrl, "");
@@ -55,15 +56,22 @@ public record InstanceProperties(URI baseUrl, String accountDomain, @Nullable UR
         accountDomain = accountDomain == null || accountDomain.isBlank()
                 ? authority
                 : normalizeDomain(accountDomain.strip(), defaultPort);
-        statusPageUrl = statusPageUrl == null || statusPageUrl.toString().isEmpty()
+        statusPageUrl = statusPageUrl == null || statusPageUrl.isBlank()
                 ? null
-                : requireWebPage(statusPageUrl);
+                : requireWebPage(statusPageUrl.strip());
     }
 
-    private static URI requireWebPage(URI url) {
-        if (!("http".equalsIgnoreCase(url.getScheme()) || "https".equalsIgnoreCase(url.getScheme()))
-                || url.getHost() == null
-                || url.getRawUserInfo() != null) {
+    private static String requireWebPage(String url) {
+        URI parsed;
+        try {
+            parsed = new URI(url);
+        } catch (URISyntaxException e) {
+            parsed = null;
+        }
+        if (parsed == null
+                || !("http".equalsIgnoreCase(parsed.getScheme()) || "https".equalsIgnoreCase(parsed.getScheme()))
+                || parsed.getHost() == null
+                || parsed.getRawUserInfo() != null) {
             // The value isn't included because it may contain credentials.
             throw new IllegalArgumentException(
                     "elysium.instance.status-page-url must be an http(s) URL with no credentials");
