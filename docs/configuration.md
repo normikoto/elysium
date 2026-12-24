@@ -13,6 +13,7 @@ Set these in your `application.properties`.
 | `elysium.instance.base-url`         | Required. The server's public HTTPS URL, with no path, such as `https://social.example`. Other servers know your users by it, so don't change it after federating.             |
 | `elysium.instance.account-domain`   | Optional. Domain in users’ addresses, such as `social.example`. Defaults to the base URL’s host. See [Account domain](#account-domain) for setup and WebFinger redirects.      |
 | `elysium.instance.languages`        | Optional. The languages of the server and its staff, as comma-separated ISO 639-1 codes with the main one first, such as `de,en`. Defaults to `en`.                            |
+| `elysium.instance.status-page-url`  | Optional. The `http` or `https` URL of a page showing whether the server is up, such as `https://status.example.com`, for apps to link to. Unset by default.                   |
 | `elysium.media.directory`           | Optional. Writable directory for uploaded images, video, and audio. Defaults to `media` in the working directory.                                                              |
 | `server.servlet.session.timeout`    | Optional. How long a login session lasts without a request. Defaults to `30m`. See [Login sessions](accounts.md#login-sessions).                                               |
 | `elysium.rate-limit.enabled`        | Optional. Set to `false` to turn off [rate limits](accounts.md#rate-limits), if you enforce your own elsewhere. Defaults to `true`.                                            |

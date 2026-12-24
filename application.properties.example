@@ -13,6 +13,10 @@ elysium.instance.base-url=https://example.com
 # show their interface in the first one, unless the browser asks for another one listed.
 #elysium.instance.languages=en
 
+# Optional: a page showing whether this server is up, for apps to link to. Host it elsewhere, so that it still works when
+# this server is down.
+#elysium.instance.status-page-url=https://status.example.com
+
 # Required: your PostgreSQL database. Migrations run automatically on startup.
 spring.datasource.url=jdbc:postgresql://localhost:5432/elysium
 spring.datasource.username=elysium

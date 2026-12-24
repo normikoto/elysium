@@ -64,13 +64,20 @@ record InstanceV2Response(
 
     @JsonNaming(PropertyNamingStrategies.SnakeCaseStrategy.class)
     record Configuration(
-            Map<String, String> urls,
+            Urls urls,
             InstanceResponse.Accounts accounts,
             InstanceResponse.Statuses statuses,
             InstanceResponse.MediaAttachments mediaAttachments,
             InstanceResponse.Polls polls,
             Map<String, Boolean> translation,
             Vapid vapid) {
+    }
+
+    @Schema(name = "InstanceV2Urls")
+    record Urls(
+            String streaming,
+            @Schema(description = "The server's status page, or null if the admin hasn't set one.")
+            @Nullable String status) {
     }
 
     /**

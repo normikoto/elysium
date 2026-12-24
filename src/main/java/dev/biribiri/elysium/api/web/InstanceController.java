@@ -351,7 +351,9 @@ public class InstanceController {
                     \sdays. The count may be up to an hour old. It counts all local accounts if \
                     `elysium.usage.publish` is off.
 
-                    `languages` is the `elysium.instance.languages` setting, `en` by default.""",
+                    `languages` is the `elysium.instance.languages` setting, `en` by default. \
+                    `configuration.urls.status` is the `elysium.instance.status-page-url` setting, or null if it's \
+                    unset. `configuration.urls` has only that and `streaming`.""",
             externalDocs = @ExternalDocumentation(url = ApiDocs.MASTODON_DOCS + "instance/#v2"),
             responses = @ApiResponse(responseCode = "200", description = "Information about the server."))
     public InstanceV2Response instanceV2() {
@@ -359,6 +361,7 @@ public class InstanceController {
         var current = branding.current();
         var thumbnail = current.thumbnailUrl();
         var icon = current.iconUrl();
+        var statusPage = instance.statusPageUrl();
         return new InstanceV2Response(
                 instance.accountDomain(),
                 current.name(),
@@ -371,7 +374,9 @@ public class InstanceController {
                         icon.toString(), InstanceBranding.ICON_SIZE)),
                 languages,
                 new InstanceV2Response.Configuration(
-                        Map.of("streaming", instance.baseUrl().toString().replaceFirst("^http", "ws")),
+                        new InstanceV2Response.Urls(
+                                instance.baseUrl().toString().replaceFirst("^http", "ws"),
+                                statusPage == null ? null : statusPage.toString()),
                         new InstanceResponse.Accounts(FeaturedTags.MAX_PER_ACCOUNT, StatusPinService.MAX_PER_ACCOUNT, profiles.maxFields()),
                         new InstanceResponse.Statuses(
                                 maxCharacters, MediaAttachments.MAX_PER_STATUS, statuses.charactersReservedPerUrl(),

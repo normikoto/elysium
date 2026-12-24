@@ -229,6 +229,8 @@ A status can have text in several languages, as ActivityPub's `contentMap` allow
   limits. `video_frame_rate_limit` and `video_matrix_limit` aren't enforced, since video isn't decoded.
 - `version` is a Mastodon version followed by `(compatible; Elysium)`.
 - `languages` in v1 and v2 is the `elysium.instance.languages` setting, `en` by default.
+- `configuration.urls` in v2 has only `streaming` and `status`. `status` is the server's status page, from the
+  `elysium.instance.status-page-url` setting, or null if it's unset.
 - `invites_enabled` is always `false`, since only admins can make invites. Apps can still use an invite to [sign
   someone up](#signing-up).
 - `GET /api/v2/instance` has the same limits in `configuration`, and `api_versions.mastodon` is 7, which is what clients

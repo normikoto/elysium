@@ -14,12 +14,18 @@ import java.util.Locale;
  * @param accountDomain the domain in local users' addresses, {@code alice@accountDomain}. It defaults to the base URL's
  *                      authority, and can differ, as Mastodon's {@code LOCAL_DOMAIN} can, when that domain sends its
  *                      WebFinger requests here. Unlike the base URL it can change later, since actor URIs don't use it.
+ * @param statusPageUrl the page that says whether this server is up, which is usually hosted elsewhere, or null if there
+ *                      isn't one. Clients link to it, so only an http(s) URL is accepted.
  */
 @ConfigurationProperties("elysium.instance")
-public record InstanceProperties(URI baseUrl, String accountDomain) {
+public record InstanceProperties(URI baseUrl, String accountDomain, @Nullable URI statusPageUrl) {
 
     public InstanceProperties(URI baseUrl) {
         this(baseUrl, "");
+    }
+
+    public InstanceProperties(URI baseUrl, String accountDomain) {
+        this(baseUrl, accountDomain, null);
     }
 
     @ConstructorBinding
@@ -49,6 +55,20 @@ public record InstanceProperties(URI baseUrl, String accountDomain) {
         accountDomain = accountDomain == null || accountDomain.isBlank()
                 ? authority
                 : normalizeDomain(accountDomain.strip(), defaultPort);
+        statusPageUrl = statusPageUrl == null || statusPageUrl.toString().isEmpty()
+                ? null
+                : requireWebPage(statusPageUrl);
+    }
+
+    private static URI requireWebPage(URI url) {
+        if (!("http".equalsIgnoreCase(url.getScheme()) || "https".equalsIgnoreCase(url.getScheme()))
+                || url.getHost() == null
+                || url.getRawUserInfo() != null) {
+            // The value isn't included because it may contain credentials.
+            throw new IllegalArgumentException(
+                    "elysium.instance.status-page-url must be an http(s) URL with no credentials");
+        }
+        return url;
     }
 
     /**

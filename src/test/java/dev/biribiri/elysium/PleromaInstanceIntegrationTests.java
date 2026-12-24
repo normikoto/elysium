@@ -15,14 +15,16 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 /**
- * What pleroma-fe and akkoma-fe read from {@code GET /api/v1/instance} when they start, and the server's languages.
+ * What pleroma-fe and akkoma-fe read from {@code GET /api/v1/instance} when they start, and the server's languages and
+ * status page.
  */
 @Import(TestcontainersConfiguration.class)
 @SpringBootTest(properties = {
         "elysium.instance.base-url=https://pleroma-instance.example",
         "elysium.jobs.worker-enabled=false",
         // The blank entry shows that blanks are dropped rather than sent as a language.
-        "elysium.instance.languages=de, ,en"
+        "elysium.instance.languages=de, ,en",
+        "elysium.instance.status-page-url=https://status.example/social"
 })
 @AutoConfigureMockMvc
 class PleromaInstanceIntegrationTests {
@@ -55,6 +57,13 @@ class PleromaInstanceIntegrationTests {
                 .andExpect(jsonPath("$.languages").value(contains("de", "en")));
         mockMvc.perform(get("/api/v2/instance"))
                 .andExpect(jsonPath("$.languages").value(contains("de", "en")));
+    }
+
+    @Test
+    void theStatusPageIsTheSetting() throws Exception {
+        mockMvc.perform(get("/api/v2/instance"))
+                .andExpect(jsonPath("$.configuration.urls.status").value("https://status.example/social"))
+                .andExpect(jsonPath("$.configuration.urls.streaming").value("wss://pleroma-instance.example"));
     }
 
     private Object jsonValue(String path) throws Exception {
