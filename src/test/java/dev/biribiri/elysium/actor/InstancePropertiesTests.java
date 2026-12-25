@@ -98,6 +98,39 @@ class InstancePropertiesTests {
                         .isEqualTo("example.com"));
     }
 
+    @Test
+    void bindsStatusPageUrlWithoutEscapingItAgain() {
+        new ApplicationContextRunner()
+                .withUserConfiguration(PropertiesConfiguration.class)
+                .withPropertyValues("elysium.instance.base-url=https://social.example",
+                        "elysium.instance.status-page-url=https://status.example/a%20b?q=%C3%A9")
+                .run(context -> assertThat(context.getBean(InstanceProperties.class).statusPageUrl())
+                        .isEqualTo("https://status.example/a%20b?q=%C3%A9"));
+    }
+
+    @Test
+    void blankStatusPageUrlIsUnset() {
+        for (var blank : new String[]{"", " "}) {
+            new ApplicationContextRunner()
+                    .withUserConfiguration(PropertiesConfiguration.class)
+                    .withPropertyValues("elysium.instance.base-url=https://social.example",
+                            "elysium.instance.status-page-url=" + blank)
+                    .run(context -> assertThat(context.getBean(InstanceProperties.class).statusPageUrl()).isNull());
+        }
+    }
+
+    @Test
+    void rejectsStatusPageUrlsThatArentWebPages() {
+        for (var url : new String[]{"status.example", "/status", "ftp://status.example", "javascript:alert(1)",
+                "https:///status", "https://user:secret@status.example",
+                "https://status.example/secret page"}) {
+            assertThatIllegalArgumentException()
+                    .isThrownBy(() -> new InstanceProperties(URI.create("https://social.example"), "", url))
+                    .withMessageContaining("elysium.instance.status-page-url")
+                    .withMessageNotContaining("secret");
+        }
+    }
+
     @Configuration(proxyBeanMethods = false)
     @EnableConfigurationProperties(InstanceProperties.class)
     static class PropertiesConfiguration {

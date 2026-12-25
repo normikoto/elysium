@@ -124,6 +124,9 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 - People can choose which media is hidden, only media marked sensitive, none, or all, and whether posts with content
   warnings start expanded, at `/settings`. Apps that read Mastodon's preferences follow these, and so do the server's
   pages while people are logged in. See [Profiles](docs/accounts.md#profiles).
+- Admins can set the address of the server's status page with `elysium.instance.status-page-url`, for apps to link to.
+  `GET /api/v2/instance` has it in `configuration.urls.status`. See [Server
+  settings](docs/configuration.md#server-settings).
 
 ### Changed
 

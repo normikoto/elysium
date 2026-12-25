@@ -96,7 +96,8 @@ class InstanceBrandingIntegrationTests {
                 .andExpect(jsonPath("$.description").value("The long description."))
                 .andExpect(jsonPath("$.thumbnail").value(nullValue()))
                 .andExpect(jsonPath("$.icon").value(empty()))
-                .andExpect(jsonPath("$.languages").value(contains("en")));
+                .andExpect(jsonPath("$.languages").value(contains("en")))
+                .andExpect(jsonPath("$.configuration.urls.status").value(nullValue()));
         mockMvc.perform(get("/nodeinfo/2.1"))
                 .andExpect(jsonPath("$.metadata.nodeName").value("branding.example"))
                 .andExpect(jsonPath("$.metadata.nodeDescription").value("The long description."));
