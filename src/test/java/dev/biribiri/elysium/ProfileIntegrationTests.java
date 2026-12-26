@@ -387,6 +387,34 @@ class ProfileIntegrationTests {
     }
 
     @Test
+    void hidesFollowersAndFollowsFromSource() throws Exception {
+        var bearer = "Bearer " + token("sourcehide");
+        mockMvc.perform(get("/api/v1/accounts/verify_credentials").header("Authorization", bearer))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.source.hide_collections").value(false));
+
+        mockMvc.perform(patch(UPDATE).header("Authorization", bearer).contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"source\":{\"hide_collections\":true}}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.hide_collections").value(true))
+                .andExpect(jsonPath("$.source.hide_collections").value(true));
+
+        mockMvc.perform(patch(UPDATE).header("Authorization", bearer)
+                        .contentType(MediaType.APPLICATION_FORM_URLENCODED)
+                        .param("source[hide_collections]", "false"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.hide_collections").value(false))
+                .andExpect(jsonPath("$.source.hide_collections").value(false));
+
+        for (var key : List.of("hide_collections", "hide_follows")) {
+            mockMvc.perform(patch(UPDATE).header("Authorization", bearer).contentType(MediaType.APPLICATION_JSON)
+                            .content("{\"" + key + "\":false,\"source\":{\"hide_collections\":true}}"))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.source.hide_collections").value(false));
+        }
+    }
+
+    @Test
     void acceptsPleromasSettingsOnlyWithWhatElysiumDoes() throws Exception {
         var bearer = "Bearer " + token("pleromafixed");
         var fixed = Map.of(

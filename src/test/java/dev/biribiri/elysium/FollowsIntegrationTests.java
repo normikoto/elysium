@@ -882,7 +882,7 @@ class FollowsIntegrationTests {
                         .param("hide_collections", "true"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.hide_collections").value(true))
-                .andExpect(jsonPath("$.source").exists());
+                .andExpect(jsonPath("$.source.hide_collections").value(true));
 
         mockMvc.perform(get("/api/v1/accounts/" + alice.id() + "/followers")).andExpect(jsonPath("$", empty()));
         mockMvc.perform(withToken(get("/api/v1/accounts/" + alice.id() + "/following"), token("bob")))
@@ -908,13 +908,15 @@ class FollowsIntegrationTests {
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"hide_collections\":true}"))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.hide_collections").value(true));
+                .andExpect(jsonPath("$.hide_collections").value(true))
+                .andExpect(jsonPath("$.source.hide_collections").value(true));
         assertThat(actors.hidesCollections(account("alice").id())).isTrue();
 
         mockMvc.perform(withToken(patch("/api/v1/accounts/update_credentials"), token("alice"))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"hide_collections\":false}"))
-                .andExpect(jsonPath("$.hide_collections").value(false));
+                .andExpect(jsonPath("$.hide_collections").value(false))
+                .andExpect(jsonPath("$.source.hide_collections").value(false));
     }
 
     @Test

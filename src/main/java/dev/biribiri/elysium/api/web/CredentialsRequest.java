@@ -55,14 +55,15 @@ record CredentialsRequest(ProfileChange profile, @Nullable Boolean hideCollectio
                           @Nullable String language, Map<String, @Nullable Object> appSettings) {
 
     /**
-     * @param discoverable null to leave it as it is. It's read here too, since {@code source} returns it, and a client
-     *                     that sends back the {@code source} it was given shouldn't be refused
+     * @param hideCollections null to leave it as it is. It's read here too, since {@code source} returns it, and a
+     *                        client that sends it back in {@code source} shouldn't be refused
+     * @param discoverable    null to leave it as it is, and read here for the same reason
      */
     private record Source(
-            @Nullable QuotePolicy quotePolicy, @Nullable OtherQuotes quoteOthers, @Nullable Boolean discoverable,
-            @Nullable Boolean sensitive, @Nullable Visibility privacy, @Nullable String language) {
+            @Nullable QuotePolicy quotePolicy, @Nullable OtherQuotes quoteOthers, @Nullable Boolean hideCollections,
+            @Nullable Boolean discoverable, @Nullable Boolean sensitive, @Nullable Visibility privacy, @Nullable String language) {
 
-        static final Source NONE = new Source(null, null, null, null, null, null);
+        static final Source NONE = new Source(null, null, null, null, null, null, null);
     }
 
     private static final String FIELDS = "fields_attributes";
@@ -240,6 +241,9 @@ record CredentialsRequest(ProfileChange profile, @Nullable Boolean hideCollectio
         if (source.discoverable() != null && change.discoverable().isEmpty()) {
             change = change.withDiscoverable(source.discoverable());
         }
+        if (hide == null) {
+            hide = source.hideCollections();
+        }
         return new CredentialsRequest(change, hide, showRole, source.quotePolicy(), source.quoteOthers(), source.sensitive(),
                 source.privacy(), source.language(), appSettings);
     }
@@ -355,6 +359,7 @@ record CredentialsRequest(ProfileChange profile, @Nullable Boolean hideCollectio
         }
         QuotePolicy quotePolicy = null;
         OtherQuotes quoteOthers = null;
+        Boolean hideCollections = null;
         Boolean discoverable = null;
         Boolean sensitive = null;
         Visibility privacy = null;
@@ -377,6 +382,11 @@ record CredentialsRequest(ProfileChange profile, @Nullable Boolean hideCollectio
                                 "Validation failed: source[quote_policy] must be public, followers, or nobody");
                     }
                 }
+            } else if (key.equals("hide_collections")) {
+                if (!isEmpty(entry.getValue())) {
+                    hideCollections = RequestParameters.flag(Map.of("source[hide_collections]", entry.getValue()),
+                            "source[hide_collections]");
+                }
             } else if (key.equals("discoverable")) {
                 if (!isEmpty(entry.getValue())) {
                     discoverable = RequestParameters.flag(Map.of("source[discoverable]", entry.getValue()),
@@ -396,7 +406,7 @@ record CredentialsRequest(ProfileChange profile, @Nullable Boolean hideCollectio
                 throw new InvalidRequestException("Validation failed: source[" + key + "] can't be changed yet");
             }
         }
-        return new Source(quotePolicy, quoteOthers, discoverable, sensitive, privacy, language);
+        return new Source(quotePolicy, quoteOthers, hideCollections, discoverable, sensitive, privacy, language);
     }
 
     /**
