@@ -127,6 +127,8 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 - Admins can set the address of the server's status page with `elysium.instance.status-page-url`, for apps to link to.
   `GET /api/v2/instance` has it in `configuration.urls.status`. See [Server
   settings](docs/configuration.md#server-settings).
+- Apps that look for Mastodon's `source[hide_collections]` can show whether someone hides their followers and follows.
+  See [Profile](docs/api.md#profile).
 
 ### Changed
 

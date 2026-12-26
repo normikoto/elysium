@@ -29,7 +29,8 @@ record CredentialAccountResponse(@JsonUnwrapped AccountResponse account, Source 
             OtherQuotes quoteOthers, boolean sensitive, Visibility privacy, Optional<String> language) {
         var fields = profile.fields().stream().map(field -> AccountResponse.Field.of(field, field.value())).toList();
         return new CredentialAccountResponse(
-                account, new Source(privacy.value(), sensitive, language.orElse(""), profile.note(), fields, followRequests, profile.discoverable(),
+                account, new Source(privacy.value(), sensitive, language.orElse(""), profile.note(), fields, followRequests,
+                Boolean.TRUE.equals(account.hideCollections()), profile.discoverable(),
                 quotePolicy.value(), quoteOthers.value(),
                 new SourcePleroma(showRole, false, profile.discoverable(), profile.bot() ? "Service" : "Person", "en")));
     }
@@ -53,6 +54,9 @@ record CredentialAccountResponse(@JsonUnwrapped AccountResponse account, Source 
             String note,
             List<AccountResponse.Field> fields,
             long followRequestsCount,
+            @Schema(description = """
+                    Whether the account hides who's in its followers and following from everyone else.""")
+            boolean hideCollections,
             @Schema(description = "Whether the account is listed in the directory.")
             boolean discoverable,
             @Schema(allowableValues = {"public", "followers", "nobody"},
