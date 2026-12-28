@@ -1,7 +1,10 @@
 package dev.biribiri.elysium.moderation.internal;
 
 import dev.biribiri.elysium.actor.ActorSql;
+import dev.biribiri.elysium.actor.DailyCounts;
+import dev.biribiri.elysium.actor.DayRange;
 import dev.biribiri.elysium.actor.IdPage;
+import dev.biribiri.elysium.actor.ServerAccounts;
 import dev.biribiri.elysium.moderation.Report;
 import dev.biribiri.elysium.moderation.ReportCategory;
 import dev.biribiri.elysium.moderation.ReportFilter;
@@ -83,6 +86,27 @@ public class ReportRepository {
             insertRules(report.id(), report.ruleIds());
         }
         return inserted;
+    }
+
+    /**
+     * @param resolved whether to count by when reports were resolved, rather than when they were filed
+     */
+    public DailyCounts countByDay(DayRange range, boolean resolved) {
+        var at = resolved ? "resolved_at" : "created_at";
+        return jdbc.sql(DailyCounts.sql("count(*)",
+                        "SELECT " + DayRange.dayOf(at) + " AS day FROM report WHERE " + DayRange.within(at)))
+                .param("start", range.start())
+                .param("end", range.end())
+                .query(DailyCounts.EXTRACTOR);
+    }
+
+    public DailyCounts countAbout(ServerAccounts server, DayRange range) {
+        return jdbc.sql(DailyCounts.sql("count(*)", "SELECT " + DayRange.dayOf("r.created_at")
+                        + " AS day FROM report r JOIN actor a ON a.id = r.target_id WHERE " + server.matches("a")))
+                .param("domain", server.domain())
+                .param("start", range.start())
+                .param("end", range.end())
+                .query(DailyCounts.EXTRACTOR);
     }
 
     public Optional<Report> find(UUID id) {

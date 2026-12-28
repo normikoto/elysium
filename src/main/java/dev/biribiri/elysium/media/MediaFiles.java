@@ -12,8 +12,11 @@ import org.springframework.util.unit.DataSize;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.UncheckedIOException;
+import java.nio.file.DirectoryIteratorException;
 import java.nio.file.Files;
+import java.nio.file.NoSuchFileException;
 import java.nio.file.Path;
+import java.nio.file.attribute.BasicFileAttributes;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -173,6 +176,30 @@ public class MediaFiles {
         } catch (IOException e) {
             log.warn("Couldn't look for temporary files to remove", e);
         }
+    }
+
+    /**
+     * Adds up the size of every file in the media directory, in bytes.
+     *
+     * @throws UncheckedIOException if the directory can't be read
+     */
+    public long totalSize() {
+        var total = 0L;
+        try (var files = Files.newDirectoryStream(images.directory())) {
+            for (var file : files) {
+                try {
+                    var attributes = Files.readAttributes(file, BasicFileAttributes.class);
+                    total += attributes.isRegularFile() ? attributes.size() : 0;
+                } catch (NoSuchFileException ignored) {
+                    // Files come and go while this looks.
+                }
+            }
+        } catch (DirectoryIteratorException e) {
+            throw new UncheckedIOException(e.getCause());
+        } catch (IOException e) {
+            throw new UncheckedIOException(e);
+        }
+        return total;
     }
 
     /**

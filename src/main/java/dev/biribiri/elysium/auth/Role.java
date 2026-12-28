@@ -11,7 +11,8 @@ import java.util.Set;
  */
 public enum Role {
     USER(0, EnumSet.noneOf(Permission.class)),
-    MODERATOR(10, EnumSet.of(Permission.MANAGE_REPORTS, Permission.MANAGE_USERS, Permission.MANAGE_TAXONOMIES)),
+    MODERATOR(10, EnumSet.of(Permission.MANAGE_REPORTS, Permission.MANAGE_USERS, Permission.MANAGE_TAXONOMIES,
+            Permission.VIEW_DASHBOARD)),
     ADMIN(100, EnumSet.allOf(Permission.class));
 
     private final int position;

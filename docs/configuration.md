@@ -142,6 +142,9 @@ Set `elysium.usage.publish=false` to hide the active account counts in NodeInfo 
 endpoint. With this setting off, `GET /api/v2/instance` reports the total local account count instead of the 30-day
 count.
 
+Admins and moderators can still see these counts and others with apps that support Mastodon's admin API. For its retention
+figures, Elysium keeps the last day each account was used until the account is deleted.
+
 ## Account domain
 
 Your users can have addresses on a different domain from the server, as with Mastodon’s `LOCAL_DOMAIN` and

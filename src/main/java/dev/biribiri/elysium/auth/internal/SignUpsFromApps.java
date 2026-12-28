@@ -103,13 +103,14 @@ class SignUpsFromApps implements AppSignUps {
         InvalidSignUpException taken = null;
         try {
             if (invite != null && blocked != null) {
-                taken = switch (signUps.requestWithInvite(id, invite, username, password, email, form.reason())) {
+                taken = switch (signUps.requestWithInvite(
+                        id, invite, username, password, email, form.reason(), applicationId)) {
                     case SENT, AWAITING_APPROVAL, AWAITING_APPROVAL_EMAIL_NOT_SENT -> null;
                     case USERNAME_TAKEN -> InvalidSignUpException.of("username", Problem.TAKEN);
                     case EMAIL_TAKEN -> InvalidSignUpException.of("email", Problem.TAKEN);
                 };
             } else if (invite != null) {
-                taken = switch (signUps.signUpWithInvite(id, invite, username, password, email)) {
+                taken = switch (signUps.signUpWithInvite(id, invite, username, password, email, applicationId)) {
                     // Without the email, the account is still there for the token to use, only without an address.
                     case CREATED, CREATED_EMAIL_NOT_SENT -> null;
                     case USERNAME_TAKEN -> InvalidSignUpException.of("username", Problem.TAKEN);
@@ -117,7 +118,8 @@ class SignUpsFromApps implements AppSignUps {
                 };
             } else {
                 var address = Objects.requireNonNull(email, "check() turns away a missing address");
-                taken = switch (signUps.request(id, username, address, password, form.reason(), blocked != null)) {
+                taken = switch (signUps.request(
+                        id, username, address, password, form.reason(), blocked != null, applicationId)) {
                     case SENT -> null;
                     case USERNAME_TAKEN -> InvalidSignUpException.of("username", Problem.TAKEN);
                     case EMAIL_TAKEN -> InvalidSignUpException.of("email", Problem.TAKEN);

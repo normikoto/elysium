@@ -7,14 +7,18 @@ import org.springframework.stereotype.Service;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDate;
+import java.time.Period;
 import java.time.ZoneOffset;
+import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.stream.Collectors;
 
 /**
  * Which local accounts use the server, by UTC day, for the active account counts that NodeInfo and Mastodon's instance API
- * report. A day is as fine as those counts need, and keeps what's stored about when someone is around coarse.
+ * report, and for the admin API's. A day is as fine as those counts need, and keeps what's stored about when someone is
+ * around coarse.
  */
 @Service
 public class ActiveAccounts {
@@ -24,7 +28,8 @@ public class ActiveAccounts {
     public static final int HALF_YEAR_DAYS = 180;
 
     /**
-     * Long enough for the half-year count, and for the twelve weeks of the instance API.
+     * Long enough for the half-year count, and for the twelve weeks of the instance API. Each account's last day is kept
+     * for longer, for {@link #retention}, so a count by day has to leave out what's older than this.
      */
     static final int DAYS_KEPT = HALF_YEAR_DAYS;
 
@@ -90,13 +95,56 @@ public class ActiveAccounts {
         return uses.countAccountsByWeek(since);
     }
 
+    /**
+     * Counts the active accounts used on each day, and on any of them. Days before {@link #DAYS_KEPT} have none.
+     */
+    public DailyCounts countByDay(DayRange range) {
+        return uses.countAccountsByDay(range, firstDayCounted());
+    }
+
+    /**
+     * How many of the accounts created in each day or month were used in that period or a later one, and so on for each
+     * period after it, up to the end of the range. An account counts in every period up to its last use, as on Mastodon.
+     *
+     * @param byMonth whether periods are months rather than days, which widens the range to whole months
+     * @return a cohort for each period in the range, oldest first, even if no account was created in it
+     */
+    public List<Cohort> retention(DayRange range, boolean byMonth) {
+        var first = byMonth ? range.from().withDayOfMonth(1) : range.from();
+        var end = byMonth ? range.to().withDayOfMonth(range.to().lengthOfMonth()) : range.to();
+        var periods = first.datesUntil(end.plusDays(1), byMonth ? Period.ofMonths(1) : Period.ofDays(1)).toList();
+        var accounts = uses.countAccountsByLastUse(new DayRange(first, end), byMonth ? "month" : "day").stream()
+                .collect(Collectors.groupingBy(AccountUseRepository.LastUse::created));
+        return periods.stream().map(period -> {
+            var created = accounts.getOrDefault(period, List.of());
+            var total = created.stream().mapToLong(AccountUseRepository.LastUse::accounts).sum();
+            var retained = periods.stream().filter(later -> !later.isBefore(period)).map(later -> {
+                var used = created.stream()
+                        .filter(group -> group.lastUsed() != null && !group.lastUsed().isBefore(later))
+                        .mapToLong(AccountUseRepository.LastUse::accounts).sum();
+                return new Retained(later, used, total == 0 ? 0 : (double) used / total);
+            }).toList();
+            return new Cohort(period, retained);
+        }).toList();
+    }
+
+    /**
+     * Removes the days that are too old for the counts, other than each account's last.
+     */
     void removeExpired() {
-        uses.deleteBefore(today().minusDays(DAYS_KEPT));
+        uses.deleteBefore(firstDayCounted());
     }
 
     void removeForActor(UUID actorId) {
         uses.deleteForActor(actorId);
         recorded.remove(actorId);
+    }
+
+    /**
+     * The first day that counts of active accounts cover. What's kept from before it is only some accounts' last day.
+     */
+    public static LocalDate firstDayCounted() {
+        return today().minusDays(DAYS_KEPT);
     }
 
     private static LocalDate today() {
@@ -108,6 +156,23 @@ public class ActiveAccounts {
      * @param halfYear the accounts used in the last {@link #HALF_YEAR_DAYS} days
      */
     public record Counts(long month, long halfYear) {
+    }
+
+    /**
+     * The accounts created in one period.
+     *
+     * @param period   the period's first day
+     * @param retained that period and each one after it
+     */
+    public record Cohort(LocalDate period, List<Retained> retained) {
+    }
+
+    /**
+     * @param period   the period's first day
+     * @param accounts how many of the cohort's accounts were used in this period or a later one
+     * @param rate     what part of the cohort that is, from 0 to 1
+     */
+    public record Retained(LocalDate period, long accounts, double rate) {
     }
 
     private record Counted(Instant at, Counts counts) {

@@ -1625,6 +1625,35 @@ the `admin:read` and `admin:write` scopes. Granular admin scopes aren't enough, 
 - `requires_review` is `true` only when the operator requires review and no admin has decided. Without a decision,
   `trendable` is `true` unless review is required.
 
+## Admin metrics
+
+Follow Mastodon's admin API for [dimensions](https://docs.joinmastodon.org/methods/admin/dimensions/),
+[measures](https://docs.joinmastodon.org/methods/admin/measures/), and
+[retention](https://docs.joinmastodon.org/methods/admin/retention/), under `/api/v1/admin/dimensions`,
+`/api/v1/admin/measures`, and `/api/v1/admin/retention`, with the `admin:read` scope. Granular admin scopes aren't
+enough, as on Mastodon.
+
+- Every key Mastodon has works, and unknown ones are left out. `measures` without `keys` gets a 422.
+- Days are in UTC. `start_at` and `end_at` are used as written, without their time or offset. The range is cut to its last
+  two years, or for retention its last 31 days or 12 months, as on Mastodon.
+- A date that's missing, invalid, or outside 1970 to 9999 gets a 422, as does an `end_at` before `start_at`.
+  `space_usage`, `software_versions`, and the `instance_accounts` dimension need no dates.
+- Results can be up to five minutes old.
+- `limit` is at most 100, which is also the default.
+- A tag's `id` is its normalized name. A name that isn't a tag's gets a 404, and a tag nobody has used has zeros. `tag_*`
+  counts the same statuses as the tag's `history`.
+- `instance_*` counts accounts whose actor or verified address is on `domain`, and never this server's own.
+  `include_subdomains`, which Mastodon accepts for measures but doesn't document, works for dimensions too, and is off
+  when it's `false`.
+- `languages` counts active accounts by their default language for statuses, since there's no interface language. Accounts
+  that haven't set one are left out.
+- `languages` and `active_users` cover at most the last 180 days.
+- `sources` has `web` for people who signed up on the website, whose app has been removed, or who signed up before Elysium
+  recorded their app.
+- `interactions` leaves out favourites, boosts, and replies that have been undone or deleted since.
+- `instance_media_attachments` leaves out previews.
+- `space_usage` has `postgresql` and `media`. `software_versions` has `elysium`, `java`, and `postgresql`.
+
 ## Managing your account
 
 Pleroma's account settings take a user token with `write:accounts` and the current `password`. Send a form, multipart

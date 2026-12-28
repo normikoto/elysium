@@ -171,7 +171,8 @@ class AccountPagesController {
             } else {
                 try {
                     if (code != null && blocked != null) {
-                        switch (signUps.requestWithInvite(UUID.randomUUID(), code, username, password, address, reason)) {
+                        switch (signUps.requestWithInvite(
+                                UUID.randomUUID(), code, username, password, address, reason, null)) {
                             case SENT -> {
                                 model.addAttribute("email", address);
                                 return "signup-sent";

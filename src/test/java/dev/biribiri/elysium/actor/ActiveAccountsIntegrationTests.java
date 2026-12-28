@@ -46,6 +46,21 @@ class ActiveAccountsIntegrationTests {
     }
 
     @Test
+    void keepsTheLastDayOfAnAccountThatWasNotUsedSince() {
+        var id = newLocal();
+        var last = LocalDate.now(ZoneOffset.UTC).minusDays(ActiveAccounts.DAYS_KEPT + 100);
+        jdbc.sql("INSERT INTO account_use_day (actor_id, day) VALUES (:id, :last), (:id, :earlier)")
+                .param("id", id).param("last", last).param("earlier", last.minusDays(1)).update();
+
+        activeAccounts.removeExpired();
+
+        assertThat(jdbc.sql("SELECT day FROM account_use_day WHERE actor_id = :id").param("id", id)
+                .query(LocalDate.class).list())
+                .containsExactly(last);
+        assertThat(activeAccounts.countByDay(new DayRange(last, last)).total()).isZero();
+    }
+
+    @Test
     void countsEachAccountOnceAWeekFromMonday() {
         var id = newLocal();
         // 2026-11-02 is a Monday.
