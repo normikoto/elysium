@@ -177,6 +177,8 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   notification, loads older notifications and bookmarks, and marks notifications as read and dismisses them. Upgrading
   renumbers existing notifications and bookmarks, and keeps each user's place in their notifications. Apps may load
   notifications again from the newest once, since the old IDs they saved are refused.
+- `GET /api/v1/instance` and `GET /api/v2/instance` report Mastodon version 4.1.0 rather than 4.0.0, so apps that check
+  the version may show more features.
 
 ### Fixed
 

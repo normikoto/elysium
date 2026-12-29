@@ -1692,7 +1692,7 @@ class StatusesIntegrationTests {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.uri").value("elysium.example"))
                 .andExpect(jsonPath("$.title").value("elysium.example"))
-                .andExpect(jsonPath("$.version").value("4.0.0 (compatible; Elysium)"))
+                .andExpect(jsonPath("$.version").value("4.1.0 (compatible; Elysium)"))
                 .andExpect(jsonPath("$.urls.streaming_api").value("wss://elysium.example"))
                 .andExpect(jsonPath("$.max_toot_chars").value(5000))
                 .andExpect(jsonPath("$.configuration.statuses.max_characters").value(5000))
