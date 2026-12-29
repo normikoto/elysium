@@ -302,6 +302,51 @@ public class StatusesController {
         return create(token, body, idempotencyKey);
     }
 
+    @GetMapping
+    @PreAuthorize("isAnonymous() or hasAuthority('SCOPE_read:statuses')")
+    @Operation(
+            operationId = "getStatuses",
+            summary = "View multiple statuses",
+            description = """
+                    No token is required for public and unlisted statuses. Others are only found for a user who can \
+                    see them. Returns each visible status found among the requested IDs, in the order asked. Unknown, \
+                    malformed, and invisible statuses, and statuses from suspended accounts, are excluded, as are \
+                    duplicates. At most\s""" + PageLimits.STATUSES
+                    + """
+                     distinct IDs can be requested at once, as on Mastodon.
+
+                    Differences from Mastodon: statuses from limited accounts, and from accounts the user has blocked, \
+                    muted, or blocked the server of, are still returned when asked for by ID, as on \
+                    `GET /api/v1/statuses/{id}`.""",
+            externalDocs = @ExternalDocumentation(url = ApiDocs.MASTODON_DOCS + "statuses/#index"),
+            parameters = {
+                    @Parameter(name = "id[]", description = "The statuses' IDs, one value each."),
+                    @Parameter(name = "id", description = "The same as `id[]`, for clients that leave out the brackets.")
+            },
+            responses = {
+                    @ApiResponse(responseCode = "200", description = "The statuses found, in the order asked."),
+                    @ApiResponse(responseCode = "422", description = "More than " + PageLimits.STATUSES
+                            + " distinct IDs were requested.")
+            })
+    public List<StatusResponse> list(
+            @AuthenticationPrincipal @Nullable TokenPrincipal token,
+            @RequestParam(name = "id[]", required = false) @Nullable List<String> ids,
+            @RequestParam(name = "id", required = false) @Nullable List<String> plainIds) {
+        var parsed = RequestParameters.ids(ids, plainIds, PageLimits.STATUSES);
+        if (parsed.isEmpty()) {
+            return List.of();
+        }
+        var viewer = RequestParameters.viewer(token);
+        var found = viewer.map(id -> statuses.findVisible(parsed, id))
+                .orElseGet(() -> statuses.findVisibleToAnyone(parsed));
+        if (found.isEmpty()) {
+            return List.of();
+        }
+        var byId = found.stream().collect(Collectors.toMap(Status::id, Function.identity()));
+        var ordered = parsed.stream().map(byId::get).filter(Objects::nonNull).toList();
+        return responses.list(ordered, viewer, Optional.empty());
+    }
+
     @GetMapping("/{id}")
     @PreAuthorize("isAnonymous() or hasAuthority('SCOPE_read:statuses')")
     @Operation(

@@ -173,11 +173,17 @@ class ApiDocsIntegrationTests {
     @Test
     void documentsTheScopesEachEndpointNeeds() throws Exception {
         mockMvc.perform(get("/api-docs"))
+                .andExpect(jsonPath("$.paths['/api/v1/statuses'].get.security[0].oauth2[0]").value("read:statuses"))
+                .andExpect(jsonPath("$.paths['/api/v1/statuses'].get.security[1]").isEmpty())
+                .andExpect(jsonPath("$.paths['/api/v1/statuses'].get.responses['422']").exists())
                 .andExpect(jsonPath("$.paths['/api/v1/statuses'].post.security[0].oauth2[0]").value("write:statuses"))
                 .andExpect(jsonPath("$.paths['/api/v1/statuses'].post.security.length()").value(1))
                 .andExpect(jsonPath("$.paths['/api/v1/statuses/{id}'].get.security[0].oauth2[0]")
                         .value("read:statuses"))
                 .andExpect(jsonPath("$.paths['/api/v1/statuses/{id}'].get.security[1]").isEmpty())
+                .andExpect(jsonPath("$.paths['/api/v1/accounts'].get.security[0].oauth2[0]").value("read:accounts"))
+                .andExpect(jsonPath("$.paths['/api/v1/accounts'].get.security[1]").isEmpty())
+                .andExpect(jsonPath("$.paths['/api/v1/accounts'].get.responses['422']").exists())
                 .andExpect(jsonPath("$.paths['/api/v1/accounts/verify_credentials'].get.security[*].oauth2[0]")
                         .value(containsInAnyOrder("profile", "read:accounts")))
                 .andExpect(jsonPath("$.paths['/api/v1/apps/verify_credentials'].get.security[0].oauth2").isEmpty())

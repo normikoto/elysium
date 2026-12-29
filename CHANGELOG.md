@@ -135,6 +135,8 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   settings](docs/configuration.md#server-settings).
 - Apps that look for Mastodon's `source[hide_collections]` can show whether someone hides their followers and follows.
   See [Profile](docs/api.md#profile).
+- Apps can fetch several accounts or statuses at once with Mastodon's `GET /api/v1/accounts?id[]=` and
+  `GET /api/v1/statuses?id[]=`.
 
 ### Changed
 
