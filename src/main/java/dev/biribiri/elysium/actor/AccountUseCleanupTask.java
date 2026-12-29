@@ -10,7 +10,7 @@ import java.time.Duration;
 
 /**
  * Removes the days of use that no count reaches any more, so that what's kept about when accounts are around doesn't
- * grow. It's a recurring job, so only one node runs it at a time.
+ * grow. Only each account's last day is kept for longer. It's a recurring job, so only one node runs it at a time.
  */
 @Configuration(proxyBeanMethods = false)
 class AccountUseCleanupTask {

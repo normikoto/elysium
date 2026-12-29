@@ -87,6 +87,7 @@ class ApiDocs {
             "Suggestions", "Emails", "Imports", "Featured tags", "Statuses", "Bookmarks", "Timelines",
             "Filters", "Filters (v1)", "Notifications", "Grouped notifications", "Conversations", "Markers", "Streaming",
             "Search", "Instance", "Announcements", "Admin: accounts", "Admin: domain blocks", "Admin: trends",
+            "Admin: metrics",
             "ActivityPub", "WebFinger", "NodeInfo");
 
     @Bean

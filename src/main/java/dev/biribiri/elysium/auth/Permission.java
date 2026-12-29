@@ -23,6 +23,8 @@ public enum Permission {
     /** The server's name, description, icon, and background. */
     MANAGE_SETTINGS,
     MANAGE_CUSTOM_EMOJIS,
+    /** The counts of accounts, statuses, and servers in the admin API. */
+    VIEW_DASHBOARD,
     /** The background job pages. */
     VIEW_DEVOPS,
     /** Giving and taking away roles. The server always keeps an active account that has it. */

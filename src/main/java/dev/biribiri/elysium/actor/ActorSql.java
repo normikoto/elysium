@@ -28,6 +28,19 @@ public final class ActorSql {
     }
 
     /**
+     * Whether a local account used the server on any of some days, for counting active accounts by what other modules
+     * know about them.
+     *
+     * @param from a parameter or expression for the first day, which shouldn't be before
+     *             {@link ActiveAccounts#firstDayCounted}
+     * @param to   the same for the last day
+     */
+    public static String usedBetween(String actor, String from, String to) {
+        return "EXISTS (SELECT 1 FROM account_use_day ud WHERE ud.actor_id = " + actor + ".id AND ud.day BETWEEN "
+                + from + " AND " + to + ")";
+    }
+
+    /**
      * Whether the actor's username, or the one in its verified address, starts with a prefix, ignoring case, so that every
      * search by username agrees.
      *

@@ -9,6 +9,12 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Added
 
+- Admins and moderators can see sign-ups, active accounts, retention, reports, storage use, and figures for tags and other
+  servers in apps that support Mastodon's admin dimensions, measures, and retention. See [Admin
+  metrics](docs/api.md#admin-metrics).
+  - Elysium now records which app someone signed up with. Accounts from before you upgraded count as the website's.
+  - Elysium now keeps the last day each account was used, rather than removing it after 180 days. Accounts that were last
+    used longer ago than that when you upgraded show as never used in retention figures.
 - Admins can block email providers at `/admin/email-domain-blocks`, and single addresses at `/admin/email-blocks`, or from
   apps that support Mastodon's admin API. See [Email blocks](docs/accounts.md#email-blocks).
   - A block on a provider can refuse sign-ups or make them wait for approval, and covers domains that use its mail

@@ -6,6 +6,8 @@ import dev.biribiri.elysium.TestAccounts;
 import dev.biribiri.elysium.TestOAuth;
 import dev.biribiri.elysium.TestcontainersConfiguration;
 import dev.biribiri.elysium.actor.ActorService;
+import dev.biribiri.elysium.actor.DayRange;
+import dev.biribiri.elysium.auth.SignUpSources;
 import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -18,6 +20,9 @@ import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
 
+import java.time.LocalDate;
+import java.time.ZoneOffset;
+import java.util.Optional;
 import java.util.UUID;
 
 import static java.util.Objects.requireNonNull;
@@ -63,6 +68,9 @@ class AppSignUpIntegrationTests {
 
     @Autowired
     private JdbcClient jdbc;
+
+    @Autowired
+    private SignUpSources sources;
 
     @BeforeEach
     void setUp() throws Exception {
@@ -217,6 +225,68 @@ class AppSignUpIntegrationTests {
                 .query(Long.class)
                 .single()).isZero();
         signUp("mailfailsapp").andExpect(status().isOk());
+    }
+
+    @Test
+    void remembersTheAppThatSignedSomeoneUp() throws Exception {
+        var token = requireNonNull(appToken);
+        signUp("sourceconfirmed").andExpect(status().isOk());
+        assertThat(applicationIn("pending_sign_up", "id", "SELECT id FROM pending_sign_up WHERE username = 'sourceconfirmed'"))
+                .isNotNull();
+        mockMvc.perform(post("/signup/verify").with(csrf())
+                        .param("token", mailer.lastTokenSentTo("sourceconfirmed@mail.example")))
+                .andExpect(status().is3xxRedirection());
+        mockMvc.perform(TestOAuth.signUpRequest(token, "sourceinvited", null, PASSWORD)
+                        .param("invite_code", invites.create(1, null).code()))
+                .andExpect(status().isOk());
+        mockMvc.perform(post("/signup").with(csrf())
+                        .param("invite", invites.create(1, null).code())
+                        .param("username", "sourcewebsite")
+                        .param("password", PASSWORD)
+                        .param("confirmPassword", PASSWORD))
+                .andExpect(status().is3xxRedirection());
+
+        var client = applicationOf("sourceconfirmed");
+        assertThat(client).isNotNull().isEqualTo(applicationOf("sourceinvited"));
+        assertThat(applicationOf("sourcewebsite")).isNull();
+
+        var today = LocalDate.now(ZoneOffset.UTC);
+        var range = new DayRange(today.minusDays(1), today);
+        var name = jdbc.sql("SELECT client_name FROM oauth2_registered_client WHERE id = :id")
+                .param("id", client).query(String.class).single();
+        assertThat(sources.count(range, 100))
+                .anySatisfy(source -> {
+                    assertThat(source.application()).isEqualTo(name);
+                    assertThat(source.accounts()).isGreaterThanOrEqualTo(2);
+                })
+                .anySatisfy(source -> assertThat(source.application()).isNull());
+    }
+
+    @Test
+    void anAccountOutlivesTheAppThatSignedItUp() throws Exception {
+        var token = TestOAuth.appToken(mockMvc, "read write");
+        mockMvc.perform(TestOAuth.signUpRequest(token, "sourceremoved", null, PASSWORD)
+                        .param("invite_code", invites.create(1, null).code()))
+                .andExpect(status().isOk());
+        mockMvc.perform(TestOAuth.signUpRequest(token, "sourcewaiting", PASSWORD)).andExpect(status().isOk());
+
+        jdbc.sql("DELETE FROM oauth2_registered_client WHERE id = :id").param("id", applicationOf("sourceremoved")).update();
+
+        assertThat(applicationOf("sourceremoved")).isNull();
+        mockMvc.perform(post("/signup/verify").with(csrf())
+                        .param("token", mailer.lastTokenSentTo("sourcewaiting@mail.example")))
+                .andExpect(status().is3xxRedirection());
+        assertThat(actors.findLocalByUsername("sourcewaiting")).isPresent();
+    }
+
+    private @Nullable String applicationOf(String username) {
+        return applicationIn("account_credential", "actor_id",
+                "SELECT id FROM actor WHERE is_local AND username = '" + username + "'");
+    }
+
+    private @Nullable String applicationIn(String table, String column, String account) {
+        return jdbc.sql("SELECT application_id FROM " + table + " WHERE " + column + " = (" + account + ")")
+                .query((rs, _) -> Optional.ofNullable(rs.getString(1))).single().orElse(null);
     }
 
     private ResultActions signUp(String username) throws Exception {

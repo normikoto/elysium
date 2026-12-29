@@ -124,18 +124,26 @@ class SignUps {
      * @throws PasswordHashingBusyException if too many passwords are being hashed already
      */
     Invited signUpWithInvite(String invite, String username, String password, @Nullable String email) {
-        return signUpWithInvite(UUID.randomUUID(), invite, username, password, email);
+        return signUpWithInvite(UUID.randomUUID(), invite, username, password, email, null);
     }
 
     /**
      * Creates an account with an invite, under an ID chosen beforehand: see {@link LocalAccounts#create}.
+     *
+     * @param applicationId the registered client that's signing them up, or null for the website
      */
-    Invited signUpWithInvite(UUID actorId, String invite, String username, String password, @Nullable String email) {
+    Invited signUpWithInvite(
+            UUID actorId,
+            String invite,
+            String username,
+            String password,
+            @Nullable String email,
+            @Nullable String applicationId) {
         var hash = accounts.hash(password);
         var address = invitesTakeEmail() ? email : null;
         var token = new AtomicReference<@Nullable String>();
         try {
-            var created = accounts.create(actorId, username, hash, null, false, () -> {
+            var created = accounts.create(actorId, username, hash, null, applicationId, false, () -> {
                 invites.use(invite);
                 if (address != null) {
                     if (accounts.isEmailTaken(address)) {
@@ -176,14 +184,22 @@ class SignUps {
      */
     Requested request(
             String username, String email, String password, @Nullable String reason, boolean requiresApproval) {
-        return request(UUID.randomUUID(), username, email, password, reason, requiresApproval);
+        return request(UUID.randomUUID(), username, email, password, reason, requiresApproval, null);
     }
 
     /**
      * Stores a sign-up as {@link #request(String, String, String, String, boolean)} does, under the ID its account will get.
+     *
+     * @param applicationId the registered client that's signing them up, or null for the website
      */
     Requested request(
-            UUID id, String username, String email, String password, @Nullable String reason, boolean requiresApproval) {
+            UUID id,
+            String username,
+            String email,
+            String password,
+            @Nullable String reason,
+            boolean requiresApproval,
+            @Nullable String applicationId) {
         var verdict = emailBlocks.check(email);
         switch (verdict) {
             case PROVIDER_BLOCKED -> {
@@ -209,7 +225,7 @@ class SignUps {
             if (accounts.isEmailTaken(email)) {
                 return Requested.EMAIL_TAKEN;
             }
-            insertPending(id, username, email, hash, reason, token, false, needsAdmin);
+            insertPending(id, username, email, hash, reason, token, false, needsAdmin, applicationId);
             return Requested.SENT;
         });
         if (result != Requested.SENT) {
@@ -233,6 +249,7 @@ class SignUps {
      *
      * @param email  as for {@link #signUpWithInvite(String, String, String, String)}
      * @param reason why they want to join, for an admin to read, or null
+     * @param applicationId the registered client that's signing them up, or null for the website
      * @throws InviteUnusableException      if the invite doesn't work, in which case nothing is stored
      * @throws FirstAccountRefusedException if no other account exists yet
      * @throws PasswordHashingBusyException if too many passwords are being hashed already
@@ -243,7 +260,8 @@ class SignUps {
             String username,
             String password,
             @Nullable String email,
-            @Nullable String reason) {
+            @Nullable String reason,
+            @Nullable String applicationId) {
         var hash = accounts.hash(password);
         var address = invitesTakeEmail() ? email : null;
         var token = address == null ? null : SecretCodes.generate();
@@ -263,7 +281,7 @@ class SignUps {
                 status.setRollbackOnly();
                 return InvitedRequest.EMAIL_TAKEN;
             }
-            insertPending(id, username, address, hash, reason, token, true, true);
+            insertPending(id, username, address, hash, reason, token, true, true, applicationId);
             return address == null ? InvitedRequest.AWAITING_APPROVAL : InvitedRequest.SENT;
         });
         if (result != InvitedRequest.SENT || address == null || token == null) {
@@ -299,12 +317,14 @@ class SignUps {
             @Nullable String reason,
             @Nullable String token,
             boolean invited,
-            boolean requiresApproval) {
+            boolean requiresApproval,
+            @Nullable String applicationId) {
         jdbc.sql("""
                         INSERT INTO pending_sign_up (id, username, email, password_hash, reason, verification_token_hash,
-                                                     verified_at, invited, requires_approval)
+                                                     verified_at, invited, requires_approval, application_id)
                         VALUES (:id, :username, :email, :hash, :reason, :tokenHash,
-                                CASE WHEN :confirmed THEN now() END, :invited, :requiresApproval)
+                                CASE WHEN :confirmed THEN now() END, :invited, :requiresApproval,
+                                (SELECT c.id FROM oauth2_registered_client c WHERE c.id = :applicationId))
                         """)
                 .param("id", id)
                 .param("username", username)
@@ -314,6 +334,7 @@ class SignUps {
                 .param("tokenHash", token == null ? null : SecretCodes.hash(token))
                 .param("confirmed", token == null)
                 .param("invited", invited)
+                .param("applicationId", applicationId)
                 .param("requiresApproval", requiresApproval)
                 .update();
     }
@@ -561,7 +582,8 @@ class SignUps {
         Optional<Role> created;
         try {
             // The account takes the sign-up's ID, which an app that signed them up already holds a token for.
-            created = accounts.create(pending.id(), pending.username(), pending.passwordHash(), pending.email(), false, () -> {
+            created = accounts.create(pending.id(), pending.username(), pending.passwordHash(), pending.email(),
+                    pending.applicationId(), false, () -> {
                 // Removing it first frees its username and address for the account. Nothing removed means another
                 // request completed or rejected it first.
                 var removed = jdbc.sql("DELETE FROM pending_sign_up WHERE id = :id")
@@ -650,7 +672,8 @@ class SignUps {
                 rs.getTimestamp("created_at").toInstant(),
                 verifiedAt == null ? null : verifiedAt.toInstant(),
                 rs.getBoolean("invited"),
-                rs.getBoolean("requires_approval"));
+                rs.getBoolean("requires_approval"),
+                rs.getString("application_id"));
     }
 
     private static final class AlreadyHandledException extends RuntimeException {
@@ -717,6 +740,7 @@ class SignUps {
      * @param email            null for an invited sign-up that gave none
      * @param confirmedAt      when it started waiting for an admin, or null while its address isn't confirmed
      * @param requiresApproval whether an admin has to approve it, even if the registration mode doesn't ask for that
+     * @param applicationId    the registered client that signed them up, or null for the website
      */
     record Pending(
             UUID id,
@@ -727,7 +751,8 @@ class SignUps {
             Instant createdAt,
             @Nullable Instant confirmedAt,
             boolean invited,
-            boolean requiresApproval) {
+            boolean requiresApproval,
+            @Nullable String applicationId) {
 
         boolean confirmed() {
             return confirmedAt != null;

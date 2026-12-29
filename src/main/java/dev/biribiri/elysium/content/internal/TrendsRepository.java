@@ -31,6 +31,8 @@ public class TrendsRepository {
     static final String WITHOUT_WARNING = PUBLIC_ORIGINAL + " AND NOT s.sensitive AND s.spoiler_text = ''";
     /** Limited accounts' posts don't trend, as on Mastodon. */
     private static final String AUTHOR_ELIGIBLE = " AND " + ActorSql.serverNotSuspended("author") + StatusSql.NOT_LIMITED;
+    /** Which statuses, and of which authors, count as uses of a tag. */
+    static final String TAG_USE = PUBLIC_ORIGINAL + AUTHOR_ELIGIBLE;
     private static final Shared TAGS = new Shared("status_tag", "name", PUBLIC_ORIGINAL, "tag_trend_review");
     private static final Shared LINKS = new Shared("status_link", "url", WITHOUT_WARNING, "link_trend_review");
 

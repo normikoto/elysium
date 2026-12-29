@@ -112,7 +112,7 @@ class LocalAccounts implements UserDetailsService, Staff {
      * @throws FirstAccountRefusedException if no other account exists yet, in which case nothing is created
      */
     boolean signUp(String username, String password) {
-        return create(UUID.randomUUID(), username, hash(password), null, false, () -> {
+        return create(UUID.randomUUID(), username, hash(password), null, null, false, () -> {
         }).isPresent();
     }
 
@@ -122,7 +122,7 @@ class LocalAccounts implements UserDetailsService, Staff {
      * @return the new account's role, or empty if the username is taken
      */
     Optional<Role> createAccount(String username, @Nullable String password) {
-        return create(UUID.randomUUID(), username, hash(password), null, true, () -> {
+        return create(UUID.randomUUID(), username, hash(password), null, null, true, () -> {
         });
     }
 
@@ -216,6 +216,7 @@ class LocalAccounts implements UserDetailsService, Staff {
      * @param actorId       the new account's ID, which a token may already have been issued for: see {@link SignUpTokens}
      * @param passwordHash  from {@link #hash}
      * @param email         a confirmed address, or null
+     * @param applicationId the registered client that signed them up, or null if none did or it's been removed since
      * @param inTransaction runs in the same transaction, once the lock is held and before the username and email address are
      *                      checked, so that whatever it changes is undone if the account isn't created. If it throws, nothing is
      *                      created.
@@ -227,6 +228,7 @@ class LocalAccounts implements UserDetailsService, Staff {
             String username,
             String passwordHash,
             @Nullable String email,
+            @Nullable String applicationId,
             boolean mayBeFirst,
             Runnable inTransaction) {
         var role = new AtomicReference<Role>();
@@ -247,7 +249,7 @@ class LocalAccounts implements UserDetailsService, Staff {
                     throw new FirstAccountRefusedException();
                 }
                 role.set(first ? Role.ADMIN : Role.USER);
-                insertCredential(actor.id(), passwordHash, role.get(), email);
+                insertCredential(actor.id(), passwordHash, role.get(), email, applicationId);
             });
             return created.map(actor -> role.get());
         } catch (TakenException e) {
@@ -590,15 +592,22 @@ class LocalAccounts implements UserDetailsService, Staff {
                 .isPresent();
     }
 
-    private void insertCredential(UUID actorId, String hash, Role role, @Nullable String email) {
+    /**
+     * Looks the application up as it's saved, since it can be removed while a sign-up waits, which shouldn't stop the
+     * account from being created.
+     */
+    private void insertCredential(
+            UUID actorId, String hash, Role role, @Nullable String email, @Nullable String applicationId) {
         jdbc.sql("""
-                        INSERT INTO account_credential (actor_id, password_hash, role, email)
-                        VALUES (:actorId, :hash, :role, :email)
+                        INSERT INTO account_credential (actor_id, password_hash, role, email, application_id)
+                        VALUES (:actorId, :hash, :role, :email,
+                                (SELECT c.id FROM oauth2_registered_client c WHERE c.id = :applicationId))
                         """)
                 .param("actorId", actorId)
                 .param("hash", hash)
                 .param("role", role.name())
                 .param("email", email)
+                .param("applicationId", applicationId)
                 .update();
     }
 

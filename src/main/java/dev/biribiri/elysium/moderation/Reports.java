@@ -2,8 +2,11 @@ package dev.biribiri.elysium.moderation;
 
 import dev.biribiri.elysium.actor.Actor;
 import dev.biribiri.elysium.actor.ActorService;
+import dev.biribiri.elysium.actor.DailyCounts;
+import dev.biribiri.elysium.actor.DayRange;
 import dev.biribiri.elysium.actor.IdPage;
 import dev.biribiri.elysium.actor.Ids;
+import dev.biribiri.elysium.actor.ServerAccounts;
 import dev.biribiri.elysium.content.Status;
 import dev.biribiri.elysium.moderation.internal.ReportRepository;
 import dev.biribiri.elysium.moderation.internal.RuleRepository;
@@ -39,6 +42,27 @@ public class Reports {
         this.rules = rules;
         this.actors = actors;
         this.events = events;
+    }
+
+    /**
+     * Counts the reports filed on each day.
+     */
+    public DailyCounts countOpened(DayRange range) {
+        return reports.countByDay(range, false);
+    }
+
+    /**
+     * Counts the reports resolved on each day, leaving out those that have been reopened.
+     */
+    public DailyCounts countResolved(DayRange range) {
+        return reports.countByDay(range, true);
+    }
+
+    /**
+     * Counts the reports about a server's accounts, by when they were filed. The total isn't limited to the range.
+     */
+    public DailyCounts countAbout(ServerAccounts server, DayRange range) {
+        return reports.countAbout(server, range);
     }
 
     /**
