@@ -10,6 +10,8 @@ import org.jspecify.annotations.Nullable;
 
 import java.time.Duration;
 import java.time.Instant;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
@@ -37,6 +39,26 @@ final class RequestParameters {
      */
     static Optional<UUID> uuid(@Nullable String value) {
         return Ids.parse(value);
+    }
+
+    /**
+     * Reads IDs from {@code id[]} and {@code id}, in the order given, leaving out duplicates and malformed values.
+     *
+     * @param max the most distinct raw values accepted before rejecting the request with 422
+     */
+    static List<UUID> ids(@Nullable List<String> bracketed, @Nullable List<String> plain, int max) {
+        var requested = new ArrayList<String>();
+        if (bracketed != null) {
+            requested.addAll(bracketed);
+        }
+        if (plain != null) {
+            requested.addAll(plain);
+        }
+        var distinct = requested.stream().distinct().toList();
+        if (distinct.size() > max) {
+            throw new InvalidRequestException("Validation failed: at most " + max + " IDs can be requested");
+        }
+        return distinct.stream().flatMap(id -> uuid(id).stream()).distinct().toList();
     }
 
     /**

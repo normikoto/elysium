@@ -65,6 +65,7 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.UUID;
 import java.util.function.Function;
@@ -577,6 +578,42 @@ public class AccountsController {
         var found = search.find(q.strip(), RequestParameters.viewer(token), RequestParameters.flag(resolve),
                 RequestParameters.flag(following), pageSize, skipped);
         return accounts.build(found, RequestParameters.relationshipViewer(token, withRelationships));
+    }
+
+    @GetMapping
+    @PreAuthorize("isAnonymous() or hasAuthority('SCOPE_read:accounts')")
+    @Operation(
+            operationId = "getAccounts",
+            summary = "View multiple accounts",
+            description = """
+                    Returns each active account found among the requested IDs, in the order asked. Unknown, malformed, \
+                    suspended, and deleted accounts are excluded, as are duplicates. At most\s""" + PageLimits.ACCOUNTS
+                    + """
+                     distinct IDs can be requested at once, as on Mastodon.
+
+                    Differences from Mastodon: suspended accounts are excluded, as on `GET /api/v1/accounts/{id}`.""",
+            externalDocs = @ExternalDocumentation(url = ApiDocs.MASTODON_DOCS + "accounts/#index"),
+            parameters = {
+                    @Parameter(name = "id[]", description = "The accounts' IDs, one value each."),
+                    @Parameter(name = "id", description = "The same as `id[]`, for clients that leave out the brackets.")
+            },
+            responses = {
+                    @ApiResponse(responseCode = "200", description = "The accounts found, in the order asked."),
+                    @ApiResponse(responseCode = "422", description = "More than " + PageLimits.ACCOUNTS
+                            + " distinct IDs were requested.")
+            })
+    public List<AccountResponse> getAccounts(
+            @RequestParam(name = "id[]", required = false) @Nullable List<String> ids,
+            @RequestParam(name = "id", required = false) @Nullable List<String> plainIds) {
+        var parsed = RequestParameters.ids(ids, plainIds, PageLimits.ACCOUNTS);
+        if (parsed.isEmpty()) {
+            return List.of();
+        }
+        var active = actors.findByIds(parsed).stream()
+                .filter(Actor::isActive)
+                .collect(Collectors.toMap(Actor::id, Function.identity()));
+        var found = parsed.stream().map(active::get).filter(Objects::nonNull).toList();
+        return found.isEmpty() ? List.of() : accounts.build(found);
     }
 
     @GetMapping("/{id}")

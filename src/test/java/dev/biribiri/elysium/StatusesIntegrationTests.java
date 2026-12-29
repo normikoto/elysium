@@ -49,6 +49,7 @@ import java.time.Instant;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
@@ -917,6 +918,134 @@ class StatusesIntegrationTests {
                         .contentType(MediaType.APPLICATION_FORM_URLENCODED)
                         .param("status", text))
                 .andExpect(status().isOk());
+    }
+
+    // Fetching multiple statuses
+
+    @Test
+    void fetchesMultipleStatusesByIdInRequestedOrder() throws Exception {
+        var first = create(alice(), "First", "public");
+        var second = create(alice(), "Second", "unlisted");
+        var third = remote(Visibility.PUBLIC).toString();
+
+        mockMvc.perform(get("/api/v1/statuses"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$", empty()));
+
+        expectIds(get("/api/v1/statuses")
+                        .param("id[]", third, "not-a-uuid", first, UUID.randomUUID().toString(),
+                                first.toUpperCase(Locale.ROOT))
+                        .param("id", second, third),
+                third, first, second);
+
+        expectIds(withToken(get("/api/v1/statuses").param("id[]", first, second), appToken()), first, second);
+    }
+
+    @Test
+    void fetchesMultipleStatusesRespectingVisibilityAndAuth() throws Exception {
+        var gina = token("gina", "read write");
+        var ginaId = actorId("gina");
+        var publicId = create(alice(), "Public", "public");
+        var followersOnlyId = create(alice(), "Followers only", "private");
+        var directMentionId = create(alice(), "@bob secret", "direct");
+        var directOtherId = create(alice(), "@gina secret", "direct");
+        var localOnlyId = expectCreated(createRequest(alice(), "Local only").param("local_only", "true"));
+        var hiddenBoostId = JsonPath.<String>read(
+                mockMvc.perform(withToken(post("/api/v1/statuses/" + followersOnlyId + "/reblog"), alice()))
+                        .andExpect(status().isOk()).andReturn().getResponse().getContentAsString(),
+                "$.id");
+        var visibleBoostId = JsonPath.<String>read(
+                mockMvc.perform(withToken(post("/api/v1/statuses/" + publicId + "/reblog"), bob()))
+                        .andExpect(status().isOk()).andReturn().getResponse().getContentAsString(),
+                "$.id");
+        mockMvc.perform(withToken(post("/api/v1/statuses/" + publicId + "/favourite"), bob()))
+                .andExpect(status().isOk());
+
+        var suspendedAuthor = remoteAuthor();
+        var suspendedStatusId = remoteStatus(suspendedAuthor, Visibility.PUBLIC, null).toString();
+        actors.suspend(suspendedAuthor);
+
+        var limitedAuthor = remoteAuthor();
+        var limitedStatusId = remoteStatus(limitedAuthor, Visibility.PUBLIC, null).toString();
+        actors.setLimited(limitedAuthor, true);
+
+        // Anonymous callers only see public and unlisted non-local-only statuses from active authors.
+        expectIds(get("/api/v1/statuses")
+                        .param("id[]", publicId, followersOnlyId, directMentionId, directOtherId, localOnlyId,
+                                hiddenBoostId, visibleBoostId, suspendedStatusId, limitedStatusId),
+                publicId, visibleBoostId, limitedStatusId);
+
+        // App token has no user, so it sees the same set as anonymous.
+        expectIds(withToken(get("/api/v1/statuses")
+                        .param("id[]", publicId, followersOnlyId, localOnlyId), appToken()),
+                publicId);
+
+        // Bob sees public, mentioned direct, local-only, visible boost, and limited author; not unfollowed private.
+        mockMvc.perform(withToken(get("/api/v1/statuses")
+                        .param("id[]", publicId, followersOnlyId, directMentionId, directOtherId, localOnlyId,
+                                hiddenBoostId, visibleBoostId, suspendedStatusId, limitedStatusId), bob()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[*].id",
+                        contains(publicId, directMentionId, localOnlyId, visibleBoostId, limitedStatusId)))
+                .andExpect(jsonPath("$[0].favourited").value(true))
+                .andExpect(jsonPath("$[0].reblogged").value(true));
+
+        // Once bob follows alice, bob sees alice's followers-only status and its boost.
+        follow(bobId(), aliceId(), "accepted");
+        expectIds(withToken(get("/api/v1/statuses").param("id[]", followersOnlyId, hiddenBoostId), bob()),
+                followersOnlyId, hiddenBoostId);
+
+        // If gina blocks bob, bob cannot fetch gina's status; if bob blocks gina, bob still can by ID.
+        var ginaStatusId = create(gina, "From gina", "public");
+        mockMvc.perform(withToken(post("/api/v1/accounts/" + bobId() + "/block"), gina))
+                .andExpect(status().isOk());
+        try {
+            expectIds(withToken(get("/api/v1/statuses").param("id[]", publicId, ginaStatusId), bob()), publicId);
+        } finally {
+            mockMvc.perform(withToken(post("/api/v1/accounts/" + bobId() + "/unblock"), gina))
+                    .andExpect(status().isOk());
+        }
+
+        mockMvc.perform(withToken(post("/api/v1/accounts/" + ginaId + "/block"), bob()))
+                .andExpect(status().isOk());
+        try {
+            expectIds(withToken(get("/api/v1/statuses").param("id[]", ginaStatusId), bob()), ginaStatusId);
+        } finally {
+            mockMvc.perform(withToken(post("/api/v1/accounts/" + ginaId + "/unblock"), bob()))
+                    .andExpect(status().isOk());
+        }
+
+        // Token scope and validity checks.
+        mockMvc.perform(withToken(get("/api/v1/statuses").param("id[]", publicId), "not-a-token"))
+                .andExpect(status().isUnauthorized());
+        mockMvc.perform(withToken(get("/api/v1/statuses").param("id[]", publicId), token("alice", "write:statuses")))
+                .andExpect(status().isForbidden());
+    }
+
+    @Test
+    void rejectsMoreThanTwentyStatusIds() throws Exception {
+        var id = create(alice(), "Only one");
+
+        var atLimit = get("/api/v1/statuses").param("id[]", id);
+        for (var i = 1; i < 20; i++) {
+            atLimit.param("id[]", UUID.randomUUID().toString());
+        }
+        expectIds(atLimit, id);
+
+        // Duplicates are deduplicated before the limit check.
+        var repeated = get("/api/v1/statuses");
+        for (var i = 0; i < 25; i++) {
+            repeated.param("id[]", id);
+        }
+        expectIds(repeated, id);
+
+        var tooMany = get("/api/v1/statuses");
+        for (var i = 0; i < 21; i++) {
+            tooMany.param("id[]", "id-" + i);
+        }
+        mockMvc.perform(tooMany)
+                .andExpect(status().isUnprocessableContent())
+                .andExpect(jsonPath("$.error").value(startsWith("Validation failed")));
     }
 
     // Deleting

@@ -133,6 +133,9 @@ Pleroma's clients also get these fields on every status.
   Mastodon exposes these IDs to anyone who can see the reply. Once a followers-only or direct parent is deleted,
   `in_reply_to_account_id` is null for everyone on replies from other accounts, and only its author's own replies keep
   it.
+- `GET /api/v1/statuses?id[]=` fetches up to 20 statuses at once, as on Mastodon, and also accepts `id` without
+  brackets. Unlike on Mastodon, statuses from limited accounts, and from accounts the user blocks, mutes, or blocks the
+  server of, are still returned when asked for by ID, as on `GET /api/v1/statuses/:id`.
 
 #### Local-only statuses
 
@@ -1110,8 +1113,8 @@ Follow [Mastodon's accounts API](https://docs.joinmastodon.org/methods/accounts/
 
 Only these exist:
 
-- `GET /api/v1/accounts/:id`, `verify_credentials`, `lookup`, `search`, `relationships`, `familiar_followers`,
-  `:id/statuses`, `:id/followers`, `:id/following`, and `:id/featured_tags`
+- `GET /api/v1/accounts`, `GET /api/v1/accounts/:id`, `verify_credentials`, `lookup`, `search`, `relationships`,
+  `familiar_followers`, `:id/statuses`, `:id/followers`, `:id/following`, and `:id/featured_tags`
 - `POST /api/v1/accounts/:id/follow`, `/unfollow`, `/remove_from_followers`, `/block`, `/unblock`, `/mute`, `/unmute`,
   `/note`, `/endorse`, `/unendorse`, `/pin`, and `/unpin`
 - `POST /api/v1/accounts`, to [sign up](#signing-up), and `POST /api/v1/emails/confirmations`, to send its email
@@ -1364,9 +1367,9 @@ Pleroma's `POST /auth/password` emails a link to choose a new password to the ac
 - `GET /api/v1/accounts/familiar_followers` lists the most recent follow first, and gives an empty list for an account
   that hides its followers, unless it's the user's own. For an account on another server, it only knows of followers on
   this server.
-- A suspended account gets a 404 from `GET /api/v1/accounts/:id` and the lists, and is left out of `relationships`,
-  even with `with_suspended`, and of followers and following. An account can still be unfollowed, or removed from
-  followers, while it's suspended.
+- A suspended account gets a 404 from `GET /api/v1/accounts/:id` and the lists, and is left out of
+  `GET /api/v1/accounts`, `relationships`, even with `with_suspended`, and of followers and following. An account can
+  still be unfollowed, or removed from followers, while it's suspended.
 
 #### Endorsements, notes, and pins
 

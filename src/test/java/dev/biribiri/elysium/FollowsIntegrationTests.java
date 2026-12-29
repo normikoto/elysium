@@ -25,6 +25,7 @@ import java.net.URI;
 import java.time.Duration;
 import java.util.HashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
@@ -817,6 +818,71 @@ class FollowsIntegrationTests {
                     .andExpect(jsonPath("$[*].username", contains("bob")))
                     .andExpect(jsonPath("$[0].pleroma.relationship.following").value(true));
         }
+    }
+
+    // Multiple accounts
+
+    @Test
+    void fetchesMultipleAccountsByIdInRequestedOrder() throws Exception {
+        var alice = account("alice");
+        var bob = account("bob");
+        var remote = remote();
+        var suspended = remote();
+        actors.suspend(suspended.id());
+        var deleted = remote();
+        actors.markRemoteDeleted(deleted.id());
+
+        mockMvc.perform(get("/api/v1/accounts"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$", empty()));
+
+        mockMvc.perform(get("/api/v1/accounts")
+                        .param("id[]", remote.id().toString(), "not-a-uuid", alice.id().toString(),
+                                suspended.id().toString(), deleted.id().toString(), UUID.randomUUID().toString(),
+                                alice.id().toString().toUpperCase(Locale.ROOT))
+                        .param("id", bob.id().toString(), remote.id().toString()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[*].id",
+                        contains(remote.id().toString(), alice.id().toString(), bob.id().toString())));
+
+        mockMvc.perform(withToken(get("/api/v1/accounts").param("id[]", alice.id().toString()),
+                        token("alice", "read:accounts")))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[*].id", contains(alice.id().toString())));
+        mockMvc.perform(withToken(get("/api/v1/accounts").param("id[]", alice.id().toString()), "not-a-token"))
+                .andExpect(status().isUnauthorized());
+        mockMvc.perform(withToken(get("/api/v1/accounts").param("id[]", alice.id().toString()),
+                        token("alice", "write:statuses")))
+                .andExpect(status().isForbidden());
+    }
+
+    @Test
+    void rejectsMoreThanFortyAccountIds() throws Exception {
+        var alice = account("alice");
+
+        var atLimit = get("/api/v1/accounts").param("id[]", alice.id().toString());
+        for (var i = 1; i < 40; i++) {
+            atLimit.param("id[]", UUID.randomUUID().toString());
+        }
+        mockMvc.perform(atLimit)
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[*].id", contains(alice.id().toString())));
+
+        var repeated = get("/api/v1/accounts");
+        for (var i = 0; i < 45; i++) {
+            repeated.param("id[]", alice.id().toString());
+        }
+        mockMvc.perform(repeated)
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[*].id", contains(alice.id().toString())));
+
+        var tooMany = get("/api/v1/accounts");
+        for (var i = 0; i < 41; i++) {
+            tooMany.param("id[]", "id-" + i);
+        }
+        mockMvc.perform(tooMany)
+                .andExpect(status().isUnprocessableContent())
+                .andExpect(jsonPath("$.error").value(startsWith("Validation failed")));
     }
 
     // Familiar followers
