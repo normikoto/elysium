@@ -53,7 +53,7 @@ public class InstanceController {
     /**
      * Clients parse this to detect features, so it has to start with a Mastodon version number.
      */
-    private static final String VERSION = "4.0.0 (compatible; Elysium)";
+    private static final String VERSION = "4.1.0 (compatible; Elysium)";
 
     /**
      * The same as NodeInfo's {@code metadata.features}, which pleroma-fe and akkoma-fe read from either, apart from
