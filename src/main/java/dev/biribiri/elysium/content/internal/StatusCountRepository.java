@@ -23,12 +23,13 @@ import java.util.List;
 public class StatusCountRepository {
 
     /**
-     * When a status was published decides whether it's in a range, but IDs are what's indexed, and nearly agree: a status
-     * stored as another was can get a slightly later one. So a range of IDs with a day to spare bounds what's read.
+     * When a status was published decides whether it's in a range, but IDs are what's indexed. An ID is hardly ever earlier
+     * than that, so one with a day to spare bounds what's read. It can be much later, since a remote status that's boosted,
+     * quoted, or delivered long after it was published gets its ID when it's stored, so there's no bound at the end.
      */
     private static final Duration ID_MARGIN = Duration.ofDays(1);
 
-    private static final String PUBLISHED = "s.id >= :firstId AND s.id < :lastId AND " + DayRange.within("s.published_at");
+    private static final String PUBLISHED = "s.id >= :firstId AND " + DayRange.within("s.published_at");
 
     private static final String PUBLISHED_DAY = DayRange.dayOf("s.published_at");
 
@@ -166,8 +167,7 @@ public class StatusCountRepository {
         return jdbc.sql(sql)
                 .param("start", range.start())
                 .param("end", range.end())
-                .param("firstId", StatusIds.firstAt(sinceEpoch(range.start().minus(ID_MARGIN))))
-                .param("lastId", StatusIds.firstAt(sinceEpoch(range.end().plus(ID_MARGIN))));
+                .param("firstId", StatusIds.firstAt(sinceEpoch(range.start().minus(ID_MARGIN))));
     }
 
     /**

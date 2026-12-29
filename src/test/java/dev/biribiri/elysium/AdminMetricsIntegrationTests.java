@@ -222,6 +222,35 @@ class AdminMetricsIntegrationTests {
     }
 
     @Test
+    void countsAStatusStoredLongAfterItWasPublished() throws Exception {
+        var remote = remote("rita", "social.example", null);
+        // As when a boost of an old post is what brings it here.
+        var id = Ids.timeOrdered(Instant.parse("2025-04-10T00:00:00Z"));
+        jdbc.sql("""
+                        INSERT INTO status (id, uri, actor_id, text, content, visibility, published_at)
+                        VALUES (:id, :uri, :author, 'Hi', 'Hi', 'public', '2025-03-10T00:00:00Z')
+                        """)
+                .param("id", id).param("uri", "https://statuses.example/" + id).param("author", remote.id()).update();
+        jdbc.sql("INSERT INTO status_tag (status_id, name) VALUES (:id, 'cats')").param("id", id).update();
+
+        measure("tag_uses", "\"tag_uses\": {\"id\": \"cats\"}")
+                .andExpect(jsonPath("$[0].total").value("1"))
+                .andExpect(jsonPath("$[0].data[*].value", contains("1", "0")));
+        dimensions("{\"keys\": [\"servers\"], " + RANGE + "}")
+                .andExpect(jsonPath("$[0].data[*].key", contains("social.example")));
+    }
+
+    @Test
+    void findsAServerWithAPortWhetherOrNotSubdomainsCount() throws Exception {
+        remote("rita", "social.example:8443", null);
+        var keys = new String[]{"instance_accounts"};
+        var server = "\"domain\": \"social.example:8443\"";
+
+        measures(forServer(keys, server)).andExpect(jsonPath("$[0].total").value("1"));
+        measures(forServer(keys, server + ", \"include_subdomains\": true")).andExpect(jsonPath("$[0].total").value("1"));
+    }
+
+    @Test
     void countsWhatIsKnownFromAServer() throws Exception {
         var rita = remote("rita", "social.example", null);
         var sam = remote("sam", "web.social.example", null);

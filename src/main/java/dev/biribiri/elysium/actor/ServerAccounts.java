@@ -15,8 +15,10 @@ public record ServerAccounts(String domain, boolean includeSubdomains) {
      * @param actor the actor's alias
      */
     public String matches(String actor) {
+        var onDomain = ActorSql.onDomain(actor, "domain");
+        // Matching subdomains ignores the port that an actor's domain can have, so on its own it misses a domain given with one.
         return "(NOT " + actor + ".is_local AND " + (includeSubdomains
-                ? ActorSql.actorCovered("CAST(:domain AS text)", actor)
-                : ActorSql.onDomain(actor, "domain")) + ")";
+                ? "(" + onDomain + " OR " + ActorSql.actorCovered("CAST(:domain AS text)", actor) + ")"
+                : onDomain) + ")";
     }
 }
