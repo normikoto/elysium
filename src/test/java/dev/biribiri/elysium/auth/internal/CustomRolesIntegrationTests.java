@@ -36,6 +36,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.not;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
@@ -307,6 +308,54 @@ class CustomRolesIntegrationTests {
 
         mockMvc.perform(get("/admin").session(session)).andExpect(status().isForbidden());
         api("/api/v1/admin/reports", token, 403);
+    }
+
+    @Test
+    void deletingAccountsAndGivingRolesAlsoNeedThePermissionForTheAccountsPage() throws Exception {
+        var user = account(Role.USER_ID);
+        var path = "/admin/accounts/" + user.id();
+        var without = logIn(account(role(20, Permission.MANAGE_ROLES, Permission.DELETE_USER_DATA).id()));
+        var with = logIn(account(
+                role(20, Permission.MANAGE_ROLES, Permission.DELETE_USER_DATA, Permission.MANAGE_USERS).id()));
+
+        mockMvc.perform(get("/admin/roles").session(without)).andExpect(status().isOk());
+        // Refused before the controller, whose own refusal lists the server's accounts.
+        mockMvc.perform(post(path + "/role").with(csrf()).session(without).param("role", Role.ADMIN_ID))
+                .andExpect(status().isForbidden());
+        mockMvc.perform(get(path + "/delete").session(without)).andExpect(status().isForbidden());
+        mockMvc.perform(post(path + "/delete").with(csrf()).session(without).param("username", user.username()))
+                .andExpect(status().isForbidden());
+
+        mockMvc.perform(post(path + "/role").with(csrf()).session(with).param("role", Role.ADMIN_ID))
+                .andExpect(status().isUnprocessableContent());
+        mockMvc.perform(post(path + "/delete").with(csrf()).session(with).param("username", user.username()))
+                .andExpect(redirectedUrl("/admin/accounts"));
+    }
+
+    @Test
+    void deletingAccountsThroughTheApiAlsoNeedsThePermissionToManageThem() throws Exception {
+        var user = account(Role.USER_ID);
+        var path = "/api/v1/admin/accounts/" + user.id();
+        var without = account(role(20, Permission.DELETE_USER_DATA).id());
+        var with = account(role(20, Permission.DELETE_USER_DATA, Permission.MANAGE_USERS).id());
+
+        mockMvc.perform(delete(path).header("Authorization",
+                        "Bearer " + TestOAuth.userToken(mockMvc, without.username(), PASSWORD, ADMIN_SCOPES)))
+                .andExpect(status().isForbidden());
+        assertThat(actors.findById(user.id()).orElseThrow().isDeleted()).isFalse();
+
+        mockMvc.perform(delete(path).header("Authorization",
+                        "Bearer " + TestOAuth.userToken(mockMvc, with.username(), PASSWORD, ADMIN_SCOPES)))
+                .andExpect(status().isOk());
+        assertThat(actors.findById(user.id()).orElseThrow().isDeleted()).isTrue();
+    }
+
+    @Test
+    void documentsEveryPermissionAnEndpointNeeds() throws Exception {
+        mockMvc.perform(get("/api-docs"))
+                .andExpect(jsonPath("$.paths['/api/v1/admin/accounts/{id}'].delete.description")
+                        .value(containsString("needs the `manage_users` and `delete_user_data` permissions.")))
+                .andExpect(jsonPath("$.paths['/api/v1/admin/accounts/{id}'].delete.security").isNotEmpty());
     }
 
     @Test

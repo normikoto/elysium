@@ -10,6 +10,7 @@ import org.springframework.security.core.Authentication;
 import org.springframework.security.web.access.intercept.RequestAuthorizationContext;
 import org.springframework.stereotype.Component;
 
+import java.util.Set;
 import java.util.UUID;
 import java.util.function.Predicate;
 
@@ -29,10 +30,11 @@ class PermissionAccess {
     }
 
     /**
-     * Allows accounts whose role has this permission.
+     * Allows accounts whose role has all of these permissions.
      */
-    AuthorizationManager<RequestAuthorizationContext> require(Permission permission) {
-        return allowing(role -> role.can(permission));
+    AuthorizationManager<RequestAuthorizationContext> require(Permission... permissions) {
+        var required = Set.of(permissions);
+        return allowing(role -> role.permissions().containsAll(required));
     }
 
     /**

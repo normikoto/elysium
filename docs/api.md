@@ -1629,7 +1629,7 @@ with the `admin:read:accounts` and `admin:write:accounts` scopes.
   one.
 - Suspending, disabling, or deleting yourself, or the server's last admin, gets a 403, with the reason in `error`. So
   does acting on an account whose role doesn't rank below the user's, except for an admin acting on another. Deleting needs
-  a role that allows it, which by default is only an admin's.
+  a role that can both manage and delete accounts, which by default is only an admin's.
 
 ## Admin trends
 

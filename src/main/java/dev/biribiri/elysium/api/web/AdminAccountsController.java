@@ -498,14 +498,16 @@ public class AdminAccountsController {
     }
 
     @DeleteMapping(PATH + "/{id}")
-    @PreAuthorize("hasAuthority('SCOPE_admin:write:accounts') and hasAuthority('PERMISSION_DELETE_USER_DATA')")
+    @PreAuthorize("hasAuthority('SCOPE_admin:write:accounts') and hasAuthority('PERMISSION_MANAGE_USERS') "
+            + "and hasAuthority('PERMISSION_DELETE_USER_DATA')")
     @Operation(
             operationId = "deleteAccount",
             summary = "Delete an account",
             description = """
                     Differences from Mastodon: the account doesn't have to be suspended first. Only accounts on this \
                     server can be deleted, and one on another server gets 403. Deleting yourself, or the server's \
-                    last admin, gets 403, with the reason in `error`.""",
+                    last admin, gets 403, with the reason in `error`. The permission to delete accounts isn't enough \
+                    without the one to manage them.""",
             externalDocs = @ExternalDocumentation(url = ApiDocs.MASTODON_DOCS + "admin/accounts/#delete"),
             responses = {
                     @ApiResponse(responseCode = "200", description = "The account, as it was deleted."),
