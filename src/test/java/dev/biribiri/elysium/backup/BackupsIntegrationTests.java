@@ -29,6 +29,7 @@ import org.springframework.context.annotation.Import;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.mock.web.MockHttpSession;
 import org.springframework.mock.web.MockMultipartFile;
+import org.springframework.test.annotation.DirtiesContext;
 import org.springframework.test.web.servlet.MockMvc;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
@@ -285,6 +286,32 @@ class BackupsIntegrationTests {
         jdbc.sql("DELETE FROM scheduled_tasks WHERE task_name = 'account-backup'").update();
         backups.cleanUp();
         assertThat(state(alice)).isEqualTo(BackupState.FAILED);
+    }
+
+    @Test
+    void theCleanupFailsABackupThatLostItsArchiveSoAnotherCanBeMade() throws Exception {
+        var alice = signUp().actor();
+        makeBackup(alice);
+        files.delete(backups.list(alice.id()).getFirst().id());
+
+        backups.cleanUp();
+
+        assertThat(state(alice)).isEqualTo(BackupState.FAILED);
+        makeBackup(alice);
+        assertThat(state(alice)).isEqualTo(BackupState.COMPLETE);
+    }
+
+    @Test
+    @DirtiesContext
+    void aBackupIsLeftForAfterARestartWhileTheServerIsStopping() throws Exception {
+        var alice = signUp().actor();
+        backups.start(alice.id());
+        backups.stop();
+
+        var id = run(alice);
+
+        assertThat(state(alice)).isEqualTo(BackupState.PENDING);
+        assertThat(files.of(id)).doesNotExist();
     }
 
     @Test

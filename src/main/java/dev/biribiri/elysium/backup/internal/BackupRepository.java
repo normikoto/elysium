@@ -5,6 +5,7 @@ import dev.biribiri.elysium.backup.BackupState;
 import org.springframework.jdbc.core.RowMapper;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Instant;
 import java.time.OffsetDateTime;
@@ -119,16 +120,21 @@ public class BackupRepository {
     }
 
     /**
-     * @return false if the backup is gone, as when its account was deleted while it was being made
+     * Marks a backup as complete and deletes the account's others. It's one transaction, so that a failure leaves the backup
+     * unfinished, to be made again, and so that no other can start in between and be deleted.
+     *
+     * @return the backups deleted, or empty if this one is gone, as when its account was deleted while it was being made
      */
-    public boolean complete(UUID id, long fileSize) {
-        return jdbc.sql("""
+    @Transactional
+    public Optional<List<UUID>> complete(UUID id, UUID accountId, long fileSize) {
+        var completed = jdbc.sql("""
                         UPDATE account_backup SET state = 'complete', file_size = :size, finished_at = now()
                         WHERE id = :id AND state = 'running'
                         """)
                 .param("size", fileSize)
                 .param("id", id)
                 .update() > 0;
+        return completed ? Optional.of(deleteOthers(accountId, id)) : Optional.empty();
     }
 
     public void fail(UUID id) {
@@ -138,9 +144,15 @@ public class BackupRepository {
     }
 
     /**
-     * @return the backups deleted
+     * Fails a complete backup whose archive is gone, so that its owner can make another.
      */
-    public List<UUID> deleteOthers(UUID accountId, UUID keptId) {
+    public void failMissing(UUID id) {
+        jdbc.sql("UPDATE account_backup SET state = 'failed', finished_at = now() WHERE id = :id AND state = 'complete'")
+                .param("id", id)
+                .update();
+    }
+
+    private List<UUID> deleteOthers(UUID accountId, UUID keptId) {
         return jdbc.sql("DELETE FROM account_backup WHERE account_id = :account AND id <> :kept RETURNING id")
                 .param("account", accountId)
                 .param("kept", keptId)
@@ -179,6 +191,12 @@ public class BackupRepository {
     public List<UUID> findUnfinished(Instant createdBefore) {
         return jdbc.sql("SELECT id FROM account_backup WHERE " + UNFINISHED + " AND created_at < :before")
                 .param("before", time(createdBefore))
+                .query(ID)
+                .list();
+    }
+
+    public List<UUID> findComplete() {
+        return jdbc.sql("SELECT id FROM account_backup WHERE state = 'complete'")
                 .query(ID)
                 .list();
     }

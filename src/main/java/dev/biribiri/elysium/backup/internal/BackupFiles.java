@@ -38,6 +38,13 @@ public class BackupFiles {
     }
 
     /**
+     * Whether a finished backup's archive is gone, which is false if the folder can't be read.
+     */
+    public boolean isMissing(UUID id) {
+        return Files.notExists(of(id));
+    }
+
+    /**
      * Where to write a backup's archive until {@link #finish}. Each run of its job writes the same file, so a run that was
      * cut off leaves nothing extra behind.
      */

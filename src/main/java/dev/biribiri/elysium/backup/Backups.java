@@ -11,18 +11,21 @@ import dev.biribiri.elysium.backup.internal.BackupFiles;
 import dev.biribiri.elysium.backup.internal.BackupRepository;
 import dev.biribiri.elysium.graph.RelationshipFiles;
 import dev.biribiri.elysium.graph.RelationshipKind;
-import dev.biribiri.elysium.jobs.BusyException;
 import dev.biribiri.elysium.jobs.Jobs;
 import dev.biribiri.elysium.jobs.PermanentJobFailure;
 import dev.biribiri.elysium.media.MediaFiles;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Lazy;
+import org.springframework.context.event.ContextClosedEvent;
+import org.springframework.context.event.EventListener;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.io.BufferedOutputStream;
+import java.io.FilterOutputStream;
 import java.io.IOException;
+import java.io.OutputStream;
 import java.io.UncheckedIOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -57,6 +60,8 @@ public class Backups {
 
     private static final Duration SUSPENDED_WAIT = Duration.ofHours(1);
 
+    private static final Duration BUSY_WAIT = Duration.ofMinutes(1);
+
     /**
      * Each takes a job thread for as long as it reads and writes everything the account has, which could otherwise use up
      * the threads that deliver posts, and the disk's bandwidth.
@@ -78,6 +83,7 @@ public class Backups {
     private final ActorService actors;
     private final InstanceProperties instance;
     private final SchedulerClient scheduler;
+    private volatile boolean stopping;
 
     /**
      * @param scheduler lazy like everywhere else it's used, so that this doesn't affect when the scheduler is created
@@ -164,6 +170,15 @@ public class Backups {
     }
 
     /**
+     * Cuts off the backups being made here, to be made again after a restart. The scheduler waits up to half an hour for
+     * running jobs before it lets the server stop, and a large backup can take that long.
+     */
+    @EventListener(ContextClosedEvent.class)
+    void stop() {
+        stopping = true;
+    }
+
+    /**
      * Starts the archive again each time it runs, so that one from a run that was cut off is never kept.
      */
     CompletionHandler<BackupJob> run(BackupJob job) {
@@ -180,8 +195,13 @@ public class Backups {
         if (account.get().isSuspended()) {
             return waitForSuspension(job);
         }
+        if (stopping) {
+            return waitForTurn(job);
+        }
         if (!running.tryAcquire()) {
-            throw new BusyException("Too many backups are being made");
+            // Not a BusyException, which keeps the job's data. Large backups can hold the others up for more than an hour,
+            // and the first failure after that would be the last.
+            return waitForTurn(job);
         }
         try {
             backups.run(id);
@@ -192,14 +212,14 @@ public class Backups {
                 return waitForSuspension(job);
             }
             files.finish(id);
-            if (backups.complete(id, Files.size(files.of(id)))) {
-                backups.deleteOthers(accountId.get(), id).forEach(files::delete);
-            } else {
-                files.delete(id);
-            }
+            backups.complete(id, accountId.get(), Files.size(files.of(id)))
+                    .ifPresentOrElse(replaced -> replaced.forEach(files::delete), () -> files.delete(id));
             return Jobs.done();
         } catch (IOException | RuntimeException e) {
             files.delete(id);
+            if (stopping) {
+                return waitForTurn(job);
+            }
             if (job.queuedAt().plus(RETRIED_FOR).isBefore(Instant.now())) {
                 backups.fail(id);
                 throw new PermanentJobFailure("The backup couldn't be made", e);
@@ -217,8 +237,27 @@ public class Backups {
         return Jobs.waitUntil(Instant.now().plus(SUSPENDED_WAIT), job.requeued());
     }
 
+    private static CompletionHandler<BackupJob> waitForTurn(BackupJob job) {
+        return Jobs.waitUntil(Instant.now().plus(BUSY_WAIT), job.requeued());
+    }
+
+    /**
+     * Fails writes once the server is stopping, which also ends the copying of a large file partway.
+     */
+    private OutputStream untilStopping(OutputStream file) {
+        return new FilterOutputStream(file) {
+            @Override
+            public void write(byte[] bytes, int offset, int length) throws IOException {
+                if (stopping) {
+                    throw new IOException("The server is stopping");
+                }
+                out.write(bytes, offset, length);
+            }
+        };
+    }
+
     private void write(UUID id, Actor account) throws IOException {
-        try (var out = new BufferedOutputStream(Files.newOutputStream(files.temporary(id)));
+        try (var out = new BufferedOutputStream(untilStopping(Files.newOutputStream(files.temporary(id))));
              var zip = new BackupZip(out, media, instance.baseUrl())) {
             activities.write(account, zip, processed -> backups.setProcessed(id, processed));
             for (var kind : RelationshipKind.values()) {
@@ -235,7 +274,8 @@ public class Backups {
     }
 
     /**
-     * Expires the backups that have been kept long enough, and removes archives that no backup has.
+     * Expires the backups that have been kept long enough, removes archives that no backup has, and fails backups that have
+     * lost theirs.
      */
     public void cleanUp() throws IOException {
         var now = Instant.now();
@@ -251,5 +291,8 @@ public class Backups {
         var found = files.all();
         var kept = backups.findWithFiles();
         found.stream().filter(id -> !kept.contains(id)).forEach(files::delete);
+        // Admins can leave the archives out of the server's own backups. After restoring one, their owners would otherwise
+        // have a download that doesn't work, and couldn't make another yet.
+        backups.findComplete().stream().filter(files::isMissing).forEach(backups::failMissing);
     }
 }
