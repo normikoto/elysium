@@ -3,6 +3,7 @@ package dev.biribiri.elysium.graph;
 import dev.biribiri.elysium.actor.ActorDataRemoval;
 import dev.biribiri.elysium.graph.internal.RelationshipFileRepository;
 import org.springframework.stereotype.Component;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.util.UUID;
 
@@ -51,8 +52,12 @@ class GraphRemoval implements ActorDataRemoval {
 
     /**
      * A suspended remote actor loses its follows, both ways, and its server isn't told. The local accounts are.
+     *
+     * <p>Both commit together, since a retry finds nothing to do if the suspension has ended by then, and nobody would be
+     * told of follows that were already removed.
      */
     @Override
+    @Transactional
     public void removeForSuspendedRemote(UUID actorId) {
         follows.severForSuspended(actorId);
         severances.announce(FollowSeverance.Cause.ACCOUNT_SUSPENSION);

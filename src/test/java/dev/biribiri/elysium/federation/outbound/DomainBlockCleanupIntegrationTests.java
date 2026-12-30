@@ -21,6 +21,8 @@ import dev.biribiri.elysium.content.RemoteStatuses;
 import dev.biribiri.elysium.content.StatusService;
 import dev.biribiri.elysium.content.ThreadMuteService;
 import dev.biribiri.elysium.content.Visibility;
+import dev.biribiri.elysium.graph.FollowSeverance;
+import dev.biribiri.elysium.graph.internal.FollowSeveranceRepository;
 import dev.biribiri.elysium.media.MediaProperties;
 import dev.biribiri.elysium.moderation.DomainBlock;
 import dev.biribiri.elysium.moderation.DomainBlocks;
@@ -74,6 +76,8 @@ class DomainBlockCleanupIntegrationTests {
     private MediaProperties media;
     @Autowired
     private ThreadMuteService threadMutes;
+    @Autowired
+    private FollowSeveranceRepository severanceRows;
 
     private Actor local;
     private String domain;
@@ -263,16 +267,57 @@ class DomainBlockCleanupIntegrationTests {
     @Test
     void announcesWhatAnEarlierRunRecordedTogetherWithTheRest() {
         follow(remote(domain), local);
-        jdbc.sql("""
-                        INSERT INTO follow_severance (id, account_id, cause, target_name, followers_count, following_count)
-                        VALUES (gen_random_uuid(), :id, 'domain_block', :domain, 3, 4)
-                        """)
-                .param("id", local.id()).param("domain", domain).update();
+        insertWaitingSeverance();
 
         blocks.create(domain, null);
 
         await().atMost(WAIT).untilAsserted(() ->
                 assertThat(severances(local)).containsExactly("domain_block " + domain + " 4 4"));
+    }
+
+    /**
+     * As if a run had failed between removing the follows and announcing them, and the block was gone when it ran again.
+     */
+    @Test
+    void announcesWhatAnEarlierRunRecordedOnceTheBlockIsRemoved() {
+        var follower = remote(domain);
+        follow(follower, local);
+        var block = blocks.create(domain, null);
+        await().atMost(WAIT).untilAsserted(() -> assertThat(severances(local)).hasSize(1));
+        await().atMost(WAIT).until(() -> jobs(block.id()) == 1);
+        insertWaitingSeverance();
+
+        blocks.delete(block.id());
+        runRemainingJob(block.id());
+
+        await().atMost(WAIT).untilAsserted(() -> assertThat(severances(local))
+                .containsExactly("domain_block " + domain + " 1 0", "domain_block " + domain + " 3 4"));
+    }
+
+    /**
+     * As if a cleanup for another block had finished while this server's follows were still being removed.
+     */
+    @Test
+    void anotherCleanupDoesNotAnnounceWhatIsStillBeingRemoved() {
+        var block = blocks.create(domain, null);
+        await().atMost(WAIT).until(() -> jobs(block.id()) == 1);
+        insertWaitingSeverance();
+        follow(remote("social." + domain), local);
+
+        assertThat(severanceRows.findWaiting(FollowSeverance.Cause.DOMAIN_BLOCK))
+                .noneMatch(waiting -> waiting.accountId().equals(local.id()));
+        runRemainingJob(block.id());
+
+        await().atMost(WAIT).untilAsserted(() ->
+                assertThat(severances(local)).containsExactly("domain_block " + domain + " 4 4"));
+    }
+
+    private void insertWaitingSeverance() {
+        jdbc.sql("""
+                        INSERT INTO follow_severance (id, account_id, cause, target_name, followers_count, following_count)
+                        VALUES (gen_random_uuid(), :id, 'domain_block', :domain, 3, 4)
+                        """)
+                .param("id", local.id()).param("domain", domain).update();
     }
 
     @Test

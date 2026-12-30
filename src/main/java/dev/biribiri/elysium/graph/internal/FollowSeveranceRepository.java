@@ -84,9 +84,22 @@ public class FollowSeveranceRepository {
                 .single();
     }
 
+    /**
+     * Lists what hasn't been announced. What an account lost to a domain block is left out while the block stands and the
+     * account still has follows it covers: another cleanup is removing those, and announces the total once it's done.
+     */
     public List<Waiting> findWaiting(FollowSeverance.Cause cause) {
-        return jdbc.sql("SELECT id, account_id FROM follow_severance WHERE cause = :cause AND NOT announced")
+        return jdbc.sql("""
+                        SELECT fs.id, fs.account_id FROM follow_severance fs
+                        WHERE fs.cause = :cause AND NOT fs.announced
+                          AND (fs.cause <> :domainBlock OR %s IS NULL OR NOT EXISTS (
+                              SELECT 1 FROM follow f
+                              JOIN actor r ON r.id = CASE WHEN f.follower_id = fs.account_id THEN f.followed_id ELSE f.follower_id END
+                              WHERE (f.follower_id = fs.account_id OR f.followed_id = fs.account_id)
+                                AND f.state = 'accepted' AND NOT r.is_local AND %s))
+                        """.formatted(ActorSql.suspendingDomain("fs.target_name"), ActorSql.actorCovered("fs.target_name", "r")))
                 .param("cause", cause.value())
+                .param("domainBlock", FollowSeverance.Cause.DOMAIN_BLOCK.value())
                 .query((rs, _) -> new Waiting(rs.getObject("id", UUID.class), rs.getObject("account_id", UUID.class)))
                 .list();
     }
