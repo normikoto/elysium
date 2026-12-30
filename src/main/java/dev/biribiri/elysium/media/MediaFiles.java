@@ -153,6 +153,19 @@ public class MediaFiles {
     }
 
     /**
+     * Opens a stored file to read, which can be too large to hold in memory.
+     *
+     * @throws NoSuchFileException      if it's gone
+     * @throws IllegalArgumentException if it isn't the name of a stored file
+     */
+    public InputStream open(String name) throws IOException {
+        if (!FileNames.isValid(name)) {
+            throw new IllegalArgumentException("Not the name of a stored file: " + name);
+        }
+        return Files.newInputStream(images.directory().resolve(name));
+    }
+
+    /**
      * Safe to repeat, and for a file that's already gone.
      */
     public void delete(String name) {

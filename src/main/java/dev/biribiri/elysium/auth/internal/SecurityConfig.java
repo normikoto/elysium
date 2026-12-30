@@ -99,6 +99,9 @@ class SecurityConfig {
     /** Served by {@code graph}, which owns the follows, blocks, and mutes these import and export. */
     static final String IMPORTS_PATH = SETTINGS_PATH + "/imports";
     static final String EXPORTS_PATH = SETTINGS_PATH + "/exports/*";
+    /** Served by {@code backup}. */
+    static final String BACKUPS_PATH = SETTINGS_PATH + "/backups";
+    static final String BACKUP_DOWNLOAD_PATH = BACKUPS_PATH + "/*";
     static final String TWO_FACTOR_LOGIN_PATH = LOGIN_PATH + "/two-factor";
     static final String TWO_FACTOR_SETTINGS_PATH = SETTINGS_PATH + "/two-factor";
     static final String TWO_FACTOR_SETUP_PATH = TWO_FACTOR_SETTINGS_PATH + "/setup";
@@ -375,6 +378,8 @@ class SecurityConfig {
                 pathPattern(HttpMethod.GET, POST_CLEANUP_PATH),
                 pathPattern(HttpMethod.GET, IMPORTS_PATH),
                 pathPattern(HttpMethod.GET, EXPORTS_PATH),
+                pathPattern(HttpMethod.GET, BACKUPS_PATH),
+                pathPattern(HttpMethod.GET, BACKUP_DOWNLOAD_PATH),
                 pathPattern(HttpMethod.GET, TWO_FACTOR_SETTINGS_PATH),
                 pathPattern(HttpMethod.GET, AUTHORIZED_APPS_PATH),
                 // Where other servers' remote follow sends a user, who comes back here after logging in.
@@ -445,9 +450,9 @@ class SecurityConfig {
                         .requestMatchers(HttpMethod.GET, CHANGE_PASSWORD_PATH).authenticated()
                         .requestMatchers(HttpMethod.POST, CHANGE_PASSWORD_PATH).authenticated()
                         .requestMatchers(HttpMethod.GET, ALIASES_PATH, MOVE_PATH, POST_CLEANUP_PATH, IMPORTS_PATH,
-                                EXPORTS_PATH).authenticated()
+                                EXPORTS_PATH, BACKUPS_PATH, BACKUP_DOWNLOAD_PATH).authenticated()
                         .requestMatchers(HttpMethod.POST, ALIASES_PATH, ALIASES_REMOVE_PATH, MOVE_PATH, MOVE_CANCEL_PATH,
-                                POST_CLEANUP_PATH, IMPORTS_PATH).authenticated()
+                                POST_CLEANUP_PATH, IMPORTS_PATH, BACKUPS_PATH).authenticated()
                         .requestMatchers(HttpMethod.GET, TWO_FACTOR_SETTINGS_PATH).authenticated()
                         .requestMatchers(HttpMethod.POST, TWO_FACTOR_SETUP_PATH, TWO_FACTOR_CONFIRM_PATH,
                                 TWO_FACTOR_DISABLE_PATH, RECOVERY_CODES_PATH).authenticated()

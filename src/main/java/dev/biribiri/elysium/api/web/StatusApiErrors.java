@@ -3,6 +3,7 @@ package dev.biribiri.elysium.api.web;
 import dev.biribiri.elysium.actor.InvalidAppSettingsException;
 import dev.biribiri.elysium.actor.InvalidProfileException;
 import dev.biribiri.elysium.actor.RemoteActorResolver;
+import dev.biribiri.elysium.backup.BackupNotAllowedException;
 import dev.biribiri.elysium.content.InvalidBookmarkFolderException;
 import dev.biribiri.elysium.content.InvalidFeaturedTagException;
 import dev.biribiri.elysium.content.InvalidMediaAttachmentException;
@@ -54,6 +55,7 @@ import java.util.Map;
         MarkersController.class,
         MediaController.class,
         PleromaAccountController.class,
+        PleromaBackupsController.class,
         PleromaBookmarkFoldersController.class,
         PleromaImportsController.class,
         PleromaNotificationsController.class,
@@ -124,6 +126,11 @@ class StatusApiErrors {
     ResponseEntity<Map<String, String>> invalidList(InvalidAccountListException e) {
         return ResponseEntity.status(HttpStatus.UNPROCESSABLE_CONTENT)
                 .body(Map.of("error", "Validation failed: " + e.getMessage()));
+    }
+
+    @ExceptionHandler
+    ResponseEntity<Map<String, String>> backupNotAllowed(BackupNotAllowedException e) {
+        return ResponseEntity.status(HttpStatus.UNPROCESSABLE_CONTENT).body(Map.of("error", e.getMessage()));
     }
 
     @ExceptionHandler

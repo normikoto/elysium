@@ -89,7 +89,7 @@ public record Note(
     /**
      * Adds Mastodon's terms for attachments, and the terms for quotes, which aren't in the ActivityStreams vocabulary.
      */
-    static final List<Object> CONTEXT = List.of(ActivityStreams.CONTEXT, TERMS);
+    public static final List<Object> CONTEXT = List.of(ActivityStreams.CONTEXT, TERMS);
 
     /**
      * Mastodon's terms, and those for quotes: FEP-044f's, the older ones that other servers read, and GoToSocial's for

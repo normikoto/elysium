@@ -37,9 +37,11 @@ java -jar elysium.jar
 ```
 
 Elysium stores uploads in `media` under the working directory unless you set `elysium.media.directory`. Back up the
-upload directory and the database together. See [Configuration](configuration.md) for the settings and [Accounts and
-sign-ups](accounts.md) to create your first account. For a public server, also [set up a reverse
-proxy](#before-going-live).
+upload directory and the database together. The upload directory's `backups` folder only holds
+[archives people made of their own accounts](accounts.md#backing-up-an-account), so you can leave it out.
+
+See [Configuration](configuration.md) for the settings and [Accounts and sign-ups](accounts.md) to create your first
+account. For a public server, also [set up a reverse proxy](#before-going-live).
 
 [Check that the server works](#checking-that-it-works) after startup.
 
@@ -54,7 +56,7 @@ docker compose up -d
 ```
 
 PostgreSQL is reachable only within the Docker network. Back up the `postgres-data` and `media-data` volumes together
-to preserve the database and uploads.
+to preserve the database and uploads. You can leave out the `media/backups` folder in `media-data`.
 
 Elysium listens on `127.0.0.1:8080`, so run the HTTPS proxy on the same host. Compose already sets
 `server.request.header.forwarded.strategy=web-server`. The proxy must still [set the forwarded

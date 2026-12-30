@@ -91,6 +91,15 @@ has no limit.
 | `elysium.attachments.remote-cache-retention` | Optional. How long a copy of another server's attachment, avatar, header, or background is kept, such as `7d`. Defaults to `30d`. See [Media](#media). |
 | `elysium.attachments.remote-download-budget` | Optional. How much each other server's attachments can add up to in an hour, such as `500MB`. Defaults to `2GB`.                                       |
 
+## Backup settings
+
+These apply to the [backups](accounts.md#backing-up-an-account) that people make of their own accounts.
+
+| Property                    | Description                                                                                                                                                                   |
+|-----------------------------|-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| `elysium.backups.interval`  | Optional. How long someone has to wait after starting a backup to start another, such as `30d`. Defaults to `7d`.                                                             |
+| `elysium.backups.retention` | Optional. How long a finished backup can be downloaded before it's deleted, such as `2d`. Defaults to `7d`. Lowering it deletes the backups that are already older than that. |
+
 ## Translation settings
 
 Set either a DeepL key or a LibreTranslate address, not both.

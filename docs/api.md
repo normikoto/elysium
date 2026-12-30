@@ -28,6 +28,7 @@ Follows [Mastodon's OAuth API](https://docs.joinmastodon.org/methods/oauth/): `P
 
 - `prompt` and `/oauth/userinfo` aren't implemented.
 - There's no `password` grant, only `authorization_code` and `client_credentials`.
+- Pleroma's `read:backups` scope is accepted, for [backups](#backups). `read` grants it.
 - Pleroma's `admin` scope is accepted. It grants `admin:read` and `admin:write`, like them.
 - Admin scopes only work for admins and moderators. Each admin endpoint also needs the user's role to allow it, and
   answers 403 otherwise, even with the right scope. Moderators can use the reports, accounts, and trends endpoints,
@@ -1736,6 +1737,25 @@ build them from `GET /api/v1/accounts/:id/following`, `GET /api/v1/blocks`, and 
 - A list can have at most 20,000 accounts, and be at most 2 MiB. One that's larger, has no accounts, or has something that
   isn't an address gets 422, with an `error` saying why, where Pleroma would answer 500.
 - A person can only have one import running at once. Another one gets 422 until it's finished.
+
+## Backups
+
+Mastodon has no API for backing up an account, so this follows Pleroma's, which pleroma-fe uses. People can also make
+backups on the `/settings/backups` page. See [what's in one](accounts.md#backing-up-an-account).
+
+- `POST /api/v1/pleroma/backups` starts a backup, and `GET` with the same path lists the user's, newest first. Both need
+  `read:backups` and return the list.
+- `state` is `pending`, `running`, `complete`, or `failed`. `processed` is true once it's `complete`, and
+  `processed_number` is how many posts have been written so far.
+
+Differences from Pleroma:
+
+- `url` is null until the backup is complete. A token can't download it. Open it in the user's browser, which asks them to
+  log in to the website if they aren't already. On Pleroma, anyone with the link can download the backup.
+- `id` is a string, not a number.
+- Starting a backup too soon after the last one, or while one is being made, gets 422 with an `error` saying why, rather
+  than 400.
+- Backups include the user's media, and CSV files of the accounts they follow, block, and mute.
 
 ## Moving your account
 
