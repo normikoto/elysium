@@ -183,6 +183,7 @@ class IpBlocksIntegrationTests {
     @Test
     void readsPagesAndDeletesBlocks() throws Exception {
         var first = blocks.create("192.0.2.1", IpBlock.Severity.NO_ACCESS, null, null, OWN_ADDRESS).id();
+        waitForTheNextMillisecond();
         var second = blocks.create("192.0.2.2", IpBlock.Severity.NO_ACCESS, null, null, OWN_ADDRESS).id();
 
         mockMvc.perform(withToken(get(PATH + "/" + first), read()))
@@ -330,6 +331,16 @@ class IpBlocksIntegrationTests {
     }
 
     // Helpers
+
+    /**
+     * IDs made in the same millisecond sort in a random order.
+     */
+    private static void waitForTheNextMillisecond() {
+        var start = System.currentTimeMillis();
+        while (System.currentTimeMillis() <= start) {
+            Thread.onSpinWait();
+        }
+    }
 
     private ResultActions create(String body) throws Exception {
         return mockMvc.perform(withToken(post(PATH), write()).contentType(MediaType.APPLICATION_JSON).content(body));
