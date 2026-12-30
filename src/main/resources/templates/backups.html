@@ -1,0 +1,44 @@
+<!doctype html>
+<html xmlns:th="http://www.thymeleaf.org" th:replace="~{layout :: page('Back up your account', ~{::content})}">
+<th:block th:fragment="content">
+    <div class="settings">
+        <p class="notice" role="status" th:if="${started}">Your backup has started.</p>
+        <p class="error" role="alert" th:if="${error != null}">
+            No backup was started: <span th:text="${error}"></span>.
+        </p>
+        <p>
+            Download a copy of your profile, posts, boosts, media, favourites, and bookmarks, and of the accounts you
+            follow, block, and mute. It includes your followers-only posts and direct messages, so keep it somewhere
+            safe.
+        </p>
+        <p>
+            You can import the lists of accounts here or on Mastodon, but your posts can't be imported again.
+        </p>
+        <p>
+            A backup can take a while to make if you have a lot of posts or media. It's deleted from here after some
+            time, or when you make a new one.
+        </p>
+        <ul th:if="${!backups.isEmpty()}">
+            <li th:each="backup : ${backups}">
+                <time th:datetime="${backup.createdAt()}" th:text="${#temporals.format(backup.createdAt(), 'yyyy-MM-dd HH:mm', 'UTC')} + ' UTC'"></time>:
+                <th:block th:switch="${backup.state().name()}">
+                    <a th:case="'COMPLETE'" th:href="@{${backup.path()}}">Download
+                        (<span th:text="${#numbers.formatDecimal(backup.fileSize() < 104858 ? 0.1 : backup.fileSize() / 1048576.0, 1, 1)}"></span> MB)</a>
+                    <span th:case="'RUNNING'">being made, with <span th:text="${backup.processedNumber()}"></span> posts
+                        so far. Reload this page to see how it's going.</span>
+                    <span th:case="'PENDING'">waiting to start. Reload this page to see how it's going.</span>
+                    <span th:case="'FAILED'">couldn't be made. You can try again.</span>
+                </th:block>
+            </li>
+        </ul>
+        <p th:if="${!unfinished and nextAllowedAt != null}">
+            You can make your next backup after
+            <time th:datetime="${nextAllowedAt}" th:text="${#temporals.format(nextAllowedAt, 'yyyy-MM-dd HH:mm', 'UTC')} + ' UTC'"></time>.
+        </p>
+        <form method="post" th:action="@{/settings/backups}" th:if="${!unfinished and nextAllowedAt == null}">
+            <button type="submit">Make a backup</button>
+        </form>
+        <p><a href="/settings">Back to settings</a></p>
+    </div>
+</th:block>
+</html>

@@ -30,9 +30,14 @@ import org.jspecify.annotations.Nullable;
 import org.springframework.stereotype.Service;
 
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
+import java.util.function.Function;
+import java.util.stream.Collectors;
 
 /**
  * Builds the {@code Note} for a status, so that one that's fetched matches one that's delivered.
@@ -80,6 +85,34 @@ public class Notes {
                 quote, quote.map(StatusQuote::quotedAccountId).flatMap(actors::findById),
                 // Nobody's own votes, since these are shown to everyone.
                 polls.find(status.id(), Optional.empty()));
+    }
+
+    /**
+     * Like {@link #of(Status, Actor)} for several at once, looking up what they need together.
+     *
+     * @param written statuses the author wrote, rather than boosted
+     * @return an entry for every status
+     */
+    public Map<UUID, Note> ofAll(Actor author, List<Status> written) {
+        var noteIds = written.stream().map(Status::id).toList();
+        var mentions = statuses.findMentions(noteIds);
+        var tags = statuses.findTags(noteIds);
+        var media = attachments.findByStatuses(noteIds);
+        var quoteRows = quotes.findAll(noteIds);
+        var pollsById = polls.findAll(noteIds, Optional.empty());
+        // Whatever their state, since a Note keeps naming the author it quotes after they're suspended or deleted.
+        var quotedAuthors = actors.findByIds(quoteRows.values().stream().map(StatusQuote::quotedAccountId)
+                        .filter(Objects::nonNull).distinct().toList())
+                .stream().collect(Collectors.toMap(Actor::id, Function.identity()));
+        var found = new HashMap<UUID, Note>();
+        for (var status : written) {
+            var quote = Optional.ofNullable(quoteRows.get(status.id()));
+            found.put(status.id(), of(status, author, mentions.getOrDefault(status.id(), List.of()),
+                    tags.getOrDefault(status.id(), List.of()), media.getOrDefault(status.id(), List.of()),
+                    quote, quote.map(StatusQuote::quotedAccountId).map(quotedAuthors::get),
+                    Optional.ofNullable(pollsById.get(status.id()))));
+        }
+        return found;
     }
 
     /**

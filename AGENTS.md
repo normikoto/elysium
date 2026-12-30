@@ -56,13 +56,14 @@ boundaries. Allowed dependencies are declared in each module's `package-info.jav
 | `content`     | Posts and related records, and attachments | `actor`, `graph`, `media`, `text`              |
 | `graph`       | Follows, blocks, mutes, and lists, and their CSV files | `actor`, `jobs`                    |
 | `moderation`  | Domain, IP, and email blocks, reports, server rules, and the servers in the bubble timeline | `actor`, `content`, `jobs`                     |
+| `backup`      | Archives of accounts for their owners to download | `actor`, `graph`, `jobs`, `media`  |
 | `announcement` | Admins' announcements, and their dismissals and reactions | `actor`, `content`              |
 | `timeline`    | Home, list, and public feeds, and read markers | `actor`, `content`, `graph`                    |
 | `notification` | Notifications and direct-message conversations | `actor`, `auth`, `content`, `graph`, `moderation`, `timeline` |
 | `push`        | Web Push subscriptions, and sending notifications to push services | `actor`, `auth`, `content`, `graph`, `http`, `jobs`, `notification`, `text` |
-| `api`         | Mastodon-compatible REST API               | `actor`, `announcement`, `auth`, `content`, `graph`, `moderation`, `notification`, `push`, `text`, `timeline`, `translation` |
+| `api`         | Mastodon-compatible REST API               | `actor`, `announcement`, `auth`, `backup`, `content`, `graph`, `moderation`, `notification`, `push`, `text`, `timeline`, `translation` |
 | `web`         | Public HTML pages (Thymeleaf)              | `actor`, `auth`, `content`, `graph`, `moderation`, `ratelimit`, `text`, `timeline` |
-| `federation`  | ActivityPub, WebFinger, and NodeInfo       | `actor`, `actor::signing`, `content`, `graph`, `http`, `jobs`, `mail`, `moderation`, `ratelimit`, `text` |
+| `federation`  | ActivityPub, WebFinger, and NodeInfo       | `actor`, `actor::signing`, `backup`, `content`, `graph`, `http`, `jobs`, `mail`, `moderation`, `ratelimit`, `text` |
 
 - Only a module's base package is visible to other modules. Subpackages such as `content.internal` and `api.web` aren't.
 - `actor.signing` exposes private keys as a named interface, so a module has to ask for it explicitly. Only `federation`

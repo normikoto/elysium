@@ -877,6 +877,13 @@ public class StatusRepository {
     }
 
     /**
+     * Lists every status of an account, whoever can see it.
+     */
+    public List<Status> findAllBy(UUID actorId, IdPage page) {
+        return findPage("s.actor_id = :actorId", Map.of("actorId", actorId), page);
+    }
+
+    /**
      * Counts what {@link #findByAccount} lists for these visibilities, with no viewer and boosts included.
      */
     public long countByAccount(UUID actorId, Collection<Visibility> visibilities) {

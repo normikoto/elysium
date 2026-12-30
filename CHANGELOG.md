@@ -13,6 +13,12 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   server ends their follows, in apps that support Mastodon's `severed_relationships`. It says how many followers and
   follows they lost, and names the blocked domain or the suspended account. See [Domain
   blocks](docs/accounts.md#domain-blocks).
+- People can back up their account at `/settings/backups` or from pleroma-fe, and download a zip of their profile, posts,
+  media, favourites, bookmarks, follows, blocks, and mutes. See [Backing up an
+  account](docs/accounts.md#backing-up-an-account).
+  - Each person can make one a week, and it's kept for a week. Both can be
+    [changed](docs/configuration.md#backup-settings).
+  - A backup holds a copy of everything its owner has attached to posts, so make sure your media directory has room.
 
 ## [0.7.0] - 2026-12-29
 

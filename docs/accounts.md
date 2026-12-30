@@ -492,6 +492,28 @@ there, as on Mastodon. Files exported here and from Mastodon both work, in eithe
 - Apps made for Pleroma, such as pleroma-fe and akkoma-fe, can start imports too, with lists of accounts separated by
   spaces or line breaks as well as these files. Their imports show on the same page, and the same limits apply.
 
+## Backing up an account
+People can make a backup of their account at `/settings/backups`, or from pleroma-fe, and download it as a zip file when
+it's ready. It has the same layout as Mastodon's archive, plus lists of accounts, and holds:
+
+- Their profile and its images.
+- All their posts and boosts, including followers-only posts and direct messages, and the files attached to their posts.
+- Links to the posts they've favourited and bookmarked, but not the posts themselves.
+- The accounts they follow, block, and mute, as the CSV files that Elysium and Mastodon can
+  [import](#importing-and-exporting-follows-blocks-and-mutes).
+
+Posts can't be imported again, here or on Mastodon.
+
+- Only the account's owner can download a backup, and has to be logged in to the website. An app can start one and link to
+  it, but can't download it.
+- Each person can make a backup every 7 days, not counting any that failed. It's deleted after 7 days, or when their next
+  one is ready. Admins can [change both](configuration.md#backup-settings).
+- If the person's account is suspended while a backup is being made, it waits until the suspension is lifted.
+- Deleting an account deletes its backups.
+
+Backups take up disk space in the `backups` folder of the media directory. Each can be as large as all the files its owner
+has attached to posts.
+
 ## Deleting old posts automatically
 
 **Warning:** Automatic post deletion permanently removes old posts.

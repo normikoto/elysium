@@ -2,10 +2,10 @@ package dev.biribiri.elysium.federation.web;
 
 import dev.biribiri.elysium.federation.http.FederationProperties;
 import dev.biribiri.elysium.federation.outbound.Notes;
+import dev.biribiri.elysium.federation.outbound.OutboxItems;
 import dev.biribiri.elysium.federation.outbound.Persons;
 import dev.biribiri.elysium.federation.vocab.Announce;
 import dev.biribiri.elysium.federation.vocab.Application;
-import dev.biribiri.elysium.federation.vocab.Create;
 import dev.biribiri.elysium.federation.vocab.Emoji;
 import dev.biribiri.elysium.federation.vocab.Like;
 import dev.biribiri.elysium.federation.vocab.Note;
@@ -26,15 +26,12 @@ import dev.biribiri.elysium.actor.InstanceProperties;
 import dev.biribiri.elysium.content.BoostService;
 import dev.biribiri.elysium.content.CustomEmojis;
 import dev.biribiri.elysium.content.LikeService;
-import dev.biribiri.elysium.content.MediaAttachments;
-import dev.biribiri.elysium.content.PollService;
 import dev.biribiri.elysium.content.QuoteService;
 import dev.biribiri.elysium.content.FeaturedTags;
 import dev.biribiri.elysium.content.Status;
 import dev.biribiri.elysium.content.StatusBoost;
 import dev.biribiri.elysium.content.StatusLike;
 import dev.biribiri.elysium.content.StatusPinService;
-import dev.biribiri.elysium.content.StatusQuote;
 import dev.biribiri.elysium.content.StatusService;
 import dev.biribiri.elysium.graph.BlockService;
 import dev.biribiri.elysium.graph.FollowEntry;
@@ -61,9 +58,7 @@ import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.util.UriComponentsBuilder;
 
 import java.net.URI;
-import java.util.ArrayList;
 import java.util.List;
-import java.util.HashMap;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
@@ -99,12 +94,11 @@ public class ActivityPubController {
     private final BoostService boosts;
     private final FollowService follows;
     private final Notes notes;
+    private final OutboxItems outbox;
     private final InstanceProperties instance;
     private final Persons persons;
     private final FetchSigners signers;
-    private final MediaAttachments attachments;
     private final QuoteService quotes;
-    private final PollService polls;
     private final StatusPinService pins;
     private final CustomEmojis emojis;
     private final FederationProperties federation;
@@ -120,12 +114,11 @@ public class ActivityPubController {
             BoostService boosts,
             FollowService follows,
             Notes notes,
+            OutboxItems outbox,
             InstanceProperties instance,
             Persons persons,
             FetchSigners signers,
-            MediaAttachments attachments,
             QuoteService quotes,
-            PollService polls,
             StatusPinService pins,
             CustomEmojis emojis,
             FederationProperties federation,
@@ -140,8 +133,6 @@ public class ActivityPubController {
         this.federation = federation;
         this.pins = pins;
         this.emojis = emojis;
-        this.polls = polls;
-        this.attachments = attachments;
         this.quotes = quotes;
         this.signers = signers;
         this.instance = instance;
@@ -152,6 +143,7 @@ public class ActivityPubController {
         this.boosts = boosts;
         this.follows = follows;
         this.notes = notes;
+        this.outbox = outbox;
     }
 
     @GetMapping(path = "/users/{username}", produces = {ACTIVITY_JSON, LD_JSON, ANY_LD_JSON})
@@ -367,8 +359,9 @@ public class ActivityPubController {
                 new IdPage(COLLECTION_PAGE_SIZE, cursor.orElse(null), null, null));
         // A boost whose status can't be listed is left out, but still moves the cursor, so a page can be short.
         var next = entries.size() == COLLECTION_PAGE_SIZE ? pageUri(uri, entries.getLast().id()) : null;
+        var boosted = statuses.findVisibleToAnyone(OutboxItems.boostedBy(entries));
         return ResponseEntity.ok(OrderedCollectionPage.of(
-                pageUri(uri, cursor.orElse(null)), total, uri, next, outboxItems(author, entries)));
+                pageUri(uri, cursor.orElse(null)), total, uri, next, outbox.of(author, entries, boosted)));
     }
 
     /**
@@ -402,14 +395,14 @@ public class ActivityPubController {
         }
         var author = actor.get();
         var pinned = pins.findFetchablePinned(author.id(), signer);
-        var notesById = notesOf(author, pinned);
+        var notesById = notes.ofAll(author, pinned);
         var ok = ResponseEntity.ok();
         if (pinned.stream().anyMatch(status -> !status.isVisibleTo(ANONYMOUS))) {
             ok.cacheControl(CacheControl.noStore().cachePrivate());
         }
         return ok.body(OrderedCollection.of(Person.featuredOf(author),
                 pinned.stream()
-                        .map(status -> Objects.requireNonNull(notesById.get(status.id()), "notesOf has every status")
+                        .map(status -> Objects.requireNonNull(notesById.get(status.id()), "ofAll has every status")
                                 .withoutContext())
                         .toList()));
     }
@@ -448,53 +441,6 @@ public class ActivityPubController {
                 ? List.<Hashtag>of()
                 : featuredTags.featured(author.id()).stream().map(tag -> Hashtag.of(tag.name(), instance)).toList();
         return ResponseEntity.ok(OrderedCollection.ofHashtags(Person.featuredTagsOf(author), tags));
-    }
-
-    private List<Object> outboxItems(Actor author, List<Status> entries) {
-        var notesById = notesOf(author, entries.stream().filter(status -> !status.isReblog()).toList());
-        var boosted = statuses.findVisibleToAnyone(entries.stream().filter(Status::isReblog).map(Status::reblogOfId).toList())
-                .stream().collect(Collectors.toMap(Status::id, Function.identity()));
-        var boostedAuthors = activeActors(boosted.values().stream().map(Status::actorId).distinct().toList());
-        var items = new ArrayList<Object>();
-        for (var status : entries) {
-            if (!status.isReblog()) {
-                items.add(Create.of(Objects.requireNonNull(notesById.get(status.id()), "notesOf has every status"))
-                        .withoutContext());
-                continue;
-            }
-            var original = boosted.get(status.reblogOfId());
-            var originalAuthor = original == null ? null : boostedAuthors.get(original.actorId());
-            if (original != null && originalAuthor != null) {
-                items.add(Announce.fromHere(status.uri(), author, original.uri(), originalAuthor, status.visibility(),
-                        status.publishedAt()).withoutContext());
-            }
-        }
-        return items;
-    }
-
-    /**
-     * @param written statuses the author wrote, rather than boosted
-     */
-    private Map<UUID, Note> notesOf(Actor author, List<Status> written) {
-        var noteIds = written.stream().map(Status::id).toList();
-        var mentions = statuses.findMentions(noteIds);
-        var tags = statuses.findTags(noteIds);
-        var media = attachments.findByStatuses(noteIds);
-        var quoteRows = quotes.findAll(noteIds);
-        var pollsById = polls.findAll(noteIds, Optional.empty());
-        // Not activeActors, since a Note keeps naming the author it quotes after they're suspended or deleted.
-        var quotedAuthors = actors.findByIds(quoteRows.values().stream().map(StatusQuote::quotedAccountId)
-                        .filter(Objects::nonNull).distinct().toList())
-                .stream().collect(Collectors.toMap(Actor::id, Function.identity()));
-        var found = new HashMap<UUID, Note>();
-        for (var status : written) {
-            var quote = Optional.ofNullable(quoteRows.get(status.id()));
-            found.put(status.id(), notes.of(status, author, mentions.getOrDefault(status.id(), List.of()),
-                    tags.getOrDefault(status.id(), List.of()), media.getOrDefault(status.id(), List.of()),
-                    quote, quote.map(StatusQuote::quotedAccountId).map(quotedAuthors::get),
-                    Optional.ofNullable(pollsById.get(status.id()))));
-        }
-        return found;
     }
 
     /**

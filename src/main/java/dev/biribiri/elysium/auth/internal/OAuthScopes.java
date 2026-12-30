@@ -11,7 +11,7 @@ import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
 /**
- * Mastodon's OAuth scopes, and Pleroma's {@code admin}, which Pleroma's frontends ask for. See
+ * Mastodon's OAuth scopes, and Pleroma's {@code admin}, which Pleroma's frontends ask for, and {@code read:backups}. See
  * <a href="https://docs.joinmastodon.org/api/oauth-scopes/">the scope reference</a>.
  */
 public final class OAuthScopes {
@@ -19,8 +19,8 @@ public final class OAuthScopes {
     public static final String DEFAULT_SCOPE = "read";
 
     private static final List<String> READ_SCOPES = List.of(
-            "read:accounts", "read:blocks", "read:bookmarks", "read:collections", "read:favourites", "read:filters",
-            "read:follows", "read:lists", "read:mutes", "read:notifications", "read:search", "read:statuses");
+            "read:accounts", "read:backups", "read:blocks", "read:bookmarks", "read:collections", "read:favourites",
+            "read:filters", "read:follows", "read:lists", "read:mutes", "read:notifications", "read:search", "read:statuses");
 
     private static final List<String> WRITE_SCOPES = List.of(
             "write:accounts", "write:blocks", "write:bookmarks", "write:collections", "write:conversations",

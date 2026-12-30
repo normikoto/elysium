@@ -1637,6 +1637,14 @@ public class StatusService {
     }
 
     /**
+     * Lists everything an account has posted, for its own copy of it: every visibility, local-only statuses, and boosts of
+     * accounts it has muted or blocked since.
+     */
+    public List<Status> findAllBy(UUID actorId, IdPage page) {
+        return statuses.findAllBy(actorId, page);
+    }
+
+    /**
      * Counts what {@link #findByAccount} lists for a viewer who isn't signed in, boosts and replies included.
      */
     public long countVisibleToAnyone(UUID actorId) {
