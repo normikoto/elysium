@@ -22,18 +22,20 @@ public class AccountDomainBlockService {
     private final FollowRepository followRows;
     private final FollowService follows;
     private final ActorService actors;
+    private final FollowSeverances severances;
 
     AccountDomainBlockService(AccountDomainBlockRepository domainBlocks, FollowRepository followRows, FollowService follows,
-                              ActorService actors) {
+                              ActorService actors, FollowSeverances severances) {
         this.domainBlocks = domainBlocks;
         this.followRows = followRows;
         this.follows = follows;
         this.actors = actors;
+        this.severances = severances;
     }
 
     /**
      * Blocks a server for a local account, and removes the account's followers there, each with a {@link FollowerRemoved}.
-     * Blocking a server already blocked does nothing.
+     * If it had any, a {@link FollowsSevered} says how many, as on Mastodon. Blocking a server already blocked does nothing.
      *
      * @param domain a domain as {@code moderation.DomainName.parse} leaves it
      */
@@ -44,9 +46,16 @@ public class AccountDomainBlockService {
         if (!domainBlocks.insert(accountId, domain)) {
             return;
         }
+        var lost = 0;
         for (var follower : domainBlocks.findBlockedFollowers(accountId)) {
             followRows.lock(FollowService.pairKey(follower.uri(), accountId));
-            actors.findById(follower.id()).ifPresent(actor -> follows.removeFollowerLocked(actor, accountId));
+            var actor = actors.findById(follower.id());
+            if (actor.isPresent() && follows.removeFollowerLocked(actor.get(), accountId)) {
+                lost++;
+            }
+        }
+        if (lost > 0) {
+            severances.blockedServer(accountId, domain, lost);
         }
     }
 

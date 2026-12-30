@@ -70,6 +70,9 @@ class AllowlistCleanupIntegrationTests {
 
         await().atMost(WAIT).until(() -> follows(stranger) == 0);
         assertThat(follows(friend)).isOne();
+        // Turning the mode on can cut off every server at once, so nobody is told of what it ends.
+        assertThat(jdbc.sql("SELECT count(*) FROM follow_severance WHERE account_id = :id")
+                .param("id", local.id()).query(Long.class).single()).isZero();
     }
 
     @Test

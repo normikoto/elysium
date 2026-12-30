@@ -80,11 +80,28 @@ class DomainBlockCleanupIntegrationTests {
 
     @BeforeEach
     void setUp() {
+        local = newLocal();
+        domain = "h" + UUID.randomUUID() + ".test";
+    }
+
+    private Actor newLocal() {
         var name = "u" + UUID.randomUUID().toString().replace("-", "").substring(0, 20);
         actors.createLocalIfAbsent(name, actor -> {
         });
-        local = actors.findLocalByUsername(name).orElseThrow();
-        domain = "h" + UUID.randomUUID() + ".test";
+        return actors.findLocalByUsername(name).orElseThrow();
+    }
+
+    /**
+     * What an account's {@code severed_relationships} notifications say, oldest first, as cause, target, followers, and
+     * following.
+     */
+    private List<String> severances(Actor account) {
+        return jdbc.sql("""
+                        SELECT concat_ws(' ', s.cause, s.target_name, s.followers_count, s.following_count)
+                        FROM notification n JOIN follow_severance s ON s.id = n.severance_id
+                        WHERE n.recipient_id = :id AND n.sender_id = :id AND n.type = 'severed_relationships' ORDER BY n.id
+                        """)
+                .param("id", account.id()).query((rs, _) -> rs.getString(1)).list();
     }
 
     @Test
@@ -198,6 +215,64 @@ class DomainBlockCleanupIntegrationTests {
                 && follows(onSubdomain) == 0 && follows(onPort) == 0);
         assertThat(actors.findByUri(follower.uri())).isPresent();
         assertThat(actors.findByUri(followed.uri())).isPresent();
+    }
+
+    @Test
+    void tellsEachLocalAccountOnceWhatItLostOnAllTheDomainsTheBlockCovers() {
+        var follower = remote(domain);
+        var both = remote("social." + domain);
+        var asked = remote(domain + ":8443");
+        follow(follower, local);
+        follow(both, local);
+        follow(local, both);
+        follow(local, asked);
+        jdbc.sql("UPDATE follow SET state = 'pending' WHERE followed_id = :id").param("id", asked.id()).update();
+        var onlyAsked = newLocal();
+        follow(onlyAsked, asked);
+        jdbc.sql("UPDATE follow SET state = 'pending' WHERE followed_id = :id").param("id", asked.id()).update();
+        var other = newLocal();
+        follow(other, follower);
+
+        var block = blocks.create(domain, null);
+
+        await().atMost(WAIT).untilAsserted(() -> {
+            assertThat(severances(local)).containsExactly("domain_block " + domain + " 2 1");
+            assertThat(severances(other)).containsExactly("domain_block " + domain + " 0 1");
+        });
+        runRemainingJob(block.id());
+        await().atMost(WAIT).until(() -> jobs(block.id()) == 0);
+        assertThat(severances(local)).hasSize(1);
+        assertThat(severances(other)).hasSize(1);
+        assertThat(jdbc.sql("SELECT count(*) FROM follow_severance WHERE account_id = :id")
+                .param("id", onlyAsked.id()).query(Long.class).single()).isZero();
+    }
+
+    @Test
+    void namesTheBlockedDomainForAnActorWithAnAddressOnIt() {
+        follow(local, remote("social." + domain + ".other", "bob@" + domain));
+
+        blocks.create(domain, null);
+
+        await().atMost(WAIT).untilAsserted(() ->
+                assertThat(severances(local)).containsExactly("domain_block " + domain + " 0 1"));
+    }
+
+    /**
+     * As if a run had failed between removing the follows and announcing them.
+     */
+    @Test
+    void announcesWhatAnEarlierRunRecordedTogetherWithTheRest() {
+        follow(remote(domain), local);
+        jdbc.sql("""
+                        INSERT INTO follow_severance (id, account_id, cause, target_name, followers_count, following_count)
+                        VALUES (gen_random_uuid(), :id, 'domain_block', :domain, 3, 4)
+                        """)
+                .param("id", local.id()).param("domain", domain).update();
+
+        blocks.create(domain, null);
+
+        await().atMost(WAIT).untilAsserted(() ->
+                assertThat(severances(local)).containsExactly("domain_block " + domain + " 4 4"));
     }
 
     @Test

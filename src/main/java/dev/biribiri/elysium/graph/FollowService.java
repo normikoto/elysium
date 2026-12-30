@@ -53,9 +53,11 @@ public class FollowService {
     private final ActorService actors;
     private final ProfileService profiles;
     private final ApplicationEventPublisher events;
+    private final FollowSeverances severances;
 
     FollowService(FollowRepository follows, BlockRepository blocks, MuteRepository mutes, AccountMemoRepository memos,
-                  AccountEndorsementRepository endorsements, ActorService actors, ProfileService profiles, ApplicationEventPublisher events) {
+                  AccountEndorsementRepository endorsements, ActorService actors, ProfileService profiles, ApplicationEventPublisher events,
+                  FollowSeverances severances) {
         this.memos = memos;
         this.endorsements = endorsements;
         this.follows = follows;
@@ -64,6 +66,7 @@ public class FollowService {
         this.actors = actors;
         this.profiles = profiles;
         this.events = events;
+        this.severances = severances;
     }
 
     /**
@@ -219,14 +222,18 @@ public class FollowService {
     /**
      * Removes a follower of a local account, or its request to follow, for a caller that holds the pair's lock. A repeat of
      * the same {@code Follow} is then ignored, as one that was refused is.
+     *
+     * @return whether it was a follower, rather than only asking to be
      */
-    void removeFollowerLocked(Actor follower, UUID followedId) {
-        follows.deletePair(follower.id(), followedId).ifPresent(row -> {
+    boolean removeFollowerLocked(Actor follower, UUID followedId) {
+        var removed = follows.deletePair(follower.id(), followedId);
+        removed.ifPresent(row -> {
             if (row.activityUri() != null) {
                 follows.markUndone(row.activityUri(), follower.uri().toString(), Instant.now());
             }
             events.publishEvent(new FollowerRemoved(row.id(), follower.id(), followedId, row.activityUri()));
         });
+        return removed.filter(FollowRepository.Row::accepted).isPresent();
     }
 
     /**
@@ -778,15 +785,23 @@ public class FollowService {
      * Removes all follows to and from a domain's remote actors. Each batch of actors commits by itself, so that removing a
      * lot of them doesn't hold one long transaction.
      *
+     * <p>What local accounts lost to a domain block is recorded for {@link FollowSeverances#announce}. Nobody is told of
+     * what allowlist mode ends, as on Mastodon, since turning it on can cut off every server at once.
+     *
      * @param domain a domain from {@link ActorService#remoteDomains}
      */
     public void removeForDomain(String domain) {
+        var block = severances.blockCovering(domain);
         var after = new UUID(0, 0);
         List<UUID> actorIds;
         do {
             actorIds = follows.findRemoteActorIds(domain, after, REMOVAL_BATCH_SIZE);
             if (!actorIds.isEmpty()) {
-                follows.deleteForActors(actorIds);
+                if (block.isPresent()) {
+                    severances.sever(actorIds, FollowSeverance.Cause.DOMAIN_BLOCK, block.get());
+                } else {
+                    follows.deleteForActors(actorIds);
+                }
                 after = actorIds.getLast();
             }
         } while (actorIds.size() == REMOVAL_BATCH_SIZE);
@@ -797,6 +812,15 @@ public class FollowService {
      */
     public void removeForActor(UUID actorId) {
         follows.deleteForActors(List.of(actorId));
+    }
+
+    /**
+     * Removes all follows to and from a suspended remote actor, and records what local accounts lost for
+     * {@link FollowSeverances#announce}.
+     */
+    void severForSuspended(UUID actorId) {
+        actors.findById(actorId).ifPresent(actor -> severances.sever(
+                List.of(actorId), FollowSeverance.Cause.ACCOUNT_SUSPENSION, actor.address()));
     }
 
     private Optional<Removed> cover(String followerUri, UUID followedId, Instant arrivedBy) {

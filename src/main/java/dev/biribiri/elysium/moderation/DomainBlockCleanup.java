@@ -116,5 +116,6 @@ class DomainBlockCleanup {
     private void sweep() {
         blocks.blockedHosts(actors.remoteDomains())
                 .forEach(domain -> removals.forEach(removal -> removal.removeForDomain(domain)));
+        removals.forEach(ActorDataRemoval::afterDomainsRemoved);
     }
 }

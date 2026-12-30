@@ -9,6 +9,8 @@ import dev.biribiri.elysium.content.PostFilter;
 import dev.biribiri.elysium.content.ReactionService;
 import dev.biribiri.elysium.content.StatusReaction;
 import dev.biribiri.elysium.content.StatusService;
+import dev.biribiri.elysium.graph.FollowSeverance;
+import dev.biribiri.elysium.graph.FollowSeverances;
 import dev.biribiri.elysium.moderation.DomainBlocks;
 import dev.biribiri.elysium.moderation.Reports;
 import dev.biribiri.elysium.notification.Conversation;
@@ -32,7 +34,7 @@ import java.util.stream.Stream;
 
 /**
  * Builds notification, notification group, notification request, and conversation responses, loading what they embed
- * together rather than one query each. Notifications whose account, status, or report can't be shown are left out.
+ * together rather than one query each. Notifications whose account, status, report, or severed follows can't be shown are left out.
  */
 @Component
 class NotificationResponses {
@@ -49,10 +51,13 @@ class NotificationResponses {
     private final CustomEmojis emojis;
     private final InstanceProperties instance;
     private final NotificationService notifications;
+    private final FollowSeverances severances;
 
     NotificationResponses(ActorService actors, AccountResponses accounts, StatusService statuses,
                           StatusResponses statusResponses, DomainBlocks blocks, Reports reports, ReactionService reactions,
-                          CustomEmojis emojis, InstanceProperties instance, NotificationService notifications) {
+                          CustomEmojis emojis, InstanceProperties instance, NotificationService notifications,
+                          FollowSeverances severances) {
+        this.severances = severances;
         this.notifications = notifications;
         this.reactions = reactions;
         this.emojis = emojis;
@@ -75,12 +80,14 @@ class NotificationResponses {
         var reactionMap = reactions.findAll(found.stream().map(Notification::reactionId).filter(Objects::nonNull).toList());
         var emojiMap = emojis.findAll(reactionMap.values().stream().map(StatusReaction::emojiId).filter(Objects::nonNull)
                 .distinct().toList()).stream().collect(Collectors.toMap(CustomEmoji::id, Function.identity()));
+        var severanceMap = severances(found.stream().map(Notification::severanceId).filter(Objects::nonNull).toList());
         var seen = notifications.seen(viewer);
         return found.stream().filter(n -> accountMap.containsKey(n.accountId()))
                 .filter(n -> n.statusId() == null || statusMap.containsKey(n.statusId()))
                 .filter(n -> n.reportId() == null || reportMap.containsKey(n.reportId()))
                 .filter(n -> n.reactionId() == null || reactionMap.containsKey(n.reactionId()))
                 .filter(n -> n.targetId() == null || accountMap.containsKey(n.targetId()))
+                .filter(n -> n.severanceId() == null || severanceMap.containsKey(n.severanceId()))
                 .map(n -> {
                     var reaction = n.reactionId() == null ? null : reactionMap.get(n.reactionId());
                     var emoji = reaction == null || reaction.emojiId() == null ? null : emojiMap.get(reaction.emojiId());
@@ -91,6 +98,7 @@ class NotificationResponses {
                             reaction == null ? null : ReactionService.nameOf(reaction.name(), emoji),
                             emoji == null ? null : emoji.url(instance).toString(),
                             n.targetId() == null ? null : accountMap.get(n.targetId()),
+                            n.severanceId() == null ? null : severanceMap.get(n.severanceId()),
                             new NotificationResponse.Pleroma(seen.test(n)));
                 }).toList();
     }
@@ -115,8 +123,10 @@ class NotificationResponses {
         var statusMap = statuses(viewer,
                 found.stream().map(NotificationGroup::statusId).filter(Objects::nonNull).distinct().toList(), NOTIFICATIONS);
         var reportMap = reports(found.stream().map(NotificationGroup::reportId).filter(Objects::nonNull).distinct().toList());
+        var severanceMap = severances(found.stream().map(NotificationGroup::severanceId).filter(Objects::nonNull).toList());
         var visible = found.stream().filter(g -> g.statusId() == null || statusMap.containsKey(g.statusId()))
                 .filter(g -> g.reportId() == null || reportMap.containsKey(g.reportId()))
+                .filter(g -> g.severanceId() == null || severanceMap.containsKey(g.severanceId()))
                 .filter(g -> g.sampleAccountIds().stream().anyMatch(accountMap::containsKey)).toList();
         var fullIds = new LinkedHashSet<UUID>();
         var allIds = new LinkedHashSet<UUID>();
@@ -131,7 +141,8 @@ class NotificationResponses {
                 visible.stream().map(NotificationGroup::statusId).filter(Objects::nonNull).distinct().map(statusMap::get).toList(),
                 visible.stream().map(g -> NotificationGroupResponse.from(g, g.sampleAccountIds().stream()
                         .filter(accountMap::containsKey).map(UUID::toString).toList(),
-                        g.reportId() == null ? null : reportMap.get(g.reportId()))).toList());
+                        g.reportId() == null ? null : reportMap.get(g.reportId()),
+                        g.severanceId() == null ? null : severanceMap.get(g.severanceId()))).toList());
     }
 
     List<ConversationResponse> conversations(UUID viewer, List<Conversation> found) {
@@ -157,6 +168,11 @@ class NotificationResponses {
         var found = actors.findByIds(ids).stream().filter(Actor::isActive).toList();
         var blocked = blocks.blockedAmong(found.stream().filter(a -> !actors.isLocal(a)).toList());
         return accounts.byId(found.stream().filter(a -> !blocked.contains(a.id())).toList());
+    }
+
+    private Map<UUID, SeveranceEventResponse> severances(Collection<UUID> ids) {
+        return severances.findAll(ids).values().stream()
+                .collect(Collectors.toMap(FollowSeverance::id, SeveranceEventResponse::from));
     }
 
     /**

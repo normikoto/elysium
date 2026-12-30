@@ -811,7 +811,8 @@ Follow [Mastodon's notifications API](https://docs.joinmastodon.org/methods/noti
 ### Types
 
 Only these types are generated: `mention`, `status`, `follow`, `follow_request`, `favourite`, `reblog`, `quote`,
-`quoted_update`, `update`, `poll`, `move`, `admin.report`, `pleroma:emoji_reaction`, which [Emoji reactions](#emoji-reactions) describes, and
+`quoted_update`, `update`, `poll`, `move`, `severed_relationships`, `admin.report`, `pleroma:emoji_reaction`, which
+[Emoji reactions](#emoji-reactions) describes, and
 `pending.quote`, which [interaction requests](#interaction-requests) describes.
 
 - A `status` arrives, as on Mastodon, for a new post by an account the user follows with `notify`, if the post reaches
@@ -826,6 +827,15 @@ Only these types are generated: `mention`, `status`, `follow`, `follow_request`,
 - A `move` goes to each local follower that was moved when an account moved. Its `account` is the old account, and
   `target` the new one, as on Mastodon. A follower who couldn't be moved, because the new account blocks them, gets
   none. Grouped notifications don't include `target`, so clients use the sample account's `moved`.
+- A `severed_relationships` arrives when a domain block, the suspension of an account on another server, or the user's
+  own block of a server ended their follows. Its `account` is the user, and `event` is in V1 and V2, as on Mastodon.
+  - `event.type` is `domain_block`, `account_suspension`, or `user_domain_block`. A user's own block only removes
+    followers, so its `following_count` is 0.
+  - `event.id` is a UUID, and `event.purged` is always true, because which accounts the follows were with isn't kept.
+  - Follow requests that were still waiting aren't counted, and losing only those sends nothing.
+  - One domain block sends each user one notification for all its subdomains, once the server's data has been removed. A
+    follow that was being saved at the time can add another a few minutes later.
+  - Nothing is sent for follows that [allowlist mode](accounts.md#allowlist-mode) ends.
 - A `follow_request` notification is removed once the request is approved, refused, or withdrawn, as on Mastodon.
   Approving it adds a `follow` notification from the new follower, which Mastodon doesn't, including when requests are
   approved because the account stopped approving followers by hand, or approves requests from accounts it follows.
@@ -872,8 +882,8 @@ Follow Mastodon's [policy](https://docs.joinmastodon.org/methods/notifications/#
   mention of the user's that mentioned the sender, are filtered, and everything else is accepted.
 - As on Mastodon, a follower counts as one after 3 days, an account is new for 30 days after it was created, and the
   new-account, bot, and private-mention policies only apply to accounts the user doesn't follow. Admins' mentions are
-  never filtered or dropped, nor are `status`, `update`, `quoted_update`, `poll`, `move`, `admin.report`, and
-  `pending.quote`.
+  never filtered or dropped, nor are `status`, `update`, `quoted_update`, `poll`, `move`, `severed_relationships`,
+  `admin.report`, and `pending.quote`.
 
 #### Requests
 
@@ -926,7 +936,8 @@ Follow [Mastodon's push API](https://docs.joinmastodon.org/methods/push/): `POST
 - `subscription[endpoint]` has to be an HTTPS URL of at most 2048 characters, on a public address. Others get 422, as
   do a `p256dh` that isn't a P-256 point and an `auth` that isn't 16 bytes.
 - `data[alerts]` takes Mastodon's types and `pleroma:emoji_reaction` for [emoji reactions](#emoji-reactions). Types that
-  aren't given aren't pushed, and other keys are ignored. `move` and `pending.quote` notifications are never pushed.
+  aren't given aren't pushed, and other keys are ignored. `move`, `pending.quote`, and `severed_relationships`
+  notifications are never pushed.
 - In a `PUT`, `data[alerts]` replaces every alert when it's given, as on Mastodon, and is kept when it isn't. A missing
   `data[policy]` keeps the policy. `POST` defaults it to `all`.
 - `followed` pushes only notifications from accounts the user follows, and `follower` only those from accounts that

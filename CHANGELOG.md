@@ -7,6 +7,13 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Added
+
+- People get a notification when a domain block, the suspension of an account on another server, or their own block of a
+  server ends their follows, in apps that support Mastodon's `severed_relationships`. It says how many followers and
+  follows they lost, and names the blocked domain or the suspended account. See [Domain
+  blocks](docs/accounts.md#domain-blocks).
+
 ## [0.7.0] - 2026-12-29
 
 ### Added

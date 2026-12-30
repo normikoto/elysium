@@ -23,9 +23,10 @@ class SharedSqlRulesTests {
     private static final Path ACTOR_SQL = SOURCES.resolve("actor/ActorSql.java");
 
     /**
-     * {@code account_domain_block} is a different table, which {@code graph} owns.
+     * {@code account_domain_block} is a different table, which {@code graph} owns. A name in backticks is API
+     * documentation, since PostgreSQL doesn't quote with them.
      */
-    private static final Pattern READS_DOMAIN_BLOCKS = Pattern.compile("(?<!account_)\\bdomain_block\\b(?!_)");
+    private static final Pattern READS_DOMAIN_BLOCKS = Pattern.compile("(?<!account_)(?<!`)\\bdomain_block\\b(?!_)");
 
     private static final Pattern READS_DOMAIN_ALLOWS = Pattern.compile("\\b(domain_allow|allowlist_mode)\\b");
 

@@ -27,6 +27,8 @@ import dev.biribiri.elysium.graph.FollowMoved;
 import dev.biribiri.elysium.graph.FollowRequestAuthorized;
 import dev.biribiri.elysium.graph.FollowRequestReceived;
 import dev.biribiri.elysium.graph.FollowService;
+import dev.biribiri.elysium.graph.FollowSeverances;
+import dev.biribiri.elysium.graph.FollowsSevered;
 import dev.biribiri.elysium.moderation.ReportFiled;
 import dev.biribiri.elysium.moderation.Reports;
 import dev.biribiri.elysium.notification.internal.ConversationRepository;
@@ -62,16 +64,18 @@ public class Notifier {
     private final PollService polls;
     private final ThreadMuteService threadMutes;
     private final FollowService follows;
+    private final FollowSeverances severances;
     private final TimelineService timelines;
     private final NotificationScreening screening;
     private final ApplicationEventPublisher events;
 
     Notifier(ConversationRepository conversations, NotificationRepository notifications, QuoteService quotes,
              BoostService boosts, Reports reports, AccountActions accounts, PollService polls,
-             ThreadMuteService threadMutes, FollowService follows, TimelineService timelines,
+             ThreadMuteService threadMutes, FollowService follows, FollowSeverances severances, TimelineService timelines,
              NotificationScreening screening, ApplicationEventPublisher events) {
         this.screening = screening;
         this.follows = follows;
+        this.severances = severances;
         this.timelines = timelines;
         this.threadMutes = threadMutes;
         this.boosts = boosts;
@@ -374,6 +378,18 @@ public class Notifier {
         notifications.lock();
         conversations.holdActors(List.of(event.followerId(), event.fromId(), event.toId()));
         notified(event.followerId(), notifications.insertMove(event.followerId(), event.fromId(), event.moveId(), event.toId()));
+    }
+
+    /**
+     * Mastodon's {@code severed_relationships}. A suspended account gets it too, to find if its suspension ends.
+     */
+    @ApplicationModuleListener
+    public void on(FollowsSevered event) {
+        notifications.lock();
+        conversations.holdActors(List.of(event.accountId()));
+        if (severances.find(event.severanceId()).isPresent()) {
+            notified(event.accountId(), notifications.insertSeverance(event.accountId(), event.severanceId()));
+        }
     }
 
     @ApplicationModuleListener

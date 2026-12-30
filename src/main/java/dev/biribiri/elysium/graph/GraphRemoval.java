@@ -20,10 +20,11 @@ class GraphRemoval implements ActorDataRemoval {
     private final AccountLists lists;
     private final RelationshipFileRepository imports;
     private final TagFollows tagFollows;
+    private final FollowSeverances severances;
 
     GraphRemoval(FollowService follows, BlockService blocks, MuteService mutes, AccountMemos memos,
                  AccountDomainBlockService domainBlocks, AccountLists lists, RelationshipFileRepository imports,
-                 TagFollows tagFollows) {
+                 TagFollows tagFollows, FollowSeverances severances) {
         this.follows = follows;
         this.blocks = blocks;
         this.mutes = mutes;
@@ -32,6 +33,7 @@ class GraphRemoval implements ActorDataRemoval {
         this.lists = lists;
         this.imports = imports;
         this.tagFollows = tagFollows;
+        this.severances = severances;
     }
 
     @Override
@@ -44,14 +46,16 @@ class GraphRemoval implements ActorDataRemoval {
         lists.removeForActor(actorId);
         imports.deleteForAccount(actorId);
         tagFollows.removeForAccount(actorId);
+        severances.removeForAccount(actorId);
     }
 
     /**
-     * A suspended remote actor loses its follows, both ways, and its server isn't told.
+     * A suspended remote actor loses its follows, both ways, and its server isn't told. The local accounts are.
      */
     @Override
     public void removeForSuspendedRemote(UUID actorId) {
-        follows.removeForActor(actorId);
+        follows.severForSuspended(actorId);
+        severances.announce(FollowSeverance.Cause.ACCOUNT_SUSPENSION);
     }
 
     /**
@@ -62,5 +66,13 @@ class GraphRemoval implements ActorDataRemoval {
     public void removeForDomain(String domain) {
         follows.removeForDomain(domain);
         blocks.removeForDomain(domain);
+    }
+
+    /**
+     * A block can cover several domains, and each account is told once of what it lost on all of them.
+     */
+    @Override
+    public void afterDomainsRemoved() {
+        severances.announce(FollowSeverance.Cause.DOMAIN_BLOCK);
     }
 }

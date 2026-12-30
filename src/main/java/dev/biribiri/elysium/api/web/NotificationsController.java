@@ -63,14 +63,18 @@ public class NotificationsController {
     @Operation(operationId = "getNotifications", summary = "List notifications",
             description = """
                     Elysium sends `mention`, `status`, `follow`, `follow_request`, `favourite`, `reblog`, `quote`, \
-                    `quoted_update`, `update`, `poll`, `move`, `admin.report`, `pending.quote`, and Pleroma's \
-                    `pleroma:emoji_reaction`. Only admins and moderators see `admin.report`.
+                    `quoted_update`, `update`, `poll`, `move`, `severed_relationships`, `admin.report`, \
+                    `pending.quote`, and Pleroma's `pleroma:emoji_reaction`. Only admins and moderators see `admin.report`.
 
                     With `notify` enabled on a follow, a `status` notification arrives when the followed account's \
                     post reaches the user's home timeline and is not a reply to someone else. Each local follower \
                     transferred by a move gets `move` with the new account in `target`. An emoji reaction has the \
                     emoji in `emoji` and, for a custom emoji, the image in `emoji_url`. A `poll` notification goes to \
                     the local author and local voters shortly after the poll ends.
+
+                    A `severed_relationships` notification arrives when a domain block, the user's own block of a \
+                    server, or the suspension of a remote account ended the user's follows. `event` says which and \
+                    how many, and `account` is the user. Allowlist mode sends none.
 
                     A `quote` arrives after approval. Elysium adds `pending.quote` to ask the user to review a \
                     quote of their own status. Deciding removes `pending.quote` and, for approval, replaces it with \
