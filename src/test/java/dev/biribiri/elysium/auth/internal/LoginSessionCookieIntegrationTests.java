@@ -1,6 +1,7 @@
 package dev.biribiri.elysium.auth.internal;
 
 import dev.biribiri.elysium.TestAccounts;
+import dev.biribiri.elysium.TestOAuth;
 import dev.biribiri.elysium.TestcontainersConfiguration;
 import dev.biribiri.elysium.actor.ActorService;
 import org.jspecify.annotations.Nullable;
@@ -8,10 +9,12 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.web.server.LocalServerPort;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.context.annotation.Import;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.session.Session;
 import org.springframework.session.SessionRepository;
+import org.springframework.test.web.servlet.MockMvc;
 
 import java.net.URI;
 import java.net.URLEncoder;
@@ -35,6 +38,7 @@ import static org.assertj.core.api.Assertions.assertThat;
  * application as a WAR, and copies them from a mock servlet context that doesn't turn on {@code HttpOnly}.
  */
 @Import(TestcontainersConfiguration.class)
+@AutoConfigureMockMvc
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT, properties = {"server.servlet.session.timeout=2h", "elysium.registration.mode=open"})
 class LoginSessionCookieIntegrationTests {
 
@@ -58,6 +62,9 @@ class LoginSessionCookieIntegrationTests {
 
     @Autowired
     private SessionRepository<? extends Session> sessions;
+
+    @Autowired
+    private MockMvc mockMvc;
 
     @Test
     void theCookieCantBeReadByScriptsAndLoggingInAndResettingWork() throws Exception {
@@ -129,6 +136,30 @@ class LoginSessionCookieIntegrationTests {
         var response = send(page, plantedCookie);
         assertThat(response.statusCode()).isEqualTo(302);
         assertThat(response.headers().firstValue("Location").orElseThrow()).endsWith("/login");
+    }
+
+    /**
+     * Browsers send the cookie with the API requests of a frontend on the same domain, such as pleroma-fe.
+     */
+    @Test
+    void anApiRequestWithATokenKeepsTheWebsiteLogin() throws Exception {
+        TestAccounts.makeSureAnAccountExists(actors);
+        var username = "u" + UUID.randomUUID().toString().replace("-", "").substring(0, 25);
+        accounts.createAccount(username, PASSWORD).orElseThrow();
+        var loginPage = send(HttpRequest.newBuilder(uri("/login")).GET(), null);
+        var csrf = CSRF_TOKEN.matcher(loginPage.body());
+        assertThat(csrf.find()).isTrue();
+        var login = logIn(username, csrf.group(1), value(setCookie(loginPage, "XSRF-TOKEN=")));
+        var session = value(setCookie(login, "SESSION="));
+        var token = TestOAuth.userToken(mockMvc, username, PASSWORD, "read");
+
+        var api = send(HttpRequest.newBuilder(uri("/api/v1/accounts/verify_credentials"))
+                .header("Authorization", "Bearer " + token).GET(), session);
+
+        assertThat(api.statusCode()).isEqualTo(200);
+        assertThat(api.headers().allValues("Set-Cookie")).noneMatch(cookie -> cookie.startsWith("SESSION="));
+        var page = HttpRequest.newBuilder(uri("/settings/delete-account")).header("Accept", "text/html").GET();
+        assertThat(send(page, session).statusCode()).isEqualTo(200);
     }
 
     /**

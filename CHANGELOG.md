@@ -20,6 +20,11 @@ Versioning](https://semver.org/spec/v2.0.0.html).
     [changed](docs/configuration.md#backup-settings).
   - A backup holds a copy of everything its owner has attached to posts, so make sure your media directory has room.
 
+### Fixed
+
+- Using a frontend on the server's own domain, such as pleroma-fe, no longer logs people out of the website. Before, any
+  API request sent with both an access token and the website's cookie did.
+
 ## [0.7.0] - 2026-12-29
 
 ### Added
