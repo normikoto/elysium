@@ -25,12 +25,14 @@ record NotificationGroupResponse(
         @Nullable String latestPageNotificationAt,
         List<String> sampleAccountIds,
         @Nullable String statusId,
-        @Nullable ReportResponse report) {
-    static NotificationGroupResponse from(NotificationGroup group, List<String> accounts, @Nullable ReportResponse report) {
+        @Nullable ReportResponse report,
+        @Nullable SeveranceEventResponse event) {
+    static NotificationGroupResponse from(NotificationGroup group, List<String> accounts, @Nullable ReportResponse report,
+                                          @Nullable SeveranceEventResponse event) {
         return new NotificationGroupResponse(group.groupKey(), group.notificationsCount(), group.type(),
                 Long.toString(group.mostRecentNotificationId()), group.pageMinId() == null ? null : group.pageMinId().toString(),
                 group.pageMaxId() == null ? null : group.pageMaxId().toString(),
                 group.latestPageNotificationAt() == null ? null : ApiTimestamps.format(group.latestPageNotificationAt()),
-                accounts, group.statusId() == null ? null : group.statusId().toString(), report);
+                accounts, group.statusId() == null ? null : group.statusId().toString(), report, event);
     }
 }

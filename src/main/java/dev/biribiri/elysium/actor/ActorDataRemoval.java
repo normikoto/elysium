@@ -30,4 +30,12 @@ public interface ActorDataRemoval {
      * @param domain a domain from {@link ActorService#remoteDomains}
      */
     void removeForDomain(String domain);
+
+    /**
+     * Called once {@link #removeForDomain} has run for every suspended domain, for what has to wait until then, such as
+     * telling local accounts what they lost in total. It also runs after a retry, even if the block is gone by then, so it
+     * can find work that an earlier run left. Another cleanup can still be removing data at the time.
+     */
+    default void afterDomainsRemoved() {
+    }
 }

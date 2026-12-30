@@ -18,5 +18,6 @@ import java.util.UUID;
 public record NotificationGroup(
         String groupKey, long notificationsCount, String type, long mostRecentNotificationId,
         @Nullable Long pageMinId, @Nullable Long pageMaxId, @Nullable Instant latestPageNotificationAt,
-        List<UUID> sampleAccountIds, @Nullable UUID statusId, long paginationId, @Nullable UUID reportId) {
+        List<UUID> sampleAccountIds, @Nullable UUID statusId, long paginationId, @Nullable UUID reportId,
+        @Nullable UUID severanceId) {
 }

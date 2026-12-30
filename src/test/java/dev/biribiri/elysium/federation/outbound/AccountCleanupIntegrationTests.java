@@ -352,6 +352,55 @@ class AccountCleanupIntegrationTests {
     }
 
     @Test
+    void suspendingARemoteActorTellsTheLocalAccountsThatLoseFollowsOnce() {
+        var suspended = remote();
+        follow(suspended, local);
+        follow(local, suspended);
+        var asked = newLocal();
+        follow(asked, suspended);
+        jdbc.sql("UPDATE follow SET state = 'pending' WHERE follower_id = :id").param("id", asked.id()).update();
+
+        actors.suspend(suspended.id());
+
+        var expected = "account_suspension bob@" + suspended.domain() + " 1 1";
+        await().atMost(WAIT).untilAsserted(() -> assertThat(severances(local)).containsExactly(expected));
+        runRemainingJob(suspended);
+        await().atMost(WAIT).until(() -> jobs(suspended) == 0);
+        assertThat(severances(local)).containsExactly(expected);
+        assertThat(count("SELECT count(*) FROM follow_severance WHERE account_id = :id", asked.id())).isZero();
+
+        actors.markDeleted(local.id());
+
+        await().atMost(WAIT).until(() ->
+                count("SELECT count(*) FROM follow_severance WHERE account_id = :id", local.id()) == 0);
+        assertThat(severances(local)).isEmpty();
+    }
+
+    @Test
+    void aRemoteActorBeingDeletedTellsNobodyAboutFollows() {
+        var deleted = remote();
+        follow(local, deleted);
+
+        actors.markRemoteDeleted(deleted.id());
+
+        await().atMost(WAIT).until(() -> follows(deleted) == 0);
+        assertThat(count("SELECT count(*) FROM follow_severance WHERE account_id = :id", local.id())).isZero();
+    }
+
+    /**
+     * What an account's {@code severed_relationships} notifications say, oldest first, as cause, target, followers, and
+     * following.
+     */
+    private List<String> severances(Actor account) {
+        return jdbc.sql("""
+                        SELECT concat_ws(' ', s.cause, s.target_name, s.followers_count, s.following_count)
+                        FROM notification n JOIN follow_severance s ON s.id = n.severance_id
+                        WHERE n.recipient_id = :id AND n.sender_id = :id AND n.type = 'severed_relationships' ORDER BY n.id
+                        """)
+                .param("id", account.id()).query((rs, _) -> rs.getString(1)).list();
+    }
+
+    @Test
     void refreshingARemoteActorDoesNotEndItsSuspension() {
         var suspended = remote();
         actors.suspend(suspended.id());

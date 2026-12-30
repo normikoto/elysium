@@ -94,27 +94,38 @@ class DomainBlockCleanup {
     /**
      * Stops if the block has since been removed, since anyone following from that server is allowed to again. Otherwise this
      * looks at every block rather than only this one, so that matching stays in one place.
+     *
+     * <p>Stopping still finishes what an earlier run that failed partway had removed, since nothing else would.
      */
     CompletionHandler<DomainBlockCleanupJob> run(DomainBlockCleanupJob job) {
-        if (blocks.find(job.blockId()).isEmpty()) {
-            return Jobs.done();
+        if (blocks.find(job.blockId()).isPresent()) {
+            sweep();
         }
-        sweep();
+        removals.forEach(ActorDataRemoval::afterDomainsRemoved);
         return Jobs.done();
     }
 
     /**
-     * Stops if allowlist mode has since been turned off, since every server can federate again.
+     * Stops if allowlist mode has since been turned off, since every server can federate again. As for a block, this still
+     * finishes what an earlier run had removed.
      */
     CompletionHandler<DomainAllowCleanupJob> run(DomainAllowCleanupJob job) {
         if (allows.enabled()) {
             sweep();
         }
+        removals.forEach(ActorDataRemoval::afterDomainsRemoved);
         return Jobs.done();
     }
 
     private void sweep() {
-        blocks.blockedHosts(actors.remoteDomains())
-                .forEach(domain -> removals.forEach(removal -> removal.removeForDomain(domain)));
+        for (var domain : blocks.blockedHosts(actors.remoteDomains())) {
+            for (var removal : removals) {
+                // Removing a large server's posts can take minutes, and an admin who undoes a mistaken block meanwhile
+                // shouldn't still lose what's left, such as its follows, which would be taken for allowlist mode's doing.
+                if (blocks.isBlocked(domain)) {
+                    removal.removeForDomain(domain);
+                }
+            }
+        }
     }
 }

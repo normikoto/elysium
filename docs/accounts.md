@@ -214,6 +214,8 @@ A suspension keeps the account's data for as long as it lasts. While an account 
 Suspending a remote account permanently removes its follows. During suspension, Elysium hides its stored posts and stops
 exchanging activities with it. Ending the suspension restores the posts.
 
+People here who lose follows to the suspension get a notification in their app, which names the account.
+
 To suspend a whole server, use a [domain block](#domain-blocks).
 
 ### Rejecting a remote account's media
@@ -666,6 +668,7 @@ the account, as on Mastodon, and so do users' own server blocks. For such an acc
   lift the suspension or ease it, users on that server have to follow again. The server can't fetch your users' profiles
   and posts as ActivityPub documents unless you turn off [authorized fetch](configuration.md#authorized-fetch). See the
   other effects in the [federation reference](../FEDERATION.md#suspended-servers).
+  - People here who lose follows get a notification in their app, which names the domain and says how many they lost.
 - **Limiting** a server [limits each of its accounts](#limiting-accounts), as limiting one account does. It federates as
   usual, and nothing is removed.
 - **No action** lets a server federate as usual, apart from what you choose to reject.
@@ -765,7 +768,7 @@ turning the mode on. While it's on:
 
 **Warning:** Turning the mode on removes the follows, posts, and other data stored from every server that isn't
 allowed. So does removing a domain from the list while the mode is on. Turning the mode off, or allowing the domain
-again, doesn't bring that data back.
+again, doesn't bring that data back. People aren't notified of the follows they lose this way.
 
 Allowlist mode doesn't hide this server's public web pages or its public API from anonymous visitors, including people
 on servers that aren't allowed.

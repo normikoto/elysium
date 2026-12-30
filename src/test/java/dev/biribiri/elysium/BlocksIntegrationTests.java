@@ -538,6 +538,58 @@ class BlocksIntegrationTests {
                 .andExpect(status().isForbidden());
     }
 
+    @Test
+    void blockingAServerSaysHowManyFollowersItCost() throws Exception {
+        var alice = account("alice");
+        var remote = remote();
+        insertFollow(remote, alice, remote.uri() + "#follows/1");
+        var sub = remote("sub." + remote.domain());
+        insertFollow(sub, alice, sub.uri() + "#follows/1");
+        var waiting = remote(remote.domain());
+        insertFollow(waiting, alice, waiting.uri() + "#follows/1");
+        jdbc.sql("UPDATE follow SET state = 'pending' WHERE follower_id = :id").param("id", waiting.id()).update();
+
+        mockMvc.perform(withToken(post("/api/v1/domain_blocks"), token("alice")).param("domain", remote.domain()))
+                .andExpect(status().isOk());
+
+        await().atMost(WAIT).untilAsserted(() ->
+                mockMvc.perform(withToken(get("/api/v1/notifications"), token("alice")))
+                        .andExpect(jsonPath("$", hasSize(1)))
+                        .andExpect(jsonPath("$[0].type").value("severed_relationships"))
+                        .andExpect(jsonPath("$[0].account.id").value(alice.id().toString()))
+                        .andExpect(jsonPath("$[0].event.id").isString())
+                        .andExpect(jsonPath("$[0].event.type").value("user_domain_block"))
+                        .andExpect(jsonPath("$[0].event.purged").value(true))
+                        .andExpect(jsonPath("$[0].event.target_name").value(remote.domain()))
+                        .andExpect(jsonPath("$[0].event.followers_count").value(2))
+                        .andExpect(jsonPath("$[0].event.following_count").value(0))
+                        .andExpect(jsonPath("$[0].event.created_at").isString()));
+        var groups = mockMvc.perform(withToken(get("/api/v2/notifications"), token("alice")))
+                .andExpect(jsonPath("$.notification_groups", hasSize(1)))
+                .andExpect(jsonPath("$.notification_groups[0].type").value("severed_relationships"))
+                .andExpect(jsonPath("$.notification_groups[0].event.target_name").value(remote.domain()))
+                .andExpect(jsonPath("$.notification_groups[0].event.followers_count").value(2))
+                .andReturn().getResponse().getContentAsString();
+        var key = JsonPath.<String>read(groups, "$.notification_groups[0].group_key");
+        mockMvc.perform(withToken(get("/api/v2/notifications/" + key), token("alice")))
+                .andExpect(jsonPath("$.notification_groups[0].event.type").value("user_domain_block"));
+    }
+
+    @Test
+    void blockingAServerWithNoFollowersThereSaysNothing() throws Exception {
+        var alice = account("alice");
+        var waiting = remote();
+        insertFollow(waiting, alice, waiting.uri() + "#follows/1");
+        jdbc.sql("UPDATE follow SET state = 'pending' WHERE follower_id = :id").param("id", waiting.id()).update();
+
+        mockMvc.perform(withToken(post("/api/v1/domain_blocks"), token("alice")).param("domain", waiting.domain()))
+                .andExpect(status().isOk());
+
+        assertThat(jdbc.sql("SELECT count(*) FROM follow").query(Long.class).single()).isZero();
+        assertThat(jdbc.sql("SELECT count(*) FROM follow_severance WHERE target_name = :domain")
+                .param("domain", waiting.domain()).query(Long.class).single()).isZero();
+    }
+
     // Notes
 
     @Test

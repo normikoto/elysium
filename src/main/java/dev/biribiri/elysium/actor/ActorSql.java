@@ -111,6 +111,17 @@ public final class ActorSql {
     }
 
     /**
+     * The domain of the broadest block that suspends a remote domain, or null if none does, for saying which block it was.
+     * Allowlist mode doesn't count, since it has no block to name.
+     *
+     * @param domainColumn a column or parameter holding a domain as actors have it, which can have a port
+     */
+    public static String suspendingDomain(String domainColumn) {
+        return "(SELECT sb.domain FROM domain_block sb WHERE sb.severity = 'suspend' AND "
+                + domainCovers("sb.domain", domainColumn) + " ORDER BY length(sb.domain) LIMIT 1)";
+    }
+
+    /**
      * Whether the actor is limited, by an admin or by a block that limits its server or its address's domain, so that it's
      * hidden from whoever doesn't follow it. Each place that hides it decides whether a viewer's follow counts.
      */
