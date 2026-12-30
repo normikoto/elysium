@@ -8,7 +8,6 @@ import dev.biribiri.elysium.actor.Profile;
 import dev.biribiri.elysium.actor.ProfileChange;
 import dev.biribiri.elysium.actor.ProfileImage;
 import dev.biribiri.elysium.actor.ProfileService;
-import dev.biribiri.elysium.auth.Role;
 import dev.biribiri.elysium.auth.RoleBadges;
 import dev.biribiri.elysium.auth.Staff;
 import dev.biribiri.elysium.content.MediaDisplay;
@@ -159,8 +158,9 @@ class SettingsController {
         var discoverable = "true".equals(form.getFirst("discoverable"));
         var bot = "true".equals(form.getFirst("bot"));
         var cat = "true".equals(form.getFirst("cat"));
-        // Only staff's pages have the checkbox, so anyone else's form would turn off what they chose through the API.
-        var admin = staff.roleOf(accountId).isStaff();
+        // Only those whose role allows a badge see the checkbox, so anyone else's form would turn off what they chose through
+        // the API.
+        var hasBadge = staff.roleOf(accountId).badge();
         var showRole = "true".equals(form.getFirst("showRole"));
         var current = posting(accountId);
         var posting = new Posting(
@@ -224,7 +224,7 @@ class SettingsController {
                     cat, posting, reading);
             // What was typed is shown again, rather than what's saved, so that it can be corrected.
             change.descriptions().forEach((slot, value) -> model.addAttribute(slot.key() + "Description", value));
-            if (admin) {
+            if (hasBadge) {
                 model.addAttribute("showRole", showRole);
             }
             model.addAttribute("error", Objects.requireNonNull(e.getMessage()).replaceFirst("^Validation failed: ", ""));
@@ -233,7 +233,7 @@ class SettingsController {
         if (!actors.setHidesCollections(accountId, hideCollections)) {
             throw new ResponseStatusException(HttpStatus.NOT_FOUND);
         }
-        if (admin) {
+        if (hasBadge) {
             roleBadges.setShowsRole(accountId, showRole);
         }
         postingDefaults.setVisibility(accountId, posting.visibility());
@@ -359,7 +359,7 @@ class SettingsController {
         model.addAttribute("mediaDisplays", MEDIA_DISPLAYS);
         var role = staff.roleOf(accountId);
         model.addAttribute("admin", role.isStaff());
-        model.addAttribute("roleName", role == Role.ADMIN ? "Admin" : "Moderator");
+        model.addAttribute("roleBadge", role.badge() ? role.name() : null);
         model.addAttribute("showRole", roleBadges.showsRole(accountId));
     }
 

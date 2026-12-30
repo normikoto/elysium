@@ -36,6 +36,9 @@ class AccountCommandsTests {
     private AccountActions accounts;
     @Autowired
     private LocalAccounts localAccounts;
+
+    @Autowired
+    private AccountRoles roles;
     @Autowired
     private JdbcClient jdbc;
 
@@ -103,14 +106,14 @@ class AccountCommandsTests {
         var reset = new ResetPasswordCommand();
         reset.wire(actors, localAccounts, () -> "a long enough password");
         var setRole = new SetRoleCommand();
-        setRole.wire(actors, localAccounts);
+        setRole.wire(actors, localAccounts, roles);
 
         assertThat(new CommandLine(reset).setErr(new PrintWriter(err)).execute(name)).isZero();
         assertThat(new CommandLine(setRole).setErr(new PrintWriter(err)).execute(name, "admin")).isZero();
 
         assertThat(localAccounts.passwordMatches(id, "a long enough password")).isTrue();
-        assertThat(localAccounts.roleOf(id)).isEqualTo(Role.ADMIN);
-        jdbc.sql("UPDATE account_credential SET role = 'USER' WHERE actor_id = :id").param("id", id).update();
+        assertThat(localAccounts.roleOf(id).id()).isEqualTo(Role.ADMIN_ID);
+        jdbc.sql("UPDATE account_credential SET role_id = NULL WHERE actor_id = :id").param("id", id).update();
     }
 
     @Test
@@ -173,10 +176,10 @@ class AccountCommandsTests {
     void refusesTheLastAdmin() {
         var name = account();
         var id = actors.findLocalByUsername(name).orElseThrow().id();
-        jdbc.sql("UPDATE account_credential SET role = 'USER' WHERE actor_id <> :id").param("id", id).update();
+        jdbc.sql("UPDATE account_credential SET role_id = NULL WHERE actor_id <> :id").param("id", id).update();
         jdbc.sql("""
-                        INSERT INTO account_credential (actor_id, password_hash, role) VALUES (:id, 'unused', 'ADMIN')
-                        ON CONFLICT (actor_id) DO UPDATE SET role = 'ADMIN'
+                        INSERT INTO account_credential (actor_id, password_hash, role_id) VALUES (:id, 'unused', 'admin')
+                        ON CONFLICT (actor_id) DO UPDATE SET role_id = 'admin'
                         """)
                 .param("id", id)
                 .update();

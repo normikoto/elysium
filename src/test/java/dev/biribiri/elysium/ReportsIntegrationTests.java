@@ -278,7 +278,7 @@ class ReportsIntegrationTests {
         mockMvc.perform(withToken(get("/api/v1/notifications"), token(USER, "read")))
                 .andExpect(jsonPath("$", hasSize(0)));
 
-        jdbc.sql("UPDATE account_credential SET role = 'USER' WHERE actor_id = :id").param("id", admin.id()).update();
+        jdbc.sql("UPDATE account_credential SET role_id = NULL WHERE actor_id = :id").param("id", admin.id()).update();
         try {
             mockMvc.perform(withToken(get("/api/v1/notifications"), token(ADMIN, "read")))
                     .andExpect(jsonPath("$", hasSize(0)));

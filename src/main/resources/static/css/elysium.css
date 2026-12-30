@@ -1068,6 +1068,18 @@ td {
     padding: 0.1rem 0.55rem;
 }
 
+.role-color {
+    border: 1px solid var(--border);
+    border-radius: 50%;
+    display: inline-block;
+    height: 0.7em;
+    width: 0.7em;
+}
+
+.profile-label .role-color {
+    margin-right: 0.35rem;
+}
+
 .profile-top .follow {
     flex: 0 1 24rem;
     min-width: 0;
@@ -1257,7 +1269,19 @@ td {
         padding-top: 0.5rem;
     }
 
-    .profile-top .follow {
+    .role-color {
+    border: 1px solid var(--border);
+    border-radius: 50%;
+    display: inline-block;
+    height: 0.7em;
+    width: 0.7em;
+}
+
+.profile-label .role-color {
+    margin-right: 0.35rem;
+}
+
+.profile-top .follow {
         flex-basis: 100%;
     }
 

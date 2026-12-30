@@ -111,7 +111,7 @@ class InviteIntegrationTests {
 
         var actor = actors.findLocalByUsername("invited").orElseThrow();
         assertThat(accounts.emailsOf(List.of(actor.id()))).isEmpty();
-        assertThat(accounts.roleOf(actor.id())).isEqualTo(Role.USER);
+        assertThat(accounts.roleOf(actor.id()).id()).isEqualTo(Role.USER_ID);
         assertThat(invites.list().stream().filter(found -> found.id().equals(invite.id())).findFirst().orElseThrow().uses())
                 .isOne();
     }
@@ -352,7 +352,7 @@ class InviteIntegrationTests {
     private MockHttpSession adminSession() throws Exception {
         var username = "admin" + UUID.randomUUID().toString().substring(0, 8);
         assertThat(accounts.signUp(username, PASSWORD)).isTrue();
-        accounts.setRole(actors.findLocalByUsername(username).orElseThrow().id(), Role.ADMIN);
+        accounts.setRole(actors.findLocalByUsername(username).orElseThrow().id(), Role.ADMIN_ID);
         return TestOAuth.logIn(mockMvc, username, PASSWORD);
     }
 

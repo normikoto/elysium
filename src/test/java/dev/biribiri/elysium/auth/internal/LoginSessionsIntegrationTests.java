@@ -141,8 +141,8 @@ class LoginSessionsIntegrationTests {
         var actorId = account(username);
         var session = TestOAuth.logIn(mockMvc, username, PASSWORD);
 
-        accounts.setRole(actorId, Role.ADMIN);
-        accounts.setRole(actorId, Role.USER);
+        accounts.setRole(actorId, Role.ADMIN_ID);
+        accounts.setRole(actorId, Role.USER_ID);
 
         assertLoggedIn(session);
     }

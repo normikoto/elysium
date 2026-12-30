@@ -4,7 +4,6 @@ import dev.biribiri.elysium.actor.Actor;
 import dev.biribiri.elysium.actor.ActorService;
 import dev.biribiri.elysium.actor.Ids;
 import dev.biribiri.elysium.auth.Permission;
-import dev.biribiri.elysium.auth.Role;
 import dev.biribiri.elysium.auth.TokenPrincipal;
 import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.BeforeEach;
@@ -25,6 +24,8 @@ import java.time.Instant;
 import java.time.LocalDate;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
+import java.util.EnumSet;
+import java.util.List;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
@@ -88,10 +89,10 @@ class AdminMetricsIntegrationTests {
     // Access
 
     @Test
-    void adminsAndModeratorsCanReadThem() throws Exception {
-        for (var role : new Role[]{Role.ADMIN, Role.MODERATOR}) {
+    void rolesThatSeeTheDashboardCanReadThem() throws Exception {
+        for (var permissions : List.of(EnumSet.allOf(Permission.class), Set.of(Permission.VIEW_DASHBOARD))) {
             for (var path : new String[]{DIMENSIONS, MEASURES, RETENTION}) {
-                request(path, "{\"keys\": [\"new_users\"], " + RANGE + "}", "admin:read", role.permissions())
+                request(path, "{\"keys\": [\"new_users\"], " + RANGE + "}", "admin:read", permissions)
                         .andExpect(status().isOk());
             }
         }
@@ -100,8 +101,8 @@ class AdminMetricsIntegrationTests {
     @Test
     void otherPeopleAndNarrowerTokensCanNot() throws Exception {
         for (var path : new String[]{DIMENSIONS, MEASURES, RETENTION}) {
-            request(path, "{}", "admin:read", Role.USER.permissions()).andExpect(status().isForbidden());
-            request(path, "{}", "admin:read:accounts", Role.ADMIN.permissions()).andExpect(status().isForbidden());
+            request(path, "{}", "admin:read", Set.of()).andExpect(status().isForbidden());
+            request(path, "{}", "admin:read:accounts", EnumSet.allOf(Permission.class)).andExpect(status().isForbidden());
             mvc.perform(post("/api/v1/admin/" + path).contentType(MediaType.APPLICATION_JSON).content("{}"))
                     .andExpect(status().isUnauthorized());
         }
@@ -342,7 +343,7 @@ class AdminMetricsIntegrationTests {
     void readsNestedParametersFromAForm() throws Exception {
         tagged(alice, "2025-03-10T00:00:00Z", "en", "public");
 
-        mvc.perform(post("/api/v1/admin/measures").with(token("admin:read", Role.ADMIN.permissions()))
+        mvc.perform(post("/api/v1/admin/measures").with(token("admin:read", EnumSet.allOf(Permission.class)))
                         .contentType(MediaType.APPLICATION_FORM_URLENCODED)
                         .param("keys[]", "tag_uses", "new_users")
                         .param("start_at", "2025-03-10T00:00:00.000Z").param("end_at", "2025-03-11T23:00:00-05:00")
@@ -351,7 +352,7 @@ class AdminMetricsIntegrationTests {
                 .andExpect(jsonPath("$[*].key", contains("tag_uses", "new_users")))
                 .andExpect(jsonPath("$[0].data", hasSize(2)))
                 .andExpect(jsonPath("$[0].total").value("1"));
-        mvc.perform(post("/api/v1/admin/dimensions").with(token("admin:read", Role.ADMIN.permissions()))
+        mvc.perform(post("/api/v1/admin/dimensions").with(token("admin:read", EnumSet.allOf(Permission.class)))
                         .contentType(MediaType.APPLICATION_FORM_URLENCODED)
                         .param("keys[]", "servers").param("limit", "5")
                         .param("start_at", "2025-03-10").param("end_at", "2025-03-11"))
@@ -485,7 +486,7 @@ class AdminMetricsIntegrationTests {
     }
 
     private ResultActions request(String path, String body) throws Exception {
-        return request(path, body, "admin:read", Role.ADMIN.permissions());
+        return request(path, body, "admin:read", EnumSet.allOf(Permission.class));
     }
 
     private ResultActions request(String path, String body, String scope, Set<Permission> permissions) throws Exception {

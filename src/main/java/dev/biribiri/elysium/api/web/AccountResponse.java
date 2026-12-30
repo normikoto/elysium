@@ -7,6 +7,7 @@ import dev.biribiri.elysium.actor.Profile;
 import dev.biribiri.elysium.actor.ProfileField;
 import dev.biribiri.elysium.actor.ProfileImage;
 import dev.biribiri.elysium.auth.PendingAccount;
+import dev.biribiri.elysium.auth.Permission;
 import dev.biribiri.elysium.content.AccountStats;
 import dev.biribiri.elysium.graph.FollowCounts;
 import io.swagger.v3.oas.annotations.media.Schema;
@@ -28,7 +29,7 @@ import java.util.Map;
  * @param hideCollections whether a local account hides its followers and following, or null for a remote account, whose
  *                        server decides
  * @param moved           the account this one moved to, without its own {@code moved}, or null
- * @param roles           the admin role, if the account is an admin that shows it, and otherwise empty
+ * @param roles           the account's role, if it's one that can be shown and the user chose to, and otherwise empty
  */
 @Schema(name = "Account", description = """
         Mastodon's Account entity. Remote profiles reflect the last fetched actor document. When an account has no \
@@ -99,8 +100,9 @@ record AccountResponse(
                 Clients hide a limited account's profile until the user asks to see it.""")
         @JsonInclude(JsonInclude.Include.NON_NULL) @Nullable Boolean limited,
         @Schema(description = """
-                The roles shown on the profile, as Mastodon's highlighted roles are. Only an admin has one, `Admin`, \
-                and only once its user has chosen to show it, with `show_role` or at `/settings`. Empty for an \
+                The roles shown on the profile, as Mastodon's highlighted roles are. An account has one at \
+                most, and only once its user has chosen to show it, with `show_role` or at `/settings`, if the role \
+                allows that. Empty for an \
                 account on another server, since servers don't send roles.""")
         List<Role> roles,
         Pleroma pleroma
@@ -114,30 +116,11 @@ record AccountResponse(
      */
     @Schema(name = "AccountRole", description = "A role shown on the account's profile.")
     record Role(
-            @Schema(description = "`admin` or `moderator`, since regular users have no badge.",
-                    allowableValues = {"admin", "moderator"})
+            @Schema(description = "`admin`, `moderator`, or a custom role's UUID.")
             String id,
-            @Schema(allowableValues = {"Admin", "Moderator"})
             String name,
-            @Schema(description = "Always empty, since roles have no color.")
+            @Schema(description = "Such as `#1f6feb`, or empty for none.")
             String color) {
-
-        static final Role ADMIN = new Role("admin", "Admin", "");
-        static final Role MODERATOR = new Role("moderator", "Moderator", "");
-
-        /**
-         * @return null for a role without a badge
-         */
-        static @Nullable Role of(dev.biribiri.elysium.auth.@Nullable Role role) {
-            if (role == null) {
-                return null;
-            }
-            return switch (role) {
-                case ADMIN -> ADMIN;
-                case MODERATOR -> MODERATOR;
-                case USER -> null;
-            };
-        }
     }
 
     /**
@@ -188,7 +171,8 @@ record AccountResponse(
                     left out for accounts that don't show one, except the user's own.""")
             @JsonInclude(JsonInclude.Include.NON_NULL) @Nullable Boolean isAdmin,
             @Schema(description = """
-                    Whether the account is a moderator, in the same way as `is_admin`. Left out whenever `is_admin` \
+                    Whether the account has another role that can handle reports or manage accounts, in the same way as \
+                    `is_admin`. Left out whenever `is_admin` \
                     is.""")
             @JsonInclude(JsonInclude.Include.NON_NULL) @Nullable Boolean isModerator,
             @Schema(description = """
@@ -256,7 +240,6 @@ record AccountResponse(
             @Nullable RelationshipResponse relationship,
             InstanceProperties instance) {
         var hidden = Boolean.TRUE.equals(hideCollections);
-        var badge = Role.of(shownRole);
         var placeholder = instance.resolve(PLACEHOLDER_IMAGE_PATH).toString();
         var remote = profile.remote();
         return new AccountResponse(
@@ -294,12 +277,12 @@ record AccountResponse(
                 hideCollections,
                 null,
                 limited ? Boolean.TRUE : null,
-                badge == null ? List.of() : List.of(badge),
+                shownRole == null ? List.of() : List.of(new Role(shownRole.id(), shownRole.name(), shownRole.color())),
                 new Pleroma(profile.background() == null ? null : profile.background().url(instance, false).toString(),
                         profile.background() == null ? null : profile.background().description(), null,
                         relationship, hidden, hidden, false, false, true, null, null, null,
-                        badge == null ? null : shownRole == dev.biribiri.elysium.auth.Role.ADMIN,
-                        badge == null ? null : shownRole == dev.biribiri.elysium.auth.Role.MODERATOR, null));
+                        shownRole == null ? null : shownRole.isAdmin(),
+                        shownRole == null ? null : isModerator(shownRole), null));
     }
 
     /**
@@ -336,8 +319,15 @@ record AccountResponse(
                 lastStatusAt, emojis, fields, hideCollections, moved, limited, roles,
                 new Pleroma(pleroma.backgroundImage(), pleroma.backgroundImageDescription(), settings, null,
                         pleroma.hideFollows(), pleroma.hideFollowers(), false, false, true, true, false, false,
-                        role == dev.biribiri.elysium.auth.Role.ADMIN, role == dev.biribiri.elysium.auth.Role.MODERATOR,
+                        role.isAdmin(), isModerator(role),
                         notificationSettings));
+    }
+
+    /**
+     * Pleroma has no custom roles, so a client is told about whichever of its two is closest to what the role can do.
+     */
+    private static boolean isModerator(dev.biribiri.elysium.auth.Role role) {
+        return !role.isAdmin() && (role.can(Permission.MANAGE_REPORTS) || role.can(Permission.MANAGE_USERS));
     }
 
     /**

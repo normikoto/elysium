@@ -331,7 +331,7 @@ public class AccountsController {
                     Pleroma's `hide_follows` and `hide_followers` both change `hide_collections`, since an account \
                     hides both lists or neither, and are returned in `pleroma`. `actor_type` changes `bot`: \
                     `Service` is a bot, `Person` isn't, and `Group` isn't accepted. Settings in one request that \
-                    disagree get 422. `show_role` chooses whether an admin's or moderator's role is shown in \
+                    disagree get 422. `show_role` chooses whether the user's role, if it allows that, is shown in \
                     `roles`, `pleroma.is_admin`, `pleroma.is_moderator`, and on their profile page, and is returned \
                     in `source.pleroma`.
 
@@ -1373,8 +1373,8 @@ public class AccountsController {
             @Schema(description = "Pleroma's. Only false, since the formatting of statuses is always kept.")
             Boolean no_rich_text,
             @Schema(description = """
-                    Pleroma's. Whether to show the user's role on their profile, in `roles` and on their page. Only \
-                    the admin and moderator roles are shown, so it's saved for anyone but only shows for them.""")
+                    Pleroma's. Whether to show the user's role on their profile, in `roles` and on their page. It's \
+                    saved for anyone, but only shows for a role that allows a badge.""")
             Boolean show_role,
             @Schema(description = "Pleroma's. Only false, since accounts have no birthday.")
             Boolean show_birthday,

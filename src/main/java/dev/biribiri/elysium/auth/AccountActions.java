@@ -8,7 +8,7 @@ import java.util.UUID;
 
 /**
  * Suspends, limits, disables, and deletes accounts, and approves sign-ups, for staff and commands. This decides which
- * accounts can be acted on, by rank and so that the server keeps someone who can manage roles. Checking that whoever
+ * accounts can be acted on, by rank and so that the server keeps an admin. Checking that whoever
  * asked has the {@link Permission} for the action is up to the caller.
  *
  * <p>Each action that takes an {@code actingAccount} refuses to act on a local account whose role isn't outranked by the
@@ -23,7 +23,7 @@ public interface AccountActions {
      *
      * @return whether the account exists
      * @throws AccountActionRefusedException if it would suspend who's asking, an account they don't outrank, or the
-     *                                       server's last account that can manage roles
+     *                                       server's last admin
      */
     boolean suspend(UUID accountId, Optional<UUID> actingAccount);
 
@@ -72,8 +72,7 @@ public interface AccountActions {
      *
      * @return whether the account exists
      * @throws AccountActionRefusedException if the account is remote, or who's asking doesn't outrank it, or disabling it
-     *                                       would lock out who's asking, or the server's last account that can manage
-     *                                       roles
+     *                                       would lock out who's asking, or the server's last admin
      */
     boolean setDisabled(UUID accountId, boolean disabled, Optional<UUID> actingAccount);
 
@@ -101,7 +100,7 @@ public interface AccountActions {
      *
      * @return whether the account exists
      * @throws AccountActionRefusedException if the account is remote, or it would delete who's asking or an account they
-     *                                       don't outrank, or the server's last account that can manage roles
+     *                                       don't outrank, or the server's last admin
      */
     boolean delete(UUID accountId, Optional<UUID> actingAccount);
 

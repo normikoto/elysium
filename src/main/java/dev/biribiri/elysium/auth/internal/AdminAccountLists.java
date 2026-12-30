@@ -5,6 +5,7 @@ import dev.biribiri.elysium.actor.IdPage;
 import dev.biribiri.elysium.auth.AdminAccountFilter;
 import dev.biribiri.elysium.auth.AdminAccountSearch;
 import dev.biribiri.elysium.auth.PendingAccount;
+import dev.biribiri.elysium.auth.Role;
 import dev.biribiri.elysium.auth.RoleSql;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Service;
@@ -54,6 +55,10 @@ class AdminAccountLists implements AdminAccountSearch {
         if (filter.staffOnly()) {
             sql.append(" AND ").append(RoleSql.isStaff("c"));
         }
+        if (!filter.roleIds().isEmpty()) {
+            sql.append(" AND a.is_local AND COALESCE(c.role_id, '" + Role.USER_ID + "') IN (:roles)");
+            parameters.put("roles", filter.roleIds());
+        }
         if (filter.usernamePrefix() != null) {
             sql.append(" AND ").append(ActorSql.usernameStartsWith("a", "prefix"));
             parameters.put("prefix", ActorSql.usernamePrefixPattern(filter.usernamePrefix()));
@@ -78,7 +83,7 @@ class AdminAccountLists implements AdminAccountSearch {
     @Override
     public List<PendingAccount> pending(AdminAccountFilter filter, IdPage page) {
         if (filter.status() != AdminAccountFilter.Status.PENDING || Boolean.FALSE.equals(filter.local())
-                || filter.staffOnly() || filter.domain() != null || filter.displayName() != null) {
+                || filter.staffOnly() || !filter.roleIds().isEmpty() || filter.domain() != null || filter.displayName() != null) {
             return List.of();
         }
         return signUps.awaitingApproval(filter.usernamePrefix(), filter.email(), page);

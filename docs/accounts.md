@@ -147,33 +147,65 @@ that use Mastodon's admin API can list, approve, and reject them, as described i
 The first account is an admin and later accounts start as regular users. To prevent a visitor from claiming the admin
 role, `/signup` requires the first account to exist even if the visitor has an invite.
 
-A moderator can handle reports and act on accounts without running the server:
+A moderator can handle reports and act on accounts without running the server. You can change what moderators can do,
+and add [roles of your own](#custom-roles). By default:
 
 | Role      | Can use                                                                                                    |
 |-----------|------------------------------------------------------------------------------------------------------------|
 | Admin     | Everything                                                                                                 |
 | Moderator | `/admin/reports`, `/admin/statuses`, `/admin/accounts` except deleting, `/admin/sign-ups`, `/admin/trends` |
 
-Admins and moderators can open `/admin` from the front page or the bottom of their settings page. It links to the admin
-pages their role can use.
+Anyone whose role has permissions can open `/admin` from the front page or the bottom of their settings page. It links to
+the admin pages their role can use.
 
-To give or remove a role:
+Give or remove a role at `/admin/accounts`, or from the command line:
 ```shell
 java -jar elysium.jar set-role alice admin
 java -jar elysium.jar set-role alice moderator
+java -jar elysium.jar set-role alice "Event helper"
 java -jar elysium.jar set-role alice user
 ```
 
+At `/admin/accounts`, nobody can change their own role, and the server's last admin can't lose theirs. The command allows
+both, and warns when no admins are left.
+
 Role changes apply immediately, including to active sessions. Removing the role keeps sessions signed in, and
-restoring it grants those sessions its access again. If an admin or moderator account may be compromised, remove the
+restoring it grants those sessions its access again. If an account with a role may be compromised, remove the
 role and run `reset-password`.
 
-A moderator can't suspend, limit, disable, or mark sensitive an admin's account or another moderator's. Admins can act
-on each other's accounts.
+People can only suspend, limit, disable, mark sensitive, or delete accounts whose role ranks below theirs, so moderators
+can't act on admins or each other. Admins can act on each other's accounts.
 
-Only admins and moderators can authorize an application's admin scopes, and each part of the admin API still needs their
-role to allow it. Changing an account's role revokes all of its access for its applications that have admin scopes, so
+Only accounts whose role has permissions can authorize an application's admin scopes, and each part of the admin API still
+needs their role to allow it. Changing an account's role revokes all of its access for its applications that have admin scopes, so
 they'll need to be authorized again.
+
+### Custom roles
+
+Create, change, and delete roles at `/admin/roles`. Each account has one role at most. A role has:
+
+- **Name:** up to 30 characters.
+- **Color:** optional, and shown next to the name.
+- **Rank:** from 1 to 99. Regular users rank 0, moderators 10 unless you change it, and admins 100.
+- **Badge:** whether people with the role can choose to [show it on their profile](#bots-cats-and-role-badges).
+- **Permissions:** which admin pages and parts of the admin API it can use. A role without any is only a label, such as
+  "Supporter".
+
+Giving roles and deleting accounts are both done at `/admin/accounts`, so a role needs the permission to suspend accounts
+as well as the one for either of those.
+
+A role can have the permission to manage roles. To keep people from giving themselves more access than you gave them, they:
+
+- Can only change, delete, and give roles that rank below their own.
+- Can't add or remove permissions their own role doesn't have, or give a role that has one.
+
+You can change everything about the Moderator role, but can't delete it. Admins can always do everything, so you can only
+change the Admin role's color.
+
+Changes to a role apply immediately to everyone who has it. Adding a permission also revokes access for their applications
+that have admin scopes, which they'll need to authorize again.
+
+Deleting a role can't be undone, and makes its accounts regular users.
 
 ## Suspending and deleting accounts
 Admins can suspend or reinstate accounts at `/admin/accounts`, through the [API](api.md), or from the command line.
@@ -405,8 +437,8 @@ At `/settings` or in an app, people can choose these. All are off by default.
 
 - **Bot:** for an account that posts automatically. Their profile page, apps, and other servers show it as a bot.
 - **Cat:** their profile page shows it, and Misskey and the servers based on it show it as cat ears.
-- **Admin or Moderator badge:** only for admins and moderators. Their profile page and apps show it, but other servers
-  aren't told.
+- **Role badge:** only for people with a [role](#custom-roles) that allows it, as Admin and Moderator do by default. Their
+  profile page and apps show it, but other servers aren't told.
 
 Other servers are told when someone changes whether they're a bot or a cat.
 

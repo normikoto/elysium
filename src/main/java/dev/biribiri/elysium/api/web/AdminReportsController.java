@@ -46,7 +46,7 @@ import java.util.stream.Collectors;
  */
 @RestController
 @RequestMapping(AdminReportsController.PATH)
-@Tag(name = "Admin: reports", description = "Handling reports from users and other servers. Needs the token of an admin or moderator.",
+@Tag(name = "Admin: reports", description = "Handling reports from users and other servers. Needs the token of an account whose role can do this.",
         externalDocs = @ExternalDocumentation(url = ApiDocs.MASTODON_DOCS + "admin/reports/"))
 public class AdminReportsController {
 

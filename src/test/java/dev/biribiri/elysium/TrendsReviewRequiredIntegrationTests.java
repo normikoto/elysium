@@ -3,7 +3,6 @@ package dev.biribiri.elysium;
 import dev.biribiri.elysium.actor.Actor;
 import dev.biribiri.elysium.actor.ActorService;
 import dev.biribiri.elysium.auth.Permission;
-import dev.biribiri.elysium.auth.Role;
 import dev.biribiri.elysium.auth.TokenPrincipal;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.BeforeEach;
@@ -18,6 +17,7 @@ import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.request.RequestPostProcessor;
 
 import java.time.Instant;
+import java.util.EnumSet;
 import java.util.Optional;
 import java.util.Set;
 
@@ -94,7 +94,7 @@ class TrendsReviewRequiredIntegrationTests {
      */
     private static RequestPostProcessor token(Actor actor, String scope) {
         var now = Instant.now();
-        var permissions = scope.startsWith("admin") ? Role.ADMIN.permissions() : Set.<Permission>of();
+        var permissions = scope.startsWith("admin") ? EnumSet.allOf(Permission.class) : Set.<Permission>of();
         return opaqueToken().principal(new TokenPrincipal("review-test", Optional.of(actor.id()),
                 Set.of(scope), now, now.plusSeconds(3600), "review-test", permissions));
     }

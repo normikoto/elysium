@@ -43,10 +43,10 @@ class PermissionAccess {
     }
 
     /**
-     * Allows only accounts with every permission, for an admin page that hasn't been given a permission of its own.
+     * Allows only admins, who have every permission, for an admin page that hasn't been given a permission of its own.
      */
     AuthorizationManager<RequestAuthorizationContext> all() {
-        return allowing(role -> role.permissions().containsAll(Role.ADMIN.permissions()));
+        return allowing(Role::isAdmin);
     }
 
     /**

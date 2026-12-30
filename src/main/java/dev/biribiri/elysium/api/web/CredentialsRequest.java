@@ -33,7 +33,7 @@ import java.util.regex.Pattern;
  *
  * <p>Pleroma's clients send its settings too. {@code hide_follows} and {@code hide_followers} both change
  * {@code hide_collections}, since an account hides both lists or neither, {@code actor_type} changes {@code bot}, and
- * {@code show_role} whether an admin's role is shown on their profile. Those that say what Elysium always does, such as {@code hide_favorites}, are only accepted with that value. So is
+ * {@code show_role} whether the user's role is shown on their profile. Those that say what Elysium always does, such as {@code hide_favorites}, are only accepted with that value. So is
  * {@code language}, the language of emails, which are only in English.
  *
  * @param hideCollections null to leave it as it is

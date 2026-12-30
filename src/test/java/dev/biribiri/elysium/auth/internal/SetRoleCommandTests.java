@@ -35,6 +35,9 @@ class SetRoleCommandTests {
     private LocalAccounts accounts;
 
     @Autowired
+    private AccountRoles roles;
+
+    @Autowired
     private InstanceProperties instance;
 
     @Autowired
@@ -50,15 +53,15 @@ class SetRoleCommandTests {
         var actorId = account("promoted");
 
         assertThat(run("Promoted", "ADMIN")).isZero();
-        assertThat(out.toString()).contains("Promoted is now an admin")
+        assertThat(out.toString()).contains("Promoted now has the Admin role")
                 .doesNotContain("lost their access")
                 .doesNotContain("reset-password");
-        assertThat(accounts.roleOf(actorId)).isEqualTo(Role.ADMIN);
+        assertThat(accounts.roleOf(actorId).id()).isEqualTo(Role.ADMIN_ID);
 
         assertThat(run("promoted", "user")).isZero();
         assertThat(out.toString()).contains("promoted is now a regular user")
                 .contains("run reset-password before giving it back");
-        assertThat(accounts.roleOf(actorId)).isEqualTo(Role.USER);
+        assertThat(accounts.roleOf(actorId).id()).isEqualTo(Role.USER_ID);
     }
 
     @Test
@@ -68,9 +71,35 @@ class SetRoleCommandTests {
 
         assertThat(run("promotedmod", "moderator")).isZero();
 
-        assertThat(out.toString()).contains("promotedmod is now a moderator").contains("lost their access");
-        assertThat(accounts.roleOf(actorId)).isEqualTo(Role.MODERATOR);
+        assertThat(out.toString()).contains("promotedmod now has the Moderator role").contains("lost their access");
+        assertThat(accounts.roleOf(actorId).id()).isEqualTo(Role.MODERATOR_ID);
         assertThat(authorizationExists(authorization)).isFalse();
+    }
+
+    @Test
+    void givesACustomRoleByItsNameRegardlessOfCase() {
+        var actorId = account("helpful");
+        jdbc.sql("INSERT INTO account_role (id, name, position) VALUES ('command-role', 'Kind Helper', 5)").update();
+
+        assertThat(run("helpful", "kind helper")).isZero();
+
+        assertThat(out.toString()).contains("helpful now has the Kind Helper role.");
+        assertThat(accounts.roleOf(actorId).id()).isEqualTo("command-role");
+    }
+
+    @Test
+    void findsTheModeratorRoleOnceItHasBeenRenamed() {
+        var actorId = account("renamedmod");
+        jdbc.sql("UPDATE account_role SET name = 'Janitor' WHERE id = 'moderator'").update();
+        try {
+            assertThat(run("renamedmod", "moderator")).isZero();
+            assertThat(out.toString()).contains("renamedmod now has the Janitor role.");
+            assertThat(run("renamedmod", "user")).isZero();
+            assertThat(run("renamedmod", "janitor")).isZero();
+            assertThat(accounts.roleOf(actorId).id()).isEqualTo(Role.MODERATOR_ID);
+        } finally {
+            jdbc.sql("UPDATE account_role SET name = 'Moderator' WHERE id = 'moderator'").update();
+        }
     }
 
     @Test
@@ -110,7 +139,7 @@ class SetRoleCommandTests {
 
     @Test
     void warnsWhenNoAdminsRemain() {
-        jdbc.sql("UPDATE account_credential SET role = 'USER'").update();
+        jdbc.sql("UPDATE account_credential SET role_id = NULL").update();
         account("lastadmin");
         assertThat(run("lastadmin", "admin")).isZero();
         assertThat(out.toString()).doesNotContain("no admins");
@@ -122,7 +151,7 @@ class SetRoleCommandTests {
 
     @Test
     void warnsAboutNoAdminsEvenIfNothingChanged() {
-        jdbc.sql("UPDATE account_credential SET role = 'USER'").update();
+        jdbc.sql("UPDATE account_credential SET role_id = NULL").update();
         account("stilluser");
 
         assertThat(run("stilluser", "user")).isZero();
@@ -163,10 +192,10 @@ class SetRoleCommandTests {
     void refusesAnUnknownRole() {
         var actorId = account("wrongrole");
 
-        assertThat(run("wrongrole", "owner")).isEqualTo(CommandLine.ExitCode.USAGE);
+        assertThat(run("wrongrole", "owner")).isOne();
 
-        assertThat(err.toString()).contains("admin, moderator, or user");
-        assertThat(accounts.roleOf(actorId)).isEqualTo(Role.USER);
+        assertThat(err.toString()).contains("no role named owner").contains("Admin, ").contains("or user for none");
+        assertThat(accounts.roleOf(actorId).id()).isEqualTo(Role.USER_ID);
     }
 
     private UUID account(String username) {
@@ -214,7 +243,7 @@ class SetRoleCommandTests {
 
     private int run(String... args) {
         var command = new SetRoleCommand();
-        command.wire(actors, accounts);
+        command.wire(actors, accounts, roles);
         return new CommandLine(command)
                 .setOut(new PrintWriter(out, true))
                 .setErr(new PrintWriter(err, true))

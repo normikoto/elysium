@@ -52,7 +52,7 @@ class CreateUserCommand implements Callable<Integer> {
             return 1;
         }
 
-        Optional<Role> role;
+        Optional<String> role;
         try {
             role = accounts.createAccount(username, passwords.read());
         } catch (IllegalArgumentException e) {
@@ -64,7 +64,7 @@ class CreateUserCommand implements Callable<Integer> {
             return 1;
         }
         out.println("Created account " + username);
-        if (role.get() == Role.ADMIN) {
+        if (role.get().equals(Role.ADMIN_ID)) {
             out.println("It's the server's first account, so it's an admin.");
         }
         return 0;

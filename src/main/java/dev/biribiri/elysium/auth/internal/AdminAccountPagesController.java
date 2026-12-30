@@ -19,12 +19,14 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.server.ResponseStatusException;
 
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 import java.util.function.Consumer;
+import java.util.stream.Stream;
 
 /**
- * The admin page for suspending, limiting, and deleting accounts. The security configuration limits it to staff with
+ * The admin page for suspending, limiting, and deleting accounts, and giving them roles. The security configuration limits it to staff with
  * the permission for each action, and requires a CSRF token. {@link AccountModeration} decides which accounts they can
  * act on.
  */
@@ -36,11 +38,14 @@ class AdminAccountPagesController {
     private final ActorService actors;
     private final AccountModeration moderation;
     private final LocalAccounts accounts;
+    private final AccountRoles accountRoles;
 
-    AdminAccountPagesController(ActorService actors, AccountModeration moderation, LocalAccounts accounts) {
+    AdminAccountPagesController(
+            ActorService actors, AccountModeration moderation, LocalAccounts accounts, AccountRoles accountRoles) {
         this.actors = actors;
         this.moderation = moderation;
         this.accounts = accounts;
+        this.accountRoles = accountRoles;
     }
 
     @GetMapping(PATH)
@@ -107,6 +112,17 @@ class AdminAccountPagesController {
         return act(authentication, model, response, acting -> moderation.setMediaRejected(parse(id), false));
     }
 
+    @PostMapping(PATH + "/{id}/role")
+    String giveRole(
+            @PathVariable String id,
+            @RequestParam String role,
+            Authentication authentication,
+            Model model,
+            HttpServletResponse response) {
+        return act(authentication, model, response,
+                acting -> accountRoles.assign(acting.orElseThrow(), parse(id), role));
+    }
+
     @GetMapping(PATH + "/{id}/delete")
     String confirmDelete(@PathVariable String id, Model model) {
         var account = actors.findById(parse(id))
@@ -152,7 +168,7 @@ class AdminAccountPagesController {
     }
 
     private String confirmation(Actor account, Model model) {
-        model.addAttribute("account", Row.from(account, null, actors.isLocal(account), false, false, false, false));
+        model.addAttribute("account", Row.from(account, Role.USER, actors.isLocal(account), false, false, false, false, List.of()));
         return "admin-account-delete";
     }
 
@@ -166,15 +182,37 @@ class AdminAccountPagesController {
         var limited = moderation.limitedByAdminAmong(ids);
         var disabled = moderation.disabledAmong(ids);
         var sensitized = moderation.sensitizedAmong(ids);
+        var self = self(authentication);
+        var viewer = accounts.roleOf(self);
+        var assignable = Stream.concat(Stream.of(Role.USER), accountRoles.list().stream())
+                .filter(role -> AccountRoles.mayGive(viewer, role))
+                .toList();
         model.addAttribute("accounts", found.stream()
-                .map(account -> Row.from(account, roles.get(account.id()), actors.isLocal(account),
+                .map(account -> Row.from(account, roles.getOrDefault(account.id(), Role.USER), actors.isLocal(account),
                         mediaRejected.contains(account.id()), limited.contains(account.id()),
-                        disabled.contains(account.id()), sensitized.contains(account.id())))
+                        disabled.contains(account.id()), sensitized.contains(account.id()),
+                        actors.isLocal(account) && !account.id().equals(self)
+                                ? roleChoices(viewer, roles.getOrDefault(account.id(), Role.USER), assignable)
+                                : List.of()))
                 .toList());
         model.addAttribute("older", found.size() == filter.limit() ? found.getLast().id() : null);
         model.addAttribute("username", prefix == null ? "" : prefix);
-        model.addAttribute("canDelete", accounts.can(self(authentication), Permission.DELETE_USER_DATA));
+        model.addAttribute("canDelete", viewer.can(Permission.DELETE_USER_DATA));
         return "admin-accounts";
+    }
+
+    /**
+     * @return the roles the viewer can give an account, and the one it has now, or none if they can't change it
+     */
+    private static List<RoleChoice> roleChoices(Role viewer, Role current, List<Role> assignable) {
+        if (!AccountRoles.mayEdit(viewer, current)) {
+            return List.of();
+        }
+        // The current one can have permissions the viewer lacks, so that they could take it away but not give it.
+        return Stream.concat(Stream.of(current), assignable.stream())
+                .distinct()
+                .map(role -> new RoleChoice(role.id(), role.isUser() ? "No role" : role.name()))
+                .toList();
     }
 
     private static UUID parse(String id) {
@@ -192,33 +230,35 @@ class AdminAccountPagesController {
      * @param server the account's own server, shown when its address names another domain, since that's the one a domain
      *               block has to name
      * @param role   the name of the account's role, or null for a regular user or a remote account
+     * @param roles  what the account's role can be changed to, starting with what it is, or empty if it can't be
      * @param limited whether an admin has limited the account itself, which is what its buttons undo, whatever its server's
      *                block does
      * @param disabled whether an admin has disabled the account's logins
      * @param sensitized whether an admin has had the account's media marked sensitive
      */
     record Row(UUID id, String username, String handle, @Nullable String server, @Nullable String role, boolean local,
-               boolean suspended, boolean mediaRejected, boolean limited, boolean disabled, boolean sensitized) {
+               boolean suspended, boolean mediaRejected, boolean limited, boolean disabled, boolean sensitized,
+               List<RoleChoice> roles) {
 
         static Row from(
-                Actor account, @Nullable Role role, boolean local, boolean mediaRejected, boolean limited,
-                boolean disabled, boolean sensitized) {
+                Actor account, Role role, boolean local, boolean mediaRejected, boolean limited,
+                boolean disabled, boolean sensitized, List<RoleChoice> roles) {
             return new Row(
                     account.id(),
                     account.username(),
                     local ? account.username() : account.address(),
                     local ? null : account.serverNotInAddress(),
-                    role == null ? null : switch (role) {
-                        case ADMIN -> "Admin";
-                        case MODERATOR -> "Moderator";
-                        case USER -> null;
-                    },
+                    role.isUser() ? null : role.name(),
                     local,
                     account.isSuspended(),
                     mediaRejected,
                     limited,
                     disabled,
-                    sensitized);
+                    sensitized,
+                    roles);
         }
+    }
+
+    record RoleChoice(String id, String name) {
     }
 }

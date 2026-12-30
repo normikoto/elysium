@@ -905,7 +905,7 @@ class AccountModerationIntegrationTests {
      * Makes these the only admins. Other tests' admins share this database.
      */
     private void onlyAdmin(Actor... remaining) {
-        jdbc.sql("UPDATE account_credential SET role = 'USER' WHERE actor_id NOT IN (:ids)")
+        jdbc.sql("UPDATE account_credential SET role_id = NULL WHERE actor_id NOT IN (:ids)")
                 .param("ids", Arrays.stream(remaining).map(Actor::id).toList())
                 .update();
     }

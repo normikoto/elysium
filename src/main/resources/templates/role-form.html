@@ -1,0 +1,40 @@
+<!doctype html>
+<html xmlns:th="http://www.thymeleaf.org">
+<!-- The fields shared by the forms that create and change a role. Admin only has a color to change. -->
+<th:block th:fragment="fields(colorOnly)">
+    <th:block th:unless="${colorOnly}">
+        <label for="name">Name</label>
+        <input type="text" id="name" name="name" th:value="${name}" th:maxlength="${maxName}" required>
+    </th:block>
+    <label>
+        <input type="checkbox" name="useColor" value="true" th:checked="${useColor}">
+        Use a color
+    </label>
+    <label for="color">Color</label>
+    <input type="color" id="color" name="color" th:value="${color}">
+    <th:block th:unless="${colorOnly}">
+        <label for="position">Rank</label>
+        <input type="number" id="position" name="position" th:min="${minPosition}" th:max="${maxPosition}"
+               th:value="${position}" required>
+        <p class="hint">People can only act on accounts whose role ranks lower than theirs. Regular users rank 0, and admins 100.</p>
+        <label>
+            <input type="checkbox" name="badge" value="true" th:checked="${badge}">
+            Can be shown as a badge
+        </label>
+        <p class="hint">Lets people with this role choose to show it on their profile. It's hidden until they do.</p>
+        <fieldset>
+            <legend>Permissions</legend>
+            <p class="hint">
+                Leave them all off for a role that's only a label. Deleting accounts and giving roles are done from the
+                accounts page, so they also need the permission to suspend accounts. You can't change permissions that your
+                own role doesn't have.
+            </p>
+            <label th:each="permission : ${permissions}">
+                <input type="checkbox" name="permissions" th:value="${permission.value()}"
+                       th:checked="${permission.checked()}" th:disabled="${permission.disabled()}">
+                <span th:text="${permission.label()}"></span>
+            </label>
+        </fieldset>
+    </th:block>
+</th:block>
+</html>

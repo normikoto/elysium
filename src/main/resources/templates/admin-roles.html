@@ -1,0 +1,30 @@
+<!doctype html>
+<html xmlns:th="http://www.thymeleaf.org" th:replace="~{layout :: page('Roles', ~{::content})}">
+<th:block th:fragment="content">
+    <div class="wide">
+        <p>
+            A role lets an account use some of the admin pages, or is only a label. Give one to an account at
+            <a href="/admin/accounts">Accounts</a>. Each account has one role at most.
+        </p>
+        <p class="notice" role="alert" th:if="${error != null}" th:text="${error}"></p>
+        <div class="status" th:each="role : ${roles}">
+            <p class="status-meta">
+                <strong><span class="role-color" th:unless="${role.color().isEmpty()}"
+                              th:style="|background: ${role.color()}|"></span>
+                    <th:block th:text="${role.name()}"></th:block></strong>
+                <span th:text="|Rank ${role.position()}|"></span>
+                <span th:text="|${role.accounts()} ${role.accounts() == 1 ? 'account' : 'accounts'}|"></span>
+            </p>
+            <a th:if="${role.editable()}" th:href="@{/admin/roles/{id}(id=${role.id()})}"
+               th:aria-label="|Edit ${role.name()}|">Edit</a>
+        </div>
+
+        <h2>New role</h2>
+        <form method="post" th:action="@{/admin/roles}">
+            <th:block th:replace="~{role-form :: fields(false)}"></th:block>
+            <button type="submit">Add role</button>
+        </form>
+        <p><a href="/admin">Back to admin</a></p>
+    </div>
+</th:block>
+</html>

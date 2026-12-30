@@ -4,26 +4,25 @@ import dev.biribiri.elysium.actor.ActorService;
 import dev.biribiri.elysium.auth.Role;
 import org.springframework.beans.factory.annotation.Autowired;
 import picocli.CommandLine.Command;
-import picocli.CommandLine.ITypeConverter;
 import picocli.CommandLine.Model.CommandSpec;
 import picocli.CommandLine.Parameters;
 import picocli.CommandLine.Spec;
-import picocli.CommandLine.TypeConversionException;
 
-import java.util.Locale;
 import java.util.concurrent.Callable;
+import java.util.stream.Collectors;
 
 @Command(
         name = "set-role",
         mixinStandardHelpOptions = true,
-        description = "Gives a local account the admin or moderator role, or makes it a regular user. Takes effect without "
-                + "restarting the server.")
+        description = "Gives a local account a role, or makes it a regular user. Takes effect without restarting the "
+                + "server.")
 // picocli sets the spec and parameters before call().
 @SuppressWarnings("NullAway.Init")
 class SetRoleCommand implements Callable<Integer> {
 
     private ActorService actors;
     private LocalAccounts accounts;
+    private AccountRoles roles;
 
     @Spec
     private CommandSpec spec;
@@ -34,14 +33,14 @@ class SetRoleCommand implements Callable<Integer> {
     @Parameters(
             index = "1",
             paramLabel = "ROLE",
-            description = "admin, moderator, or user to remove the account's role.",
-            converter = RoleConverter.class)
-    private Role role;
+            description = "admin, moderator, the name of a role made at /admin/roles, or user to remove the account's role.")
+    private String roleName;
 
     @Autowired
-    void wire(ActorService actors, LocalAccounts accounts) {
+    void wire(ActorService actors, LocalAccounts accounts, AccountRoles roles) {
         this.actors = actors;
         this.accounts = accounts;
+        this.roles = roles;
     }
 
     @Override
@@ -54,46 +53,36 @@ class SetRoleCommand implements Callable<Integer> {
             err.println("There's no local account named " + username);
             return 1;
         }
+        // Looked up here rather than by a converter, since arguments are parsed before there's a database to ask.
+        var found = roles.findByName(roleName);
+        if (found.isEmpty()) {
+            err.println("There's no role named " + roleName + ". The roles are "
+                    + roles.list().stream().map(Role::name).collect(Collectors.joining(", ")) + ", or user for none.");
+            return 1;
+        }
 
-        var change = accounts.setRole(actor.get().id(), role);
+        var role = found.get();
+        var change = accounts.setRole(actor.get().id(), role.id());
         if (change.isEmpty()) {
             err.println(username + " has no password, so it can't log in. Set one first with reset-password.");
             return 1;
         }
 
-        var name = switch (role) {
-            case ADMIN -> "an admin";
-            case MODERATOR -> "a moderator";
-            case USER -> "a regular user";
-        };
         if (change.get().changed()) {
-            out.println(username + " is now " + name + ".");
+            out.println(username + (role.isUser() ? " is now a regular user." : " now has the " + role.name() + " role."));
             if (change.get().revokedApps()) {
                 out.println("Applications that had admin scopes on this account lost their access, and need authorizing again.");
             }
-            if (role == Role.USER) {
+            if (role.isUser()) {
                 out.println("Anyone already logged in through a browser stays logged in, and would have the role again if "
                         + "it comes back. If the account may be compromised, run reset-password before giving it back.");
             }
         } else {
-            out.println(username + " is already " + name + ".");
+            out.println(username + (role.isUser() ? " is already a regular user." : " already has the " + role.name() + " role."));
         }
-        if (!change.get().roleManagersRemain()) {
+        if (!change.get().adminsRemain()) {
             out.println("This server has no admins. Use this command to choose one.");
         }
         return 0;
-    }
-
-    static class RoleConverter implements ITypeConverter<Role> {
-
-        @Override
-        public Role convert(String value) {
-            return switch (value.toLowerCase(Locale.ROOT)) {
-                case "admin" -> Role.ADMIN;
-                case "moderator" -> Role.MODERATOR;
-                case "user" -> Role.USER;
-                default -> throw new TypeConversionException("expected admin, moderator, or user");
-            };
-        }
     }
 }

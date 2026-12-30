@@ -42,14 +42,14 @@ class FirstAccountIsolationTests {
     @Test
     void anAccountThatWaitedForTheFirstIsNotAnAdmin() throws Exception {
         try (var executor = Executors.newSingleThreadExecutor()) {
-            var second = new AtomicReference<Future<Optional<Role>>>();
+            var second = new AtomicReference<Future<Optional<String>>>();
             transaction.executeWithoutResult(status -> {
-                assertThat(accounts.createAccount("first", PASSWORD)).contains(Role.ADMIN);
+                assertThat(accounts.createAccount("first", PASSWORD)).contains(Role.ADMIN_ID);
                 second.set(executor.submit(() -> accounts.createAccount("second", PASSWORD)));
                 awaitSomethingWaitingForALock();
             });
 
-            assertThat(second.get().get(30, TimeUnit.SECONDS)).contains(Role.USER);
+            assertThat(second.get().get(30, TimeUnit.SECONDS)).contains(Role.USER_ID);
         }
     }
 

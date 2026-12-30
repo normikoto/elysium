@@ -1,12 +1,9 @@
 package dev.biribiri.elysium.auth;
 
-import java.util.Collection;
-import java.util.stream.Collectors;
-
 /**
  * SQL conditions on local accounts' roles, for other modules to filter what only some roles see in their own queries,
  * before paging or counting. They're read each time, as permissions are checked for each request, so that changing a role
- * applies straight away. The roles are listed from {@link Role}, so that no query names one.
+ * applies straight away.
  */
 public final class RoleSql {
 
@@ -18,8 +15,7 @@ public final class RoleSql {
      * account.
      */
     public static String viewerCan(Permission permission) {
-        return "EXISTS (SELECT 1 FROM account_credential ac WHERE ac.actor_id = :viewer AND ac.role IN ("
-                + names(Role.withPermission(permission)) + "))";
+        return "EXISTS (SELECT 1 FROM account_credential ac WHERE ac.actor_id = :viewer AND " + can("ac", permission) + ")";
     }
 
     /**
@@ -28,7 +24,7 @@ public final class RoleSql {
      * @param credential the alias of {@code account_credential} in the query
      */
     public static String isStaff(String credential) {
-        return credential + ".role IN (" + names(Role.staff()) + ")";
+        return roleMatches(credential, "cardinality(ar.permissions) > 0");
     }
 
     /**
@@ -37,11 +33,15 @@ public final class RoleSql {
      * @param credential the alias of {@code account_credential} in the query
      */
     public static String can(String credential, Permission permission) {
-        return credential + ".role IN (" + names(Role.withPermission(permission)) + ")";
+        // Permission names are constants, so quoting them here can't inject anything.
+        return roleMatches(credential, "'" + permission.name() + "' = ANY (ar.permissions)");
     }
 
-    private static String names(Collection<Role> roles) {
-        // Role names are constants, so quoting them here can't inject anything.
-        return roles.stream().map(role -> "'" + role.name() + "'").collect(Collectors.joining(", "));
+    /**
+     * An admin's permissions aren't stored, since it always has all of them, including ones added since.
+     */
+    private static String roleMatches(String credential, String condition) {
+        return "EXISTS (SELECT 1 FROM account_role ar WHERE ar.id = " + credential + ".role_id AND (ar.id = '"
+                + Role.ADMIN_ID + "' OR " + condition + "))";
     }
 }

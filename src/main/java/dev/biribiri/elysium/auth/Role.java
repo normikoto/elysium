@@ -1,43 +1,45 @@
 package dev.biribiri.elysium.auth;
 
-import java.util.Arrays;
-import java.util.EnumSet;
-import java.util.List;
 import java.util.Set;
 
 /**
- * The built-in roles a local account can have, which is stored as its name in {@code account_credential.role}. Code
- * outside this enum checks a {@link Permission} rather than which role an account has.
+ * A role a local account can have. Admins define their own beside the built-in Admin and Moderator, which they can also
+ * change, Admin's color only. Code checks a {@link Permission} rather than which role an account has.
+ *
+ * @param id          {@link #ADMIN_ID}, {@link #MODERATOR_ID}, {@link #USER_ID}, or a custom role's UUID
+ * @param color       such as {@code #1f6feb}, or empty for none
+ * @param position    where the role ranks, as on Mastodon: higher ones can act on accounts with lower ones
+ * @param badge       whether accounts can show the role on their profile, if they also choose to
+ * @param permissions every permission, for an admin
  */
-public enum Role {
-    USER(0, EnumSet.noneOf(Permission.class)),
-    MODERATOR(10, EnumSet.of(Permission.MANAGE_REPORTS, Permission.MANAGE_USERS, Permission.MANAGE_TAXONOMIES,
-            Permission.VIEW_DASHBOARD)),
-    ADMIN(100, EnumSet.allOf(Permission.class));
+public record Role(String id, String name, String color, int position, boolean badge, Set<Permission> permissions) {
 
-    private final int position;
-    // Set.copyOf makes it unmodifiable, which Error Prone can't tell from the type without Guava's ImmutableSet.
-    @SuppressWarnings("ImmutableEnumChecker")
-    private final Set<Permission> permissions;
-
-    Role(int position, Set<Permission> permissions) {
-        this.position = position;
-        this.permissions = Set.copyOf(permissions);
-    }
+    public static final String ADMIN_ID = "admin";
+    public static final String MODERATOR_ID = "moderator";
+    public static final String USER_ID = "user";
 
     /**
-     * Where the role ranks, as on Mastodon: higher ones can act on accounts with lower ones.
+     * What an account without a role has. It isn't stored, and can't be changed.
      */
-    public int position() {
-        return position;
-    }
+    public static final Role USER = new Role(USER_ID, "User", "", 0, false, Set.of());
 
-    public Set<Permission> permissions() {
-        return permissions;
+    public Role {
+        permissions = Set.copyOf(permissions);
     }
 
     public boolean can(Permission permission) {
         return permissions.contains(permission);
+    }
+
+    public boolean isAdmin() {
+        return id.equals(ADMIN_ID);
+    }
+
+    /**
+     * Whether this is the role of an account that wasn't given one.
+     */
+    public boolean isUser() {
+        return id.equals(USER_ID);
     }
 
     /**
@@ -48,18 +50,10 @@ public enum Role {
     }
 
     /**
-     * Whether an account with this role may act on one with the other, such as by suspending it. One that can manage roles
-     * may also act on its own rank, since it could give itself any role anyway, so that admins can act on each other.
+     * Whether an account with this role may act on one with the other, such as by suspending it. Admins may also act on each
+     * other, since nobody ranks above them.
      */
     public boolean outranks(Role other) {
-        return position > other.position || (position == other.position && can(Permission.MANAGE_ROLES));
-    }
-
-    public static List<Role> withPermission(Permission permission) {
-        return Arrays.stream(values()).filter(role -> role.can(permission)).toList();
-    }
-
-    public static List<Role> staff() {
-        return Arrays.stream(values()).filter(Role::isStaff).toList();
+        return position > other.position || (isAdmin() && other.isAdmin());
     }
 }

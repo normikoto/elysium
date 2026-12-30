@@ -70,7 +70,7 @@ class JobAdminIntegrationTests {
         mockMvc.perform(get(UI + "/history/all").session(session).accept(MediaType.TEXT_HTML))
                 .andExpect(status().is3xxRedirection());
 
-        var account = account(Role.ADMIN);
+        var account = account(Role.ADMIN_ID);
         mockMvc.perform(post("/login").with(csrf()).session(session)
                         .param("username", account)
                         .param("password", PASSWORD))
@@ -98,7 +98,7 @@ class JobAdminIntegrationTests {
         mockMvc.perform(get(UI).session(session).accept(MediaType.TEXT_HTML))
                 .andExpect(status().is3xxRedirection());
 
-        var account = account(Role.USER);
+        var account = account(Role.USER_ID);
         mockMvc.perform(post("/login").with(csrf()).session(session)
                         .param("username", account)
                         .param("password", PASSWORD))
@@ -113,7 +113,7 @@ class JobAdminIntegrationTests {
         mockMvc.perform(get(path).session(session).accept(MediaType.TEXT_HTML))
                 .andExpect(status().isForbidden());
 
-        var account = account(Role.ADMIN);
+        var account = account(Role.ADMIN_ID);
         mockMvc.perform(post("/login").with(csrf()).session(session)
                         .param("username", account)
                         .param("password", PASSWORD))
@@ -128,7 +128,7 @@ class JobAdminIntegrationTests {
 
     @Test
     void aRegularUserCannotReachTheUi() throws Exception {
-        var session = logIn(account(Role.USER));
+        var session = logIn(account(Role.USER_ID));
 
         mockMvc.perform(get(UI).session(session).accept(MediaType.TEXT_HTML)).andExpect(status().isForbidden());
         mockMvc.perform(get(API + "/tasks/all").session(session)).andExpect(status().isForbidden());
@@ -136,7 +136,7 @@ class JobAdminIntegrationTests {
 
     @Test
     void theUnprefixedPathsAreClosedEvenToAdmins() throws Exception {
-        var session = logIn(account(Role.ADMIN));
+        var session = logIn(account(Role.ADMIN_ID));
 
         mockMvc.perform(get("/db-scheduler").session(session)).andExpect(status().isNotFound());
         mockMvc.perform(get("/db-scheduler-api/config").session(session)).andExpect(status().isNotFound());
@@ -150,7 +150,7 @@ class JobAdminIntegrationTests {
             UI + "/activity-delivery/page/2",
             UI + "/history/activity-delivery/someid"})
     void everyRouteInTheUiCanBeReloaded(String path) throws Exception {
-        mockMvc.perform(get(path).session(logIn(account(Role.ADMIN))).accept(MediaType.TEXT_HTML))
+        mockMvc.perform(get(path).session(logIn(account(Role.ADMIN_ID))).accept(MediaType.TEXT_HTML))
                 .andExpect(status().isOk())
                 .andExpect(content().contentTypeCompatibleWith(MediaType.TEXT_HTML))
                 .andExpect(content().string(containsString("<div id=\"root\">")));
@@ -158,7 +158,7 @@ class JobAdminIntegrationTests {
 
     @Test
     void theUiFilesAreStillServedAsFiles() throws Exception {
-        mockMvc.perform(get(UI + "/favicon.svg").session(logIn(account(Role.ADMIN))))
+        mockMvc.perform(get(UI + "/favicon.svg").session(logIn(account(Role.ADMIN_ID))))
                 .andExpect(status().isOk())
                 .andExpect(content().contentTypeCompatibleWith("image/svg+xml"));
     }
@@ -168,7 +168,7 @@ class JobAdminIntegrationTests {
     @Test
     void anAdminCanSeeAJobsDataAndWhyItFailed() throws Exception {
         var job = failedJob();
-        var session = logIn(account(Role.ADMIN));
+        var session = logIn(account(Role.ADMIN_ID));
 
         mockMvc.perform(get(API + "/tasks/all").session(session)
                         .queryParam("filter", "FAILED")
@@ -193,7 +193,7 @@ class JobAdminIntegrationTests {
     void anAdminsOwnPageCanDeleteAJob() throws Exception {
         var job = failedJob();
 
-        mockMvc.perform(post(API + "/tasks/delete").session(logIn(account(Role.ADMIN)))
+        mockMvc.perform(post(API + "/tasks/delete").session(logIn(account(Role.ADMIN_ID)))
                         .header("Origin", ORIGIN)
                         .queryParam("id", job)
                         .queryParam("name", "activity-delivery"))
@@ -206,7 +206,7 @@ class JobAdminIntegrationTests {
     void anAdminsOwnPageCanRetryAJob() throws Exception {
         var job = failedJob();
 
-        mockMvc.perform(post(API + "/tasks/rerun").session(logIn(account(Role.ADMIN)))
+        mockMvc.perform(post(API + "/tasks/rerun").session(logIn(account(Role.ADMIN_ID)))
                         .header("Origin", ORIGIN)
                         .queryParam("id", job)
                         .queryParam("name", "activity-delivery")
@@ -227,7 +227,7 @@ class JobAdminIntegrationTests {
     void aPageOnAnotherOriginCannotChangeJobs(String origin) throws Exception {
         var job = failedJob();
 
-        mockMvc.perform(post(API + "/tasks/delete").session(logIn(account(Role.ADMIN)))
+        mockMvc.perform(post(API + "/tasks/delete").session(logIn(account(Role.ADMIN_ID)))
                         .header("Origin", origin)
                         .queryParam("id", job)
                         .queryParam("name", "activity-delivery"))
@@ -239,7 +239,7 @@ class JobAdminIntegrationTests {
     @Test
     void aRequestWithNoOriginNeedsAToken() throws Exception {
         var job = failedJob();
-        var session = logIn(account(Role.ADMIN));
+        var session = logIn(account(Role.ADMIN_ID));
 
         mockMvc.perform(post(API + "/tasks/delete").session(session)
                         .queryParam("id", job)
@@ -257,7 +257,7 @@ class JobAdminIntegrationTests {
     @Test
     void theOriginOnlyStandsInForATokenOnTheJobApi() throws Exception {
         mockMvc.perform(post("/admin/accounts/" + UUID.randomUUID() + "/suspend")
-                        .session(logIn(account(Role.ADMIN)))
+                        .session(logIn(account(Role.ADMIN_ID)))
                         .header("Origin", ORIGIN))
                 .andExpect(status().isForbidden());
     }
@@ -270,7 +270,7 @@ class JobAdminIntegrationTests {
                         .queryParam("id", job)
                         .queryParam("name", "activity-delivery"))
                 .andExpect(status().isForbidden());
-        mockMvc.perform(post(API + "/tasks/delete").session(logIn(account(Role.USER)))
+        mockMvc.perform(post(API + "/tasks/delete").session(logIn(account(Role.USER_ID)))
                         .header("Origin", ORIGIN)
                         .queryParam("id", job)
                         .queryParam("name", "activity-delivery"))
@@ -316,7 +316,7 @@ class JobAdminIntegrationTests {
                 .single() > 0;
     }
 
-    private String account(Role role) {
+    private String account(String role) {
         var username = "jobadmin" + nextAccount.incrementAndGet();
         assertThat(accounts.createAccount(username, PASSWORD)).isPresent();
         accounts.setRole(actors.findLocalByUsername(username).orElseThrow().id(), role);

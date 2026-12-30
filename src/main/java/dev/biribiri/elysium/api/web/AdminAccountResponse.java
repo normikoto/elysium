@@ -1,5 +1,6 @@
 package dev.biribiri.elysium.api.web;
 
+import dev.biribiri.elysium.auth.Permission;
 import io.swagger.v3.oas.annotations.media.Schema;
 import org.jspecify.annotations.Nullable;
 import tools.jackson.databind.PropertyNamingStrategies;
@@ -51,7 +52,51 @@ record AdminAccountResponse(
         AccountResponse account
 ) {
 
-    @Schema(name = "AdminAccountRole", description = "Only has a `name`.")
-    record Role(@Schema(allowableValues = {"Admin", "Moderator", "User"}) String name) {
+    /**
+     * Mastodon's Role entity.
+     */
+    @Schema(name = "AdminAccountRole", description = "The account's role. One without a role has `User`.")
+    record Role(
+            @Schema(description = "`admin`, `moderator`, `user`, or a custom role's UUID.")
+            String id,
+            String name,
+            @Schema(description = "Such as `#1f6feb`, or empty for none.")
+            String color,
+            @Schema(description = """
+                    Mastodon's permission flags, as a decimal number. Flags for what doesn't exist here are never set, \
+                    and an admin always has `Administrator`.""")
+            String permissions,
+            @Schema(description = """
+                    Whether accounts can show the role on their profile. Each one also has to choose to.""")
+            boolean highlighted) {
+
+        private static final int ADMINISTRATOR = 1;
+
+        static Role of(dev.biribiri.elysium.auth.Role role) {
+            var flags = role.isAdmin() ? ADMINISTRATOR : 0;
+            for (var permission : role.permissions()) {
+                flags |= flag(permission);
+            }
+            return new Role(role.id(), role.name(), role.color(), Integer.toString(flags), role.badge());
+        }
+
+        private static int flag(Permission permission) {
+            return switch (permission) {
+                case VIEW_DEVOPS -> 1 << 1;
+                case VIEW_DASHBOARD -> 1 << 3;
+                case MANAGE_REPORTS -> 1 << 4;
+                case MANAGE_FEDERATION -> 1 << 5;
+                case MANAGE_SETTINGS -> 1 << 6;
+                case MANAGE_BLOCKS -> 1 << 7;
+                case MANAGE_TAXONOMIES -> 1 << 8;
+                case MANAGE_USERS -> 1 << 10;
+                case MANAGE_INVITES -> 1 << 11;
+                case MANAGE_RULES -> 1 << 12;
+                case MANAGE_ANNOUNCEMENTS -> 1 << 13;
+                case MANAGE_CUSTOM_EMOJIS -> 1 << 14;
+                case MANAGE_ROLES -> 1 << 17;
+                case DELETE_USER_DATA -> 1 << 19;
+            };
+        }
     }
 }

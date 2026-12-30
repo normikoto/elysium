@@ -1,0 +1,28 @@
+<!doctype html>
+<html xmlns:th="http://www.thymeleaf.org" th:replace="~{layout :: page(${role.name()}, ~{::content})}">
+<th:block th:fragment="content">
+    <div class="wide">
+        <p class="notice" role="alert" th:if="${error != null}" th:text="${error}"></p>
+        <p th:unless="${editable}">This role doesn't rank below yours, so you can't change it.</p>
+        <th:block th:if="${editable}">
+            <p th:if="${role.isAdmin()}">Admins can always do everything, so only the role's color can change.</p>
+            <form method="post" th:action="@{/admin/roles/{id}(id=${role.id()})}">
+                <th:block th:replace="~{role-form :: fields(${role.isAdmin()})}"></th:block>
+                <p class="hint" th:unless="${role.isAdmin()}">
+                    Adding a permission signs apps with admin access out of every account with this role, and they need
+                    authorizing again.
+                </p>
+                <button type="submit">Save</button>
+            </form>
+            <th:block th:if="${deletable}">
+                <h2>Delete this role</h2>
+                <p th:text="|This can't be undone. ${accounts} ${accounts == 1 ? 'account has' : 'accounts have'} this role, and would become ${accounts == 1 ? 'a regular user' : 'regular users'}.|"></p>
+                <form method="post" th:action="@{/admin/roles/{id}/delete(id=${role.id()})}">
+                    <button type="submit">Delete role</button>
+                </form>
+            </th:block>
+        </th:block>
+        <p><a href="/admin/roles">Back to roles</a></p>
+    </div>
+</th:block>
+</html>

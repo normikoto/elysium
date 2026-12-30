@@ -70,20 +70,20 @@ class AdminRoleIntegrationTests {
 
     @Test
     void removingAndGivingTheRoleApplyToAnExistingSession() throws Exception {
-        var account = account(Role.ADMIN);
+        var account = account(Role.ADMIN_ID);
         var session = logIn(account);
         mockMvc.perform(get("/admin").session(session)).andExpect(status().isOk());
 
-        accounts.setRole(account.id(), Role.USER);
+        accounts.setRole(account.id(), Role.USER_ID);
         mockMvc.perform(get("/admin").session(session)).andExpect(status().isForbidden());
 
-        accounts.setRole(account.id(), Role.ADMIN);
+        accounts.setRole(account.id(), Role.ADMIN_ID);
         mockMvc.perform(get("/admin").session(session)).andExpect(status().isOk());
     }
 
     @Test
     void tokensCannotReachAdminPages() throws Exception {
-        var account = account(Role.ADMIN);
+        var account = account(Role.ADMIN_ID);
         var token = userToken(registerApp("read admin:read"), logIn(account), "read admin:read");
 
         mockMvc.perform(get("/admin").header("Authorization", "Bearer " + token))
@@ -92,8 +92,8 @@ class AdminRoleIntegrationTests {
 
     @Test
     void onlyAdminsSeeTheFrontPageAndALinkToIt() throws Exception {
-        var admin = logIn(account(Role.ADMIN));
-        var user = logIn(account(Role.USER));
+        var admin = logIn(account(Role.ADMIN_ID));
+        var user = logIn(account(Role.USER_ID));
 
         mockMvc.perform(get("/admin").session(admin))
                 .andExpect(status().isOk())
@@ -114,12 +114,12 @@ class AdminRoleIntegrationTests {
 
     @Test
     void adminScopesWorkOnlyWhileTheAccountIsAnAdmin() throws Exception {
-        var account = account(Role.ADMIN);
+        var account = account(Role.ADMIN_ID);
         var token = userToken(registerApp("read admin:read"), logIn(account), "read admin:read");
         assertThat(introspect(token).scopes()).contains("read", "admin:read", "admin:read:accounts");
 
         // Written directly, because setRole would also revoke the token, and this has to hold without that.
-        jdbc.sql("UPDATE account_credential SET role = 'USER' WHERE actor_id = :actorId")
+        jdbc.sql("UPDATE account_credential SET role_id = NULL WHERE actor_id = :actorId")
                 .param("actorId", account.id())
                 .update();
 
@@ -133,10 +133,10 @@ class AdminRoleIntegrationTests {
         var scopes = "read write follow push admin";
         var app = registerApp(scopes);
 
-        assertThat(introspect(userToken(app, logIn(account(Role.ADMIN)), scopes)).scopes())
+        assertThat(introspect(userToken(app, logIn(account(Role.ADMIN_ID)), scopes)).scopes())
                 .contains("admin", "admin:read", "admin:write", "admin:read:accounts", "admin:write:reports");
 
-        var user = logIn(account(Role.USER));
+        var user = logIn(account(Role.USER_ID));
         mockMvc.perform(get(URI.create(authorize(app, user, scopes))).session(user))
                 .andExpect(status().isOk())
                 .andExpect(content().string(not(containsString("<code>admin</code>"))))
@@ -148,12 +148,12 @@ class AdminRoleIntegrationTests {
 
     @Test
     void changingTheRoleRevokesTokensWithAdminScopes() throws Exception {
-        var account = account(Role.ADMIN);
+        var account = account(Role.ADMIN_ID);
         var token = userToken(registerApp("read admin:read"), logIn(account), "read admin:read");
         var pleromaToken = userToken(registerApp("read admin"), logIn(account), "read admin");
         var plainToken = userToken(registerApp("read"), logIn(account), "read");
 
-        accounts.setRole(account.id(), Role.USER);
+        accounts.setRole(account.id(), Role.USER_ID);
 
         assertThatThrownBy(() -> introspect(token)).isInstanceOf(BadOpaqueTokenException.class);
         assertThatThrownBy(() -> introspect(pleromaToken)).isInstanceOf(BadOpaqueTokenException.class);
@@ -178,7 +178,7 @@ class AdminRoleIntegrationTests {
     @Test
     void theConsentPageShowsAdminScopesOnlyToAdmins() throws Exception {
         var app = registerApp("read admin:read");
-        var session = logIn(account(Role.USER));
+        var session = logIn(account(Role.USER_ID));
         var consent = authorize(app, session, "read admin:read");
 
         mockMvc.perform(get(URI.create(consent)).session(session))
@@ -189,7 +189,7 @@ class AdminRoleIntegrationTests {
                 .andExpect(content().string(containsString("has no admin or moderator role")))
                 .andExpect(content().string(containsString(">Authorize<")));
 
-        var admin = logIn(account(Role.ADMIN));
+        var admin = logIn(account(Role.ADMIN_ID));
         mockMvc.perform(get(URI.create(authorize(app, admin, "read admin:read"))).session(admin))
                 .andExpect(status().isOk())
                 .andExpect(content().string(containsString("<code>admin:read</code>")))
@@ -199,7 +199,7 @@ class AdminRoleIntegrationTests {
 
     @Test
     void theConsentPageOnlyOffersDenyForOnlyAdminScopes() throws Exception {
-        var session = logIn(account(Role.USER));
+        var session = logIn(account(Role.USER_ID));
         var consent = authorize(registerApp("admin:read"), session, "admin:read");
 
         mockMvc.perform(get(URI.create(consent)).session(session))
@@ -211,7 +211,7 @@ class AdminRoleIntegrationTests {
 
     @Test
     void aForgedApprovalDoesNotGiveARegularUserAdminScopes() throws Exception {
-        var account = account(Role.USER);
+        var account = account(Role.USER_ID);
         var session = logIn(account);
         var app = registerApp("read admin:read");
         var consent = authorize(app, session, "read admin:read");
@@ -239,7 +239,7 @@ class AdminRoleIntegrationTests {
 
     @Test
     void aForgedApprovalOfOnlyAdminScopesIsADenial() throws Exception {
-        var session = logIn(account(Role.USER));
+        var session = logIn(account(Role.USER_ID));
         var app = registerApp("admin:read");
         var consent = authorize(app, session, "admin:read");
 
@@ -250,7 +250,7 @@ class AdminRoleIntegrationTests {
 
     @Test
     void anApprovalFromBeforeTheRoleExistedHasNoEffect() throws Exception {
-        var account = account(Role.USER);
+        var account = account(Role.USER_ID);
         var session = logIn(account);
         var app = registerApp("read admin:read");
         jdbc.sql("""
@@ -284,7 +284,7 @@ class AdminRoleIntegrationTests {
     private record App(String id, String clientId, String clientSecret) {
     }
 
-    private Account account(Role role) {
+    private Account account(String role) {
         var username = "adminrole" + nextAccount.incrementAndGet();
         assertThat(accounts.createAccount(username, PASSWORD)).isPresent();
         var id = actors.findLocalByUsername(username).orElseThrow().id();

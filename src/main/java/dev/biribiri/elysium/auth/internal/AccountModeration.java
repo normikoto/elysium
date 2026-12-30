@@ -22,7 +22,7 @@ import java.util.UUID;
 
 /**
  * The server's {@link AccountActions}. It refuses to let staff act on their own account or on one they don't outrank, or
- * to leave the server without an active account that can manage roles.
+ * to leave the server without an active admin.
  */
 @Service
 class AccountModeration implements AccountActions {
@@ -44,7 +44,7 @@ class AccountModeration implements AccountActions {
         this.signUps = signUps;
         this.emailBlocks = emailBlocks;
         this.transaction = new TransactionTemplate(transactionManager);
-        // Whatever the database's default is, counting role managers has to see what's been committed while waiting for the
+        // Whatever the database's default is, counting admins has to see what's been committed while waiting for the
         // lock.
         this.transaction.setIsolationLevel(TransactionDefinition.ISOLATION_READ_COMMITTED);
     }
@@ -275,8 +275,8 @@ class AccountModeration implements AccountActions {
     }
 
     /**
-     * Stops a moderator from acting on an admin or another moderator, themselves included, so that they can't undo what an
-     * admin did to their own account. Only local accounts have roles. It has to run in the transaction that makes the
+     * Stops staff from acting on accounts whose role doesn't rank below theirs, their own included, so that they can't undo
+     * what an admin did to their account. Only local accounts have roles. It has to run in the transaction that makes the
      * change, after {@link LocalAccounts#lockRoleManagers} if that takes it, since it locks both accounts' roles until
      * the change commits, so that a role given meanwhile can't let it act on an account it no longer outranks.
      */
@@ -287,23 +287,22 @@ class AccountModeration implements AccountActions {
         var roles = accounts.lockRoles(List.of(account.id(), actingAccount.get()));
         var target = roles.getOrDefault(account.id(), Role.USER);
         if (!roles.getOrDefault(actingAccount.get(), Role.USER).outranks(target)) {
-            var name = switch (target) {
-                case ADMIN -> "an admin";
-                case MODERATOR -> "a moderator";
-                case USER -> "a regular user";
-            };
-            throw new AccountActionRefusedException(
-                    "That account is " + name + ", so only someone whose role ranks above it can do that.");
+            throw outranked(target);
         }
     }
 
+    static AccountActionRefusedException outranked(Role target) {
+        return new AccountActionRefusedException("That account has the " + target.name()
+                + " role, so only someone whose role ranks above it can do that.");
+    }
+
     /**
-     * Refuses to leave the server without an active account that can manage roles, who'd otherwise need a command to choose
-     * a new one. The caller has to have taken {@link LocalAccounts#lockRoleManagers} in the same transaction, so that this
-     * is still true when the change commits.
+     * Refuses to leave the server without an active admin, which would need a command to choose a new one. The caller has to
+     * have taken {@link LocalAccounts#lockRoleManagers} in the same transaction, so that this is still true when the change
+     * commits.
      */
     private void refuseIfLastAdmin(UUID accountId, String message) {
-        if (accounts.isLastRoleManager(accountId)) {
+        if (accounts.isLastAdmin(accountId)) {
             throw new AccountActionRefusedException(message);
         }
     }

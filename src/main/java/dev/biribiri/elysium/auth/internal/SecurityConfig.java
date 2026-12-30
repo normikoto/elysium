@@ -467,6 +467,8 @@ class SecurityConfig {
                         .access(permissionAccess.require(Permission.MANAGE_REPORTS))
                         .requestMatchers("/admin/accounts/*/delete")
                         .access(permissionAccess.require(Permission.DELETE_USER_DATA))
+                        .requestMatchers("/admin/roles/**", "/admin/accounts/*/role")
+                        .access(permissionAccess.require(Permission.MANAGE_ROLES))
                         .requestMatchers("/admin/accounts/**", "/admin/sign-ups/**")
                         .access(permissionAccess.require(Permission.MANAGE_USERS))
                         .requestMatchers("/admin/trends/**").access(permissionAccess.require(Permission.MANAGE_TAXONOMIES))

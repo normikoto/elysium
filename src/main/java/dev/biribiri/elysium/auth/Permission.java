@@ -2,7 +2,7 @@ package dev.biribiri.elysium.auth;
 
 /**
  * What a role lets its accounts do on this server. Access checks name a permission, never a role, so that what each role
- * can do is decided in {@link Role} alone. The names follow Mastodon's role permissions.
+ * can do is up to the admins who define it. They're stored by name, so renaming one needs a migration. The names follow Mastodon's role permissions.
  */
 public enum Permission {
     /** Reports, and finding and removing statuses. */
@@ -27,6 +27,6 @@ public enum Permission {
     VIEW_DASHBOARD,
     /** The background job pages. */
     VIEW_DEVOPS,
-    /** Giving and taking away roles. The server always keeps an active account that has it. */
+    /** Defining, giving, and taking away roles that rank below one's own. */
     MANAGE_ROLES
 }

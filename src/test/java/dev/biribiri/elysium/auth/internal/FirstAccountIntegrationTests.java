@@ -77,18 +77,18 @@ class FirstAccountIntegrationTests {
 
         assertThat(actors.hasLocalAccounts()).isFalse();
         assertThat(actors.countLocal()).isZero();
-        assertThat(accounts.createAccount("first", PASSWORD)).contains(Role.ADMIN);
+        assertThat(accounts.createAccount("first", PASSWORD)).contains(Role.ADMIN_ID);
     }
 
     @Test
     void theFirstAccountIsAnAdminAndLaterOnesAreNot() {
-        assertThat(accounts.createAccount("first", PASSWORD)).contains(Role.ADMIN);
-        assertThat(accounts.createAccount("second", PASSWORD)).contains(Role.USER);
+        assertThat(accounts.createAccount("first", PASSWORD)).contains(Role.ADMIN_ID);
+        assertThat(accounts.createAccount("second", PASSWORD)).contains(Role.USER_ID);
 
-        assertThat(authorities("first")).containsExactlyInAnyOrder("ROLE_USER", "ROLE_ADMIN");
+        assertThat(authorities("first")).containsExactly("ROLE_USER");
         assertThat(authorities("second")).containsExactly("ROLE_USER");
-        assertThat(accounts.roleOf(id("first"))).isEqualTo(Role.ADMIN);
-        assertThat(accounts.roleOf(id("second"))).isEqualTo(Role.USER);
+        assertThat(accounts.roleOf(id("first")).id()).isEqualTo(Role.ADMIN_ID);
+        assertThat(accounts.roleOf(id("second")).id()).isEqualTo(Role.USER_ID);
     }
 
     @Test
@@ -107,7 +107,7 @@ class FirstAccountIntegrationTests {
         assertThatThrownBy(() -> accounts.createAccount("invalid", "short"))
                 .isInstanceOf(IllegalArgumentException.class);
 
-        assertThat(accounts.createAccount("first", PASSWORD)).contains(Role.ADMIN);
+        assertThat(accounts.createAccount("first", PASSWORD)).contains(Role.ADMIN_ID);
     }
 
     @Test
@@ -115,17 +115,17 @@ class FirstAccountIntegrationTests {
         actors.createLocalIfAbsent("passwordless", actor -> {
         });
 
-        assertThat(accounts.createAccount("next", PASSWORD)).contains(Role.USER);
+        assertThat(accounts.createAccount("next", PASSWORD)).contains(Role.USER_ID);
     }
 
     @Test
     void removingTheLastAdminDoesNotMakeTheNextAccountAnAdmin() {
         accounts.createAccount("first", PASSWORD);
-        accounts.setRole(id("first"), Role.USER);
+        accounts.setRole(id("first"), Role.USER_ID);
 
-        assertThat(accounts.createAccount("next", PASSWORD)).contains(Role.USER);
+        assertThat(accounts.createAccount("next", PASSWORD)).contains(Role.USER_ID);
         assertThat(accounts.signUp("signedup", PASSWORD)).isTrue();
-        assertThat(accounts.roleOf(id("signedup"))).isEqualTo(Role.USER);
+        assertThat(accounts.roleOf(id("signedup")).id()).isEqualTo(Role.USER_ID);
     }
 
     // The sign-up page
@@ -160,7 +160,7 @@ class FirstAccountIntegrationTests {
         mockMvc.perform(get("/signup")).andExpect(status().isOk());
         signUp("second").andExpect(redirectedUrl("/login?registered"));
 
-        assertThat(accounts.roleOf(id("second"))).isEqualTo(Role.USER);
+        assertThat(accounts.roleOf(id("second")).id()).isEqualTo(Role.USER_ID);
     }
 
     // Accounts created at the same time
@@ -169,15 +169,15 @@ class FirstAccountIntegrationTests {
     void anAccountCreatedWhileTheFirstIsBeingCreatedIsNotAnAdmin() throws Exception {
         var result = whileAnotherAccountIsBeingCreated(() -> accounts.createAccount("second", PASSWORD), true);
 
-        assertThat(result).contains(Role.USER);
-        assertThat(accounts.roleOf(id("first"))).isEqualTo(Role.ADMIN);
+        assertThat(result).contains(Role.USER_ID);
+        assertThat(accounts.roleOf(id("first")).id()).isEqualTo(Role.ADMIN_ID);
     }
 
     @Test
     void anAccountBecomesTheFirstIfTheOneBeforeItFails() throws Exception {
         var result = whileAnotherAccountIsBeingCreated(() -> accounts.createAccount("second", PASSWORD), false);
 
-        assertThat(result).contains(Role.ADMIN);
+        assertThat(result).contains(Role.ADMIN_ID);
         assertThat(actors.findLocalByUsername("first")).isEmpty();
     }
 
@@ -186,7 +186,7 @@ class FirstAccountIntegrationTests {
         var result = whileAnotherAccountIsBeingCreated(() -> accounts.signUp("second", PASSWORD), true);
 
         assertThat(result).isTrue();
-        assertThat(accounts.roleOf(id("second"))).isEqualTo(Role.USER);
+        assertThat(accounts.roleOf(id("second")).id()).isEqualTo(Role.USER_ID);
     }
 
     @Test
@@ -199,7 +199,7 @@ class FirstAccountIntegrationTests {
 
     @Test
     void manyAccountsCreatedAtOnceGiveOneAdmin() throws Exception {
-        var tasks = new ArrayList<Callable<Optional<Role>>>();
+        var tasks = new ArrayList<Callable<Optional<String>>>();
         for (var i = 0; i < 6; i++) {
             var username = "operator" + i;
             tasks.add(() -> accounts.createAccount(username, PASSWORD));
@@ -207,8 +207,8 @@ class FirstAccountIntegrationTests {
 
         var roles = runTogether(tasks);
 
-        assertThat(roles).filteredOn(role -> role.equals(Optional.of(Role.ADMIN))).hasSize(1);
-        assertThat(roles).filteredOn(role -> role.equals(Optional.of(Role.USER))).hasSize(5);
+        assertThat(roles).filteredOn(role -> role.equals(Optional.of(Role.ADMIN_ID))).hasSize(1);
+        assertThat(roles).filteredOn(role -> role.equals(Optional.of(Role.USER_ID))).hasSize(5);
         assertThat(admins()).hasSize(1);
     }
 
@@ -244,7 +244,7 @@ class FirstAccountIntegrationTests {
         try (var executor = Executors.newSingleThreadExecutor()) {
             var result = new AtomicReference<java.util.concurrent.Future<T>>();
             transaction.executeWithoutResult(status -> {
-                assertThat(accounts.createAccount("first", PASSWORD)).contains(Role.ADMIN);
+                assertThat(accounts.createAccount("first", PASSWORD)).contains(Role.ADMIN_ID);
                 result.set(executor.submit(task));
                 awaitSomethingWaitingForALock();
                 if (!commit) {
@@ -295,7 +295,7 @@ class FirstAccountIntegrationTests {
                         SELECT a.username
                         FROM account_credential c
                         JOIN actor a ON a.id = c.actor_id
-                        WHERE c.role = 'ADMIN'
+                        WHERE c.role_id = 'admin'
                         """)
                 .query((rs, _) -> rs.getString(1))
                 .list();
