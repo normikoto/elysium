@@ -1366,6 +1366,8 @@ like_from_peer() {
             if [[ $action == favourite ]]; then
                 misskey_api notes/reactions/create "$(jq -cn --arg id "$id" '{noteId: $id, reaction: "👍"}')" >/dev/null
             else
+                # Misskey answers 429 to a second one of these within 3 seconds, and a fast run gets here again before that.
+                sleep 3
                 misskey_api notes/reactions/delete "$(jq -cn --arg id "$id" '{noteId: $id}')" >/dev/null
             fi
             ;;
