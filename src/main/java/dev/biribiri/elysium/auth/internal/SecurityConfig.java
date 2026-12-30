@@ -286,7 +286,10 @@ class SecurityConfig {
                 .cors(cors -> cors.configurationSource(clientCors()))
                 // There's no session to protect, and app registration is called with no credentials at all.
                 .csrf(AbstractHttpConfigurer::disable)
-                .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
+                // Browsers also send the website's cookie when a frontend shares its domain. Spring Security would give that
+                // session a new ID for every token, and ActiveAccountFilter ends a login whose ID has changed.
+                .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS)
+                        .sessionFixation(fixation -> fixation.none()))
                 .authorizeHttpRequests(requests -> requests
                         .dispatcherTypeMatchers(DispatcherType.ERROR).permitAll()
                         .requestMatchers(HttpMethod.POST, APP_REGISTRATION_PATH).permitAll()
