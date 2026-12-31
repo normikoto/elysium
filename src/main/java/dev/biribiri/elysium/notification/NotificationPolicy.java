@@ -40,6 +40,13 @@ public record NotificationPolicy(Treatment forNotFollowing, Treatment forNotFoll
             return Arrays.stream(values()).filter(treatment -> treatment.value.equals(value)).findFirst();
         }
 
+        /**
+         * Whether this keeps a notification out of the account's notifications, by filtering or dropping it.
+         */
+        public boolean keepsOut() {
+            return this != ACCEPT;
+        }
+
         public Treatment stricter(Treatment other) {
             return compareTo(other) >= 0 ? this : other;
         }
@@ -54,11 +61,20 @@ public record NotificationPolicy(Treatment forNotFollowing, Treatment forNotFoll
     }
 
     /**
+     * A change from Mastodon's older policy, which only knows whether each kind of sender is filtered. Each one that's
+     * null stays as it is.
+     */
+    public record FilterChange(@Nullable Boolean notFollowing, @Nullable Boolean notFollowers,
+                               @Nullable Boolean newAccounts, @Nullable Boolean privateMentions,
+                               @Nullable Boolean bots) {
+    }
+
+    /**
      * Pleroma's {@code block_from_strangers}, which is on while notifications from accounts the account doesn't follow
      * are kept out of its notifications, whether they're dropped or filtered.
      */
     public boolean blocksStrangers() {
-        return forNotFollowing != Treatment.ACCEPT;
+        return forNotFollowing.keepsOut();
     }
 
     /**
@@ -68,6 +84,22 @@ public record NotificationPolicy(Treatment forNotFollowing, Treatment forNotFoll
     NotificationPolicy blockingStrangers(boolean block) {
         if (block == blocksStrangers()) return this;
         return with(new Change(block ? Treatment.DROP : Treatment.ACCEPT, null, null, null, null, null));
+    }
+
+    NotificationPolicy with(FilterChange change) {
+        return with(new Change(
+                filtering(forNotFollowing, change.notFollowing()),
+                filtering(forNotFollowers, change.notFollowers()),
+                filtering(forNewAccounts, change.newAccounts()),
+                filtering(forPrivateMentions, change.privateMentions()),
+                null,
+                filtering(forBots, change.bots())));
+    }
+
+    private static Treatment filtering(Treatment current, @Nullable Boolean filter) {
+        // A dropped sender also reads as filtered, so a client that sends back what it read mustn't loosen the policy.
+        if (filter == null || filter == current.keepsOut()) return current;
+        return filter ? Treatment.FILTER : Treatment.ACCEPT;
     }
 
     NotificationPolicy with(Change change) {

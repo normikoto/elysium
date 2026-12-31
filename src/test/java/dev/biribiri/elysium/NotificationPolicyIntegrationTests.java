@@ -70,6 +70,7 @@ class NotificationPolicyIntegrationTests {
     private static final String NOTIFICATIONS = "/api/v1/notifications";
     private static final String GROUPS = "/api/v2/notifications";
     private static final String POLICY = "/api/v2/notifications/policy";
+    private static final String V1_POLICY = "/api/v1/notifications/policy";
     private static final String REQUESTS = "/api/v1/notifications/requests";
     private static final String CONVERSATIONS = "/api/v1/conversations";
     private static final String PLEROMA_SETTINGS = "/api/pleroma/notification_settings";
@@ -326,6 +327,75 @@ class NotificationPolicyIntegrationTests {
                         .content("{\"for_new_accounts\": \"maybe\"}").with(user(bob)))
                 .andExpect(status().isUnprocessableContent());
         mvc.perform(get(POLICY).with(user(alice))).andExpect(jsonPath("$.for_not_following").value("accept"));
+    }
+
+    @Test
+    void theOlderPolicyHasABooleanForEachKindOfSender() throws Exception {
+        createStatus(alice, "@policybob psst", DIRECT, null);
+        settled();
+
+        mvc.perform(get(V1_POLICY).with(user(bob)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.filter_not_following").value(false))
+                .andExpect(jsonPath("$.filter_not_followers").value(false))
+                .andExpect(jsonPath("$.filter_new_accounts").value(false))
+                .andExpect(jsonPath("$.filter_private_mentions").value(true))
+                .andExpect(jsonPath("$.filter_bots").value(false))
+                .andExpect(jsonPath("$.for_not_following").doesNotExist())
+                .andExpect(jsonPath("$.summary.pending_requests_count").value(1))
+                .andExpect(jsonPath("$.summary.pending_notifications_count").value(1));
+    }
+
+    @Test
+    void theOlderPolicyChangesTheSamePolicyByJsonOrForm() throws Exception {
+        mvc.perform(patch(V1_POLICY).contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"filter_not_following": true, "filter_not_followers": true, "filter_new_accounts": true,
+                                 "filter_private_mentions": false, "filter_bots": null}""").with(user(bob)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.filter_not_following").value(true))
+                .andExpect(jsonPath("$.filter_private_mentions").value(false));
+        mvc.perform(patch(V1_POLICY).contentType(MediaType.APPLICATION_FORM_URLENCODED)
+                        .param("filter_not_followers", "false").param("filter_new_accounts", "")
+                        .param("filter_bots", "true").with(user(bob)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.filter_not_followers").value(false));
+
+        mvc.perform(get(POLICY).with(user(bob)))
+                .andExpect(jsonPath("$.for_not_following").value("filter"))
+                .andExpect(jsonPath("$.for_not_followers").value("accept"))
+                .andExpect(jsonPath("$.for_new_accounts").value("filter"))
+                .andExpect(jsonPath("$.for_private_mentions").value("accept"))
+                .andExpect(jsonPath("$.for_limited_accounts").value("filter"))
+                .andExpect(jsonPath("$.for_bots").value("filter"));
+    }
+
+    @Test
+    void theOlderPolicyKeepsDroppingWhatIsAlreadyDropped() throws Exception {
+        policy(bob, "for_not_following", "drop");
+        policy(bob, "for_limited_accounts", "drop");
+
+        mvc.perform(get(V1_POLICY).with(user(bob))).andExpect(jsonPath("$.filter_not_following").value(true));
+        mvc.perform(patch(V1_POLICY).contentType(MediaType.APPLICATION_JSON)
+                .content("{\"filter_not_following\": true}").with(user(bob))).andExpect(status().isOk());
+        mvc.perform(get(POLICY).with(user(bob))).andExpect(jsonPath("$.for_not_following").value("drop"));
+
+        mvc.perform(patch(V1_POLICY).contentType(MediaType.APPLICATION_JSON)
+                .content("{\"filter_not_following\": false}").with(user(bob))).andExpect(status().isOk());
+        mvc.perform(get(POLICY).with(user(bob)))
+                .andExpect(jsonPath("$.for_not_following").value("accept"))
+                .andExpect(jsonPath("$.for_limited_accounts").value("drop"));
+    }
+
+    @Test
+    void theOlderPolicyRefusesOtherValuesAndScopes() throws Exception {
+        mvc.perform(patch(V1_POLICY).contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"filter_bots\": 3}").with(user(bob)))
+                .andExpect(status().isUnprocessableContent());
+        mvc.perform(get(V1_POLICY).with(accountUser(bob))).andExpect(status().isForbidden());
+        mvc.perform(patch(V1_POLICY).contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"filter_bots\": true}").with(accountUser(bob)))
+                .andExpect(status().isForbidden());
     }
 
     @Test
