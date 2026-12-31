@@ -154,6 +154,18 @@ public class NotificationService {
     }
 
     /**
+     * Changes the policy for clients that only know Mastodon's older one. Filtering what's already dropped leaves it
+     * dropped.
+     */
+    @Transactional
+    public NotificationPolicy changePolicy(UUID viewer, NotificationPolicy.FilterChange change) {
+        notifications.lock();
+        var policy = screening.policy(viewer).with(change);
+        screening.save(viewer, policy);
+        return policy;
+    }
+
+    /**
      * Sets {@link NotificationPolicy#blocksStrangers()}, for clients that only know Pleroma's setting.
      */
     @Transactional

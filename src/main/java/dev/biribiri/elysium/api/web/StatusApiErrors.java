@@ -50,6 +50,7 @@ import java.util.Map;
         NotificationsController.class,
         GroupedNotificationsController.class,
         NotificationPolicyController.class,
+        V1NotificationPolicyController.class,
         NotificationRequestsController.class,
         ConversationsController.class,
         MarkersController.class,

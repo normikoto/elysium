@@ -281,7 +281,7 @@ class ApiDocsIntegrationTests {
                 "Account", "CredentialAccount", "Status", "Relationship", "Application", "Instance", "Search", "Tag",
                 "AdminAccount", "AdminDomainBlock", "AdminDomainAllow", "AdminIpBlock", "AdminEmailDomainBlock",
                 "AdminCanonicalEmailBlock", "DomainBlock", "Error", "Poll", "Filter", "FilterKeyword", "FilterStatus",
-                "FilterResult", "V1_Filter");
+                "FilterResult", "V1_Filter", "V1_NotificationPolicy");
     }
 
     @Test

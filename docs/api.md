@@ -806,8 +806,8 @@ Follow [Mastodon's notifications API](https://docs.joinmastodon.org/methods/noti
 - V2: `GET /api/v2/notifications`, `GET /api/v2/notifications/:group_key`,
   `GET /api/v2/notifications/:group_key/accounts`, `POST /api/v2/notifications/:group_key/dismiss`, and
   `GET /api/v2/notifications/unread_count`. V1's clear endpoint clears notifications from both views.
-- [Policies and requests](#notification-policies-and-requests): `GET` and `PATCH /api/v2/notifications/policy`, and
-  `/api/v1/notifications/requests` with its endpoints.
+- [Policies and requests](#notification-policies-and-requests): `GET` and `PATCH /api/v2/notifications/policy`, their
+  older form at `/api/v1/notifications/policy`, and `/api/v1/notifications/requests` with its endpoints.
 - `supported_types[]` has no effect, because generated types have no fallback representations.
 - Pleroma's `DELETE /api/v1/notifications/destroy_multiple` dismisses the user's notifications among `ids[]`, given in
   the query, a form, or JSON, as dismissing each one would, and returns `{}`. IDs of notifications that are missing or belong to someone else are
@@ -885,8 +885,13 @@ Follow Mastodon's [policy](https://docs.joinmastodon.org/methods/notifications/#
 #### Policy
 
 - The policy has Mastodon's V2 fields: `for_not_following`, `for_not_followers`, `for_new_accounts`,
-  `for_private_mentions`, `for_limited_accounts`, and `for_bots`, each `accept`, `filter`, or `drop`, and `summary`. The
-  V1 policy, with its `filter_*` booleans, isn't implemented.
+  `for_private_mentions`, `for_limited_accounts`, and `for_bots`, each `accept`, `filter`, or `drop`, and `summary`.
+- The older V1 policy is a view of the same one, with `filter_not_following`, `filter_not_followers`,
+  `filter_new_accounts`, `filter_private_mentions`, and `filter_bots` as booleans, and `summary`. As on Mastodon, each is
+  true for `filter` or `drop`, and `for_limited_accounts` isn't included.
+  - Setting one to true sets `filter`, unless it's already `drop`, which Mastodon changes to `filter`. False sets
+    `accept`.
+  - `false` in a form turns a field off, as in JSON.
 - The defaults are Mastodon's: private mentions from accounts the user doesn't follow, other than replies to a private
   mention of the user's that mentioned the sender, are filtered, and everything else is accepted.
 - As on Mastodon, a follower counts as one after 3 days, an account is new for 30 days after it was created, and the
