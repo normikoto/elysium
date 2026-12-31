@@ -58,12 +58,14 @@ record CredentialsRequest(ProfileChange profile, @Nullable Boolean hideCollectio
      * @param hideCollections null to leave it as it is. It's read here too, since {@code source} returns it, and a
      *                        client that sends it back in {@code source} shouldn't be refused
      * @param discoverable    null to leave it as it is, and read here for the same reason
+     * @param indexable       null to leave it as it is, and read here for the same reason
      */
     private record Source(
             @Nullable QuotePolicy quotePolicy, @Nullable OtherQuotes quoteOthers, @Nullable Boolean hideCollections,
-            @Nullable Boolean discoverable, @Nullable Boolean sensitive, @Nullable Visibility privacy, @Nullable String language) {
+            @Nullable Boolean discoverable, @Nullable Boolean indexable, @Nullable Boolean sensitive,
+            @Nullable Visibility privacy, @Nullable String language) {
 
-        static final Source NONE = new Source(null, null, null, null, null, null, null);
+        static final Source NONE = new Source(null, null, null, null, null, null, null, null);
     }
 
     private static final String FIELDS = "fields_attributes";
@@ -241,6 +243,9 @@ record CredentialsRequest(ProfileChange profile, @Nullable Boolean hideCollectio
         if (source.discoverable() != null && change.discoverable().isEmpty()) {
             change = change.withDiscoverable(source.discoverable());
         }
+        if (source.indexable() != null && change.indexable().isEmpty()) {
+            change = change.withIndexable(source.indexable());
+        }
         if (hide == null) {
             hide = source.hideCollections();
         }
@@ -361,6 +366,7 @@ record CredentialsRequest(ProfileChange profile, @Nullable Boolean hideCollectio
         OtherQuotes quoteOthers = null;
         Boolean hideCollections = null;
         Boolean discoverable = null;
+        Boolean indexable = null;
         Boolean sensitive = null;
         Visibility privacy = null;
         String language = null;
@@ -392,6 +398,10 @@ record CredentialsRequest(ProfileChange profile, @Nullable Boolean hideCollectio
                     discoverable = RequestParameters.flag(Map.of("source[discoverable]", entry.getValue()),
                             "source[discoverable]");
                 }
+            } else if (key.equals("indexable")) {
+                if (!isEmpty(entry.getValue())) {
+                    indexable = RequestParameters.flag(Map.of("source[indexable]", entry.getValue()), "source[indexable]");
+                }
             } else if (key.equals("sensitive")) {
                 if (!isEmpty(entry.getValue())) {
                     sensitive = RequestParameters.flag(Map.of("source[sensitive]", entry.getValue()), "source[sensitive]");
@@ -406,7 +416,7 @@ record CredentialsRequest(ProfileChange profile, @Nullable Boolean hideCollectio
                 throw new InvalidRequestException("Validation failed: source[" + key + "] can't be changed yet");
             }
         }
-        return new Source(quotePolicy, quoteOthers, hideCollections, discoverable, sensitive, privacy, language);
+        return new Source(quotePolicy, quoteOthers, hideCollections, discoverable, indexable, sensitive, privacy, language);
     }
 
     /**

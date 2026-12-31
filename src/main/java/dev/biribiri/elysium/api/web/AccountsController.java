@@ -309,9 +309,8 @@ public class AccountsController {
 
                     A `bot` is sent to other servers as a `Service` actor, and `is_cat` as Misskey's `isCat`. \
                     `discoverable` lists the user in the directory, and is sent to other servers as it is. \
-                    `source[discoverable]` changes it too, and `source[hide_collections]` changes \
-                    `hide_collections`, so that a client can send back either as `source` returned it. The top-level \
-                    ones win when both are given.
+                    Clients can also change `discoverable`, `indexable`, and `hide_collections` by sending them \
+                    back in `source`. The top-level values win when both are given.
 
                     `source[privacy]` can be `public`, `unlisted`, or `private`, but not `direct`, as on Mastodon. \
                     It's the visibility of the user's new statuses and boosts when the client doesn't send one.
@@ -1419,7 +1418,9 @@ public class AccountsController {
                     `hide_follows` and `hide_followers`.""")
             Boolean hide_collections,
             @Schema(description = "The same as the top-level `discoverable`, which wins when both are given.")
-            Boolean discoverable) {
+            Boolean discoverable,
+            @Schema(description = "The same as the top-level `indexable`, which wins when both are given.")
+            Boolean indexable) {
     }
 
     /**

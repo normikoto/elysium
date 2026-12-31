@@ -30,7 +30,7 @@ record CredentialAccountResponse(@JsonUnwrapped AccountResponse account, Source 
         var fields = profile.fields().stream().map(field -> AccountResponse.Field.of(field, field.value())).toList();
         return new CredentialAccountResponse(
                 account, new Source(privacy.value(), sensitive, language.orElse(""), profile.note(), fields, followRequests,
-                Boolean.TRUE.equals(account.hideCollections()), profile.discoverable(),
+                Boolean.TRUE.equals(account.hideCollections()), profile.discoverable(), profile.indexable(),
                 quotePolicy.value(), quoteOthers.value(),
                 new SourcePleroma(showRole, false, profile.discoverable(), profile.bot() ? "Service" : "Person", "en")));
     }
@@ -59,6 +59,8 @@ record CredentialAccountResponse(@JsonUnwrapped AccountResponse account, Source 
             boolean hideCollections,
             @Schema(description = "Whether the account is listed in the directory.")
             boolean discoverable,
+            @Schema(description = "Whether anyone's search can find the account's public statuses.")
+            boolean indexable,
             @Schema(allowableValues = {"public", "followers", "nobody"},
                     description = """
                             Whose quotes of the account's new statuses are approved automatically when the client \
