@@ -33,6 +33,7 @@ Versioning](https://semver.org/spec/v2.0.0.html).
     server.
   - If you use nginx, raise its [response header limit](docs/configuration.md#response-headers-in-nginx), or links with
     long URLs can fail to open.
+- Apps that look for Mastodon's `id` on hashtags now find one, which is the hashtag's name.
 
 ### Fixed
 

@@ -27,6 +27,6 @@ record AdminTagResponse(
         boolean requiresReview) {
 
     static AdminTagResponse of(TagResponse tag, boolean trendable, boolean requiresReview) {
-        return new AdminTagResponse(tag.name(), tag.name(), tag.url(), tag.history(), trendable, true, requiresReview);
+        return new AdminTagResponse(tag.id(), tag.name(), tag.url(), tag.history(), trendable, true, requiresReview);
     }
 }
