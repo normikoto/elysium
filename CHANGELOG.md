@@ -31,6 +31,8 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   timelines. Only posts from accounts that chose to be discoverable are listed.
   - The first start after upgrading reads through stored posts once to find links, which can take a while on a large
     server.
+  - If you use nginx, raise its [response header limit](docs/configuration.md#response-headers-in-nginx), or links with
+    long URLs can fail to open.
 
 ### Fixed
 

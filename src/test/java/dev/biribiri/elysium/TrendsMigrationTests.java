@@ -61,9 +61,9 @@ class TrendsMigrationTests {
             });
             migrate(schema, "125");
 
-            // One of the 504 has nothing that kept it out before, and another is unlisted.
+            // One of the 504 is unlisted. The one with no warning counts too, since it was too old for the first backfill.
             assertThat(jdbc.sql("SELECT count(*) FROM trends_migration.status_link").query(Long.class).single())
-                    .isEqualTo(502);
+                    .isEqualTo(503);
         } finally {
             jdbc.sql("DROP SCHEMA IF EXISTS trends_migration CASCADE").update();
         }

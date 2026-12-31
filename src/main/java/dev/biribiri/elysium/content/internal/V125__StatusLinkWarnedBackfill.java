@@ -11,8 +11,8 @@ import java.util.UUID;
 
 /**
  * Indexes the links of stored posts that link timelines list but trends don't count, which weren't indexed before those
- * timelines existed. Unlike {@link V82__StatusLinkBackfill}, it covers posts of any age, since the timelines do. The rule
- * is written out for the same reason as there.
+ * timelines existed. Those are local-only posts, ones with a warning, and ones that were already too old to trend when
+ * {@link V82__StatusLinkBackfill} ran. The rule is written out for the same reason as there.
  */
 @Component
 class V125__StatusLinkWarnedBackfill extends BaseJavaMigration {
@@ -23,7 +23,7 @@ class V125__StatusLinkWarnedBackfill extends BaseJavaMigration {
         try (var select = connection.prepareStatement("""
                 SELECT s.id, s.content FROM status s
                 WHERE s.id > ? AND s.content LIKE '%href=%' AND s.visibility = 'public' AND s.reblog_of_id IS NULL
-                AND (s.local_only OR s.sensitive OR s.spoiler_text <> '')
+                AND NOT EXISTS (SELECT 1 FROM status_link l WHERE l.status_id = s.id)
                 ORDER BY s.id LIMIT 500
                 """);
              var insert = connection.prepareStatement("""
