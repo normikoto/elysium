@@ -48,7 +48,8 @@ public class TagsController {
             operationId = "getTag",
             summary = "View a hashtag",
             description = """
-                    Differences from Mastodon: `history` only counts public statuses stored on this server.
+                    Differences from Mastodon: `id` is the tag's normalized name, where Mastodon's is a number in a \
+                    string. `history` only counts public statuses stored on this server.
 
                     Any valid tag name is found, even one that nothing uses, which has a `history` of zeros. Any \
                     token works, with any scope, as does none. `following` and `featuring` are omitted without a \
