@@ -482,6 +482,7 @@ Differences from Pleroma:
 
 - `GET /api/v1/tags/:id` finds any valid tag name, even one that nothing uses, and gets a 404 for an invalid one. Any
   token works, or none.
+- A Tag's `id` is its normalized name, the same as `name`, where Mastodon's is a number in a string.
 - `history` counts only public statuses stored here, over the last 7 days.
 - `following` and `featuring` are left out without a user token. `POST /api/v1/tags/:id/feature` and `/unfeature`
   aren't implemented, so tags are featured through `/api/v1/featured_tags`.
@@ -518,8 +519,7 @@ Follows [Mastodon's trends API](https://docs.joinmastodon.org/methods/trends/) a
   - Tags and links rank by how many different accounts used them in the last 48 hours, with at least two accounts.
   - Statuses from the past seven days rank by how many different accounts favourited or publicly boosted them in the
     last 48 hours, with at least two accounts other than the author.
-- Tags' and links' seven days of history count eligible public statuses stored here. Tags are identified by their
-  normalized names, and their responses omit the numeric `id`.
+- Tags' and links' seven days of history count eligible public statuses stored here.
 - Only public original statuses from discoverable accounts are eligible to trend. Replies, sensitive statuses, and
   statuses with content warnings are excluded. Quotes require consent and a public, non-sensitive quoted status from a
   discoverable account.

@@ -195,6 +195,7 @@ class HashtagsIntegrationTests {
 
         mockMvc.perform(get("/api/v1/tags/Cats"))
                 .andExpect(status().isOk())
+                .andExpect(jsonPath("$.id").value("cats"))
                 .andExpect(jsonPath("$.name").value("cats"))
                 .andExpect(jsonPath("$.url").value("https://elysium.example/tags/cats"))
                 .andExpect(jsonPath("$.history", hasSize(7)))
