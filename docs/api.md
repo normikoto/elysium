@@ -820,7 +820,7 @@ Follow [Mastodon's notifications API](https://docs.joinmastodon.org/methods/noti
 ### Types
 
 Only these types are generated: `mention`, `status`, `follow`, `follow_request`, `favourite`, `reblog`, `quote`,
-`quoted_update`, `update`, `poll`, `move`, `severed_relationships`, `admin.report`, `pleroma:emoji_reaction`, which
+`quoted_update`, `update`, `poll`, `move`, `severed_relationships`, `moderation_warning`, `admin.report`, `pleroma:emoji_reaction`, which
 [Emoji reactions](#emoji-reactions) describes, and
 `pending.quote`, which [interaction requests](#interaction-requests) describes.
 
@@ -845,6 +845,14 @@ Only these types are generated: `mention`, `status`, `follow`, `follow_request`,
   - One domain block sends each user one notification for all its subdomains, once the server's data has been removed. A
     follow that was being saved at the time can add another a few minutes later.
   - Nothing is sent for follows that [allowlist mode](accounts.md#allowlist-mode) ends.
+- A `moderation_warning` arrives when staff warn the user, or act on their account or remove a status and tell them. Its
+  `account` is the user, and `moderation_warning` is an AccountWarning in V1 and V2, as on Mastodon.
+  - `action` is `none`, `sensitive`, `silence`, `disable`, `suspend`, or `delete_statuses`. Statuses aren't marked sensitive
+    one by one, so `mark_statuses_as_sensitive` is never used.
+  - `id` is a UUID. `status_ids` has the removed status, which is gone, or those in the report the warning came of.
+  - The user reads and appeals the warning on the website, at `/settings/warnings/:id`. Mastodon's
+    `/disputes/strikes/:id` redirects there. There's no API for appealing, as on Mastodon.
+  - A suspended or disabled user only sees it once that ends.
 - A `follow_request` notification is removed once the request is approved, refused, or withdrawn, as on Mastodon.
   Approving it adds a `follow` notification from the new follower, which Mastodon doesn't, including when requests are
   approved because the account stopped approving followers by hand, or approves requests from accounts it follows.
@@ -897,7 +905,7 @@ Follow Mastodon's [policy](https://docs.joinmastodon.org/methods/notifications/#
 - As on Mastodon, a follower counts as one after 3 days, an account is new for 30 days after it was created, and the
   new-account, bot, and private-mention policies only apply to accounts the user doesn't follow. Admins' mentions are
   never filtered or dropped, nor are `status`, `update`, `quoted_update`, `poll`, `move`, `severed_relationships`,
-  `admin.report`, and `pending.quote`.
+  `moderation_warning`, `admin.report`, and `pending.quote`.
 
 #### Requests
 
@@ -950,8 +958,8 @@ Follow [Mastodon's push API](https://docs.joinmastodon.org/methods/push/): `POST
 - `subscription[endpoint]` has to be an HTTPS URL of at most 2048 characters, on a public address. Others get 422, as
   do a `p256dh` that isn't a P-256 point and an `auth` that isn't 16 bytes.
 - `data[alerts]` takes Mastodon's types and `pleroma:emoji_reaction` for [emoji reactions](#emoji-reactions). Types that
-  aren't given aren't pushed, and other keys are ignored. `move`, `pending.quote`, and `severed_relationships`
-  notifications are never pushed.
+  aren't given aren't pushed, and other keys are ignored. `move`, `pending.quote`,
+  `severed_relationships`, and `moderation_warning` notifications are never pushed.
 - In a `PUT`, `data[alerts]` replaces every alert when it's given, as on Mastodon, and is kept when it isn't. A missing
   `data[policy]` keeps the policy. `POST` defaults it to `all`.
 - `followed` pushes only notifications from accounts the user follows, and `follower` only those from accounts that
@@ -1661,15 +1669,24 @@ with the `admin:read:accounts` and `admin:write:accounts` scopes.
     matches `domain`.
   - `email` is null for a remote account, for a local one made from the command line, and for one that signed up with, or
     is waiting to with, an invite and didn't give an address, or hasn't confirmed it yet.
-- `type` has to be `suspend`, `silence`, `disable`, or `sensitive`, and other values, including `none`, get a 422,
-  rather than doing more or less than an admin meant. Other parameters are ignored, so no warning is sent or recorded.
+- `POST /:id/action` warns a local account, with `text` as the message, and does what `type` says: `none`, `sensitive`,
+  `disable`, `silence`, or `suspend`.
+  - The account gets a `moderation_warning` [notification](#types), and an email if it has an address, unless
+    `send_email_notification` is false. As on Mastodon, it can see the warning on the website either way.
+  - `text` can have up to 2000 characters. A longer one gets a 422.
+  - `report_id` resolves that report. Unlike on Mastodon, other open reports about the account stay open, whatever `type`
+    is. It needs a role that can handle reports, or gets a 403. An unknown one gets a 404, and one about another account a
+    422.
+  - There are no warning presets, so `warning_preset_id` gets a 422.
+  - Accounts on other servers aren't warned, so `text` is ignored for them, and `none` gets a 403.
+- Appeals are only handled on the website, as on Mastodon.
 - `sensitive` marks the media in the account's new and edited statuses sensitive, and `unsensitive` stops it. Statuses
   it already has keep their flag either way. `sensitized` doesn't show the account's own `source[sensitive]`.
 - `disable` and `enable` are only for local accounts, and get a 403 for a remote one. A disabled account's tokens get a
   403 with `Your login is currently disabled` in `error`, as on Mastodon, and work again once it's enabled.
 - `DELETE` doesn't need the account to be suspended first. It's only for local accounts, and gets a 403 for a remote
   one.
-- Suspending, disabling, or deleting yourself, or the server's last admin, gets a 403, with the reason in `error`. So
+- Warning, suspending, disabling, or deleting yourself, or the server's last admin, gets a 403, with the reason in `error`. So
   does acting on an account whose role doesn't rank below the user's, except for an admin acting on another. Deleting needs
   a role that can both manage and delete accounts, which by default is only an admin's.
 

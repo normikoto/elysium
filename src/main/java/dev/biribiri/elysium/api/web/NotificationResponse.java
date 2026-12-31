@@ -10,7 +10,7 @@ import tools.jackson.databind.annotation.JsonNaming;
 /**
  * Mastodon's Notification entity, with Pleroma's emoji reactions and {@code is_seen}.
  */
-@Schema(name = "Notification", description = "An account notification.  Currently only mention, status, follow, follow_request, favourite, reblog, quote, quoted_update, update, poll, move, severed_relationships, admin.report, pending.quote, and Pleroma's pleroma:emoji_reaction events are generated.")
+@Schema(name = "Notification", description = "An account notification.  Currently only mention, status, follow, follow_request, favourite, reblog, quote, quoted_update, update, poll, move, severed_relationships, moderation_warning, admin.report, pending.quote, and Pleroma's pleroma:emoji_reaction events are generated.")
 @JsonNaming(PropertyNamingStrategies.SnakeCaseStrategy.class)
 record NotificationResponse(
         String id, String type, String createdAt, AccountResponse account,
@@ -25,6 +25,8 @@ record NotificationResponse(
         @JsonInclude(JsonInclude.Include.NON_NULL) @Nullable AccountResponse target,
         @Schema(description = "For `severed_relationships`, what ended the follows, and how many.")
         @JsonInclude(JsonInclude.Include.NON_NULL) @Nullable SeveranceEventResponse event,
+        @Schema(description = "For `moderation_warning`, what staff did, and why.")
+        @JsonInclude(JsonInclude.Include.NON_NULL) @Nullable AccountWarningResponse moderationWarning,
         @Schema(description = "Pleroma's extensions, which only have `is_seen`.")
         Pleroma pleroma) {
 

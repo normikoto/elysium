@@ -52,10 +52,10 @@ boundaries. Allowed dependencies are declared in each module's `package-info.jav
 | `translation` | Machine translation through DeepL or LibreTranslate | `ratelimit`, `text`               |
 | `actor`       | Local and remote actors, profiles, keys, and the server's background | `jobs`, `media`, `text`                        |
 | `ratelimit`   | Counting attempts per client               | `actor`                                        |
-| `auth`        | Logins, sign-ups, OAuth, HTTP security     | `actor`, `content`, `mail`, `moderation`, `ratelimit` |
+| `auth`        | Logins, sign-ups, OAuth, HTTP security     | `actor`, `content`, `jobs`, `mail`, `moderation`, `ratelimit` |
 | `content`     | Posts and related records, and attachments | `actor`, `graph`, `media`, `text`              |
 | `graph`       | Follows, blocks, mutes, and lists, and their CSV files | `actor`, `jobs`                    |
-| `moderation`  | Domain, IP, and email blocks, reports, server rules, and the servers in the bubble timeline | `actor`, `content`, `jobs`                     |
+| `moderation`  | Domain, IP, and email blocks, reports, warnings and their appeals, server rules, and the servers in the bubble timeline | `actor`, `content`, `jobs`                     |
 | `backup`      | Archives of accounts for their owners to download | `actor`, `graph`, `jobs`, `media`  |
 | `announcement` | Admins' announcements, and their dismissals and reactions | `actor`, `content`              |
 | `timeline`    | Home, list, and public feeds, and read markers | `actor`, `content`, `graph`                    |

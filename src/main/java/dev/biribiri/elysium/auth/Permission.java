@@ -7,7 +7,10 @@ package dev.biribiri.elysium.auth;
 public enum Permission {
     /** Reports, and finding and removing statuses. */
     MANAGE_REPORTS,
-    /** Suspending, limiting, disabling, and sensitizing accounts, rejecting their media, and answering sign-ups. */
+    /**
+     * Suspending, limiting, disabling, sensitizing, and warning accounts, deciding on their appeals, rejecting their media,
+     * and answering sign-ups.
+     */
     MANAGE_USERS,
     /** Permanently deleting local accounts. */
     DELETE_USER_DATA,

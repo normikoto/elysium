@@ -11,8 +11,10 @@ import dev.biribiri.elysium.content.StatusReaction;
 import dev.biribiri.elysium.content.StatusService;
 import dev.biribiri.elysium.graph.FollowSeverance;
 import dev.biribiri.elysium.graph.FollowSeverances;
+import dev.biribiri.elysium.moderation.AccountWarning;
 import dev.biribiri.elysium.moderation.DomainBlocks;
 import dev.biribiri.elysium.moderation.Reports;
+import dev.biribiri.elysium.moderation.Warnings;
 import dev.biribiri.elysium.notification.Conversation;
 import dev.biribiri.elysium.notification.Notification;
 import dev.biribiri.elysium.notification.NotificationGroup;
@@ -34,7 +36,8 @@ import java.util.stream.Stream;
 
 /**
  * Builds notification, notification group, notification request, and conversation responses, loading what they embed
- * together rather than one query each. Notifications whose account, status, report, or severed follows can't be shown are left out.
+ * together rather than one query each. Notifications whose account, status, report,
+ * severed follows, or warning can't be shown are left out.
  */
 @Component
 class NotificationResponses {
@@ -52,11 +55,13 @@ class NotificationResponses {
     private final InstanceProperties instance;
     private final NotificationService notifications;
     private final FollowSeverances severances;
+    private final Warnings warnings;
 
     NotificationResponses(ActorService actors, AccountResponses accounts, StatusService statuses,
                           StatusResponses statusResponses, DomainBlocks blocks, Reports reports, ReactionService reactions,
                           CustomEmojis emojis, InstanceProperties instance, NotificationService notifications,
-                          FollowSeverances severances) {
+                          FollowSeverances severances, Warnings warnings) {
+        this.warnings = warnings;
         this.severances = severances;
         this.notifications = notifications;
         this.reactions = reactions;
@@ -81,6 +86,7 @@ class NotificationResponses {
         var emojiMap = emojis.findAll(reactionMap.values().stream().map(StatusReaction::emojiId).filter(Objects::nonNull)
                 .distinct().toList()).stream().collect(Collectors.toMap(CustomEmoji::id, Function.identity()));
         var severanceMap = severances(found.stream().map(Notification::severanceId).filter(Objects::nonNull).toList());
+        var warningMap = warnings(found.stream().map(Notification::warningId).filter(Objects::nonNull).toList());
         var seen = notifications.seen(viewer);
         return found.stream().filter(n -> accountMap.containsKey(n.accountId()))
                 .filter(n -> n.statusId() == null || statusMap.containsKey(n.statusId()))
@@ -88,6 +94,7 @@ class NotificationResponses {
                 .filter(n -> n.reactionId() == null || reactionMap.containsKey(n.reactionId()))
                 .filter(n -> n.targetId() == null || accountMap.containsKey(n.targetId()))
                 .filter(n -> n.severanceId() == null || severanceMap.containsKey(n.severanceId()))
+                .filter(n -> n.warningId() == null || warningMap.containsKey(n.warningId()))
                 .map(n -> {
                     var reaction = n.reactionId() == null ? null : reactionMap.get(n.reactionId());
                     var emoji = reaction == null || reaction.emojiId() == null ? null : emojiMap.get(reaction.emojiId());
@@ -99,6 +106,7 @@ class NotificationResponses {
                             emoji == null ? null : emoji.url(instance).toString(),
                             n.targetId() == null ? null : accountMap.get(n.targetId()),
                             n.severanceId() == null ? null : severanceMap.get(n.severanceId()),
+                            n.warningId() == null ? null : warningMap.get(n.warningId()),
                             new NotificationResponse.Pleroma(seen.test(n)));
                 }).toList();
     }
@@ -124,9 +132,11 @@ class NotificationResponses {
                 found.stream().map(NotificationGroup::statusId).filter(Objects::nonNull).distinct().toList(), NOTIFICATIONS);
         var reportMap = reports(found.stream().map(NotificationGroup::reportId).filter(Objects::nonNull).distinct().toList());
         var severanceMap = severances(found.stream().map(NotificationGroup::severanceId).filter(Objects::nonNull).toList());
+        var warningMap = warnings(found.stream().map(NotificationGroup::warningId).filter(Objects::nonNull).toList());
         var visible = found.stream().filter(g -> g.statusId() == null || statusMap.containsKey(g.statusId()))
                 .filter(g -> g.reportId() == null || reportMap.containsKey(g.reportId()))
                 .filter(g -> g.severanceId() == null || severanceMap.containsKey(g.severanceId()))
+                .filter(g -> g.warningId() == null || warningMap.containsKey(g.warningId()))
                 .filter(g -> g.sampleAccountIds().stream().anyMatch(accountMap::containsKey)).toList();
         var fullIds = new LinkedHashSet<UUID>();
         var allIds = new LinkedHashSet<UUID>();
@@ -142,7 +152,8 @@ class NotificationResponses {
                 visible.stream().map(g -> NotificationGroupResponse.from(g, g.sampleAccountIds().stream()
                         .filter(accountMap::containsKey).map(UUID::toString).toList(),
                         g.reportId() == null ? null : reportMap.get(g.reportId()),
-                        g.severanceId() == null ? null : severanceMap.get(g.severanceId()))).toList());
+                        g.severanceId() == null ? null : severanceMap.get(g.severanceId()),
+                        g.warningId() == null ? null : warningMap.get(g.warningId()))).toList());
     }
 
     List<ConversationResponse> conversations(UUID viewer, List<Conversation> found) {
@@ -173,6 +184,15 @@ class NotificationResponses {
     private Map<UUID, SeveranceEventResponse> severances(Collection<UUID> ids) {
         return severances.findAll(ids).values().stream()
                 .collect(Collectors.toMap(FollowSeverance::id, SeveranceEventResponse::from));
+    }
+
+    private Map<UUID, AccountWarningResponse> warnings(Collection<UUID> ids) {
+        if (ids.isEmpty()) return Map.of();
+        var found = warnings.findAll(ids).values();
+        var targets = accounts(found.stream().map(AccountWarning::targetId).distinct().toList());
+        return found.stream().filter(warning -> targets.containsKey(warning.targetId()))
+                .collect(Collectors.toMap(AccountWarning::id, warning -> AccountWarningResponse.from(
+                        warning, Objects.requireNonNull(targets.get(warning.targetId())))));
     }
 
     /**

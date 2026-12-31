@@ -1,5 +1,7 @@
 package dev.biribiri.elysium.auth;
 
+import dev.biribiri.elysium.moderation.InvalidWarningException;
+
 import java.util.Collection;
 import java.util.Map;
 import java.util.Optional;
@@ -16,6 +18,18 @@ import java.util.UUID;
  * no rank to check.
  */
 public interface AccountActions {
+
+    /**
+     * Does something to an account, records why as a warning if it's local, and resolves the report it came of, all or
+     * nothing. A remote account isn't warned, since there's nobody here to tell. Doing what's already been done still adds
+     * a warning.
+     *
+     * @return whether the account exists
+     * @throws AccountActionRefusedException if the action itself would be refused, or it's only a warning, and the account
+     *                                       is remote, the one asking, or one they don't outrank
+     * @throws InvalidWarningException       if the text can't be used, or the report is gone or about another account
+     */
+    boolean act(UUID accountId, StaffAction action, Optional<UUID> actingAccount);
 
     /**
      * Suspends a local or remote account, which keeps what's stored about it so that this can be undone. Doing this to an

@@ -6,7 +6,12 @@ import dev.biribiri.elysium.auth.AccountActionRefusedException;
 import dev.biribiri.elysium.auth.AccountActions;
 import dev.biribiri.elysium.auth.Permission;
 import dev.biribiri.elysium.auth.Role;
+import dev.biribiri.elysium.auth.StaffAction;
+import dev.biribiri.elysium.moderation.AccountWarning;
 import dev.biribiri.elysium.moderation.CanonicalEmailBlocks;
+import dev.biribiri.elysium.moderation.InvalidWarningException;
+import dev.biribiri.elysium.moderation.Reports;
+import dev.biribiri.elysium.moderation.Warnings;
 import org.jspecify.annotations.Nullable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.PlatformTransactionManager;
@@ -31,6 +36,8 @@ class AccountModeration implements AccountActions {
     private final LocalAccounts accounts;
     private final SignUps signUps;
     private final CanonicalEmailBlocks emailBlocks;
+    private final Reports reports;
+    private final Warnings warnings;
     private final TransactionTemplate transaction;
 
     AccountModeration(
@@ -38,15 +45,103 @@ class AccountModeration implements AccountActions {
             LocalAccounts accounts,
             SignUps signUps,
             CanonicalEmailBlocks emailBlocks,
+            Reports reports,
+            Warnings warnings,
             PlatformTransactionManager transactionManager) {
         this.actors = actors;
         this.accounts = accounts;
         this.signUps = signUps;
         this.emailBlocks = emailBlocks;
+        this.reports = reports;
+        this.warnings = warnings;
         this.transaction = new TransactionTemplate(transactionManager);
         // Whatever the database's default is, counting admins has to see what's been committed while waiting for the
         // lock.
         this.transaction.setIsolationLevel(TransactionDefinition.ISOLATION_READ_COMMITTED);
+    }
+
+    @Override
+    public boolean act(UUID accountId, StaffAction action, Optional<UUID> actingAccount) {
+        var account = find(accountId);
+        if (account.isEmpty()) {
+            return false;
+        }
+        var local = actors.isLocal(account.get());
+        var text = Warnings.cleanText(action.text());
+        transaction.executeWithoutResult(status -> {
+            // These join this transaction, so that a refusal or a failure leaves nothing done.
+            switch (action.action()) {
+                case NONE -> refuseWarning(account.get(), actingAccount);
+                case DISABLE -> setDisabled(accountId, true, actingAccount);
+                case SENSITIVE -> setSensitized(accountId, true, actingAccount);
+                case SILENCE -> setLimited(accountId, true, actingAccount);
+                case SUSPEND -> suspend(accountId, actingAccount);
+                case DELETE_STATUSES -> throw new IllegalArgumentException("Not done to an account");
+            }
+            var report = Optional.ofNullable(action.reportId()).map(id -> reports.find(id)
+                    .filter(found -> found.targetId().equals(accountId))
+                    .orElseThrow(() -> new InvalidWarningException("The report has to be about this account.")));
+            report.ifPresent(found -> reports.resolve(found.id(), actingAccount.orElse(null)));
+            if (local) {
+                warnings.issue(accountId, actingAccount.orElse(null), action.action(), text, report.orElse(null),
+                        action.notified());
+            }
+        });
+        return true;
+    }
+
+    private void refuseWarning(Actor account, Optional<UUID> actingAccount) {
+        if (!actors.isLocal(account)) {
+            throw new AccountActionRefusedException("Only local accounts can be warned.");
+        }
+        refuseIfSelf(account.id(), actingAccount, "You can't warn your own account.");
+        refuseIfOutranked(account, actingAccount);
+    }
+
+    /**
+     * Approves or rejects an account's appeal of a warning. Approving one undoes what the warning was for if it's still
+     * so, whoever did it last. A plain warning and removed statuses have nothing to undo.
+     *
+     * @return whether the appeal was waiting, which it isn't if someone else decided on it first
+     * @throws AccountActionRefusedException if it's the appeal of who's asking, or of an account they don't outrank
+     */
+    boolean decideAppeal(UUID warningId, boolean approve, UUID actingAccount) {
+        var warning = warnings.find(warningId);
+        var account = warning.flatMap(found -> find(found.targetId()));
+        if (account.isEmpty()) {
+            return false;
+        }
+        var acting = Optional.of(actingAccount);
+        // Checked by itself, since admins outrank each other, which includes themselves.
+        refuseIfSelf(account.get().id(), acting, "You can't decide on your own appeal.");
+        return Boolean.TRUE.equals(transaction.execute(status -> {
+            // Taken first, as suspending does, so that the two can't each wait for the other.
+            accounts.lockRoleManagers();
+            refuseIfOutranked(account.get(), acting);
+            if (!warnings.decide(warning.get(), actingAccount, approve)) {
+                return false;
+            }
+            if (approve) {
+                undo(warning.get(), acting);
+            }
+            return true;
+        }));
+    }
+
+    private void undo(AccountWarning warning, Optional<UUID> actingAccount) {
+        var accountId = warning.targetId();
+        switch (warning.action()) {
+            case SUSPEND -> {
+                if (actors.findById(accountId).filter(Actor::isSuspended).isPresent()) {
+                    unsuspend(accountId, actingAccount);
+                }
+            }
+            case SILENCE -> setLimited(accountId, false, actingAccount);
+            case SENSITIVE -> setSensitized(accountId, false, actingAccount);
+            case DISABLE -> setDisabled(accountId, false, actingAccount);
+            case NONE, DELETE_STATUSES -> {
+            }
+        }
     }
 
     @Override

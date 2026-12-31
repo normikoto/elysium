@@ -63,7 +63,8 @@ public class NotificationsController {
     @Operation(operationId = "getNotifications", summary = "List notifications",
             description = """
                     Elysium sends `mention`, `status`, `follow`, `follow_request`, `favourite`, `reblog`, `quote`, \
-                    `quoted_update`, `update`, `poll`, `move`, `severed_relationships`, `admin.report`, \
+                    `quoted_update`, `update`, `poll`, `move`, `severed_relationships`, \
+                    `moderation_warning`, `admin.report`, \
                     `pending.quote`, and Pleroma's `pleroma:emoji_reaction`. Only accounts whose role can handle reports see `admin.report`.
 
                     With `notify` enabled on a follow, a `status` notification arrives when the followed account's \
@@ -75,6 +76,9 @@ public class NotificationsController {
                     A `severed_relationships` notification arrives when a domain block, the user's own block of a \
                     server, or the suspension of a remote account ended the user's follows. `event` says which and \
                     how many, and `account` is the user. Allowlist mode sends none.
+
+                    A `moderation_warning` notification arrives when staff warn the user or act on their account or \
+                    a status, and tell them. `moderation_warning` says what they did, and `account` is the user.
 
                     A `quote` arrives after approval. Elysium adds `pending.quote` to ask the user to review a \
                     quote of their own status. Deciding removes `pending.quote` and, for approval, replaces it with \

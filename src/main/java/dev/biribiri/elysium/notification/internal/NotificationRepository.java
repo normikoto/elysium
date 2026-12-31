@@ -60,7 +60,7 @@ public class NotificationRepository {
             rs.getObject("created_at", OffsetDateTime.class).toInstant(), rs.getObject("sender_id", UUID.class),
             rs.getObject("status_id", UUID.class), rs.getString("group_key"), rs.getObject("report_id", UUID.class),
             rs.getObject("reaction_id", UUID.class), rs.getObject("target_id", UUID.class),
-            rs.getObject("severance_id", UUID.class),
+            rs.getObject("severance_id", UUID.class), rs.getObject("warning_id", UUID.class),
             rs.getBoolean("seen"));
 
     private final JdbcClient jdbc;
@@ -130,7 +130,7 @@ public class NotificationRepository {
      * Each reaction is its own, since grouping them would lose which emoji each one is.
      */
     public Optional<Long> insertReaction(UUID recipient, UUID sender, UUID reaction, UUID status) {
-        return insert(recipient, sender, Notification.REACTION, reaction, status, null, null, null, null, reaction, null, null);
+        return insert(recipient, sender, Notification.REACTION, reaction, status, null, null, null, null, reaction, null, null, null);
     }
 
     public Optional<Long> insertFavourite(UUID recipient, UUID sender, UUID like, UUID status) {
@@ -209,7 +209,7 @@ public class NotificationRepository {
      * @param target the account it moved to
      */
     public Optional<Long> insertMove(UUID recipient, UUID sender, UUID move, UUID target) {
-        return insert(recipient, sender, "move", move, null, null, null, null, null, null, target, null);
+        return insert(recipient, sender, "move", move, null, null, null, null, null, null, target, null, null);
     }
 
     /**
@@ -217,7 +217,15 @@ public class NotificationRepository {
      */
     public Optional<Long> insertSeverance(UUID recipient, UUID severance) {
         return insert(recipient, recipient, "severed_relationships", severance, null, null, null, null, null, null, null,
-                severance);
+                severance, null);
+    }
+
+    /**
+     * It's from the recipient itself, as on Mastodon, which doesn't say who on the server's staff sent it.
+     */
+    public Optional<Long> insertWarning(UUID recipient, UUID warning) {
+        return insert(recipient, recipient, "moderation_warning", warning, null, null, null, null, null, null, null,
+                null, warning);
     }
 
     /**
@@ -230,13 +238,13 @@ public class NotificationRepository {
     private Optional<Long> insert(
             UUID recipient, UUID sender, String type, UUID source, @Nullable UUID status, @Nullable UUID follow,
             @Nullable UUID like, @Nullable UUID reblog, @Nullable UUID report) {
-        return insert(recipient, sender, type, source, status, follow, like, reblog, report, null, null, null);
+        return insert(recipient, sender, type, source, status, follow, like, reblog, report, null, null, null, null);
     }
 
     private Optional<Long> insert(
             UUID recipient, UUID sender, String type, UUID source, @Nullable UUID status, @Nullable UUID follow,
             @Nullable UUID like, @Nullable UUID reblog, @Nullable UUID report, @Nullable UUID reaction,
-            @Nullable UUID target, @Nullable UUID severance) {
+            @Nullable UUID target, @Nullable UUID severance, @Nullable UUID warning) {
         if (jdbc.sql("""
                         SELECT EXISTS (SELECT 1 FROM notification
                         WHERE recipient_id = :recipient AND type = :type AND source_id = :source)
@@ -268,13 +276,13 @@ public class NotificationRepository {
         var inserted = jdbc.sql("""
                         INSERT INTO notification
                         (id, recipient_id, sender_id, type, source_id, status_id, follow_id, like_id, reblog_id,
-                         report_id, reaction_id, target_id, severance_id, created_at, group_key, filtered)
+                         report_id, reaction_id, target_id, severance_id, warning_id, created_at, group_key, filtered)
                         VALUES (:id, :recipient, :sender, :type, :source, :status, :follow, :like, :reblog, :report,
-                                :reaction, :target, :severance, :created, :group, :filtered)
+                                :reaction, :target, :severance, :warning, :created, :group, :filtered)
                         ON CONFLICT (recipient_id, type, source_id) DO NOTHING
                         """).param("id", id).param("recipient", recipient).param("sender", sender).param("type", type)
                 .param("source", source).param("status", status, Types.OTHER).param("follow", follow, Types.OTHER)
-                .param("like", like, Types.OTHER).param("reblog", reblog, Types.OTHER).param("report", report, Types.OTHER).param("reaction", reaction, Types.OTHER).param("target", target, Types.OTHER).param("severance", severance, Types.OTHER).param("created", now.atOffset(ZoneOffset.UTC)).param("group", group, Types.VARCHAR).param("filtered", filtered).update();
+                .param("like", like, Types.OTHER).param("reblog", reblog, Types.OTHER).param("report", report, Types.OTHER).param("reaction", reaction, Types.OTHER).param("target", target, Types.OTHER).param("severance", severance, Types.OTHER).param("warning", warning, Types.OTHER).param("created", now.atOffset(ZoneOffset.UTC)).param("group", group, Types.VARCHAR).param("filtered", filtered).update();
         if (inserted == 0) {
             return Optional.empty();
         }
@@ -384,7 +392,7 @@ public class NotificationRepository {
                     ) next WHERE cardinality(chosen.visited) < :limit
                 )
                 SELECT n.id, n.type, n.created_at, n.sender_id, n.status_id, n.report_id, n.reaction_id, n.target_id,
-                       n.severance_id, n.seen, chosen.effective_key AS group_key
+                       n.severance_id, n.warning_id, n.seen, chosen.effective_key AS group_key
                 FROM chosen JOIN notification n ON n.id = chosen.id ORDER BY n.id %s
                 """.formatted(eligible, direction, comparison, direction, direction);
         return page.newestFirst(jdbc.sql(sql).params(parameters).query(MAPPER).list());
@@ -438,7 +446,7 @@ public class NotificationRepository {
             var detail = Objects.requireNonNull(details.get(key), "Each representative is counted in its group");
             return new NotificationGroup(key, detail.count(), notification.type(), detail.latest(),
                     detail.min(), detail.latest(), detail.at(), detail.sample(), notification.statusId(), notification.id(),
-                    notification.reportId(), notification.severanceId());
+                    notification.reportId(), notification.severanceId(), notification.warningId());
         }).toList();
     }
 
@@ -451,7 +459,7 @@ public class NotificationRepository {
         var first = members.getFirst();
         return Optional.of(new NotificationGroup(key, count, first.type(), first.id(), null, null, null,
                 members.stream().map(Notification::accountId).toList(), first.statusId(), first.id(), first.reportId(),
-                first.severanceId()));
+                first.severanceId(), first.warningId()));
     }
 
     public List<UUID> groupAccounts(UUID viewer, String key) {

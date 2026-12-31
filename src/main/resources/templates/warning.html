@@ -1,0 +1,36 @@
+<!doctype html>
+<html xmlns:th="http://www.thymeleaf.org" th:replace="~{layout :: page('Warning', ~{::content})}">
+<th:block th:fragment="content">
+    <div class="settings">
+        <p class="error" role="alert" th:if="${error != null}" th:text="${error}"></p>
+        <p><strong th:text="${warning.createdAt()}"></strong></p>
+        <p th:text="${warning.description()}"></p>
+        <th:block th:unless="${warning.text().isEmpty()}">
+            <p>The staff wrote:</p>
+            <p class="status-content plain-text" th:text="${warning.text()}"></p>
+        </th:block>
+
+        <th:block th:if="${warning.appeal() != null}">
+            <h2>Your appeal</h2>
+            <p class="status-content plain-text" th:text="${warning.appeal()}"></p>
+            <p th:if="${warning.appealState() == 'pending'}">The staff haven't answered it yet.</p>
+            <p th:if="${warning.appealState() == 'approved'}">The staff approved it.</p>
+            <p th:if="${warning.appealState() == 'rejected'}">The staff rejected it.</p>
+        </th:block>
+
+        <th:block th:if="${warning.appealable()}">
+            <h2>Appeal</h2>
+            <p th:text="|If you think this is a mistake, tell the staff why. You can do this once, until ${warning.appealableUntil()}.|"></p>
+            <form method="post"
+                  th:action="${token != null} ? @{/appeal} : @{/settings/warnings/{id}/appeal(id=${warning.id()})}">
+                <input type="hidden" name="token" th:if="${token != null}" th:value="${token}">
+                <label for="text">Why this should be undone</label>
+                <textarea id="text" name="text" rows="6" required th:maxlength="${maxLength}" th:text="${text}"></textarea>
+                <button type="submit">Appeal</button>
+            </form>
+        </th:block>
+        <p th:if="${warning.appeal() == null && !warning.appealable()}">It's too late to appeal this.</p>
+        <p th:if="${token == null}"><a href="/settings/warnings">Back to warnings</a></p>
+    </div>
+</th:block>
+</html>

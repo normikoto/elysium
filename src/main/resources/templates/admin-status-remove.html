@@ -20,7 +20,16 @@
             <p th:if="${!status.spoilerText().isEmpty()}"><strong th:text="${status.spoilerText()}"></strong></p>
             <div class="status-content" th:utext="${status.content()}"></div>
         </div>
+        <p class="notice" role="alert" th:if="${error != null}" th:text="${error}"></p>
         <form method="post" th:action="@{/admin/statuses/{id}/remove(id=${status.id()})}">
+            <th:block th:if="${warnable}">
+                <label for="text">Message to the author (optional)</label>
+                <textarea id="text" name="text" rows="5" th:maxlength="${maxLength}" th:text="${text}"></textarea>
+                <label>
+                    <input type="checkbox" name="warn" value="true" th:checked="${warn}">
+                    Warn the author, in their app and by email
+                </label>
+            </th:block>
             <button type="submit">Remove permanently</button>
         </form>
         <p><a href="/admin/statuses">Back to statuses</a></p>

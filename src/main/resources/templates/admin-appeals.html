@@ -1,0 +1,33 @@
+<!doctype html>
+<html xmlns:th="http://www.thymeleaf.org" th:replace="~{layout :: page('Appeals', ~{::content})}">
+<th:block th:fragment="content">
+    <div class="wide">
+        <p>
+            These people disagree with a warning. Approving an appeal undoes what the warning was for, except that removed
+            posts can't be brought back. Rejecting one changes nothing. Either way, they get an email if they have an
+            address, and can't appeal that warning again.
+        </p>
+        <p class="notice" role="alert" th:if="${error != null}" th:text="${error}"></p>
+
+        <p th:if="${appeals.isEmpty()}">No appeals are waiting.</p>
+        <div class="status" th:each="appeal : ${appeals}">
+            <p class="status-meta">
+                <strong th:text="${appeal.username()}"></strong>
+                <span th:text="${appeal.action()}"></span>
+                <span th:text="${appeal.warnedAt()}"></span>
+                <span th:if="${appeal.issuedBy() != null}" th:text="|by ${appeal.issuedBy()}|"></span>
+            </p>
+            <p class="status-content plain-text" th:unless="${appeal.text().isEmpty()}" th:text="${appeal.text()}"></p>
+            <p th:text="|Appealed ${appeal.appealedAt()}:|"></p>
+            <p class="status-content plain-text" th:text="${appeal.appeal()}"></p>
+            <form class="actions" method="post" th:action="@{/admin/appeals/{id}/approve(id=${appeal.id()})}">
+                <button type="submit">Approve</button>
+            </form>
+            <form class="actions" method="post" th:action="@{/admin/appeals/{id}/reject(id=${appeal.id()})}">
+                <button type="submit">Reject</button>
+            </form>
+        </div>
+        <p><a href="/admin">Back to admin</a></p>
+    </div>
+</th:block>
+</html>

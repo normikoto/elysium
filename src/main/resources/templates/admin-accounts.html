@@ -9,6 +9,10 @@
             and rejecting its media links to its attachments rather than keeping copies here, and removes the copies already
             kept.
         </p>
+        <p>
+            The buttons here don't tell anyone. To tell a local account what you did and why, use Warn, which can do most of
+            these too.
+        </p>
         <p class="notice" role="alert" th:if="${error != null}" th:text="${error}"></p>
         <form method="get" th:action="@{/admin/accounts}">
             <label for="username">Username starts with</label>
@@ -68,6 +72,7 @@
                   th:action="@{/admin/accounts/{id}/unsensitize(id=${account.id()})}">
                 <button type="submit">Stop marking media sensitive</button>
             </form>
+            <a th:if="${account.local()}" th:href="@{/admin/accounts/{id}/warn(id=${account.id()})}">Warn</a>
             <a th:if="${account.local() && canDelete}" th:href="@{/admin/accounts/{id}/delete(id=${account.id()})}">Delete</a>
             <form method="post" th:unless="${account.roles().isEmpty()}"
                   th:action="@{/admin/accounts/{id}/role(id=${account.id()})}">

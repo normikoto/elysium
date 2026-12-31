@@ -153,7 +153,7 @@ and add [roles of your own](#custom-roles). By default:
 | Role      | Can use                                                                                                    |
 |-----------|------------------------------------------------------------------------------------------------------------|
 | Admin     | Everything                                                                                                 |
-| Moderator | `/admin/reports`, `/admin/statuses`, `/admin/accounts` except deleting, `/admin/sign-ups`, `/admin/trends` |
+| Moderator | `/admin/reports`, `/admin/statuses`, `/admin/accounts` except deleting, `/admin/appeals`, `/admin/sign-ups`, `/admin/trends` |
 
 Anyone whose role has permissions can open `/admin` from the front page or the bottom of their settings page. It links to
 the admin pages their role can use.
@@ -320,7 +320,7 @@ shouldn't show without a click. While an account is marked:
 - Its posts without media aren't changed.
 
 Its earlier posts stay as they are, both when it's marked and when it's unmarked. Nothing is removed, and the account
-isn't told.
+isn't told unless you [warn it](#warnings-and-appeals).
 
 ```shell
 java -jar elysium.jar sensitize-account alice
@@ -696,6 +696,35 @@ that they're hidden, and they're shown in pickers after an import. The export ca
 
 Mastodon can't import it, since `tootctl emoji import` only takes PNG and GIF, and emoji are kept here as WebP.
 
+## Warnings and appeals
+Admins and moderators can warn a local account, and act on it at the same time, with **Warn** at `/admin/accounts` or the
+link on a report's page. Choose whether to only warn it, or to limit, disable, suspend, or mark its media sensitive too,
+and write a message of up to 2000 characters. Apps that use the [API](api.md#admin-accounts) can do the same.
+
+When you remove a local account's post at `/admin/statuses`, you can warn its author from the confirmation page.
+
+- The owner gets a notification in their app, and an email if they have a confirmed address and the server can [send
+  email](configuration.md#email). Without either, someone who's suspended or disabled won't know why.
+- They can read every warning at `/settings/warnings`, even one you chose not to tell them about. It doesn't say who sent it.
+- The other buttons at `/admin/accounts` and the commands don't warn anyone.
+- Accounts on other servers can't be warned.
+- Warnings are removed when the account is deleted.
+
+### Appeals
+
+The owner can appeal each warning once, within 20 days, at `/settings/warnings`. The email also has a link for appealing
+without logging in, for people who are suspended or disabled. Anyone with the link can use it.
+
+Appeals wait at `/admin/appeals` for someone whose role can suspend accounts, and `/admin` shows how many there are. Those
+people also get an email about each new one, if they have a confirmed address.
+
+- Approving an appeal undoes what the warning was for, such as ending the suspension, even if it's been done again since. A
+  removed post can't be brought back.
+- Rejecting one changes nothing.
+- Either way, the owner gets an email, and can't appeal that warning again.
+- Nobody can decide on their own appeal, or that of an account whose role doesn't rank below theirs. Admins can decide on
+  each other's.
+
 ## Reports
 People can report an account, and some of its posts, from their app. Other servers can also send reports about accounts
 here. Each admin gets a notification of a new report in their app, and reports are listed at `/admin/reports`, or
@@ -706,8 +735,8 @@ through the [API](api.md).
 - A report from another server only says which server sent it, not who on that server reported it.
 - When someone here reports an account on another server, they can choose to send the report there too. It's sent as this
   server, so it doesn't say who reported it.
-- Resolving a report only marks it as handled. To act on it, suspend the account at `/admin/accounts`, or remove its posts
-  from the report's page.
+- Resolving a report only marks it as handled. To act on it, use the links on the report's page to warn or act on the
+  account, or to remove its posts. [Warning a local account](#warnings-and-appeals) from there resolves the report too.
 - Reports by or about an account go when it's deleted, or when its server is suspended with a domain block. A server that
   you only limit can still send reports.
 

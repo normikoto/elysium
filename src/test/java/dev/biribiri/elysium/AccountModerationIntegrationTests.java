@@ -362,7 +362,7 @@ class AccountModerationIntegrationTests {
     void refusesOtherActions() throws Exception {
         var user = newAccount();
 
-        for (var type : List.of("none_of_these", "none")) {
+        for (var type : List.of("none_of_these", "delete_statuses")) {
             mockMvc.perform(withToken(post(PATH + "/" + user.id() + "/action"), write())
                             .contentType(MediaType.APPLICATION_FORM_URLENCODED)
                             .param("type", type))

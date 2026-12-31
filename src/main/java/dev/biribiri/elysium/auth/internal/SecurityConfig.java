@@ -102,6 +102,14 @@ class SecurityConfig {
     /** Served by {@code backup}. */
     static final String BACKUPS_PATH = SETTINGS_PATH + "/backups";
     static final String BACKUP_DOWNLOAD_PATH = BACKUPS_PATH + "/*";
+    static final String WARNINGS_PATH = SETTINGS_PATH + "/warnings";
+    static final String WARNING_PATH = WARNINGS_PATH + "/{id}";
+    static final String WARNING_APPEAL_PATH = WARNING_PATH + "/appeal";
+    /** Where Mastodon's web client links the notification of a warning. */
+    static final String STRIKES_PATH = "/disputes/strikes";
+    static final String STRIKE_PATH = STRIKES_PATH + "/{id}";
+    /** The emailed link to a warning, which needs no login, since the account may not be able to. */
+    static final String WARNING_LINK_PATH = "/appeal";
     static final String TWO_FACTOR_LOGIN_PATH = LOGIN_PATH + "/two-factor";
     static final String TWO_FACTOR_SETTINGS_PATH = SETTINGS_PATH + "/two-factor";
     static final String TWO_FACTOR_SETUP_PATH = TWO_FACTOR_SETTINGS_PATH + "/setup";
@@ -384,6 +392,10 @@ class SecurityConfig {
                 pathPattern(HttpMethod.GET, EXPORTS_PATH),
                 pathPattern(HttpMethod.GET, BACKUPS_PATH),
                 pathPattern(HttpMethod.GET, BACKUP_DOWNLOAD_PATH),
+                pathPattern(HttpMethod.GET, WARNINGS_PATH),
+                pathPattern(HttpMethod.GET, WARNING_PATH),
+                pathPattern(HttpMethod.GET, STRIKES_PATH),
+                pathPattern(HttpMethod.GET, STRIKE_PATH),
                 pathPattern(HttpMethod.GET, TWO_FACTOR_SETTINGS_PATH),
                 pathPattern(HttpMethod.GET, AUTHORIZED_APPS_PATH),
                 // Where other servers' remote follow sends a user, who comes back here after logging in.
@@ -440,6 +452,8 @@ class SecurityConfig {
                         .requestMatchers(HttpMethod.GET, PASSWORD_RESET_PATH, PASSWORD_RESET_VERIFY_PATH).permitAll()
                         .requestMatchers(HttpMethod.POST, PASSWORD_RESET_PATH, PASSWORD_RESET_VERIFY_PATH,
                                 PASSWORD_RESET_REQUEST_PATH).permitAll()
+                        .requestMatchers(HttpMethod.GET, WARNING_LINK_PATH).permitAll()
+                        .requestMatchers(HttpMethod.POST, WARNING_LINK_PATH).permitAll()
                         // Submitting it is handled by TwoFactorLoginFilter, before this.
                         .requestMatchers(HttpMethod.GET, TWO_FACTOR_LOGIN_PATH).permitAll()
                         .requestMatchers(HttpMethod.GET, CONSENT_PATH).authenticated()
@@ -454,9 +468,10 @@ class SecurityConfig {
                         .requestMatchers(HttpMethod.GET, CHANGE_PASSWORD_PATH).authenticated()
                         .requestMatchers(HttpMethod.POST, CHANGE_PASSWORD_PATH).authenticated()
                         .requestMatchers(HttpMethod.GET, ALIASES_PATH, MOVE_PATH, POST_CLEANUP_PATH, IMPORTS_PATH,
-                                EXPORTS_PATH, BACKUPS_PATH, BACKUP_DOWNLOAD_PATH).authenticated()
+                                EXPORTS_PATH, BACKUPS_PATH, BACKUP_DOWNLOAD_PATH, WARNINGS_PATH, WARNING_PATH, STRIKES_PATH,
+                                STRIKE_PATH).authenticated()
                         .requestMatchers(HttpMethod.POST, ALIASES_PATH, ALIASES_REMOVE_PATH, MOVE_PATH, MOVE_CANCEL_PATH,
-                                POST_CLEANUP_PATH, IMPORTS_PATH, BACKUPS_PATH).authenticated()
+                                POST_CLEANUP_PATH, IMPORTS_PATH, BACKUPS_PATH, WARNING_APPEAL_PATH).authenticated()
                         .requestMatchers(HttpMethod.GET, TWO_FACTOR_SETTINGS_PATH).authenticated()
                         .requestMatchers(HttpMethod.POST, TWO_FACTOR_SETUP_PATH, TWO_FACTOR_CONFIRM_PATH,
                                 TWO_FACTOR_DISABLE_PATH, RECOVERY_CODES_PATH).authenticated()
@@ -472,7 +487,7 @@ class SecurityConfig {
                         .requestMatchers("/admin/accounts/*/role")
                         .access(permissionAccess.require(Permission.MANAGE_USERS, Permission.MANAGE_ROLES))
                         .requestMatchers("/admin/roles/**").access(permissionAccess.require(Permission.MANAGE_ROLES))
-                        .requestMatchers("/admin/accounts/**", "/admin/sign-ups/**")
+                        .requestMatchers("/admin/accounts/**", "/admin/sign-ups/**", "/admin/appeals/**")
                         .access(permissionAccess.require(Permission.MANAGE_USERS))
                         .requestMatchers("/admin/trends/**").access(permissionAccess.require(Permission.MANAGE_TAXONOMIES))
                         .requestMatchers("/admin/domain-blocks/**", "/admin/domain-allows/**", "/admin/bubble/**")

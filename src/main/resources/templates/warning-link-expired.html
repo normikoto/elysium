@@ -1,0 +1,7 @@
+<!doctype html>
+<html xmlns:th="http://www.thymeleaf.org" th:replace="~{layout :: page('Link not valid', ~{::content})}">
+<th:block th:fragment="content">
+    <p>This link isn't valid, or it's too late to appeal.</p>
+    <p>If you can log in, you can still read the warning <a href="/settings/warnings">in your settings</a>.</p>
+</th:block>
+</html>

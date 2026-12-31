@@ -139,7 +139,7 @@ class ReportPagesController {
      * @param assignedTo   null if nobody is handling it
      * @param resolvedBy   null while it's open, or once that admin's account is gone
      */
-    record Summary(UUID id, String createdAt, String reporter, boolean fromOtherServer, String target,
+    record Summary(UUID id, String createdAt, String reporter, boolean fromOtherServer, UUID targetId, String target,
                    @Nullable String targetServer, String targetSearch, boolean targetLocal, boolean targetSuspended, String category, String comment,
                    boolean forwarded, int statusCount, @Nullable String assignedTo, boolean resolved,
                    @Nullable String resolvedBy) {
@@ -155,6 +155,7 @@ class ReportPagesController {
                     report.createdAt().truncatedTo(ChronoUnit.SECONDS).toString(),
                     report.isRemote() ? reporter.domain() : handle.apply(reporter),
                     report.isRemote(),
+                    target.id(),
                     handle.apply(target),
                     isLocal.test(target) ? null : target.serverNotInAddress(),
                     target.username(),

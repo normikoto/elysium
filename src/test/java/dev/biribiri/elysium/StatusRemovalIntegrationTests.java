@@ -9,6 +9,9 @@ import dev.biribiri.elysium.content.RemoteStatuses;
 import dev.biribiri.elysium.content.Status;
 import dev.biribiri.elysium.content.StatusService;
 import dev.biribiri.elysium.content.Visibility;
+import dev.biribiri.elysium.moderation.AccountWarning;
+import dev.biribiri.elysium.moderation.WarningAction;
+import dev.biribiri.elysium.moderation.Warnings;
 import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -62,6 +65,8 @@ class StatusRemovalIntegrationTests {
     private ActorService actors;
     @Autowired
     private StatusService statuses;
+    @Autowired
+    private Warnings warnings;
     @Autowired
     private RemoteStatuses remoteStatuses;
 
@@ -160,6 +165,58 @@ class StatusRemovalIntegrationTests {
         assertThat(removedBy(status)).isEqualTo(admin.id());
         mockMvc.perform(get(status.uri().getPath()).header(HttpHeaders.ACCEPT, "application/activity+json"))
                 .andExpect(status().isGone());
+    }
+
+    @Test
+    void warnsTheAuthorOnlyWhenAskedTo() throws Exception {
+        var session = logIn(ADMIN);
+        var quiet = publish(Visibility.PUBLIC, "Removed quietly");
+        mockMvc.perform(post(PAGE + "/" + quiet.id() + "/remove").session(session).with(csrf()))
+                .andExpect(redirectedUrl(PAGE + "?removed"));
+        assertThat(warnings.listAbout(user.id())).noneMatch(warning -> isAbout(warning, quiet));
+
+        var status = publish(Visibility.PUBLIC, "Removed with a warning");
+        mockMvc.perform(get(PAGE + "/" + status.id() + "/remove").session(session))
+                .andExpect(content().string(containsString("Warn the author")));
+        // A message that nobody would get is refused before anything's removed.
+        mockMvc.perform(post(PAGE + "/" + status.id() + "/remove").session(session).with(csrf()).param("text", "Spam"))
+                .andExpect(status().isUnprocessableContent())
+                .andExpect(content().string(containsString("Spam")));
+        mockMvc.perform(post(PAGE + "/" + status.id() + "/remove").session(session).with(csrf())
+                        .param("text", "x".repeat(2001)).param("warn", "true"))
+                .andExpect(status().isUnprocessableContent());
+        assertThat(statuses.findVisible(status.id(), Optional.empty())).isPresent();
+
+        mockMvc.perform(post(PAGE + "/" + status.id() + "/remove").session(session).with(csrf())
+                        .param("text", "Spam").param("warn", "true"))
+                .andExpect(redirectedUrl(PAGE + "?removed"));
+
+        var warning = warnings.listAbout(user.id()).stream().filter(found -> isAbout(found, status)).findFirst()
+                .orElseThrow();
+        assertThat(warning.action()).isEqualTo(WarningAction.DELETE_STATUSES);
+        assertThat(warning.text()).isEqualTo("Spam");
+        assertThat(warning.issuedBy()).isEqualTo(admin.id());
+        assertThat(warning.statusPublishedAt()).isNotNull();
+    }
+
+    @Test
+    void onlyOtherLocalAuthorsCanBeWarned() throws Exception {
+        var session = logIn(ADMIN);
+        var own = statuses.create(admin.id(), new NewStatus("Mine", null, null, Visibility.PUBLIC, false, null));
+        var remote = remoteStatus(remoteAuthor(), Visibility.PUBLIC);
+
+        for (var status : new Status[]{own, remote}) {
+            mockMvc.perform(get(PAGE + "/" + status.id() + "/remove").session(session))
+                    .andExpect(content().string(not(containsString("Warn the author"))));
+            mockMvc.perform(post(PAGE + "/" + status.id() + "/remove").session(session).with(csrf()).param("warn", "true"))
+                    .andExpect(redirectedUrl(PAGE + "?removed"));
+            assertThat(warnings.listAbout(status.actorId())).isEmpty();
+        }
+    }
+
+    private static boolean isAbout(AccountWarning warning, Status status) {
+        var ids = warning.statusIds();
+        return ids != null && ids.contains(status.id());
     }
 
     @Test
