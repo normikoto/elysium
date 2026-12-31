@@ -1239,28 +1239,39 @@ Pleroma's `POST /auth/password` emails a link to choose a new password to the ac
 
 #### Changing a profile
 
-- `update_credentials` can change these, and [Pleroma's settings](#pleromas-settings) too:
-  - `display_name`, `note`, `fields_attributes`, `avatar`, and `header`
-  - `locked`, `bot`, `discoverable`, `indexable`, `hide_collections`, and `is_cat`
-  - `source[privacy]`, `source[language]`, `source[quote_policy]`, and `source[sensitive]`
-  - `source[quote_others]`, which Mastodon doesn't have, and which `source` has too
-- `source` also has `discoverable`, `indexable`, and `hide_collections`, as on Mastodon. Elysium also accepts
-  `source[discoverable]`, `source[indexable]`, and `source[hide_collections]` so clients can send them back in `source`.
-  The top-level values win when both are given, including `hide_follows` and `hide_followers`.
-- Some of these behave in their own way:
-  - `source[sensitive]` isn't only a default for clients. While it's true, every status with media the user posts or
-    edits is marked sensitive, even when `sensitive` is false. Statuses without media aren't affected.
-  - `source[privacy]` can be `public`, `unlisted`, or `private`. `direct` gets a 422, as on Mastodon. The server uses it
-    for new statuses and boosts that don't send `visibility`, including scheduled ones.
-  - `source[language]` is a language code, such as `en` or `pt-BR`, used for new statuses that don't send `language`,
-    including scheduled ones. An empty value or `null` removes it, as on Mastodon, and `source` then has `""`.
-  - An invalid value, or any other field with a value, gets a 422 naming it, and nothing is changed.
-  - `is_cat` is Elysium's own field, which Mastodon doesn't have. It's true for an account that says it's a cat, as
-    Misskey's `isCat` does, and Account entities include it for every account. Other servers see it as `isCat`.
-  - Empty values are ignored, except that an empty `display_name`, `note`, or `source[language]` clears it, as on
-    Mastodon.
+`PATCH /api/v1/accounts/update_credentials` can change:
+
+| Setting          | Parameters                                                                                               |
+|------------------|----------------------------------------------------------------------------------------------------------|
+| Profile          | `display_name`, `note`, and [`fields_attributes`](#profile-fields)                                       |
+| Images           | `avatar`, `header`, `pleroma_background_image`, and [their descriptions](#profile-images)                |
+| Account          | `locked`, `bot`, `discoverable`, `indexable`, `hide_collections`, and `is_cat`                           |
+| Posting defaults | `privacy`, `language`, `sensitive`, `quote_policy`, and `quote_others`, [in `source`](#posting-defaults) |
+| Pleroma's        | [Account settings](#pleromas-settings) and [app settings](#pleromas-app-settings)                        |
+
+- An invalid value, or any other field with a value, gets a 422 naming it, and nothing is changed.
+- Empty values are ignored, except where they clear what's there: `display_name`, `note`, `fields_attributes`,
+  `source[language]`, `pleroma_background_image`, and the images' descriptions.
+- `source` also has `discoverable`, `indexable`, and `hide_collections`, as on Mastodon. They're accepted there too, so
+  clients can send them back. The top-level values win when both are given, including `hide_follows` and
+  `hide_followers`.
+- `is_cat` is Elysium's own field. It's true for an account that says it's a cat, as Misskey's `isCat` does, and every
+  Account entity includes it.
 - Turning `locked` off approves the requests that are waiting, as on Mastodon, but in the background, so they can still
   be listed just after the response. Turning it on keeps the account's followers.
+
+#### Posting defaults
+
+These are set in `source`, which also returns them.
+
+- `source[privacy]` can be `public`, `unlisted`, or `private`. `direct` gets a 422, as on Mastodon. The server uses it
+  for new statuses and boosts that don't send `visibility`, including scheduled ones.
+- `source[language]` is a language code, such as `en` or `pt-BR`, for new statuses that don't send `language`,
+  including scheduled ones. An empty value or `null` removes it, as on Mastodon, and `source` then has `""`.
+- `source[sensitive]` isn't only a default for clients. While it's true, every status with media the user posts or edits
+  is marked sensitive, even when `sensitive` is false. Statuses without media aren't affected.
+- `source[quote_others]` is Elysium's own. See [Choosing who can quote](#choosing-who-can-quote), which
+  covers `source[quote_policy]` too.
 
 #### Preferences
 
@@ -1277,9 +1288,10 @@ Pleroma's `POST /auth/password` emails a link to choose a new password to the ac
 
 #### Profile fields
 
-- `fields_attributes` replaces all profile fields. Send a list or an object keyed by position in JSON. In a form, use
-  `fields_attributes[0][name]` or `fields_attributes[][name]`. Fields with both name and value empty are omitted.
-- How many fields there can be is set by the admin, and defaults to 4. `GET /api/v1/instance` reports it in
+- `fields_attributes` replaces all profile fields. Fields with both name and value empty are left out.
+- In JSON, send a list or an object keyed by position. In a form, use `fields_attributes[0][name]` or
+  `fields_attributes[][name]`.
+- The admin sets how many fields there can be, which is 4 by default. `GET /api/v1/instance` reports it in
   `configuration.accounts.max_profile_fields`, which Mastodon doesn't send.
 - A field whose value is only an `https` URL gets a `verified_at` once that page links back to the account with
   `rel="me"`. This server checks when the field is saved, and only follows 3 redirects. A field keeps its `verified_at`
@@ -1287,22 +1299,29 @@ Pleroma's `POST /auth/password` emails a link to choose a new password to the ac
 
 #### Profile images
 
-- `avatar` and `header` can only be uploaded in a multipart form, not as data in JSON. They have to be a PNG, JPEG, GIF,
-  or WebP, 8 MB at most by default.
-- They're always re-encoded as WebP, which removes their metadata, and cropped to 400 × 400 and 1500 × 500. Animated
-  ones stay animated, and `avatar_static` and `header_static` are their first frame.
-- `pleroma_background_image` sets the profile's background, as on
-  [Pleroma](https://docs.akkoma.dev/stable/development/API/differences_in_mastoapi_responses/#accounts). It's uploaded
-  like `avatar` and `header`, with the same limit. An empty value instead of a file removes it, and null in JSON
-  leaves it as it is. It's re-encoded as WebP, but not cropped: only scaled down to fit 3840 × 2160 pixels in area.
-- `avatar_description`, `header_description`, and Akkoma's `pleroma_background_image_description` describe the images,
-  as plain text of up to 1,500 characters. They can be sent without uploading the image again. A replaced image keeps
-  its description unless a new one is sent, and an empty value or removing the image removes it. A description for an
-  image the profile doesn't have is dropped.
+Images can only be uploaded in a multipart form, not as data in JSON. They have to be a PNG, JPEG, GIF, or WebP, 8 MB at
+most by default. They're always re-encoded as WebP, which removes their metadata.
+
+| Parameter                  | Size                                          | Description                            |
+|----------------------------|-----------------------------------------------|----------------------------------------|
+| `avatar`                   | Cropped to 400 × 400                          | `avatar_description`                   |
+| `header`                   | Cropped to 1500 × 500                         | `header_description`                   |
+| `pleroma_background_image` | Scaled down to fit 3840 × 2160 pixels in area | `pleroma_background_image_description` |
+
+- Animated avatars and headers stay animated, and `avatar_static` and `header_static` are their first frame.
+- The background is as on
+  [Pleroma](https://docs.akkoma.dev/stable/development/API/differences_in_mastoapi_responses/#accounts). An empty value
+  instead of a file removes it, and null in JSON leaves it as it is.
+- Every account has the background's URL in `pleroma.background_image`, or null. Accounts on servers that send one, such
+  as Sharkey and Akkoma, can have one too.
+
+Descriptions are plain text of up to 1,500 characters:
+
+- They can be sent without uploading the image again. An empty value removes one.
+- A replaced image keeps its description unless a new one is sent. Removing an image removes its description.
+- A description for an image the profile doesn't have is dropped.
 - Every account has `avatar_description` and `header_description`, which are empty when there's none, and
   `pleroma.background_image_description`, which is null then.
-- Every account has Pleroma's `pleroma.background_image`, its background's URL, or null. Backgrounds are sent to and
-  read from other servers as Sharkey and Akkoma do, so an account on one of those can have one too.
 
 #### Roles
 
@@ -1325,39 +1344,49 @@ Pleroma's `POST /auth/password` emails a link to choose a new password to the ac
 
 #### Pleroma's settings
 
-- Pleroma's `fqn` is the full `user@domain` address. It includes the account domain for local accounts and equals
-  `acct` for remote ones.
-- `pleroma.hide_follows` and `pleroma.hide_followers` follow `hide_collections` for local accounts and are false
-  for remote accounts. `pleroma.hide_follows_count` and `pleroma.hide_followers_count` are always false.
-  `pleroma.hide_favorites` is always true.
-- Pleroma's `pleroma_settings_store` keeps apps' own settings with the account, as pleroma-fe does. It's an object with
-  a value for each app, such as `{"pleroma-fe": {…}}`, and can only be sent as JSON. Each value replaces that app's,
-  null removes it, and other apps' are kept.
-  - All of an account's app settings can be 256 KB of JSON in total, and each app's can be 100 objects and lists deep.
-    More gets a 422, and nothing is changed.
-  - They're returned in `pleroma.settings_store`, only from the endpoints that return the user's own account with
-    `source`. Any app with `read:accounts` or `write:accounts` can read every app's. `verify_credentials` leaves them
-    out for a token that only has `profile`.
-  - For apps registered as `PleromaFE`, `verify_credentials` supplies an empty `prefsStorage.simple.muteFilters`
-    object when the app has no settings yet or its version 2 settings omit that field. This lets pleroma-fe open
-    Settings. The default only appears in the response and leaves saved filters alone.
-- `update_credentials` accepts Pleroma's settings too, so that pleroma-fe can save the profile and its settings:
-  - `hide_follows` and `hide_followers` both change `hide_collections`, since an account hides both lists or neither.
-    Every local account has both in `pleroma`, with the same value. If one request gives them different values, it
-    gets a 422.
-  - `actor_type` changes `bot`. `Service` is a bot, `Person` isn't, and `Group` gets a 422, as does an `actor_type` that
-    disagrees with `bot` in the same request. `source.pleroma.actor_type` returns it.
-  - `show_role` chooses whether the user's role is shown on their profile, and `source.pleroma.show_role` returns it.
-    It's saved for any account, but only shows a role that allows a badge. It's off by default.
-  - The others only say what Elysium always does, so only that value is accepted, and any other gets a 422.
-    `hide_follows_count`, `hide_followers_count`, `accepts_chat_messages`, `show_birthday`, and `no_rich_text` can
-    only be false, and `hide_favorites` and `allow_following_move` only true. `birthday` can only be
-    empty, since accounts have none.
-  - `language`, the language of emails, can be a list such as `en,ja`, but only one that starts with English, as
-    emails are only in English. It isn't `source[language]`.
-  - Only the user's own account includes `pleroma.allow_following_move`, `pleroma.accepts_chat_messages`,
-    `pleroma.show_birthday` and the settings in `source.pleroma`. pleroma-fe reads them there, and would otherwise
-    send `show_role` as true.
+`update_credentials` accepts Pleroma's account settings, so that pleroma-fe can save the profile and its settings. These
+change something:
+
+| Parameter                           | Effect                                                                                            |
+|-------------------------------------|---------------------------------------------------------------------------------------------------|
+| `hide_follows` and `hide_followers` | Both change `hide_collections`, since an account hides both lists or neither.                     |
+| `actor_type`                        | Changes `bot`. `Service` is a bot, `Person` isn't, and `Group` gets a 422.                        |
+| `show_role`                         | Shows the user's [role](#roles), if it allows a badge. Saved for any account, and off by default. |
+
+Settings that disagree in one request get a 422, such as `actor_type` and `bot`, or `hide_follows` and `hide_followers`.
+
+The others say what Elysium always does, so any other value gets a 422:
+
+| Parameter                                                                                              | Accepted value                                   |
+|--------------------------------------------------------------------------------------------------------|--------------------------------------------------|
+| `hide_follows_count`, `hide_followers_count`, `accepts_chat_messages`, `show_birthday`, `no_rich_text` | `false`                                          |
+| `hide_favorites`, `allow_following_move`                                                               | `true`                                           |
+| `birthday`                                                                                             | Empty                                            |
+| `language`, the language of emails, and not `source[language]`                                         | A list that starts with English, such as `en,ja` |
+
+An account's `pleroma` has these:
+
+- `hide_follows` and `hide_followers` follow `hide_collections` for local accounts, and are false for remote ones.
+- `hide_follows_count` and `hide_followers_count` are always false, and `hide_favorites` is always true.
+- `fqn` is the full `user@domain` address. It includes the account domain for local accounts, and equals `acct` for
+  remote ones.
+- Only the user's own account includes `allow_following_move`, `accepts_chat_messages`, `show_birthday`, and the settings
+  in `source.pleroma`, such as `actor_type` and `show_role`.
+
+#### Pleroma's app settings
+
+`pleroma_settings_store` keeps apps' own settings with the account, as pleroma-fe does. It's an object with a value for
+each app, such as `{"pleroma-fe": {…}}`, and can only be sent as JSON.
+
+- Each value replaces that app's, null removes it, and other apps' are kept.
+- All of an account's app settings can be 256 KB of JSON in total, and each app's can be 100 objects and lists deep.
+  More gets a 422, and nothing is changed.
+- They're returned in `pleroma.settings_store`, only from the endpoints that return the user's own account with
+  `source`. `verify_credentials` leaves them out for a token that only has `profile`.
+- Any app with `read:accounts` or `write:accounts` can read every app's.
+- For apps registered as `PleromaFE`, `verify_credentials` supplies an empty `prefsStorage.simple.muteFilters` object
+  when the app has no settings yet, or its version 2 settings omit that field. The default only appears in the response
+  and leaves saved filters alone.
 
 ### Following
 
