@@ -2,9 +2,10 @@
 <html xmlns:th="http://www.thymeleaf.org" th:replace="~{layout :: page('Admin', ~{::content})}">
 <th:block th:fragment="content">
     <div class="wide">
-        <h2 th:if="${can.contains('MANAGE_USERS') || can.contains('MANAGE_INVITES')}">Accounts</h2>
+        <h2 th:if="${can.contains('MANAGE_USERS') || can.contains('MANAGE_INVITES') || can.contains('MANAGE_ROLES')}">Accounts</h2>
         <p th:if="${can.contains('MANAGE_USERS')}"><a href="/admin/accounts">Accounts</a>: suspend, delete, or reject the media of local and remote accounts</p>
         <p th:if="${can.contains('MANAGE_USERS')}"><a href="/admin/sign-ups">Sign-ups</a>: approve or reject people waiting for an account</p>
+        <p th:if="${can.contains('MANAGE_ROLES')}"><a href="/admin/roles">Roles</a>: what each role can do, and how it's shown</p>
         <p th:if="${can.contains('MANAGE_INVITES')}"><a href="/admin/invites">Invites</a>: links that let someone sign up</p>
         <h2 th:if="${can.contains('MANAGE_REPORTS') || can.contains('MANAGE_FEDERATION') || can.contains('MANAGE_BLOCKS') || can.contains('MANAGE_TAXONOMIES')}">Moderation</h2>
         <p th:if="${can.contains('MANAGE_REPORTS')}"><a href="/admin/reports">Reports</a>: what people have reported</p>

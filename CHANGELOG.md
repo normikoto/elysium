@@ -19,6 +19,13 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   - Each person can make one a week, and it's kept for a week. Both can be
     [changed](docs/configuration.md#backup-settings).
   - A backup holds a copy of everything its owner has attached to posts, so make sure your media directory has room.
+- Admins can create roles at `/admin/roles`, each with a name, color, rank, and permissions, or as only a label. See [Custom
+  roles](docs/accounts.md#custom-roles).
+  - Roles can be given at `/admin/accounts`, as well as with `set-role`.
+  - What moderators can do can be changed, as can the colors of the Admin and Moderator badges.
+  - People choose whether to show their role on their profile, as admins and moderators already could. A role can also be
+    kept from being shown.
+  - Apps that support Mastodon's admin API show each account's role with its permissions, and can list accounts by role.
 
 ### Fixed
 

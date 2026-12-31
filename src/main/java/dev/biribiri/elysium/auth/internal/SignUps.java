@@ -579,7 +579,7 @@ class SignUps {
     }
 
     private boolean complete(Pending pending, boolean approved) {
-        Optional<Role> created;
+        Optional<String> created;
         try {
             // The account takes the sign-up's ID, which an app that signed them up already holds a token for.
             created = accounts.create(pending.id(), pending.username(), pending.passwordHash(), pending.email(),

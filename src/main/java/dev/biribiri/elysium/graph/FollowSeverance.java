@@ -23,7 +23,7 @@ public record FollowSeverance(UUID id, Cause cause, String targetName, int follo
         DOMAIN_BLOCK,
         /** The account blocked a server itself. */
         USER_DOMAIN_BLOCK,
-        /** An admin or moderator suspended an account on another server. */
+        /** Someone who manages accounts suspended an account on another server. */
         ACCOUNT_SUSPENSION;
 
         /**

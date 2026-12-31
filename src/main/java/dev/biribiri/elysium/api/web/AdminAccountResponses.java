@@ -49,7 +49,7 @@ class AdminAccountResponses {
         var built = accountResponses.byId(found);
         return found.stream()
                 .map(account -> from(
-                        account, Objects.requireNonNull(built.get(account.id())), roles.get(account.id()),
+                        account, Objects.requireNonNull(built.get(account.id())), roles.getOrDefault(account.id(), Role.USER),
                         disabled.contains(account.id()), sensitized.contains(account.id()), emails.get(account.id())))
                 .toList();
     }
@@ -64,7 +64,7 @@ class AdminAccountResponses {
                 null,
                 signUp.email(),
                 ApiTimestamps.format(signUp.createdAt()),
-                new AdminAccountResponse.Role("User"),
+                AdminAccountResponse.Role.of(Role.USER),
                 true,
                 false,
                 false,
@@ -89,7 +89,7 @@ class AdminAccountResponses {
     }
 
     private AdminAccountResponse from(
-            Actor account, AccountResponse response, @Nullable Role role, boolean disabled, boolean sensitized,
+            Actor account, AccountResponse response, Role role, boolean disabled, boolean sensitized,
             @Nullable String email) {
         var local = actors.isLocal(account);
         return new AdminAccountResponse(
@@ -98,7 +98,7 @@ class AdminAccountResponses {
                 local ? null : account.domain(),
                 email,
                 ApiTimestamps.format(account.createdAt()),
-                local ? new AdminAccountResponse.Role(name(role)) : null,
+                local ? AdminAccountResponse.Role.of(role) : null,
                 true,
                 true,
                 disabled,
@@ -107,13 +107,5 @@ class AdminAccountResponses {
                 sensitized,
                 null,
                 response);
-    }
-
-    private static String name(@Nullable Role role) {
-        return switch (role == null ? Role.USER : role) {
-            case ADMIN -> "Admin";
-            case MODERATOR -> "Moderator";
-            case USER -> "User";
-        };
     }
 }

@@ -2,7 +2,6 @@ package dev.biribiri.elysium.auth.internal;
 
 import dev.biribiri.elysium.auth.Role;
 import dev.biribiri.elysium.auth.RoleBadges;
-import dev.biribiri.elysium.auth.RoleSql;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Service;
 
@@ -30,11 +29,12 @@ class RoleBadgeSettings implements RoleBadges {
         }
         var shown = new HashMap<UUID, Role>();
         jdbc.sql("""
-                        SELECT c.actor_id, c.role FROM account_credential c
-                        WHERE %s AND c.show_role AND c.actor_id IN (:ids)
-                        """.formatted(RoleSql.isStaff("c")))
+                        SELECT c.actor_id, %s
+                        FROM account_credential c JOIN account_role r ON r.id = c.role_id
+                        WHERE r.badge AND c.show_role AND c.actor_id IN (:ids)
+                        """.formatted(RoleRows.COLUMNS))
                 .param("ids", accountIds)
-                .query((rs, rowNum) -> shown.put(rs.getObject("actor_id", UUID.class), Role.valueOf(rs.getString("role"))))
+                .query((rs, rowNum) -> shown.put(rs.getObject("actor_id", UUID.class), RoleRows.read(rs)))
                 .list();
         return Map.copyOf(shown);
     }

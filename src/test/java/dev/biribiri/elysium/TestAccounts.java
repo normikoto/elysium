@@ -72,7 +72,7 @@ public final class TestAccounts {
      * admin scopes.
      */
     public static void makeAdmin(JdbcClient jdbc, UUID actorId) {
-        jdbc.sql("UPDATE account_credential SET role = 'ADMIN' WHERE actor_id = :actorId")
+        jdbc.sql("UPDATE account_credential SET role_id = 'admin' WHERE actor_id = :actorId")
                 .param("actorId", actorId)
                 .update();
     }
@@ -81,7 +81,7 @@ public final class TestAccounts {
      * Gives an account the moderator role, with the same caveat as {@link #makeAdmin}.
      */
     public static void makeModerator(JdbcClient jdbc, UUID actorId) {
-        jdbc.sql("UPDATE account_credential SET role = 'MODERATOR' WHERE actor_id = :actorId")
+        jdbc.sql("UPDATE account_credential SET role_id = 'moderator' WHERE actor_id = :actorId")
                 .param("actorId", actorId)
                 .update();
     }

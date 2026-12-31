@@ -96,7 +96,7 @@ class SignUpIntegrationTests {
 
         var actor = actors.findLocalByUsername("confirmer").orElseThrow();
         assertThat(accounts.emailsOf(List.of(actor.id()))).containsValue("confirmer@mail.example");
-        assertThat(accounts.roleOf(actor.id())).isEqualTo(Role.USER);
+        assertThat(accounts.roleOf(actor.id()).id()).isEqualTo(Role.USER_ID);
         mockMvc.perform(post("/login").with(csrf()).param("username", "confirmer").param("password", PASSWORD))
                 .andExpect(redirectedUrl("/"));
         assertThat(pendingCount("confirmer")).isZero();

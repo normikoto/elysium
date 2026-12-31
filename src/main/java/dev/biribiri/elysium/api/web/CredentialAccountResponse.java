@@ -80,7 +80,7 @@ record CredentialAccountResponse(@JsonUnwrapped AccountResponse account, Source 
     record SourcePleroma(
             @Schema(description = """
                     Whether the user chose to show their role on their profile. It's kept whatever the role is, and \
-                    only an admin's is shown.""")
+                    only shown if the role allows it.""")
             boolean showRole,
             @Schema(description = "Always false, since the formatting of statuses is always kept.")
             boolean noRichText,

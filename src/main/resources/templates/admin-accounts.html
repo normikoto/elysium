@@ -69,6 +69,14 @@
                 <button type="submit">Stop marking media sensitive</button>
             </form>
             <a th:if="${account.local() && canDelete}" th:href="@{/admin/accounts/{id}/delete(id=${account.id()})}">Delete</a>
+            <form method="post" th:unless="${account.roles().isEmpty()}"
+                  th:action="@{/admin/accounts/{id}/role(id=${account.id()})}">
+                <label th:for="|role-${account.id()}|">Role</label>
+                <select th:id="|role-${account.id()}|" name="role">
+                    <option th:each="role : ${account.roles()}" th:value="${role.id()}" th:text="${role.name()}"></option>
+                </select>
+                <button type="submit">Change role</button>
+            </form>
         </div>
         <p th:if="${older != null}"><a th:href="@{/admin/accounts(max_id=${older}, username=${username})}">More accounts</a></p>
         <p><a href="/admin">Back to admin</a></p>

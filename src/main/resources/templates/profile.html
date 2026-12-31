@@ -20,7 +20,9 @@
                 <div class="profile-names">
                     <h1 id="profile-name" th:text="${name}"></h1>
                     <p class="profile-labels" th:if="${roleBadge != null || bot || cat}">
-                        <span class="profile-label" th:if="${roleBadge != null}" th:text="${roleBadge}"></span>
+                        <span class="profile-label" th:if="${roleBadge != null}"><span class="role-color"
+                              th:unless="${roleBadge.color().isEmpty()}" th:style="|background: ${roleBadge.color()}|"></span><th:block
+                              th:text="${roleBadge.name()}"></th:block></span>
                         <span class="profile-label" th:if="${bot}">Bot</span>
                         <span class="profile-label" th:if="${cat}">Cat</span>
                     </p>

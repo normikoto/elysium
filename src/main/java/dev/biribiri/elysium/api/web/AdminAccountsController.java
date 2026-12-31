@@ -14,12 +14,14 @@ import dev.biribiri.elysium.auth.TokenPrincipal;
 import io.swagger.v3.oas.annotations.ExternalDocumentation;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
+import io.swagger.v3.oas.annotations.media.ArraySchema;
 import io.swagger.v3.oas.annotations.media.Content;
 import io.swagger.v3.oas.annotations.media.Schema;
 import io.swagger.v3.oas.annotations.parameters.RequestBody;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.servlet.http.HttpServletRequest;
+import org.jspecify.annotations.Nullable;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
@@ -36,10 +38,12 @@ import org.springframework.web.bind.annotation.RestController;
 
 import java.io.IOException;
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 import java.util.stream.Collectors;
 
@@ -51,7 +55,7 @@ import java.util.stream.Collectors;
 @RestController
 @Tag(name = "Admin: accounts", description = """
         Listing, suspending, limiting, disabling, and deleting accounts, and approving sign-ups. Needs the token of an \
-        admin or moderator, and deleting needs an admin's.""",
+        account whose role can manage accounts, or delete them for deleting.""",
         externalDocs = @ExternalDocumentation(url = ApiDocs.MASTODON_DOCS + "admin/accounts/"))
 public class AdminAccountsController {
 
@@ -124,7 +128,12 @@ public class AdminAccountsController {
                     @Parameter(name = "silenced", description = "Only accounts that an admin has limited, or whose server is limited. "
                             + ApiDocs.FLAG),
                     @Parameter(name = "suspended", description = "Only suspended accounts. " + ApiDocs.FLAG),
-                    @Parameter(name = "staff", description = "Only admins and moderators. " + ApiDocs.FLAG),
+                    @Parameter(name = "staff", description = "Only accounts whose role has permissions. " + ApiDocs.FLAG),
+                    @Parameter(name = "role_ids[]", description = """
+                            Only accounts on this server with one of these roles, one ID each. `user` is accounts \
+                            without a role, and an unknown ID matches nothing. Leaves out sign-ups. Mastodon \
+                            only has this in v2.""",
+                            array = @ArraySchema(schema = @Schema(type = "string"))),
                     @Parameter(name = "username", description = "Only accounts whose username starts with this."),
                     @Parameter(name = "display_name", description = "Only accounts whose display name contains this."),
                     @Parameter(name = "by_domain", description = """
@@ -144,6 +153,7 @@ public class AdminAccountsController {
     public ResponseEntity<List<AdminAccountResponse>> list(
             // The status flags are read by name, in Mastodon's order.
             @Parameter(hidden = true) @RequestParam Map<String, String> parameters,
+            @RequestParam(name = "role_ids[]", required = false) List<String> roleIds,
             @RequestParam(required = false) String limit,
             @RequestParam(name = "max_id", required = false) String maxId,
             @RequestParam(name = "since_id", required = false) String sinceId,
@@ -163,11 +173,12 @@ public class AdminAccountsController {
                 local == remote ? null : local,
                 status,
                 staff,
+                roleIds(roleIds),
                 RequestParameters.filter(parameters.get("username")),
                 RequestParameters.filter(parameters.get("display_name")),
                 RequestParameters.filter(parameters.get("by_domain")),
                 RequestParameters.filter(parameters.get("email")));
-        var links = new LinkedHashMap<String, String>();
+        var links = new LinkedHashMap<String, Object>();
         if (local) {
             links.put("local", "true");
         }
@@ -180,7 +191,7 @@ public class AdminAccountsController {
         if (staff) {
             links.put("staff", "true");
         }
-        putTextFilters(links, filter);
+        putFilters(links, filter);
         return list(filter, RequestParameters.adminAccountPage(limit, maxId, sinceId, minId), PATH, links);
     }
 
@@ -191,7 +202,7 @@ public class AdminAccountsController {
             summary = "List accounts",
             description = """
                     Differences from Mastodon: `status=pending` lists sign-ups waiting for approval, and other lists \
-                    leave them out. `role_ids[]`, `invited_by`, and `ip` are ignored. Accounts are ordered by their \
+                    leave them out. `invited_by` and `ip` are ignored. Accounts are ordered by their \
                     IDs, which are random, rather than by age, from highest to lowest, and the cursors follow that \
                     order. Deleted accounts aren't listed.""",
             externalDocs = @ExternalDocumentation(url = ApiDocs.MASTODON_DOCS + "admin/accounts/#v2"),
@@ -202,8 +213,12 @@ public class AdminAccountsController {
                             Only accounts in this state. `active` is neither suspended, limited, nor disabled, and \
                             `silenced` is limited by an admin or by a limit on its server.""",
                             schema = @Schema(allowableValues = {"active", "pending", "disabled", "silenced", "suspended"})),
-                    @Parameter(name = "permissions", description = "`staff` lists only admins and moderators.",
+                    @Parameter(name = "permissions", description = "`staff` lists only accounts whose role has permissions.",
                             schema = @Schema(allowableValues = {"staff"})),
+                    @Parameter(name = "role_ids[]", description = """
+                            Only accounts on this server with one of these roles, one ID each. `user` is accounts \
+                            without a role, and an unknown ID matches nothing. Leaves out sign-ups.""",
+                            array = @ArraySchema(schema = @Schema(type = "string"))),
                     @Parameter(name = "username", description = "Only accounts whose username starts with this."),
                     @Parameter(name = "display_name", description = "Only accounts whose display name contains this."),
                     @Parameter(name = "by_domain", description = """
@@ -225,6 +240,7 @@ public class AdminAccountsController {
             @RequestParam(required = false) String origin,
             @RequestParam(required = false) String status,
             @RequestParam(required = false) String permissions,
+            @RequestParam(name = "role_ids[]", required = false) List<String> roleIds,
             @RequestParam(required = false) String username,
             @RequestParam(name = "display_name", required = false) String displayName,
             @RequestParam(name = "by_domain", required = false) String byDomain,
@@ -250,11 +266,12 @@ public class AdminAccountsController {
                     case "staff" -> true;
                     default -> throw new UnknownFilterException("permissions");
                 },
+                roleIds(roleIds),
                 RequestParameters.filter(username),
                 RequestParameters.filter(displayName),
                 RequestParameters.filter(byDomain),
                 RequestParameters.filter(email));
-        var links = new LinkedHashMap<String, String>();
+        var links = new LinkedHashMap<String, Object>();
         if (filter.local() != null) {
             links.put("origin", filter.local() ? "local" : "remote");
         }
@@ -264,7 +281,7 @@ public class AdminAccountsController {
         if (filter.staffOnly()) {
             links.put("permissions", "staff");
         }
-        putTextFilters(links, filter);
+        putFilters(links, filter);
         return list(filter, RequestParameters.adminAccountPage(limit, maxId, sinceId, minId), V2_PATH, links);
     }
 
@@ -481,14 +498,16 @@ public class AdminAccountsController {
     }
 
     @DeleteMapping(PATH + "/{id}")
-    @PreAuthorize("hasAuthority('SCOPE_admin:write:accounts') and hasAuthority('PERMISSION_DELETE_USER_DATA')")
+    @PreAuthorize("hasAuthority('SCOPE_admin:write:accounts') and hasAuthority('PERMISSION_MANAGE_USERS') "
+            + "and hasAuthority('PERMISSION_DELETE_USER_DATA')")
     @Operation(
             operationId = "deleteAccount",
             summary = "Delete an account",
             description = """
                     Differences from Mastodon: the account doesn't have to be suspended first. Only accounts on this \
                     server can be deleted, and one on another server gets 403. Deleting yourself, or the server's \
-                    last admin, gets 403, with the reason in `error`.""",
+                    last admin, gets 403, with the reason in `error`. The permission to delete accounts isn't enough \
+                    without the one to manage them.""",
             externalDocs = @ExternalDocumentation(url = ApiDocs.MASTODON_DOCS + "admin/accounts/#delete"),
             responses = {
                     @ApiResponse(responseCode = "200", description = "The account, as it was deleted."),
@@ -520,7 +539,7 @@ public class AdminAccountsController {
     }
 
     private ResponseEntity<List<AdminAccountResponse>> list(
-            AdminAccountFilter filter, IdPage page, String path, Map<String, String> links) {
+            AdminAccountFilter filter, IdPage page, String path, Map<String, Object> links) {
         List<UUID> ids;
         List<AdminAccountResponse> body;
         if (filter.status() == Status.PENDING) {
@@ -540,7 +559,16 @@ public class AdminAccountsController {
         return response.body(body);
     }
 
-    private static void putTextFilters(Map<String, String> links, AdminAccountFilter filter) {
+    private static Set<String> roleIds(@Nullable List<String> values) {
+        return values == null ? Set.of() : values.stream()
+                .filter(value -> !value.isBlank())
+                .collect(Collectors.toCollection(LinkedHashSet::new));
+    }
+
+    private static void putFilters(Map<String, Object> links, AdminAccountFilter filter) {
+        if (!filter.roleIds().isEmpty()) {
+            links.put("role_ids[]", filter.roleIds());
+        }
         if (filter.usernamePrefix() != null) {
             links.put("username", filter.usernamePrefix());
         }

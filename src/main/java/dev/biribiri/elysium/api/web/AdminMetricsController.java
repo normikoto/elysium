@@ -23,7 +23,7 @@ import java.util.Optional;
  */
 @RestController
 @Tag(name = "Admin: metrics", description = """
-        Counts of accounts, statuses, and other servers. Needs the token of an admin or moderator.""",
+        Counts of accounts, statuses, and other servers. Needs the token of an account whose role can do this.""",
         externalDocs = @ExternalDocumentation(url = ApiDocs.MASTODON_DOCS + "admin/measures/"))
 public class AdminMetricsController {
 

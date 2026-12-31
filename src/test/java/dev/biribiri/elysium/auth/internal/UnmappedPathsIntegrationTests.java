@@ -57,8 +57,8 @@ class UnmappedPathsIntegrationTests {
     void aPathThatDoesNotExistIsNotFoundRatherThanForbidden() throws Exception {
         mockMvc.perform(get("/not-a-real-path")).andExpect(status().isNotFound());
         mockMvc.perform(post("/not-a-real-path").with(csrf())).andExpect(status().isNotFound());
-        mockMvc.perform(get("/not-a-real-path").session(logIn(Role.USER))).andExpect(status().isNotFound());
-        mockMvc.perform(get("/admin/not-a-real-page").session(logIn(Role.USER)))
+        mockMvc.perform(get("/not-a-real-path").session(logIn(Role.USER_ID))).andExpect(status().isNotFound());
+        mockMvc.perform(get("/admin/not-a-real-page").session(logIn(Role.USER_ID)))
                 .andExpect(status().isNotFound());
     }
 
@@ -69,13 +69,13 @@ class UnmappedPathsIntegrationTests {
 
     @Test
     void aPathThatExistsIsStillForbidden() throws Exception {
-        mockMvc.perform(get("/admin").session(logIn(Role.USER))).andExpect(status().isForbidden());
+        mockMvc.perform(get("/admin").session(logIn(Role.USER_ID))).andExpect(status().isForbidden());
         mockMvc.perform(post("/settings")).andExpect(status().isForbidden());
     }
 
     @Test
     void aPathThatExistsForAnotherMethodIsStillForbidden() throws Exception {
-        mockMvc.perform(delete("/settings").with(csrf()).session(logIn(Role.USER)))
+        mockMvc.perform(delete("/settings").with(csrf()).session(logIn(Role.USER_ID)))
                 .andExpect(status().isForbidden());
     }
 
@@ -116,7 +116,7 @@ class UnmappedPathsIntegrationTests {
 
     // Helpers
 
-    private MockHttpSession logIn(Role role) throws Exception {
+    private MockHttpSession logIn(String role) throws Exception {
         var username = "unmapped" + nextAccount.incrementAndGet();
         assertThat(accounts.createAccount(username, PASSWORD)).isPresent();
         accounts.setRole(actors.findLocalByUsername(username).orElseThrow().id(), role);

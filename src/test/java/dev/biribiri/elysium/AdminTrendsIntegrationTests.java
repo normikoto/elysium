@@ -5,7 +5,6 @@ import dev.biribiri.elysium.actor.ActorService;
 import dev.biribiri.elysium.actor.ProfileChange;
 import dev.biribiri.elysium.actor.ProfileService;
 import dev.biribiri.elysium.auth.Permission;
-import dev.biribiri.elysium.auth.Role;
 import dev.biribiri.elysium.auth.TokenPrincipal;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.BeforeEach;
@@ -26,6 +25,7 @@ import tools.jackson.databind.json.JsonMapper;
 import java.nio.charset.StandardCharsets;
 import java.time.Instant;
 import java.util.Base64;
+import java.util.EnumSet;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
@@ -341,7 +341,7 @@ class AdminTrendsIntegrationTests {
     }
 
     private RequestPostProcessor admin(String scope) {
-        return token(actors.findLocalByUsername(ADMIN).orElseThrow(), scope, Role.ADMIN.permissions());
+        return token(actors.findLocalByUsername(ADMIN).orElseThrow(), scope, EnumSet.allOf(Permission.class));
     }
 
     private static RequestPostProcessor token(Actor actor, String scope) {

@@ -313,14 +313,14 @@ class SignUpApprovalIntegrationTests {
     private MockHttpSession adminSession() throws Exception {
         var username = "admin" + UUID.randomUUID().toString().substring(0, 8);
         assertThat(accounts.signUp(username, PASSWORD)).isTrue();
-        accounts.setRole(actors.findLocalByUsername(username).orElseThrow().id(), Role.ADMIN);
+        accounts.setRole(actors.findLocalByUsername(username).orElseThrow().id(), Role.ADMIN_ID);
         return TestOAuth.logIn(mockMvc, username, PASSWORD);
     }
 
     private String adminToken() throws Exception {
         var username = "admin" + UUID.randomUUID().toString().substring(0, 8);
         assertThat(accounts.signUp(username, PASSWORD)).isTrue();
-        accounts.setRole(actors.findLocalByUsername(username).orElseThrow().id(), Role.ADMIN);
+        accounts.setRole(actors.findLocalByUsername(username).orElseThrow().id(), Role.ADMIN_ID);
         return TestOAuth.userToken(mockMvc, username, PASSWORD, "admin:read:accounts admin:write:accounts");
     }
 

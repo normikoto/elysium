@@ -457,8 +457,8 @@ class NotificationPolicyIntegrationTests {
         // Its own account, since the role outlasts the test.
         var admin = local("policyadmin");
         jdbc.sql("""
-                        INSERT INTO account_credential (actor_id, password_hash, role) VALUES (:id, 'unused', 'ADMIN')
-                        ON CONFLICT (actor_id) DO UPDATE SET role = 'ADMIN'
+                        INSERT INTO account_credential (actor_id, password_hash, role_id) VALUES (:id, 'unused', 'admin')
+                        ON CONFLICT (actor_id) DO UPDATE SET role_id = 'admin'
                         """).param("id", admin.id()).update();
         policy(bob, "for_not_following", "drop");
         createStatus(admin, "@policybob from the admin", DIRECT, null);

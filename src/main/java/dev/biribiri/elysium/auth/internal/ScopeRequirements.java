@@ -2,13 +2,13 @@ package dev.biribiri.elysium.auth.internal;
 
 import io.swagger.v3.oas.models.Operation;
 import io.swagger.v3.oas.models.security.SecurityRequirement;
-import org.jspecify.annotations.Nullable;
 import org.springdoc.core.customizers.OperationCustomizer;
 import org.springframework.core.annotation.AnnotatedElementUtils;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.stereotype.Component;
 import org.springframework.web.method.HandlerMethod;
 
+import java.util.ArrayList;
 import java.util.Locale;
 import java.util.regex.Pattern;
 
@@ -16,8 +16,8 @@ import java.util.regex.Pattern;
  * Documents the scopes each API endpoint needs, from the {@link PreAuthorize} expression that enforces them, so that the
  * two can't disagree. Each scope the expression names is a separate requirement, since an endpoint that accepts several
  * accepts any one of them. {@code isAnonymous()} adds an empty requirement, which makes the token optional. An endpoint
- * for staff ends its expression with {@code and hasAuthority('PERMISSION_…')}, which is added to its description, since
- * OpenAPI has no way to say what the user, rather than the token, has to be allowed. An expression that combines its
+ * for staff ends its expression with {@code and hasAuthority('PERMISSION_…')}, once for each permission it needs, and
+ * they're added to its description, since OpenAPI has no way to say what the user, rather than the token, has to be allowed. An expression that combines its
  * conditions any other way, with {@code and} or {@code not}, isn't documented, so that the endpoint has to declare its
  * requirements itself rather than be described wrongly.
  *
@@ -46,10 +46,11 @@ class ScopeRequirements implements OperationCustomizer {
 
         var expression = preAuthorize.value();
         var permission = PERMISSION.matcher(expression);
-        @Nullable String needs = null;
-        if (permission.find()) {
-            needs = permission.group(1);
+        var needs = new ArrayList<String>();
+        while (permission.find()) {
+            needs.addFirst("`" + permission.group(1).toLowerCase(Locale.ROOT) + "`");
             expression = expression.substring(0, permission.start());
+            permission = PERMISSION.matcher(expression);
         }
         if (NOT_ALTERNATIVES.matcher(expression).find()) {
             return operation;
@@ -61,8 +62,9 @@ class ScopeRequirements implements OperationCustomizer {
         if (expression.contains("isAnonymous()")) {
             operation.addSecurityItem(new SecurityRequirement());
         }
-        if (needs != null) {
-            var sentence = "The user's role needs the `" + needs.toLowerCase(Locale.ROOT) + "` permission.";
+        if (!needs.isEmpty()) {
+            var sentence = "The user's role needs the " + String.join(" and ", needs)
+                    + (needs.size() == 1 ? " permission." : " permissions.");
             operation.setDescription(operation.getDescription() == null || operation.getDescription().isBlank()
                     ? sentence
                     : operation.getDescription().stripTrailing() + "\n\n" + sentence);

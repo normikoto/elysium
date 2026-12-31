@@ -10,7 +10,6 @@ import dev.biribiri.elysium.actor.InstanceProperties;
 import dev.biribiri.elysium.actor.Profile;
 import dev.biribiri.elysium.actor.ProfileService;
 import dev.biribiri.elysium.actor.RegistrationProperties;
-import dev.biribiri.elysium.auth.Role;
 import dev.biribiri.elysium.auth.RoleBadges;
 import dev.biribiri.elysium.auth.Staff;
 import dev.biribiri.elysium.content.AccountSearch;
@@ -375,8 +374,7 @@ class PagesController {
                 profile.background() == null ? null : profile.background().url(instance, false));
         model.addAttribute("bot", profile.bot());
         model.addAttribute("cat", profile.cat());
-        var badge = roleBadges.shownAmong(List.of(actor.id())).get(actor.id());
-        model.addAttribute("roleBadge", badge == null ? null : badge == Role.ADMIN ? "Admin" : "Moderator");
+        model.addAttribute("roleBadge", roleBadges.shownAmong(List.of(actor.id())).get(actor.id()));
         model.addAttribute("joined", JOINED.format(LocalDate.ofInstant(actor.createdAt(), ZoneOffset.UTC)));
         // Above the first page only, and still in their place below, as on Mastodon.
         model.addAttribute("pinned", maxId == null && tab == ProfileTab.POSTS

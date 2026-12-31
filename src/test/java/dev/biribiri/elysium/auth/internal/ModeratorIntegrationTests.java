@@ -82,8 +82,8 @@ class ModeratorIntegrationTests {
 
     @Test
     void reachesOnlyThePagesItsPermissionsCover() throws Exception {
-        var session = logIn(account(Role.MODERATOR));
-        var someone = account(Role.USER);
+        var session = logIn(account(Role.MODERATOR_ID));
+        var someone = account(Role.USER_ID);
 
         for (var page : new String[]{"/admin", "/admin/reports", "/admin/accounts", "/admin/sign-ups", "/admin/statuses",
                 "/admin/trends"}) {
@@ -99,8 +99,8 @@ class ModeratorIntegrationTests {
 
     @Test
     void theFrontPageLinksOnlyToWhatItCanUse() throws Exception {
-        var moderator = logIn(account(Role.MODERATOR));
-        var admin = logIn(account(Role.ADMIN));
+        var moderator = logIn(account(Role.MODERATOR_ID));
+        var admin = logIn(account(Role.ADMIN_ID));
 
         mockMvc.perform(get("/admin").session(moderator))
                 .andExpect(content().string(containsString("href=\"/admin/reports\"")))
@@ -112,18 +112,18 @@ class ModeratorIntegrationTests {
                 .andExpect(content().string(containsString("href=\"/admin/domain-blocks\"")));
         mockMvc.perform(get("/settings").session(moderator))
                 .andExpect(content().string(containsString("href=\"/admin\"")))
-                .andExpect(content().string(containsString("Adds a Moderator badge")));
+                .andExpect(content().string(containsString("Adds the Moderator badge")));
     }
 
     // Rank
 
     @Test
     void actsOnlyOnAccountsBelowItsRank() throws Exception {
-        var moderator = account(Role.MODERATOR);
+        var moderator = account(Role.MODERATOR_ID);
         var session = logIn(moderator);
-        var user = account(Role.USER);
-        var admin = account(Role.ADMIN);
-        var otherModerator = account(Role.MODERATOR);
+        var user = account(Role.USER_ID);
+        var admin = account(Role.ADMIN_ID);
+        var otherModerator = account(Role.MODERATOR_ID);
 
         mockMvc.perform(post("/admin/accounts/" + user.id() + "/limit").with(csrf()).session(session))
                 .andExpect(redirectedUrl("/admin/accounts"));
@@ -141,8 +141,8 @@ class ModeratorIntegrationTests {
 
     @Test
     void adminsCanStillActOnEachOther() throws Exception {
-        var session = logIn(account(Role.ADMIN));
-        var other = account(Role.ADMIN);
+        var session = logIn(account(Role.ADMIN_ID));
+        var other = account(Role.ADMIN_ID);
 
         mockMvc.perform(post("/admin/accounts/" + other.id() + "/suspend").with(csrf()).session(session))
                 .andExpect(redirectedUrl("/admin/accounts"));
@@ -152,8 +152,8 @@ class ModeratorIntegrationTests {
 
     @Test
     void anActionWaitsForARoleChangeAndThenSeesIt() throws Exception {
-        var moderator = account(Role.MODERATOR);
-        var target = account(Role.USER);
+        var moderator = account(Role.MODERATOR_ID);
+        var target = account(Role.USER_ID);
         var changed = new CountDownLatch(1);
         var commit = new CountDownLatch(1);
 
@@ -161,7 +161,7 @@ class ModeratorIntegrationTests {
             // Stands in for set-role, stopped after it's changed the role but before it commits.
             var promotion = executor.submit(() -> new TransactionTemplate(transactionManager).executeWithoutResult(
                     status -> {
-                        jdbc.sql("UPDATE account_credential SET role = 'ADMIN' WHERE actor_id = :id")
+                        jdbc.sql("UPDATE account_credential SET role_id = 'admin' WHERE actor_id = :id")
                                 .param("id", target.id())
                                 .update();
                         changed.countDown();
@@ -177,14 +177,14 @@ class ModeratorIntegrationTests {
 
             assertThatThrownBy(() -> suspension.get(30, TimeUnit.SECONDS))
                     .hasCauseInstanceOf(AccountActionRefusedException.class)
-                    .hasMessageContaining("an admin");
+                    .hasMessageContaining("the Admin role");
         }
         assertThat(actors.findById(target.id()).orElseThrow().isSuspended()).isFalse();
     }
 
     @Test
     void aModeratorDoesNotCountAsTheLastAdmin() {
-        var moderator = account(Role.MODERATOR);
+        var moderator = account(Role.MODERATOR_ID);
 
         assertThat(actions.activeWith(Permission.MANAGE_ROLES)).doesNotContain(moderator.id());
         assertThat(actions.activeWith(Permission.MANAGE_REPORTS)).contains(moderator.id());
@@ -194,10 +194,10 @@ class ModeratorIntegrationTests {
 
     @Test
     void itsTokenWorksOnlyWhereItsPermissionsDo() throws Exception {
-        var moderator = account(Role.MODERATOR);
+        var moderator = account(Role.MODERATOR_ID);
         var token = TestOAuth.userToken(mockMvc, moderator.username(), PASSWORD, ADMIN_SCOPES);
-        var user = account(Role.USER);
-        var admin = account(Role.ADMIN);
+        var user = account(Role.USER_ID);
+        var admin = account(Role.ADMIN_ID);
 
         mockMvc.perform(get("/api/v1/admin/reports").header("Authorization", "Bearer " + token))
                 .andExpect(status().isOk());
@@ -234,7 +234,7 @@ class ModeratorIntegrationTests {
 
     @Test
     void showsAModeratorBadgeWhenItChoosesTo() throws Exception {
-        var moderator = account(Role.MODERATOR);
+        var moderator = account(Role.MODERATOR_ID);
 
         mockMvc.perform(get("/api/v1/accounts/" + moderator.id()))
                 .andExpect(jsonPath("$.roles").isEmpty());
@@ -247,7 +247,7 @@ class ModeratorIntegrationTests {
                 .andExpect(jsonPath("$.pleroma.is_admin").value(false))
                 .andExpect(jsonPath("$.pleroma.is_moderator").value(true));
         mockMvc.perform(get("/users/" + moderator.username()))
-                .andExpect(content().string(containsString(">Moderator<")));
+                .andExpect(content().string(containsString("Moderator</span>")));
     }
 
     // Helpers
@@ -255,7 +255,7 @@ class ModeratorIntegrationTests {
     private record Account(UUID id, String username) {
     }
 
-    private Account account(Role role) {
+    private Account account(String role) {
         var username = "moderation" + nextAccount.incrementAndGet();
         assertThat(accounts.createAccount(username, PASSWORD)).isPresent();
         var id = actors.findLocalByUsername(username).orElseThrow().id();

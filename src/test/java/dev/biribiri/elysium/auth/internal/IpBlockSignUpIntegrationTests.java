@@ -342,7 +342,7 @@ class IpBlockSignUpIntegrationTests {
         String admin() {
             var username = "admin" + UUID.randomUUID().toString().substring(0, 8);
             assertThat(accounts.signUp(username, PASSWORD)).isTrue();
-            accounts.setRole(actors.findLocalByUsername(username).orElseThrow().id(), Role.ADMIN);
+            accounts.setRole(actors.findLocalByUsername(username).orElseThrow().id(), Role.ADMIN_ID);
             return username;
         }
     }

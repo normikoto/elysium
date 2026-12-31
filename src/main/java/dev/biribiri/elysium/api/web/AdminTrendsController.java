@@ -35,7 +35,7 @@ import java.util.stream.IntStream;
  */
 @RestController
 @RequestMapping(AdminTrendsController.PATH)
-@Tag(name = "Admin: trends", description = "Reviewing trending tags, statuses, and links. Needs the token of an admin or moderator.",
+@Tag(name = "Admin: trends", description = "Reviewing trending tags, statuses, and links. Needs the token of an account whose role can do this.",
         externalDocs = @ExternalDocumentation(url = AdminTrendsController.DOCS))
 public class AdminTrendsController {
 

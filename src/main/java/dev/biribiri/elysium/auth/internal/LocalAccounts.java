@@ -46,7 +46,7 @@ class LocalAccounts implements UserDetailsService, Staff {
 
     /**
      * Identifies the advisory lock that's held while deciding whether an account can be suspended or deleted, so that two
-     * accounts that can manage roles can't each remove the other.
+     * admins can't each remove the other. Changing roles takes it too.
      */
     private static final long LAST_ROLE_MANAGER_LOCK = 7_391_046_216L;
 
@@ -67,6 +67,8 @@ class LocalAccounts implements UserDetailsService, Staff {
             JOIN actor a ON a.id = c.actor_id
             WHERE c.disabled_at IS NULL AND %s
             """.formatted(ActorSql.active("a"));
+
+    private static final String WITH_ROLE = "FROM account_credential c LEFT JOIN account_role r ON r.id = c.role_id";
 
     private final ActorService actors;
     private final JdbcClient jdbc;
@@ -98,8 +100,8 @@ class LocalAccounts implements UserDetailsService, Staff {
         return actors.findLocalByUsername(username)
                 .flatMap(actor -> credential(actor.id()).map(credential -> User.withUsername(actor.id().toString())
                         .password(credential.passwordHash())
-                        .roles(credential.role() == Role.USER ? new String[]{"USER"}
-                                : new String[]{"USER", credential.role().name()})
+                        // Not the account's own role, which is only ever read from the database: see roleOf.
+                        .roles("USER")
                         .disabled(credential.disabled())
                         .build()))
                 .orElseThrow(() -> new UsernameNotFoundException("No local account with that username"));
@@ -119,9 +121,9 @@ class LocalAccounts implements UserDetailsService, Staff {
     /**
      * Creates a new account on behalf of the server's operator. The server's first account becomes an admin.
      *
-     * @return the new account's role, or empty if the username is taken
+     * @return the ID of the new account's role, or empty if the username is taken
      */
-    Optional<Role> createAccount(String username, @Nullable String password) {
+    Optional<String> createAccount(String username, @Nullable String password) {
         return create(UUID.randomUUID(), username, hash(password), null, null, true, () -> {
         });
     }
@@ -142,9 +144,9 @@ class LocalAccounts implements UserDetailsService, Staff {
      */
     @Override
     public Role roleOf(UUID actorId) {
-        return jdbc.sql("SELECT role FROM account_credential WHERE actor_id = :actorId")
+        return jdbc.sql("SELECT " + RoleRows.COLUMNS + " " + WITH_ROLE + " WHERE c.actor_id = :actorId")
                 .param("actorId", actorId)
-                .query((rs, rowNum) -> Role.valueOf(rs.getString("role")))
+                .query((rs, rowNum) -> RoleRows.read(rs))
                 .optional()
                 .orElse(Role.USER);
     }
@@ -156,46 +158,54 @@ class LocalAccounts implements UserDetailsService, Staff {
      * restore old tokens, and a token approved by a moderator would gain an admin's powers. Giving a role for the first
      * time would also bring to life any admin scopes that the account approved as a regular user.
      *
+     * @param roleId an existing role's ID, or {@link Role#USER_ID} for a regular user
      * @return what happened, or empty if the account has no password, which is where its role is stored
      */
-    Optional<RoleChange> setRole(UUID actorId, Role role) {
+    Optional<RoleChange> setRole(UUID actorId, String roleId) {
         return transaction.execute(status -> {
             // In the same order as AccountModeration takes these locks, so that neither waits for the other in a circle.
-            // Holding it also makes roleManagersRemain still true when this commits.
+            // Holding it also makes adminsRemain still true when this commits.
             lockRoleManagers();
             if (credential(actorId).isEmpty()) {
                 return Optional.empty();
             }
             var changed = jdbc.sql("""
                             UPDATE account_credential
-                            SET role = :role, updated_at = now()
-                            WHERE actor_id = :actorId AND role <> :role
+                            SET role_id = NULLIF(:role, 'user'), updated_at = now()
+                            WHERE actor_id = :actorId AND role_id IS DISTINCT FROM NULLIF(:role, 'user')
                             """)
                     .param("actorId", actorId)
-                    .param("role", role.name())
+                    .param("role", roleId)
                     .update() > 0;
-            var revoked = changed && revokeAdminGrants(actorId);
-            var roleManagersRemain = jdbc.sql("SELECT EXISTS (SELECT 1 FROM " + activeWithSql(Permission.MANAGE_ROLES) + ")")
-                    .query(Boolean.class)
-                    .single();
-            return Optional.of(new RoleChange(changed, revoked, roleManagersRemain));
+            var revoked = changed && revokeAdminGrants("= :actorId", Map.of("actorId", actorId.toString()));
+            return Optional.of(new RoleChange(changed, revoked, !activeAdmins().isEmpty()));
         });
     }
 
-    private boolean revokeAdminGrants(UUID actorId) {
+    /**
+     * Does what {@link #setRole} does to an account's applications for every account with a role, in the caller's
+     * transaction.
+     */
+    void revokeAdminGrantsOfRole(String roleId) {
+        revokeAdminGrants("IN (SELECT actor_id::text FROM account_credential WHERE role_id = :roleId)",
+                Map.of("roleId", roleId));
+    }
+
+    /**
+     * @param accounts a constant condition on {@code principal_name}
+     */
+    private boolean revokeAdminGrants(String accounts, Map<String, String> parameters) {
         // Matches Pleroma's bare admin scope as well as admin:*. No other scope contains the word.
         var authorizations = jdbc.sql("""
                         DELETE FROM oauth2_authorization
-                        WHERE principal_name = :principalName
-                          AND (authorized_scopes LIKE '%admin%' OR access_token_scopes LIKE '%admin%')
-                        """)
-                .param("principalName", actorId.toString())
+                        WHERE (authorized_scopes LIKE '%admin%' OR access_token_scopes LIKE '%admin%')
+                          AND principal_name\s""" + accounts)
+                .params(parameters)
                 .update();
         var consents = jdbc.sql("""
                         DELETE FROM oauth2_authorization_consent
-                        WHERE principal_name = :principalName AND authorities LIKE '%admin%'
-                        """)
-                .param("principalName", actorId.toString())
+                        WHERE authorities LIKE '%admin%' AND principal_name\s""" + accounts)
+                .params(parameters)
                 .update();
         return authorizations + consents > 0;
     }
@@ -220,10 +230,10 @@ class LocalAccounts implements UserDetailsService, Staff {
      * @param inTransaction runs in the same transaction, once the lock is held and before the username and email address are
      *                      checked, so that whatever it changes is undone if the account isn't created. If it throws, nothing is
      *                      created.
-     * @return the new account's role, or empty if the username or email address is taken
+     * @return the ID of the new account's role, or empty if the username or email address is taken
      * @throws FirstAccountRefusedException if no other account exists yet and {@code mayBeFirst} is false
      */
-    Optional<Role> create(
+    Optional<String> create(
             UUID actorId,
             String username,
             String passwordHash,
@@ -231,7 +241,7 @@ class LocalAccounts implements UserDetailsService, Staff {
             @Nullable String applicationId,
             boolean mayBeFirst,
             Runnable inTransaction) {
-        var role = new AtomicReference<Role>();
+        var role = new AtomicReference<String>();
         try {
             var created = actors.createLocalIfAbsent(actorId, username, actor -> {
                 // It's not a table lock because this transaction has already written to the actor table, so two of them
@@ -248,7 +258,7 @@ class LocalAccounts implements UserDetailsService, Staff {
                 if (first && !mayBeFirst) {
                     throw new FirstAccountRefusedException();
                 }
-                role.set(first ? Role.ADMIN : Role.USER);
+                role.set(first ? Role.ADMIN_ID : Role.USER_ID);
                 insertCredential(actor.id(), passwordHash, role.get(), email, applicationId);
             });
             return created.map(actor -> role.get());
@@ -258,10 +268,9 @@ class LocalAccounts implements UserDetailsService, Staff {
     }
 
     /**
-     * Makes other transactions wait here until this one ends, before they decide whether an account can be created: see
-     * {@link #ACCOUNT_CREATION_LOCK}. Each transaction can only see the others' accounts once they've committed, so only one
-     * at a time can decide. This has to be a separate statement from the checks, so that they see whatever was committed
-     * while waiting.
+     * Makes other transactions wait here until this one ends, before they change a role or decide with
+     * {@link #isLastAdmin}. This has to be a separate statement from that one, so that it sees whatever was committed while
+     * waiting.
      */
     void lockAccountCreation() {
         jdbc.sql("SELECT pg_advisory_xact_lock(:key)").param("key", ACCOUNT_CREATION_LOCK).query(rs -> {
@@ -465,25 +474,41 @@ class LocalAccounts implements UserDetailsService, Staff {
      * Reads these accounts' roles and locks them until the caller's transaction ends, so that a role can't change between
      * deciding what an account may do and doing it. An account's role changes by updating its row, which waits for this.
      * The rows are locked in one order, so that two transactions locking the same accounts can't each wait for the other.
+     * The roles themselves are locked too, against an edit that changes where they rank or what they can do.
      *
      * @return the role of each of these accounts that has a password, which is where roles are stored
      */
     Map<UUID, Role> lockRoles(Collection<UUID> actorIds) {
-        var roles = new HashMap<UUID, Role>();
+        var ids = Set.copyOf(actorIds);
+        jdbc.sql("SELECT actor_id FROM account_credential WHERE actor_id IN (:ids) ORDER BY actor_id FOR UPDATE")
+                .param("ids", ids)
+                .query(UUID.class)
+                .list();
+        // Separate statements, since the accounts' rows may have changed while waiting for them, and a left join's optional
+        // side can't be locked.
         jdbc.sql("""
-                        SELECT actor_id, role FROM account_credential
-                        WHERE actor_id IN (:ids)
-                        ORDER BY actor_id
-                        FOR UPDATE
+                        SELECT id FROM account_role
+                        WHERE id IN (SELECT role_id FROM account_credential WHERE actor_id IN (:ids))
+                        ORDER BY id
+                        FOR SHARE
                         """)
-                .param("ids", Set.copyOf(actorIds))
-                .query((rs, rowNum) -> roles.put(rs.getObject("actor_id", UUID.class), Role.valueOf(rs.getString("role"))))
+                .param("ids", ids)
+                .query(String.class)
+                .list();
+        return readRoles("c.actor_id IN (:ids)", ids);
+    }
+
+    private Map<UUID, Role> readRoles(String condition, Collection<UUID> ids) {
+        var roles = new HashMap<UUID, Role>();
+        jdbc.sql("SELECT c.actor_id, " + RoleRows.COLUMNS + " " + WITH_ROLE + " WHERE " + condition)
+                .param("ids", ids)
+                .query((rs, rowNum) -> roles.put(rs.getObject("actor_id", UUID.class), RoleRows.read(rs)))
                 .list();
         return roles;
     }
 
     /**
-     * Makes other transactions wait here until this one ends, before they decide with {@link #isLastRoleManager}. This has
+     * Makes other transactions wait here until this one ends, before they change a role or decide with {@link #isLastAdmin}. This has
      * to be a separate statement from that one, so that it sees whatever was committed while waiting.
      */
     void lockRoleManagers() {
@@ -492,23 +517,26 @@ class LocalAccounts implements UserDetailsService, Staff {
     }
 
     /**
-     * Whether an account is the only active one that can manage roles, so that nobody could give the permission back
-     * without it, other than with a command.
+     * Whether an account is the only active admin, so that nobody could make another without it, other than with a command.
+     * Someone else who can manage roles isn't enough, since they can only give roles that rank below their own.
      */
-    boolean isLastRoleManager(UUID actorId) {
-        var managers = jdbc.sql("SELECT c.actor_id FROM " + activeWithSql(Permission.MANAGE_ROLES)).query(UUID.class).list();
-        return managers.size() == 1 && managers.contains(actorId);
+    boolean isLastAdmin(UUID actorId) {
+        var admins = activeAdmins();
+        return admins.size() == 1 && admins.contains(actorId);
+    }
+
+    private Set<UUID> activeAdmins() {
+        return Set.copyOf(
+                jdbc.sql("SELECT c.actor_id FROM " + ACTIVE + " AND c.role_id = 'admin'").query(UUID.class).list());
     }
 
     /**
      * @return the accounts that have a permission and aren't suspended, disabled, or deleted
      */
     Set<UUID> activeWith(Permission permission) {
-        return Set.copyOf(jdbc.sql("SELECT c.actor_id FROM " + activeWithSql(permission)).query(UUID.class).list());
-    }
-
-    private static String activeWithSql(Permission permission) {
-        return ACTIVE + " AND " + RoleSql.can("c", permission);
+        return Set.copyOf(jdbc.sql("SELECT c.actor_id FROM " + ACTIVE + " AND " + RoleSql.can("c", permission))
+                .query(UUID.class)
+                .list());
     }
 
     /**
@@ -552,10 +580,10 @@ class LocalAccounts implements UserDetailsService, Staff {
      * @return empty for an account without credentials
      */
     Optional<TokenAccess> tokenAccess(UUID actorId) {
-        return jdbc.sql("SELECT role, disabled_at FROM account_credential WHERE actor_id = :actorId")
+        return jdbc.sql("SELECT c.disabled_at, " + RoleRows.COLUMNS + " " + WITH_ROLE + " WHERE c.actor_id = :actorId")
                 .param("actorId", actorId)
                 .query((rs, rowNum) -> new TokenAccess(
-                        Role.valueOf(rs.getString("role")), rs.getObject("disabled_at") != null))
+                        RoleRows.read(rs), rs.getObject("disabled_at") != null))
                 .optional();
     }
 
@@ -573,12 +601,7 @@ class LocalAccounts implements UserDetailsService, Staff {
         if (actorIds.isEmpty()) {
             return Map.of();
         }
-        var roles = new HashMap<UUID, Role>();
-        jdbc.sql("SELECT actor_id, role FROM account_credential WHERE role <> 'USER' AND actor_id IN (:ids)")
-                .param("ids", actorIds)
-                .query((rs, rowNum) -> roles.put(rs.getObject("actor_id", UUID.class), Role.valueOf(rs.getString("role"))))
-                .list();
-        return Map.copyOf(roles);
+        return Map.copyOf(readRoles("c.role_id IS NOT NULL AND c.actor_id IN (:ids)", actorIds));
     }
 
     /**
@@ -597,15 +620,15 @@ class LocalAccounts implements UserDetailsService, Staff {
      * account from being created.
      */
     private void insertCredential(
-            UUID actorId, String hash, Role role, @Nullable String email, @Nullable String applicationId) {
+            UUID actorId, String hash, String roleId, @Nullable String email, @Nullable String applicationId) {
         jdbc.sql("""
-                        INSERT INTO account_credential (actor_id, password_hash, role, email, application_id)
-                        VALUES (:actorId, :hash, :role, :email,
+                        INSERT INTO account_credential (actor_id, password_hash, role_id, email, application_id)
+                        VALUES (:actorId, :hash, NULLIF(:role, 'user'), :email,
                                 (SELECT c.id FROM oauth2_registered_client c WHERE c.id = :applicationId))
                         """)
                 .param("actorId", actorId)
                 .param("hash", hash)
-                .param("role", role.name())
+                .param("role", roleId)
                 .param("email", email)
                 .param("applicationId", applicationId)
                 .update();
@@ -642,11 +665,10 @@ class LocalAccounts implements UserDetailsService, Staff {
     }
 
     private Optional<Credential> credential(UUID actorId) {
-        return jdbc.sql("SELECT password_hash, role, disabled_at FROM account_credential WHERE actor_id = :actorId")
+        return jdbc.sql("SELECT password_hash, disabled_at FROM account_credential WHERE actor_id = :actorId")
                 .param("actorId", actorId)
                 .query((rs, rowNum) -> new Credential(
                         rs.getString("password_hash"),
-                        Role.valueOf(rs.getString("role")),
                         rs.getObject("disabled_at") != null))
                 .optional();
     }
@@ -659,7 +681,7 @@ class LocalAccounts implements UserDetailsService, Staff {
         return password;
     }
 
-    private record Credential(String passwordHash, Role role, boolean disabled) {
+    private record Credential(String passwordHash, boolean disabled) {
     }
 
     /**
@@ -667,8 +689,8 @@ class LocalAccounts implements UserDetailsService, Staff {
      *
      * @param changed      whether the account had a different role before
      * @param revokedApps  whether any of the account's applications lost their access
-     * @param roleManagersRemain whether any active account can still manage roles
+     * @param adminsRemain whether there's still an active admin
      */
-    record RoleChange(boolean changed, boolean revokedApps, boolean roleManagersRemain) {
+    record RoleChange(boolean changed, boolean revokedApps, boolean adminsRemain) {
     }
 }
