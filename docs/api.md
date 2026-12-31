@@ -1244,9 +1244,9 @@ Pleroma's `POST /auth/password` emails a link to choose a new password to the ac
   - `locked`, `bot`, `discoverable`, `indexable`, `hide_collections`, and `is_cat`
   - `source[privacy]`, `source[language]`, `source[quote_policy]`, and `source[sensitive]`
   - `source[quote_others]`, which Mastodon doesn't have, and which `source` has too
-- `source` also has `discoverable` and `hide_collections`, as on Mastodon. Unlike on Mastodon, `source[discoverable]`
-  and `source[hide_collections]` change them too, so that a client can send them back in `source`. The top-level ones
-  win when both are given, including `hide_follows` and `hide_followers`.
+- `source` also has `discoverable`, `indexable`, and `hide_collections`, as on Mastodon. Elysium also accepts
+  `source[discoverable]`, `source[indexable]`, and `source[hide_collections]` so clients can send them back in `source`.
+  The top-level values win when both are given, including `hide_follows` and `hide_followers`.
 - Some of these behave in their own way:
   - `source[sensitive]` isn't only a default for clients. While it's true, every status with media the user posts or
     edits is marked sensitive, even when `sensitive` is false. Statuses without media aren't affected.

@@ -616,7 +616,8 @@ class ProfileIntegrationTests {
         mockMvc.perform(withToken(patch(UPDATE)).contentType(MediaType.APPLICATION_FORM_URLENCODED)
                         .param("indexable", "true"))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.indexable").value(true));
+                .andExpect(jsonPath("$.indexable").value(true))
+                .andExpect(jsonPath("$.source.indexable").value(true));
         mockMvc.perform(get("/users/alice").accept("application/activity+json"))
                 .andExpect(jsonPath("$.indexable").value(true))
                 .andExpect(jsonPath("$['@context'][2].indexable").value("toot:indexable"));
@@ -625,6 +626,30 @@ class ProfileIntegrationTests {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.indexable").value(false));
         assertThat(profiles.find(alice.id()).indexable()).isFalse();
+    }
+
+    @Test
+    void acceptsIndexableInSourceUnlessTheTopLevelValueIsGiven() throws Exception {
+        mockMvc.perform(withToken(get(VERIFY)))
+                .andExpect(jsonPath("$.source.indexable").value(false));
+        mockMvc.perform(withToken(patch(UPDATE)).contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"source":{"indexable":true}}
+                                """))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.indexable").value(true));
+        mockMvc.perform(withToken(get(VERIFY)))
+                .andExpect(jsonPath("$.source.indexable").value(true));
+        mockMvc.perform(withToken(patch(UPDATE)).contentType(MediaType.APPLICATION_FORM_URLENCODED)
+                        .param("source[indexable]", "false"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.source.indexable").value(false));
+        mockMvc.perform(withToken(patch(UPDATE)).contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"indexable":false,"source":{"indexable":true}}
+                                """))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.source.indexable").value(false));
     }
 
     @Test
