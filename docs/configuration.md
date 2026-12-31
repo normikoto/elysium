@@ -475,6 +475,19 @@ location ~ ^/(inbox|actor/inbox|users/[^/]+/inbox)$ {
 
 Caddy needs a third-party module, such as `caddy-ratelimit`, to limit requests.
 
+### Response headers in nginx
+
+nginx answers with a 502 when a response's headers don't fit in `proxy_buffer_size`, which is `4k` or `8k` by default.
+Elysium sends up to `16KB` when an app lists the posts that share a trending link with a long URL. Allow for it in the
+server block:
+
+```nginx
+proxy_buffer_size 16k;
+proxy_buffers 8 16k;
+```
+
+Caddy needs no change.
+
 ### Upload size in nginx
 
 nginx's default `client_max_body_size` of `1m` already matches the largest activity the server accepts, but it also

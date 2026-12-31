@@ -5,6 +5,7 @@ import dev.biribiri.elysium.content.Status;
 import dev.biribiri.elysium.content.StatusOrigin;
 import dev.biribiri.elysium.content.StatusService;
 import dev.biribiri.elysium.content.TagFilter;
+import dev.biribiri.elysium.content.Trends;
 import dev.biribiri.elysium.graph.AccountLists;
 import dev.biribiri.elysium.graph.FollowService;
 import dev.biribiri.elysium.timeline.internal.TimelineRepository;
@@ -32,12 +33,15 @@ public class TimelineService {
     private final StatusService statuses;
     private final FollowService follows;
     private final AccountLists lists;
+    private final Trends trends;
 
-    TimelineService(TimelineRepository timelines, StatusService statuses, FollowService follows, AccountLists lists) {
+    TimelineService(TimelineRepository timelines, StatusService statuses, FollowService follows, AccountLists lists,
+                    Trends trends) {
         this.timelines = timelines;
         this.statuses = statuses;
         this.follows = follows;
         this.lists = lists;
+        this.trends = trends;
     }
 
     /**
@@ -106,6 +110,25 @@ public class TimelineService {
     public List<Status> tagTimeline(
             TagFilter tags, StatusOrigin origin, IdPage page, boolean onlyMedia, Optional<UUID> viewer) {
         return load(timelines.findTagged(tags, origin, page, onlyMedia, viewer.orElse(null)));
+    }
+
+    /**
+     * A page of a link's timeline.
+     *
+     * @param url the link as it's stored, which can be written differently from the one asked for
+     */
+    public record LinkTimeline(String url, List<Status> statuses) {
+    }
+
+    /**
+     * Lists public statuses that share a trending link, including replies, by discoverable accounts.
+     *
+     * @param viewer who's looking, from whom what they've blocked or muted is left out
+     * @return empty if the link isn't trending
+     */
+    public Optional<LinkTimeline> linkTimeline(String url, IdPage page, Optional<UUID> viewer) {
+        return trends.trendingLink(url)
+                .map(link -> new LinkTimeline(link, load(timelines.findLinked(link, page, viewer.orElse(null)))));
     }
 
     /**

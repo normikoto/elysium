@@ -27,6 +27,13 @@ Versioning](https://semver.org/spec/v2.0.0.html).
     kept from being shown.
   - Apps that support Mastodon's admin API show each account's role with its permissions, and can list accounts by role.
 
+- People can open a trending link to see the public posts that share it, in apps that support Mastodon's link
+  timelines. Only posts from accounts that chose to be discoverable are listed.
+  - The first start after upgrading reads through stored posts once to find links, which can take a while on a large
+    server.
+  - If you use nginx, raise its [response header limit](docs/configuration.md#response-headers-in-nginx), or links with
+    long URLs can fail to open.
+
 ### Fixed
 
 - Using a frontend on the server's own domain, such as pleroma-fe, no longer logs people out of the website. Before, any

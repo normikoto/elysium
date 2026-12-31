@@ -21,6 +21,7 @@ import java.util.UUID;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 
+import static dev.biribiri.elysium.content.StatusSql.BY_DISCOVERABLE;
 import static dev.biribiri.elysium.content.StatusSql.FROM_ACTIVE;
 import static dev.biribiri.elysium.content.StatusSql.HAS_MEDIA;
 import static dev.biribiri.elysium.content.StatusSql.hasTag;
@@ -29,6 +30,7 @@ import static dev.biribiri.elysium.content.StatusSql.NOT_LIMITED;
 import static dev.biribiri.elysium.content.StatusSql.NOT_LOCAL_ONLY;
 import static dev.biribiri.elysium.content.StatusSql.mentions;
 import static dev.biribiri.elysium.content.StatusSql.notHidden;
+import static dev.biribiri.elysium.content.StatusSql.sharesLink;
 import static dev.biribiri.elysium.content.StatusSql.taggedWith;
 
 /**
@@ -107,6 +109,18 @@ public class TimelineRepository {
             filter.append(NOT_LOCAL_ONLY);
         }
         return new Filter(filter.toString(), parameters);
+    }
+
+    /**
+     * Replies are listed too, but only discoverable accounts' statuses, as on Mastodon.
+     *
+     * @param url the link, as it's stored
+     */
+    public List<UUID> findLinked(String url, IdPage page, @Nullable UUID viewer) {
+        var filter = "s.visibility = 'public' AND s.reblog_of_id IS NULL AND " + sharesLink(":url") + BY_DISCOVERABLE
+                + NOT_LIMITED + (viewer == null ? NOT_LOCAL_ONLY : NOT_HIDDEN);
+        return findPage(new Filter(filter, viewer == null ? Map.of("url", url) : Map.of("url", url, "viewer", viewer)),
+                page);
     }
 
     private static String origin(StatusOrigin origin) {

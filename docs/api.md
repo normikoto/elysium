@@ -442,7 +442,7 @@ Differences from Pleroma:
     here, and unfollowing it removes them.
   - It lists every boost from the accounts the user follows, even of a status that's already there.
 
-#### Public, bubble, and hashtag timelines
+#### Public, bubble, hashtag, and link timelines
 
 - `GET /api/v1/timelines/public` lists public statuses from other servers too, as on Mastodon. With both `local` and
   `remote`, `local` wins. Boosts aren't listed there, as on Mastodon.
@@ -459,6 +459,13 @@ Differences from Pleroma:
   others, as on Mastodon, with the same `local`, `remote`, and `only_media` as the public timeline.
   - `any[]`, `all[]`, and `none[]` each use their first 4 names, as on Mastodon.
   - A `:hashtag` that isn't a valid name, or a name in `all[]` that isn't one, gives an empty list.
+- `GET /api/v1/timelines/link?url=` lists public statuses that share a link, replies included, from discoverable
+  accounts, as on Mastodon. It works without a token. With one, it needs `read:statuses`.
+  - The link has to be [trending](#trends), for no user in particular. Otherwise it gets a 404, as does every link while
+    the operator has turned trends off.
+  - The list can be empty, when none of the accounts sharing the link are discoverable.
+  - Links are matched as they're written in statuses, without their fragment. Mastodon matches the page's canonical URL.
+  - Sensitive statuses and ones with content warnings are listed, and local-only ones only with a user token.
 - `only_media` works on the public, bubble, and hashtag timelines and on `GET /api/v1/accounts/:id/statuses`, and
   leaves out boosts.
 
@@ -522,6 +529,7 @@ Follows [Mastodon's trends API](https://docs.joinmastodon.org/methods/trends/) a
 - Link cards use the URL as the title and its host as the provider name. Page metadata and images are empty. Only links
   in eligible original posts count, with one use per URL per post. Sensitive posts and posts with content warnings don't
   contribute to link trends.
+- A trending link's `url` opens its [timeline](#public-bubble-hashtag-and-link-timelines).
 
 ### Boosts
 

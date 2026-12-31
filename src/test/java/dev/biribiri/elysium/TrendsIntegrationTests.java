@@ -32,6 +32,7 @@ import java.time.LocalDate;
 import java.time.ZoneOffset;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
@@ -57,6 +58,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 class TrendsIntegrationTests {
 
     private static final String BASE = "/api/v1/trends/";
+    private static final String LINK = "/api/v1/timelines/link";
     private static final String STATUSES = "/api/v1/statuses";
     private static Instant started;
 
@@ -93,6 +95,7 @@ class TrendsIntegrationTests {
         jdbc.sql("DELETE FROM account_block").update();
         jdbc.sql("DELETE FROM account_mute").update();
         jdbc.sql("DELETE FROM domain_block").update();
+        jdbc.sql("DELETE FROM link_trend_review").update();
         jdbc.sql("UPDATE actor SET suspended_at = NULL, limited_at = NULL").update();
         jdbc.sql("UPDATE profile SET discoverable = false").update();
         alice = local("trendalice");
@@ -287,7 +290,7 @@ class TrendsIntegrationTests {
                 .andExpect(jsonPath("$[0].history[1].uses").value("2"))
                 .andExpect(jsonPath("$[0].history[1].accounts").value("2"));
         assertThat(jdbc.sql("SELECT url FROM status_link").query(String.class).list())
-                .containsExactlyInAnyOrder(firstUrl, firstUrl);
+                .containsExactlyInAnyOrder(firstUrl, firstUrl, firstUrl);
 
         mvc.perform(put(STATUSES + "/" + localId).with(token(alice, "write:statuses"))
                         .contentType(MediaType.APPLICATION_FORM_URLENCODED)
@@ -304,7 +307,87 @@ class TrendsIntegrationTests {
         mvc.perform(delete(STATUSES + "/" + localId).with(token(alice, "write:statuses")))
                 .andExpect(status().isOk());
         mvc.perform(get(BASE + "links")).andExpect(status().isOk()).andExpect(jsonPath("$").isEmpty());
-        assertThat(jdbc.sql("SELECT url FROM status_link").query(String.class).list()).containsExactly(secondUrl);
+        assertThat(jdbc.sql("SELECT url FROM status_link").query(String.class).list())
+                .containsExactlyInAnyOrder(firstUrl, secondUrl);
+    }
+
+    @Test
+    void linkTimelineListsWhatDiscoverableAccountsShare() throws Exception {
+        var url = "https://news.example/story";
+        var remote = remoteActor("linked.trends.example");
+        discoverable(alice);
+        discoverable(carol);
+        jdbc.sql("UPDATE profile SET discoverable = true WHERE actor_id = :id").param("id", remote.id()).update();
+        var first = create(alice, "Read " + url);
+        var remoteUri = storeRemote(remote, "<p><a href=\"" + url + "\">Read</a></p>", Set.of());
+        var remoteId = jdbc.sql("SELECT id FROM status WHERE uri = :uri").param("uri", remoteUri.toString())
+                .query(UUID.class).single().toString();
+        create(bob, "Not discoverable " + url);
+        create(postStatus(alice, "Followers " + url).param("visibility", "private"));
+        create(alice, "Another https://news.example/other");
+        var reply = create(postStatus(carol, "Reply " + url).param("in_reply_to_id", first));
+        var sensitive = create(postStatus(alice, "Sensitive " + url).param("sensitive", "true"));
+        var warned = create(postStatus(alice, "Warned " + url).param("spoiler_text", "Warning"));
+        var localOnly = create(postStatus(alice, "Only here " + url).param("local_only", "true"));
+
+        mvc.perform(get(LINK).param("url", "HTTPS://news.example:443/story#part")).andExpect(status().isOk())
+                .andExpect(jsonPath("$[*].id", containsInAnyOrder(first, remoteId, reply, sensitive, warned)));
+        mvc.perform(get(LINK).param("url", url).with(token(viewer, "read:statuses"))).andExpect(status().isOk())
+                .andExpect(jsonPath("$[*].id",
+                        containsInAnyOrder(first, remoteId, reply, sensitive, warned, localOnly)));
+        mvc.perform(get(LINK).param("url", url).with(token(viewer, "read:accounts")))
+                .andExpect(status().isForbidden());
+
+        actors.setLimited(remote.id(), true);
+        mvc.perform(post("/api/v1/accounts/" + alice.id() + "/mute").with(token(viewer, "write:mutes")))
+                .andExpect(status().isOk());
+        mvc.perform(get(LINK).param("url", url).with(token(viewer, "read:statuses"))).andExpect(status().isOk())
+                .andExpect(jsonPath("$[*].id", contains(reply)));
+    }
+
+    @Test
+    void linkTimelineIsOnlyFoundWhileTheLinkTrends() throws Exception {
+        discoverable(alice);
+        var url = "https://news.example/story";
+        create(alice, "Read " + url);
+        create(postStatus(bob, "Warned " + url).param("spoiler_text", "Warning"));
+        create(postStatus(bob, "Sensitive " + url).param("sensitive", "true"));
+        create(postStatus(bob, "Only here " + url).param("local_only", "true"));
+
+        mvc.perform(get(LINK)).andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.error").value("Record not found"));
+        mvc.perform(get(LINK).param("url", "not a link")).andExpect(status().isNotFound());
+        mvc.perform(get(LINK).param("url", url)).andExpect(status().isNotFound());
+
+        var second = create(bob, "Read " + url);
+        mvc.perform(get(LINK).param("url", url)).andExpect(status().isOk());
+        mvc.perform(get(LINK).param("url", url).param("limit", "many")).andExpect(status().isUnprocessableContent());
+
+        jdbc.sql("INSERT INTO link_trend_review (url, trendable, reviewed_at) VALUES (:url, false, now())")
+                .param("url", url).update();
+        mvc.perform(get(LINK).param("url", url)).andExpect(status().isNotFound());
+        jdbc.sql("DELETE FROM link_trend_review").update();
+
+        published(second, LocalDate.now(ZoneOffset.UTC).minusDays(4), 1);
+        mvc.perform(get(LINK).param("url", url)).andExpect(status().isNotFound());
+    }
+
+    @Test
+    void linkTimelinePagesKeepTheUrl() throws Exception {
+        discoverable(alice);
+        discoverable(bob);
+        var url = "https://news.example/a+b%20c?q=one+two&lang=en";
+        var older = create(alice, "Read " + url);
+        var newer = create(bob, "Read " + url);
+
+        var link = Objects.requireNonNull(mvc.perform(get(LINK).param("url", url).param("limit", "1"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[*].id", contains(newer)))
+                .andReturn().getResponse().getHeader(HttpHeaders.LINK));
+        var next = URI.create(link.substring(1, link.indexOf('>')));
+        // Mock requests don't read a plus sign as a space, as a real server does.
+        assertThat(next.getRawQuery()).doesNotContain("+");
+        mvc.perform(get(next)).andExpect(status().isOk()).andExpect(jsonPath("$[*].id", contains(older)));
     }
 
     @Test

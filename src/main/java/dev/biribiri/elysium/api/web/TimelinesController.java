@@ -28,7 +28,7 @@ import java.util.Map;
 import java.util.Optional;
 
 /**
- * Mastodon's timelines: the home, list, direct, public, and hashtag feeds. The bubble timeline is Akkoma's.
+ * Mastodon's timelines: the home, list, direct, public, hashtag, and link feeds. The bubble timeline is Akkoma's.
  */
 @RestController
 @RequestMapping("/api/v1/timelines")
@@ -40,6 +40,7 @@ public class TimelinesController {
     private static final String BUBBLE_PATH = "/api/v1/timelines/bubble";
     private static final String HOME_PATH = "/api/v1/timelines/home";
     private static final String TAG_PATH = "/api/v1/timelines/tag/";
+    private static final String LINK_PATH = "/api/v1/timelines/link";
     private static final String LIST_PATH = "/api/v1/timelines/list/";
     private static final String DIRECT_PATH = "/api/v1/timelines/direct";
 
@@ -348,6 +349,54 @@ public class TimelinesController {
         }
         var path = TAG_PATH + Hashtags.parse(hashtag).orElseThrow();
         return responses.page(path, filters, page, found, RequestParameters.viewer(token),
+                Optional.of(PostFilter.Context.PUBLIC));
+    }
+
+    /**
+     * A missing {@code url} is a 404 like any other that isn't trending, as on Mastodon.
+     */
+    @GetMapping("/link")
+    @PreAuthorize("isAnonymous() or hasAuthority('SCOPE_read:statuses')")
+    @Operation(
+            operationId = "getLinkTimeline",
+            summary = "View public statuses that share a trending link",
+            description = """
+                    Lists public statuses with the link, including replies, from discoverable accounts. The link has \
+                    to be trending, as in `GET /api/v1/trends/links`, for no user in particular. The list can be empty \
+                    if none of the accounts sharing it are discoverable.
+
+                    Statuses from limited or suspended accounts aren't listed, or, with a user token, from accounts \
+                    the user has blocked, muted, or blocked the server of, or that block the user. Sensitive statuses \
+                    and ones with content warnings are listed, though they don't help a link trend. Local-only \
+                    statuses are only listed with a user token.
+
+                    Differences from Mastodon: only links in a status's text count, matched without their fragment, \
+                    since pages aren't fetched to find their canonical URL.""",
+            externalDocs = @ExternalDocumentation(url = ApiDocs.MASTODON_DOCS + "timelines/#link"),
+            parameters = {
+                    @Parameter(name = "url", description = "The link's URL. Leaving it out gets a 404.",
+                            required = true),
+                    @Parameter(name = "limit", description = "Maximum number of results. Values outside 1 to "
+                            + PageLimits.MAX_STATUSES + " are clamped to them.",
+                            schema = @Schema(type = "integer", defaultValue = "" + PageLimits.STATUSES))
+            },
+            responses = {
+                    @ApiResponse(responseCode = "200", description = "The statuses, newest first."),
+                    @ApiResponse(responseCode = "404", description = "The link isn't trending, an admin hasn't let it "
+                            + "trend, or the operator has turned trends off.")
+            })
+    public ResponseEntity<List<StatusResponse>> linkTimeline(
+            @AuthenticationPrincipal @Nullable TokenPrincipal token,
+            @RequestParam(required = false) @Nullable String url,
+            @RequestParam(required = false) String limit,
+            @RequestParam(name = "max_id", required = false) String maxId,
+            @RequestParam(name = "since_id", required = false) String sinceId,
+            @RequestParam(name = "min_id", required = false) String minId) {
+        var page = RequestParameters.page(limit, maxId, sinceId, minId);
+        var viewer = RequestParameters.viewer(token);
+        var found = Optional.ofNullable(url).flatMap(link -> timelines.linkTimeline(link, page, viewer))
+                .orElseThrow(RecordNotFoundException::new);
+        return responses.page(LINK_PATH, Map.of("url", found.url()), page, found.statuses(), viewer,
                 Optional.of(PostFilter.Context.PUBLIC));
     }
 

@@ -270,8 +270,8 @@ Admins can limit a local or remote account at `/admin/accounts`, through the [AP
 Mastodon does. It's for an account that people can still choose to follow, but that shouldn't reach everyone else. A
 limit takes effect immediately, and removes nothing, so it can be undone. While an account is limited:
 
-- Its posts are left out of the local, federated, and hashtag timelines, even for its followers, and out of trends. Its
-  likes and boosts don't count toward trends.
+- Its posts are left out of the local, federated, hashtag, and link timelines, even for its followers, and out of trends.
+  Its likes and boosts don't count toward trends.
 - It isn't listed in the profile directory.
 - Its posts reach followed hashtags in home timelines only for people who follow it.
 - Its mentions and other notifications are filtered for people who don't follow it. People can change this in their apps,
@@ -579,6 +579,7 @@ Admins decide what trends at `/admin/trends`. It lists the tags, links, and post
 reviewed, including those that aren't allowed to trend.
 
 - Rejecting one keeps it out of the trends apps show. Approving it lets it trend again.
+- Rejecting a link also stops apps from listing the posts that share it.
 - A decision about a tag or link stays after it stops ranking, so it still applies if it comes back.
 - Reviewing doesn't change the post, tag, or link anywhere else. It still shows in timelines and search.
 

@@ -46,6 +46,13 @@ public final class StatusSql {
      */
     public static final String NOT_A_REPLY_TO_OTHERS = "(NOT s.reply OR s.in_reply_to_account_id = s.actor_id)";
 
+    /**
+     * Only keeps statuses by accounts that chose to be discoverable, for listings that show them to people who weren't
+     * looking for them.
+     */
+    public static final String BY_DISCOVERABLE =
+            " AND EXISTS (SELECT 1 FROM profile dp WHERE dp.actor_id = s.actor_id AND dp.discoverable)";
+
     private StatusSql() {
     }
 
@@ -89,6 +96,15 @@ public final class StatusSql {
      */
     public static String hasTag(Function<String, String> named) {
         return "EXISTS (SELECT 1 FROM status_tag st WHERE st.status_id = s.id AND " + named.apply("st.name") + ")";
+    }
+
+    /**
+     * Whether the status shares the link. Only public original statuses have their links stored.
+     *
+     * @param url a link as {@link Trends#trendingLink} returns it, as SQL
+     */
+    public static String sharesLink(String url) {
+        return "EXISTS (SELECT 1 FROM status_link sl WHERE sl.status_id = s.id AND sl.url = " + url + ")";
     }
 
     /**
