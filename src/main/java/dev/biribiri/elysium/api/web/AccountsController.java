@@ -277,73 +277,30 @@ public class AccountsController {
             operationId = "updateAccountCredentials",
             summary = "Change the user's profile and account settings",
             description = """
-                    Differences from Mastodon: `display_name`, `note`, `fields_attributes`, `avatar`, `header`, \
-                    `avatar_description`, `header_description`, Pleroma's `pleroma_background_image` and \
-                    `pleroma_background_image_description`, `locked`, `bot`, `discoverable`, `indexable`, \
-                    `hide_collections`, Pleroma's settings below, Elysium's `is_cat`, `source[privacy]`, \
-                    `source[language]`, \
-                    `source[quote_policy]`, `source[quote_others]`, and `source[sensitive]` can be changed. Any other \
-                    field with a value, or an invalid value, gets 422 naming it. Then nothing is changed. Empty values \
-                    are ignored, except that an empty `display_name`, `note`, `source[language]`, or description \
-                    clears it.
+                    Only the fields that are sent change. If any of them is refused, nothing changes.
 
-                    `fields_attributes` can be a list, or an object keyed by position, as can a form's \
-                    `fields_attributes[0][name]` or `fields_attributes[][name]`. It replaces all of the fields, and \
-                    those with an empty name and value are excluded. The instance's \
-                    `configuration.accounts.max_profile_fields` says how many there can be.
+                    Differences from Mastodon:
 
-                    `avatar` and `header` can only be sent as files in a multipart form, which is where every field \
-                    can go. They must be a PNG, JPEG, GIF, or WebP, and are always re-encoded as WebP, cropped to \
-                    400 × 400 and 1500 × 500. Animated ones stay animated, and `avatar_static` and `header_static` \
-                    are their first frame.
+                    - A field that isn't in the request body's schema gets 422 if it has a value, rather than being ignored.
+                    - Images can only be sent as files in a multipart form, not as data in JSON.
+                    - `source[sensitive]` applies to every status with media, rather than only being a default for \
+                    clients.
+                    - `is_cat` and `source[quote_others]` are Elysium's own.
+                    - Pleroma's profile background, app settings, and account settings are accepted too.
 
-                    `pleroma_background_image` is the profile's background, as on Pleroma. It's a file in a \
-                    multipart form too, and an empty value instead of a file removes it. It's re-encoded as WebP \
-                    like the others, but only scaled down to fit 3840 × 2160 pixels in area, without cropping. It's \
-                    returned in `pleroma.background_image`, and sent to other servers as Sharkey's `backgroundUrl`.
+                    **Empty values** are ignored, except in these fields, where they clear what's there:
 
-                    The descriptions are plain text, up to 1500 characters, and are sent to other servers as the \
-                    `name` of each image. They can be changed without uploading the image again, and a replaced \
-                    image keeps its description unless a new one is sent. Removing an image removes its \
-                    description, and one sent for an image the profile doesn't have is dropped.
+                    - `display_name`, `note`, `fields_attributes`, and `source[language]`
+                    - `pleroma_background_image`, and the images' descriptions
 
-                    A `bot` is sent to other servers as a `Service` actor, and `is_cat` as Misskey's `isCat`. \
-                    `discoverable` lists the user in the directory, and is sent to other servers as it is. \
-                    Clients can also change `discoverable`, `indexable`, and `hide_collections` by sending them \
-                    back in `source`. The top-level values win when both are given.
+                    **Images** must be a PNG, JPEG, GIF, or WebP, and are re-encoded as WebP. Animated ones stay \
+                    animated.
 
-                    `source[privacy]` can be `public`, `unlisted`, or `private`, but not `direct`, as on Mastodon. \
-                    It's the visibility of the user's new statuses and boosts when the client doesn't send one.
+                    **Image descriptions** can be changed without uploading the image again. A replaced image keeps \
+                    its description unless a new one is sent. One for an image the profile doesn't have is dropped.
 
-                    `source[language]` is a language code, such as `en` or `pt-BR`, for the user's new statuses when \
-                    the client doesn't send one or sends it empty. Without it, those statuses have no language.
-
-                    `source[sensitive]` marks the media in every new or edited status the user posts as sensitive, \
-                    whatever the client asks for, rather than only being a default for clients to offer.
-
-                    Pleroma's `pleroma_settings_store` keeps apps' own settings with the account. It's an object with \
-                    a value for each app, such as `{"pleroma-fe": {}}`, and can only be sent as JSON. Each value \
-                    replaces that app's, null removes it, and other apps' are kept. They're returned in \
-                    `pleroma.settings_store`, only to the user, and can be 256 KB in total, \
-                    with each app's at most 100 levels deep.
-
-                    Pleroma's `hide_follows` and `hide_followers` both change `hide_collections`, since an account \
-                    hides both lists or neither, and are returned in `pleroma`. `actor_type` changes `bot`: \
-                    `Service` is a bot, `Person` isn't, and `Group` isn't accepted. Settings in one request that \
-                    disagree get 422. `show_role` chooses whether the user's role, if it allows that, is shown in \
-                    `roles`, `pleroma.is_admin`, `pleroma.is_moderator`, and on their profile page, and is returned \
-                    in `source.pleroma`.
-
-                    Pleroma's settings for what Elysium always does are accepted only with that value: \
-                    `hide_follows_count`, `hide_followers_count`, `accepts_chat_messages`, `show_birthday`, and \
-                    `no_rich_text` false, `hide_favorites` and `allow_following_move` true, and \
-                    `birthday` empty. `language`, the language of emails, is a list that has to start with English, \
-                    such as `en,ja`, since emails are only in English. These are returned in `pleroma` and \
-                    `source.pleroma`.
-
-                    Turning `locked` off approves the requests to follow the user that are still waiting, as on \
-                    Mastodon. They're approved in the background, so they can still be waiting just after the \
-                    response.
+                    **Pleroma's settings** for what Elysium always does, such as `hide_favorites`, are only accepted \
+                    with that value. Settings that disagree in one request, such as `bot` and `actor_type`, get 422.
 
                     """ + ApiDocs.NEEDS_USER,
             externalDocs = @ExternalDocumentation(url = ApiDocs.MASTODON_DOCS + "accounts/#update_credentials"),
@@ -1310,15 +1267,21 @@ public class AccountsController {
             String note,
             @Schema(description = """
                     All of the profile's fields, replacing the ones it has. A field whose value is only an HTTPS \
-                    URL is verified if the page there links back to the profile with `rel="me"`.""")
+                    URL is verified if the page there links back to the profile with `rel="me"`.
+
+                    Send a list, or an object keyed by position. In a form, use `fields_attributes[0][name]` or \
+                    `fields_attributes[][name]`. Fields with an empty name and value are left out. The instance's \
+                    `configuration.accounts.max_profile_fields` says how many there can be.""")
             List<FieldBody> fields_attributes,
-            @Schema(type = "string", format = "binary", description = "An image file, in a multipart form only.")
+            @Schema(type = "string", format = "binary", description = """
+                    An image file, in a multipart form only. It's cropped to 400 × 400.""")
             Object avatar,
-            @Schema(type = "string", format = "binary", description = "An image file, in a multipart form only.")
+            @Schema(type = "string", format = "binary", description = """
+                    An image file, in a multipart form only. It's cropped to 1500 × 500.""")
             Object header,
             @Schema(type = "string", format = "binary", description = """
                     Pleroma's profile background. An image file, in a multipart form only, or an empty string to \
-                    remove it.""")
+                    remove it. It's scaled down to fit 3840 × 2160 pixels in area, without cropping.""")
             Object pleroma_background_image,
             @Schema(description = "What the avatar shows, as plain text. Empty removes it.",
                     maxLength = ImageDescriptions.MAX_LENGTH)
@@ -1331,7 +1294,7 @@ public class AccountsController {
             String pleroma_background_image_description,
             @Schema(description = """
                     Whether requests to follow the user wait for the user to approve them. Turning it off approves \
-                    those still waiting.""")
+                    those still waiting, in the background, so they can still be listed just after the response.""")
             Boolean locked,
             @Schema(description = """
                     Whether anyone's search can find the user's public statuses. Without it, only those who wrote, \
@@ -1373,7 +1336,7 @@ public class AccountsController {
             Boolean no_rich_text,
             @Schema(description = """
                     Pleroma's. Whether to show the user's role on their profile, in `roles` and on their page. It's \
-                    saved for anyone, but only shows for a role that allows a badge.""")
+                    saved for anyone, but only shows for a role that allows a badge. `source.pleroma` returns it.""")
             Boolean show_role,
             @Schema(description = "Pleroma's. Only false, since accounts have no birthday.")
             Boolean show_birthday,
@@ -1384,12 +1347,16 @@ public class AccountsController {
                     emails are only in English.""")
             String language,
             @Schema(description = """
-                    Posting settings. Only `privacy`, `language`, `quote_policy`, `quote_others`, `sensitive`, \
-                    `hide_collections`, and `discoverable` can be changed.""")
+                    Defaults for new statuses, and some of the settings above, so that clients can send back the \
+                    `source` they were given.""")
             SourceBody source,
             @Schema(description = """
-                    Pleroma's settings store: a value for each app, by a name it chooses. Null removes an app's, and \
-                    apps that aren't named keep theirs.""")
+                    Pleroma's settings store, in JSON only: a value for each app, by a name it chooses, such as \
+                    `{"pleroma-fe": {}}`. Each value replaces that app's, null removes it, and apps that aren't named \
+                    keep theirs.
+
+                    They can be 256 KB in total, and each app's at most 100 levels deep. They're returned in \
+                    `pleroma.settings_store`, only to the user.""")
             Map<String, Object> pleroma_settings_store) {
     }
 
@@ -1399,8 +1366,8 @@ public class AccountsController {
                     The visibility of the user's new statuses and boosts when the client doesn't say.""")
             String privacy,
             @Schema(description = """
-                    The language code of the user's new statuses when the client doesn't say. Empty or null removes \
-                    it.""")
+                    The language code of the user's new statuses when the client doesn't say, such as `en` or \
+                    `pt-BR`. Empty or null removes it, and those statuses then have no language.""")
             String language,
             @Schema(allowableValues = {"public", "followers", "nobody"}, description = """
                     Whose quotes of the user's new statuses are approved automatically when the client doesn't say.""")
