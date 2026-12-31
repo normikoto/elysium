@@ -25,10 +25,12 @@ public class TrendsRepository {
 
     private static final int HISTORY_DAYS = 7;
     private static final int RECENT_HOURS = 48;
+    /** How many accounts have to share a tag or link recently for it to rank. */
+    private static final int MIN_SHARERS = 2;
     private static final String PUBLIC_ORIGINAL = "s.visibility = 'public' AND s.reblog_of_id IS NULL"
             + StatusSql.NOT_LOCAL_ONLY;
     /** Links in sensitive or spoilered posts don't count, nor do those posts themselves. */
-    static final String WITHOUT_WARNING = PUBLIC_ORIGINAL + " AND NOT s.sensitive AND s.spoiler_text = ''";
+    private static final String WITHOUT_WARNING = PUBLIC_ORIGINAL + " AND NOT s.sensitive AND s.spoiler_text = ''";
     /** Limited accounts' posts don't trend, as on Mastodon. */
     private static final String AUTHOR_ELIGIBLE = " AND " + ActorSql.serverNotSuspended("author") + StatusSql.NOT_LIMITED;
     /** Which statuses, and of which authors, count as uses of a tag. */
@@ -68,6 +70,23 @@ public class TrendsRepository {
 
     public List<Trends.Reviewed<Trends.Sharing>> links(Listing listing, Optional<UUID> viewer, int limit, int offset) {
         return shares(LINKS, listing, viewer, limit, offset);
+    }
+
+    /**
+     * Whether {@link #links} would rank the link for no one in particular, on any page.
+     */
+    public boolean isLinkTrending(Listing listing, String url) {
+        var now = OffsetDateTime.now(ZoneOffset.UTC);
+        return jdbc.sql("""
+                        SELECT count(DISTINCT s.actor_id) >= %d
+                        %s JOIN status_link t ON t.status_id = s.id
+                        LEFT JOIN link_trend_review review ON review.url = t.url
+                        WHERE t.url = :url AND %s AND s.published_at >= :recent AND s.published_at <= :now %s AND %s
+                        """.formatted(MIN_SHARERS, StatusSql.FROM_ACTIVE, LINKS.eligible(), AUTHOR_ELIGIBLE,
+                        listing.condition))
+                .param("url", url).param("now", now).param("recent", now.minusHours(RECENT_HOURS))
+                .query(Boolean.class)
+                .single();
     }
 
     /**
@@ -153,7 +172,7 @@ public class TrendsRepository {
                     SELECT sharers.item, count(*) AS accounts, max(sharers.latest) AS latest, review.trendable
                     FROM sharers LEFT JOIN %6$s review ON review.%1$s = sharers.item
                     WHERE %7$s
-                    GROUP BY sharers.item, review.trendable HAVING count(*) >= 2
+                    GROUP BY sharers.item, review.trendable HAVING count(*) >= %8$d
                     ORDER BY accounts DESC, latest DESC, sharers.item
                     LIMIT :limit OFFSET :offset
                 )
@@ -167,7 +186,7 @@ public class TrendsRepository {
                 ) used
                 ORDER BY r.accounts DESC, r.latest DESC, r.item, used.day DESC
                 """.formatted(shared.column(), StatusSql.FROM_ACTIVE, shared.table(), shared.eligible(),
-                AUTHOR_ELIGIBLE + visible(viewer), shared.reviews(), listing.condition);
+                AUTHOR_ELIGIBLE + visible(viewer), shared.reviews(), listing.condition, MIN_SHARERS);
         page(sql, viewer, limit, offset, now).param("first", firstDay(today)).query(rs -> {
             var item = rs.getString("item");
             reviews.put(item, rs.getObject("trendable", Boolean.class));

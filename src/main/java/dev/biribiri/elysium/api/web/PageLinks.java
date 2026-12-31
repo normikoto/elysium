@@ -66,7 +66,8 @@ final class PageLinks {
     }
 
     private static String link(UriComponentsBuilder base, String parameter, Object value, String relation) {
-        var uri = base.cloneBuilder().queryParam(parameter, value).encode().build().toUriString();
+        // Spring leaves a plus sign as it is, but it's read back as a space. Only the query can have one.
+        var uri = base.cloneBuilder().queryParam(parameter, value).encode().build().toUriString().replace("+", "%2B");
         return "<%s>; rel=\"%s\"".formatted(uri, relation);
     }
 }

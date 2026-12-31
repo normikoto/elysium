@@ -41,6 +41,34 @@ class TrendsMigrationTests {
         }
     }
 
+    @Test
+    void indexesOlderPostsThatOnlyLinkTimelinesListAcrossBackfillBatches() {
+        var schema = "trends_migration";
+        try {
+            migrate(schema, "124");
+            new TransactionTemplate(transactions).executeWithoutResult(transaction -> {
+                seedPosts();
+                jdbc.sql("""
+                        UPDATE status SET published_at = now() - interval '1 year',
+                            local_only = split_part(uri, '/posts/', 2)::int % 3 = 0,
+                            sensitive = split_part(uri, '/posts/', 2)::int % 3 = 1,
+                            spoiler_text = CASE split_part(uri, '/posts/', 2)::int % 3 WHEN 2 THEN 'Careful' ELSE '' END
+                        """).update();
+                jdbc.sql("""
+                        UPDATE status SET local_only = false, sensitive = false, spoiler_text = ''
+                        WHERE uri LIKE '%/posts/1'
+                        """).update();
+            });
+            migrate(schema, "125");
+
+            // One of the 504 has nothing that kept it out before, and another is unlisted.
+            assertThat(jdbc.sql("SELECT count(*) FROM trends_migration.status_link").query(Long.class).single())
+                    .isEqualTo(502);
+        } finally {
+            jdbc.sql("DROP SCHEMA IF EXISTS trends_migration CASCADE").update();
+        }
+    }
+
     private void seedPosts() {
         // Status counts are maintained by a trigger that reads unqualified table names.
         jdbc.sql("SET LOCAL search_path TO trends_migration").update();

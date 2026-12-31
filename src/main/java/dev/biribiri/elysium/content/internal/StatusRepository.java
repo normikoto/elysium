@@ -397,7 +397,8 @@ public class StatusRepository {
     }
 
     /**
-     * Only a status that can count toward trends keeps its links, and the query decides, so the rule is written once.
+     * Only a public original status keeps its links. That's every status a link's timeline can list, including ones with
+     * a warning, which trends leave out when they count.
      */
     private void insertLinks(UUID statusId, String content) {
         var links = SharedLinks.in(content);
@@ -405,7 +406,8 @@ public class StatusRepository {
             jdbc.sql("""
                             INSERT INTO status_link (status_id, url)
                             SELECT s.id, links.url FROM status s CROSS JOIN unnest(CAST(:urls AS text[])) AS links(url)
-                            WHERE s.id = :id AND\s""" + TrendsRepository.WITHOUT_WARNING)
+                            WHERE s.id = :id AND s.visibility = 'public' AND s.reblog_of_id IS NULL
+                            """)
                     .param("id", statusId)
                     .param("urls", links.toArray(String[]::new))
                     .update();

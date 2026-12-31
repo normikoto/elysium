@@ -4,6 +4,7 @@ import dev.biribiri.elysium.actor.Actor;
 import dev.biribiri.elysium.actor.ActorService;
 import dev.biribiri.elysium.auth.Permission;
 import dev.biribiri.elysium.auth.TokenPrincipal;
+import dev.biribiri.elysium.content.Trends;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -59,6 +60,7 @@ class TrendsReviewRequiredIntegrationTests {
         TestEvents.awaitHandled(jdbc, started);
         jdbc.sql("DELETE FROM status").update();
         jdbc.sql("DELETE FROM tag_trend_review").update();
+        jdbc.sql("DELETE FROM link_trend_review").update();
         alice = local("reviewalice");
         bob = local("reviewbob");
     }
@@ -87,6 +89,23 @@ class TrendsReviewRequiredIntegrationTests {
                 .andExpect(jsonPath("$.trendable").value(false))
                 .andExpect(jsonPath("$.requires_review").value(false));
         mvc.perform(get("/api/v1/trends/tags")).andExpect(jsonPath("$[*].name", contains("cats")));
+    }
+
+    @Test
+    void onlyApprovedLinksHaveTimelines() throws Exception {
+        var url = "https://news.example/review";
+        for (var actor : new Actor[]{alice, bob}) {
+            mvc.perform(post("/api/v1/statuses").with(token(actor, "write:statuses"))
+                            .contentType(MediaType.APPLICATION_FORM_URLENCODED).param("status", "Read " + url))
+                    .andExpect(status().isOk());
+        }
+
+        mvc.perform(get("/api/v1/timelines/link").param("url", url)).andExpect(status().isNotFound());
+        mvc.perform(post("/api/v1/admin/trends/links/" + Trends.linkId(url) + "/approve")
+                .with(token(alice, "admin:write"))).andExpect(status().isOk());
+        // Neither account is discoverable, so the link has a timeline with nothing in it.
+        mvc.perform(get("/api/v1/timelines/link").param("url", url)).andExpect(status().isOk())
+                .andExpect(jsonPath("$", empty()));
     }
 
     /**

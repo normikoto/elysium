@@ -45,5 +45,7 @@ class TrendsDisabledIntegrationTests {
             mvc.perform(get("/api/v1/trends/" + endpoint).param("offset", "1")).andExpect(status().isOk())
                     .andExpect(jsonPath("$").isEmpty()).andExpect(header().doesNotExist(HttpHeaders.LINK));
         }
+        mvc.perform(get("/api/v1/timelines/link").param("url", "https://news.example/story"))
+                .andExpect(status().isNotFound());
     }
 }

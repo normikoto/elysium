@@ -85,6 +85,19 @@ public class Trends {
     }
 
     /**
+     * Finds a link that trends now, for anyone. Unlike the lists, this checks {@link #enabled} itself, so nothing trends
+     * while trends are off. A link stays trending for a viewer who has hidden the accounts that share it.
+     *
+     * @return the link as it's stored, or empty if it isn't a link's URL or isn't trending
+     */
+    public Optional<String> trendingLink(String url) {
+        if (!enabled) {
+            return Optional.empty();
+        }
+        return SharedLinks.normalize(url).filter(link -> trends.isLinkTrending(publicListing(), link));
+    }
+
+    /**
      * Ranks tags as {@link #tags} does, for no one in particular, keeping those that aren't allowed to trend, so that
      * admins can review them. The other lists for admins are the same.
      */
