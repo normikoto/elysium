@@ -46,6 +46,11 @@ Versioning](https://semver.org/spec/v2.0.0.html).
     at `/admin/appeals` by anyone whose role can suspend accounts, and they get an email about new ones.
 - People can choose which notifications to filter in apps that only support Mastodon's older notification policy.
 
+### Changed
+
+- `GET /api/v1/instance` and `GET /api/v2/instance` report Mastodon version 4.3.0 rather than 4.1.0, so apps that check
+  the version may show more features.
+
 ### Fixed
 
 - Using a frontend on the server's own domain, such as pleroma-fe, no longer logs people out of the website. Before, any
