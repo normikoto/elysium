@@ -1,0 +1,19 @@
+<!doctype html>
+<html xmlns:th="http://www.thymeleaf.org" th:replace="~{layout :: page('Warnings', ~{::content})}">
+<th:block th:fragment="content">
+    <div class="settings">
+        <p>Warnings that this server's staff gave you, and what they did to your account or posts.</p>
+        <p th:if="${warnings.isEmpty()}">You have no warnings.</p>
+        <ul th:if="${!warnings.isEmpty()}">
+            <li th:each="warning : ${warnings}">
+                <a th:href="@{/settings/warnings/{id}(id=${warning.id()})}" th:text="${warning.createdAt()}"></a>:
+                <span th:text="${warning.description()}"></span>
+                <span th:if="${warning.appealState() == 'pending'}">Your appeal is waiting for an answer.</span>
+                <span th:if="${warning.appealState() == 'approved'}">Your appeal was approved.</span>
+                <span th:if="${warning.appealState() == 'rejected'}">Your appeal was rejected.</span>
+            </li>
+        </ul>
+        <p><a href="/settings">Back to settings</a></p>
+    </div>
+</th:block>
+</html>

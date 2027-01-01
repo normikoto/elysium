@@ -34,6 +34,16 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   - If you use nginx, raise its [response header limit](docs/configuration.md#response-headers-in-nginx), or links with
     long URLs can fail to open.
 - Apps that look for Mastodon's `id` on hashtags now find one, which is the hashtag's name.
+- Admins and moderators can warn a local account, and tell its owner why they suspended, limited, or disabled it, marked its
+  media sensitive, or removed a post. See [Warnings and appeals](docs/accounts.md#warnings-and-appeals).
+  - Warnings are sent from `/admin/accounts`, a report's page, or apps that support Mastodon's admin API. The buttons at
+    `/admin/accounts` and the commands still tell nobody.
+  - **Apps that support Mastodon's admin API now warn people by default.** Before, they acted on an account without telling
+    its owner. Most have a setting for it next to the action.
+  - People get a notification in apps that support Mastodon's `moderation_warning`, and an email if they have an address.
+    Their warnings are listed at `/settings/warnings`.
+  - People can appeal a warning for 20 days, including from a link in the email if they can't log in. Appeals are decided
+    at `/admin/appeals` by anyone whose role can suspend accounts, and they get an email about new ones.
 - People can choose which notifications to filter in apps that only support Mastodon's older notification policy.
 
 ### Fixed

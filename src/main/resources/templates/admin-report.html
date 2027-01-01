@@ -45,6 +45,8 @@
                   th:action="@{/admin/reports/{id}/reopen(id=${report.id()})}">
                 <button type="submit">Reopen</button>
             </form>
+            <a th:if="${report.targetLocal()}"
+               th:href="@{/admin/accounts/{id}/warn(id=${report.targetId()}, report=${report.id()})}">Warn or act on the account</a>
             <a th:href="@{/admin/accounts(username=${report.targetSearch()})}">Suspend or delete the account</a>
         </div>
 

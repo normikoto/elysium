@@ -7,6 +7,10 @@ import dev.biribiri.elysium.actor.Ids;
 import dev.biribiri.elysium.auth.AccountActionRefusedException;
 import dev.biribiri.elysium.auth.Permission;
 import dev.biribiri.elysium.auth.Role;
+import dev.biribiri.elysium.auth.StaffAction;
+import dev.biribiri.elysium.moderation.InvalidWarningException;
+import dev.biribiri.elysium.moderation.WarningAction;
+import dev.biribiri.elysium.moderation.Warnings;
 import jakarta.servlet.http.HttpServletResponse;
 import org.jspecify.annotations.Nullable;
 import org.springframework.http.HttpStatus;
@@ -19,8 +23,10 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.server.ResponseStatusException;
 
+import java.util.EnumSet;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 import java.util.function.Consumer;
 import java.util.stream.Stream;
@@ -34,6 +40,11 @@ import java.util.stream.Stream;
 class AdminAccountPagesController {
 
     private static final String PATH = "/admin/accounts";
+
+    /**
+     * What the warning form can do. Removing a status has a page of its own.
+     */
+    private static final Set<WarningAction> OFFERED = EnumSet.complementOf(EnumSet.of(WarningAction.DELETE_STATUSES));
 
     private final ActorService actors;
     private final AccountModeration moderation;
@@ -60,6 +71,61 @@ class AdminAccountPagesController {
     @PostMapping(PATH + "/{id}/suspend")
     String suspend(@PathVariable String id, Authentication authentication, Model model, HttpServletResponse response) {
         return act(authentication, model, response, acting -> moderation.suspend(parse(id), acting));
+    }
+
+    /**
+     * @param report the report that this comes of, from the link on its page
+     */
+    @GetMapping(PATH + "/{id}/warn")
+    String warning(@PathVariable String id, @RequestParam(required = false) @Nullable String report, Model model) {
+        return warningForm(warnable(id), WarningAction.NONE, "", true, report, model);
+    }
+
+    @PostMapping(PATH + "/{id}/warn")
+    String warn(
+            @PathVariable String id,
+            @RequestParam String action,
+            @RequestParam(required = false) @Nullable String text,
+            @RequestParam(required = false) @Nullable String notify,
+            @RequestParam(required = false) @Nullable String report,
+            Authentication authentication,
+            Model model,
+            HttpServletResponse response) {
+        var account = warnable(id);
+        var chosen = WarningAction.fromValue(action).filter(OFFERED::contains)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.BAD_REQUEST));
+        var self = self(authentication);
+        var reportId = report == null || report.isEmpty() ? null : parse(report);
+        // Acting on an account resolves the report, which acting on accounts alone doesn't allow.
+        if (reportId != null && !accounts.roleOf(self).can(Permission.MANAGE_REPORTS)) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN);
+        }
+        try {
+            moderation.act(account.id(), new StaffAction(chosen, text, reportId, notify != null), Optional.of(self));
+        } catch (AccountActionRefusedException | InvalidWarningException e) {
+            response.setStatus(HttpStatus.UNPROCESSABLE_CONTENT.value());
+            model.addAttribute("error", e.getMessage());
+            return warningForm(account, chosen, text == null ? "" : text, notify != null, report, model);
+        }
+        return "redirect:" + (reportId == null ? PATH : "/admin/reports/" + reportId);
+    }
+
+    private Actor warnable(String id) {
+        return actors.findAnyLocalById(parse(id))
+                .filter(found -> !found.isDeleted())
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
+    }
+
+    private static String warningForm(
+            Actor account, WarningAction action, String text, boolean notify, @Nullable String report, Model model) {
+        model.addAttribute("id", account.id());
+        model.addAttribute("username", account.username());
+        model.addAttribute("action", action.value());
+        model.addAttribute("text", text);
+        model.addAttribute("notify", notify);
+        model.addAttribute("report", report);
+        model.addAttribute("maxLength", Warnings.MAX_TEXT_LENGTH);
+        return "admin-account-warn";
     }
 
     @PostMapping(PATH + "/{id}/unsuspend")

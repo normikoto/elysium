@@ -31,6 +31,8 @@ import dev.biribiri.elysium.graph.FollowSeverances;
 import dev.biribiri.elysium.graph.FollowsSevered;
 import dev.biribiri.elysium.moderation.ReportFiled;
 import dev.biribiri.elysium.moderation.Reports;
+import dev.biribiri.elysium.moderation.WarningIssued;
+import dev.biribiri.elysium.moderation.Warnings;
 import dev.biribiri.elysium.notification.internal.ConversationRepository;
 import dev.biribiri.elysium.notification.internal.NotificationRepository;
 import dev.biribiri.elysium.notification.internal.NotificationScreening;
@@ -66,14 +68,16 @@ public class Notifier {
     private final FollowService follows;
     private final FollowSeverances severances;
     private final TimelineService timelines;
+    private final Warnings warnings;
     private final NotificationScreening screening;
     private final ApplicationEventPublisher events;
 
     Notifier(ConversationRepository conversations, NotificationRepository notifications, QuoteService quotes,
              BoostService boosts, Reports reports, AccountActions accounts, PollService polls,
              ThreadMuteService threadMutes, FollowService follows, FollowSeverances severances, TimelineService timelines,
-             NotificationScreening screening, ApplicationEventPublisher events) {
+             Warnings warnings, NotificationScreening screening, ApplicationEventPublisher events) {
         this.screening = screening;
+        this.warnings = warnings;
         this.follows = follows;
         this.severances = severances;
         this.timelines = timelines;
@@ -389,6 +393,18 @@ public class Notifier {
         conversations.holdActors(List.of(event.accountId()));
         if (severances.find(event.severanceId()).isPresent()) {
             notified(event.accountId(), notifications.insertSeverance(event.accountId(), event.severanceId()));
+        }
+    }
+
+    /**
+     * Mastodon's {@code moderation_warning}. A suspended account gets it too, to find if its suspension ends.
+     */
+    @ApplicationModuleListener
+    public void on(WarningIssued event) {
+        notifications.lock();
+        conversations.holdActors(List.of(event.targetId()));
+        if (warnings.find(event.warningId()).isPresent()) {
+            notified(event.targetId(), notifications.insertWarning(event.targetId(), event.warningId()));
         }
     }
 

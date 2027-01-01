@@ -10,7 +10,14 @@ import dev.biribiri.elysium.auth.AdminAccountFilter;
 import dev.biribiri.elysium.auth.AdminAccountFilter.Status;
 import dev.biribiri.elysium.auth.AdminAccountSearch;
 import dev.biribiri.elysium.auth.PendingAccount;
+import dev.biribiri.elysium.auth.Permission;
+import dev.biribiri.elysium.auth.StaffAction;
 import dev.biribiri.elysium.auth.TokenPrincipal;
+import dev.biribiri.elysium.moderation.InvalidWarningException;
+import dev.biribiri.elysium.moderation.Report;
+import dev.biribiri.elysium.moderation.Reports;
+import dev.biribiri.elysium.moderation.WarningAction;
+import dev.biribiri.elysium.moderation.Warnings;
 import io.swagger.v3.oas.annotations.ExternalDocumentation;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
@@ -35,6 +42,8 @@ import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
+import tools.jackson.databind.PropertyNamingStrategies;
+import tools.jackson.databind.annotation.JsonNaming;
 
 import java.io.IOException;
 import java.util.LinkedHashMap;
@@ -62,7 +71,7 @@ public class AdminAccountsController {
     static final String PATH = "/api/v1/admin/accounts";
     static final String V2_PATH = "/api/v2/admin/accounts";
 
-    private static final long MAX_BODY_BYTES = 4 * 1024;
+    private static final long MAX_BODY_BYTES = 16 * 1024;
 
     /**
      * Mastodon's v1 flags for each status. When more than one is given, the last of these wins, as on Mastodon.
@@ -86,6 +95,7 @@ public class AdminAccountsController {
     private final InstanceProperties instance;
     private final JsonBodies json;
     private final AdminAccountResponses adminResponses;
+    private final Reports reports;
 
     AdminAccountsController(
             ActorService actors,
@@ -93,7 +103,9 @@ public class AdminAccountsController {
             AdminAccountSearch search,
             InstanceProperties instance,
             JsonBodies json,
-            AdminAccountResponses adminResponses) {
+            AdminAccountResponses adminResponses,
+            Reports reports) {
+        this.reports = reports;
         this.actors = actors;
         this.accounts = accounts;
         this.search = search;
@@ -319,18 +331,23 @@ public class AdminAccountsController {
     // The API docs combine both mappings into one operation, and this replaces what the other one documents.
     @Operation(
             operationId = "actOnAccount",
-            summary = "Suspend, limit, disable, or mark sensitive an account",
+            summary = "Warn, suspend, limit, disable, or mark sensitive an account",
             description = """
                     `silence` limits the account: it's hidden from people who don't follow it, and its follows wait \
                     for approval. `disable` stops the account logging in, ends its sessions, and refuses its tokens \
                     until it's enabled, but leaves it public. Only local accounts can be disabled. `sensitive` marks \
                     the media in the account's new and edited statuses as sensitive, on this server and, for a local \
-                    account, on others. Statuses it already has stay as they are.
+                    account, on others. Statuses it already has stay as they are. `none` only warns the account.
 
-                    Differences from Mastodon: `type` must be `suspend`, `silence`, `disable`, or `sensitive`, and \
-                    other values get \
-                    422, rather than doing more or less than an admin meant to. Other parameters are ignored. \
-                    Suspending or disabling yourself, the server's last admin, or an account whose role doesn't \
+                    A local account gets a warning with `text`, as a `moderation_warning` notification and by email, \
+                    unless `send_email_notification` is false. It can see the warning on the website either way, and \
+                    appeal it for 20 days.
+
+                    Differences from Mastodon: `report_id` resolves only that report, whatever the `type`, and other \
+                    reports about the account stay open. It needs a role that can handle reports. `text` can have \
+                    2000 characters. There are no warning presets, so `warning_preset_id` gets 422. Accounts on \
+                    other servers aren't warned, and `none` gets 403 for them. \
+                    Warning, suspending, or disabling yourself, suspending or disabling the server's last admin, or an account whose role doesn't \
                     rank below yours, gets 403, with the reason in `error`. Only admins can act on admins.""",
             externalDocs = @ExternalDocumentation(url = ApiDocs.MASTODON_DOCS + "admin/accounts/#action"),
             responses = {
@@ -338,11 +355,12 @@ public class AdminAccountsController {
                     @ApiResponse(responseCode = "403", description = """
                             The token has none of the scopes listed, or the user's role doesn't have the permission, \
                             or the account is the user's own, or ranks too high for them, or is the last admin's, or \
-                            one on another server is being disabled."""),
-                    @ApiResponse(responseCode = "404", description = "Not found, or the account is deleted."),
+                            one on another server is being disabled or only warned."""),
+                    @ApiResponse(responseCode = "404", description = "The account or the report wasn't found, or the account is deleted."),
                     @ApiResponse(responseCode = "413", description = "The body is too large."),
                     @ApiResponse(responseCode = "422", description = """
-                            `type` isn't `suspend`, `silence`, `disable`, or `sensitive`.""")
+                            `type` isn't one of these, `text` is too long, the report is about another account, or \
+                            `warning_preset_id` is given.""")
             })
     @RequestBody(required = true, content = @Content(
             mediaType = MediaType.APPLICATION_JSON_VALUE, schema = @Schema(implementation = AccountActionBody.class)))
@@ -530,6 +548,12 @@ public class AdminAccountsController {
         return ResponseEntity.status(HttpStatus.FORBIDDEN).body(Map.of("error", e.getMessage()));
     }
 
+    @ExceptionHandler
+    ResponseEntity<Map<String, String>> invalidWarning(InvalidWarningException e) {
+        return ResponseEntity.status(HttpStatus.UNPROCESSABLE_CONTENT)
+                .body(Map.of("error", "Validation failed: " + e.getMessage()));
+    }
+
     /**
      * Mastodon's answer to a filter value it doesn't know.
      */
@@ -591,20 +615,45 @@ public class AdminAccountsController {
         return statuses;
     }
 
-    /**
-     * Mastodon's other actions aren't implemented. Doing one of these instead would do more or less than an admin meant to.
-     */
     private Map<String, Object> action(TokenPrincipal token, String id, Map<String, ?> parameters) {
         var account = find(id);
-        switch (RequestParameters.string(parameters, "type")) {
-            case "suspend" -> accounts.suspend(account.id(), token.actorId());
-            case "silence" -> accounts.setLimited(account.id(), true, token.actorId());
-            case "disable" -> accounts.setDisabled(account.id(), true, token.actorId());
-            case "sensitive" -> accounts.setSensitized(account.id(), true, token.actorId());
-            case null, default -> throw new InvalidRequestException(
-                    "Validation failed: type has to be suspend, silence, disable, or sensitive, the only ones supported");
+        var type = RequestParameters.string(parameters, "type");
+        var action = Optional.ofNullable(type).flatMap(WarningAction::fromValue)
+                .filter(found -> found != WarningAction.DELETE_STATUSES)
+                .orElseThrow(() -> new InvalidRequestException(
+                        "Validation failed: type has to be none, sensitive, disable, silence, or suspend"));
+        // Leaving out what the preset says would tell the account less than an admin meant to.
+        if (isGiven(parameters, "warning_preset_id")) {
+            throw new InvalidRequestException("Validation failed: this server has no warning presets");
         }
+        var notify = !isGiven(parameters, "send_email_notification")
+                || RequestParameters.flag(parameters, "send_email_notification");
+        accounts.act(account.id(), new StaffAction(action, RequestParameters.string(parameters, "text"),
+                report(token, RequestParameters.string(parameters, "report_id")), notify), token.actorId());
         return Map.of();
+    }
+
+    /**
+     * Whether a parameter has a value. Forms send the fields nobody filled in as empty.
+     */
+    private static boolean isGiven(Map<String, ?> parameters, String name) {
+        return switch (parameters.get(name)) {
+            case null -> false;
+            case String string -> !string.isEmpty();
+            default -> true;
+        };
+    }
+
+    private @Nullable UUID report(TokenPrincipal token, @Nullable String id) {
+        if (id == null) {
+            return null;
+        }
+        // Acting on an account resolves the report, which acting on accounts alone doesn't allow.
+        if (!token.permissions().contains(Permission.MANAGE_REPORTS)) {
+            throw new AccountActionRefusedException("Your role can't handle reports, so leave out report_id.");
+        }
+        return RequestParameters.uuid(id).flatMap(reports::find).map(Report::id)
+                .orElseThrow(RecordNotFoundException::new);
     }
 
     private Actor find(String id) {
@@ -626,9 +675,16 @@ public class AdminAccountsController {
      * Only documents the body, which is read by hand.
      */
     @Schema(name = "AccountAction")
+    @JsonNaming(PropertyNamingStrategies.SnakeCaseStrategy.class)
     private record AccountActionBody(
-            @Schema(requiredMode = Schema.RequiredMode.REQUIRED, allowableValues = {"suspend", "silence", "disable", "sensitive"})
-            String type) {
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED, allowableValues = {"none", "sensitive", "disable", "silence", "suspend"})
+            String type,
+            @Schema(description = "What to tell the account, as plain text.", maxLength = Warnings.MAX_TEXT_LENGTH)
+            @Nullable String text,
+            @Schema(description = "A report about the account, which this resolves. The warning lists its statuses.")
+            @Nullable String reportId,
+            @Schema(description = "Whether to tell the account, in the app and by email.", defaultValue = "true")
+            @Nullable Boolean sendEmailNotification) {
     }
 
     /**

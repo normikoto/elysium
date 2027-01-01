@@ -26,13 +26,15 @@ record NotificationGroupResponse(
         List<String> sampleAccountIds,
         @Nullable String statusId,
         @Nullable ReportResponse report,
-        @Nullable SeveranceEventResponse event) {
+        @Nullable SeveranceEventResponse event,
+        @Nullable AccountWarningResponse moderationWarning) {
     static NotificationGroupResponse from(NotificationGroup group, List<String> accounts, @Nullable ReportResponse report,
-                                          @Nullable SeveranceEventResponse event) {
+                                          @Nullable SeveranceEventResponse event,
+                                          @Nullable AccountWarningResponse warning) {
         return new NotificationGroupResponse(group.groupKey(), group.notificationsCount(), group.type(),
                 Long.toString(group.mostRecentNotificationId()), group.pageMinId() == null ? null : group.pageMinId().toString(),
                 group.pageMaxId() == null ? null : group.pageMaxId().toString(),
                 group.latestPageNotificationAt() == null ? null : ApiTimestamps.format(group.latestPageNotificationAt()),
-                accounts, group.statusId() == null ? null : group.statusId().toString(), report, event);
+                accounts, group.statusId() == null ? null : group.statusId().toString(), report, event, warning);
     }
 }

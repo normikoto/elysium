@@ -1,0 +1,32 @@
+<!doctype html>
+<html xmlns:th="http://www.thymeleaf.org" th:replace="~{layout :: page('Warn an account', ~{::content})}">
+<th:block th:fragment="content">
+    <div class="wide">
+        <p>
+            This warns <strong th:text="${username}"></strong>, and can act on the account too. They can read the warning at
+            <code>/settings/warnings</code> even if you don't tell them, and can appeal it for 20 days.
+        </p>
+        <p th:if="${!#strings.isEmpty(report)}">This also resolves the report you came from.</p>
+        <p class="notice" role="alert" th:if="${error != null}" th:text="${error}"></p>
+        <form method="post" th:action="@{/admin/accounts/{id}/warn(id=${id})}">
+            <input type="hidden" name="report" th:if="${!#strings.isEmpty(report)}" th:value="${report}">
+            <label for="action">Action</label>
+            <select id="action" name="action">
+                <option value="none" th:selected="${action == 'none'}">Only warn</option>
+                <option value="sensitive" th:selected="${action == 'sensitive'}">Mark media sensitive</option>
+                <option value="silence" th:selected="${action == 'silence'}">Limit</option>
+                <option value="disable" th:selected="${action == 'disable'}">Disable login</option>
+                <option value="suspend" th:selected="${action == 'suspend'}">Suspend</option>
+            </select>
+            <label for="text">Message (optional)</label>
+            <textarea id="text" name="text" rows="6" th:maxlength="${maxLength}" th:text="${text}"></textarea>
+            <label>
+                <input type="checkbox" name="notify" value="true" th:checked="${notify}">
+                Tell them, in their app and by email
+            </label>
+            <button type="submit">Send</button>
+        </form>
+        <p><a href="/admin/accounts">Back to accounts</a></p>
+    </div>
+</th:block>
+</html>

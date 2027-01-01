@@ -5,6 +5,7 @@
         <h2 th:if="${can.contains('MANAGE_USERS') || can.contains('MANAGE_INVITES') || can.contains('MANAGE_ROLES')}">Accounts</h2>
         <p th:if="${can.contains('MANAGE_USERS')}"><a href="/admin/accounts">Accounts</a>: suspend, delete, or reject the media of local and remote accounts</p>
         <p th:if="${can.contains('MANAGE_USERS')}"><a href="/admin/sign-ups">Sign-ups</a>: approve or reject people waiting for an account</p>
+        <p th:if="${can.contains('MANAGE_USERS')}"><a href="/admin/appeals">Appeals</a>: people who disagree with a warning<span th:if="${waitingAppeals > 0}" th:text="| (${waitingAppeals} waiting)|"></span></p>
         <p th:if="${can.contains('MANAGE_ROLES')}"><a href="/admin/roles">Roles</a>: what each role can do, and how it's shown</p>
         <p th:if="${can.contains('MANAGE_INVITES')}"><a href="/admin/invites">Invites</a>: links that let someone sign up</p>
         <h2 th:if="${can.contains('MANAGE_REPORTS') || can.contains('MANAGE_FEDERATION') || can.contains('MANAGE_BLOCKS') || can.contains('MANAGE_TAXONOMIES')}">Moderation</h2>
