@@ -26,11 +26,13 @@ import org.springframework.test.web.servlet.MockMvc;
 
 import java.net.URI;
 import java.time.Instant;
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
 import static java.util.Objects.requireNonNull;
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.not;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
@@ -197,6 +199,19 @@ class StatusRemovalIntegrationTests {
         assertThat(warning.text()).isEqualTo("Spam");
         assertThat(warning.issuedBy()).isEqualTo(admin.id());
         assertThat(warning.statusPublishedAt()).isNotNull();
+    }
+
+    @Test
+    void aStatusStaysIfItsRemovalCantBeRecorded() {
+        var local = publish(Visibility.PUBLIC, "Still here");
+        var remote = remoteStatus(remoteAuthor(), Visibility.PUBLIC);
+
+        for (var status : List.of(local, remote)) {
+            assertThatThrownBy(() -> statuses.remove(status.id(), admin.id(), _ -> {
+                throw new IllegalStateException("Not recorded");
+            })).hasMessage("Not recorded");
+            assertThat(statuses.findVisible(status.id(), Optional.empty())).isPresent();
+        }
     }
 
     @Test

@@ -90,10 +90,12 @@ class StatusRemovalPagesController {
             model.addAttribute("error", e.getMessage());
             return confirmation(statusId, self, text == null ? "" : text, warn != null, model);
         }
-        // Removing deletes files once its own transaction commits, so the warning can't be part of that transaction.
-        statuses.remove(statusId, self)
-                .filter(removed -> warn != null && isWarnable(removed, self))
-                .ifPresent(removed -> warnings.issueForRemoved(removed, self, message));
+        // Together, since the author couldn't be warned later about a status that's gone.
+        statuses.remove(statusId, self, removed -> {
+            if (warn != null && isWarnable(removed, self)) {
+                warnings.issueForRemoved(removed, self, message);
+            }
+        });
         return "redirect:" + PATH + "?removed";
     }
 

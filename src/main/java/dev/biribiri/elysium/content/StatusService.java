@@ -50,6 +50,7 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 import java.util.function.BinaryOperator;
+import java.util.function.Consumer;
 import java.util.function.Function;
 import java.util.function.Predicate;
 import java.util.function.Supplier;
@@ -1511,6 +1512,16 @@ public class StatusService {
      * @return the removed status, or empty if there's none with this ID, or it's gone meanwhile
      */
     public Optional<Status> remove(UUID id, UUID adminId) {
+        return remove(id, adminId, _ -> {
+        });
+    }
+
+    /**
+     * Like {@link #remove(UUID, UUID)}, recording something about the removal along with it, all or nothing.
+     *
+     * @param record is given the removed status, in the transaction that removes it, and isn't called if nothing is removed
+     */
+    public Optional<Status> remove(UUID id, UUID adminId, Consumer<Status> record) {
         var found = statuses.findForModeration(id);
         var author = found.flatMap(status -> actors.findById(status.actorId())).filter(actor -> !actor.isDeleted());
         if (author.isEmpty()) {
@@ -1524,15 +1535,21 @@ public class StatusService {
                     return Optional.<Status>empty();
                 }
                 var deleted = deleteLocked(id, status.actorId(), true, tx);
-                deleted.ifPresent(gone ->
-                        statuses.insertRemoval(gone.uri(), gone.actorId(), author.get().uri(), true, adminId));
+                deleted.ifPresent(gone -> {
+                    statuses.insertRemoval(gone.uri(), gone.actorId(), author.get().uri(), true, adminId);
+                    record.accept(gone);
+                });
                 return deleted;
             }
             // Before the row is locked, in the same order as when its server deletes it, which can happen meanwhile.
             statuses.lockUri(status.uri());
             // Even if its server deleted it meanwhile, since that's only remembered for a while, and it could be sent again.
             statuses.insertRemoval(status.uri(), status.actorId(), author.get().uri(), false, adminId);
-            return remoteStatuses.deleteLocked(status.uri(), author.get().uri()) ? Optional.of(status) : Optional.<Status>empty();
+            if (!remoteStatuses.deleteLocked(status.uri(), author.get().uri())) {
+                return Optional.<Status>empty();
+            }
+            record.accept(status);
+            return Optional.of(status);
         });
         if (removed.isPresent()) {
             attachments.processDeletions();

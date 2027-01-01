@@ -54,11 +54,11 @@ public class Warnings {
     }
 
     /**
-     * Warns a removed status's author, and tells them.
+     * Warns a removed status's author, and tells them, as part of the transaction that removes it.
      *
      * @param text plain text from {@link #cleanText}
      */
-    @Transactional
+    @Transactional(propagation = Propagation.MANDATORY)
     public AccountWarning issueForRemoved(Status removed, UUID issuedBy, String text) {
         return save(new AccountWarning(Ids.timeOrdered(Instant.now()), removed.actorId(), issuedBy,
                 WarningAction.DELETE_STATUSES, text, List.of(removed.id()), removed.publishedAt(), Instant.now(), null),
