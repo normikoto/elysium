@@ -3,6 +3,7 @@ package dev.biribiri.elysium;
 import com.jayway.jsonpath.JsonPath;
 import dev.biribiri.elysium.actor.Actor;
 import dev.biribiri.elysium.actor.ActorService;
+import dev.biribiri.elysium.actor.EndorsementVisibility;
 import dev.biribiri.elysium.actor.RemoteActorProfile;
 import dev.biribiri.elysium.actor.RemoteActorResolver;
 import dev.biribiri.elysium.content.RemoteUrlResolver;
@@ -35,6 +36,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.awaitility.Awaitility.await;
 import static org.hamcrest.Matchers.contains;
 import static org.hamcrest.Matchers.containsString;
+import static org.hamcrest.Matchers.matchesPattern;
 import static org.hamcrest.Matchers.empty;
 import static org.hamcrest.Matchers.hasSize;
 import static org.hamcrest.Matchers.not;
@@ -1023,6 +1025,31 @@ class FollowsIntegrationTests {
         mockMvc.perform(post("/settings").session(session).with(csrf()).param("manuallyApprovesFollowers", "true"))
                 .andExpect(redirectedUrl("/settings?saved"));
         mockMvc.perform(get("/api/v1/accounts/" + account("alice").id())).andExpect(jsonPath("$.locked").value(true));
+    }
+
+    @Test
+    void theSettingsPageChangesWhoSeesEndorsements() throws Exception {
+        token("alice");
+        var session = TestOAuth.logIn(mockMvc, "alice", PASSWORD);
+        var alice = account("alice").id();
+
+        mockMvc.perform(get("/settings").session(session))
+                .andExpect(content().string(matchesPattern("(?s).*value=\"same_as_follows\"\\s+selected.*")));
+        mockMvc.perform(post("/settings").session(session).with(csrf()).param("endorsementVisibility", "hide"))
+                .andExpect(redirectedUrl("/settings?saved"));
+        assertThat(actors.endorsementVisibility(alice)).isEqualTo(EndorsementVisibility.HIDE);
+        mockMvc.perform(get("/settings").session(session))
+                .andExpect(content().string(matchesPattern("(?s).*value=\"hide\"\\s+selected.*")));
+
+        mockMvc.perform(post("/settings").session(session).with(csrf()))
+                .andExpect(redirectedUrl("/settings?saved"));
+        assertThat(actors.endorsementVisibility(alice)).isEqualTo(EndorsementVisibility.HIDE);
+        mockMvc.perform(post("/settings").session(session).with(csrf()).param("endorsementVisibility", "nope"))
+                .andExpect(status().isBadRequest());
+
+        mockMvc.perform(post("/settings").session(session).with(csrf()).param("endorsementVisibility", "same_as_follows"))
+                .andExpect(redirectedUrl("/settings?saved"));
+        assertThat(actors.endorsementVisibility(alice)).isEqualTo(EndorsementVisibility.SAME_AS_FOLLOWS);
     }
 
     @Test

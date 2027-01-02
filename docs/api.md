@@ -1149,7 +1149,8 @@ Follow [Mastodon's accounts API](https://docs.joinmastodon.org/methods/accounts/
 Only these exist:
 
 - `GET /api/v1/accounts`, `GET /api/v1/accounts/:id`, `verify_credentials`, `lookup`, `search`, `relationships`,
-  `familiar_followers`, `:id/statuses`, `:id/followers`, `:id/following`, and `:id/featured_tags`
+  `familiar_followers`, `:id/statuses`, `:id/followers`, `:id/following`, `:id/featured_tags`,
+  and `:id/endorsements`
 - `POST /api/v1/accounts/:id/follow`, `/unfollow`, `/remove_from_followers`, `/block`, `/unblock`, `/mute`, `/unmute`,
   `/note`, `/endorse`, `/unendorse`, `/pin`, and `/unpin`
 - `POST /api/v1/accounts`, to [sign up](#signing-up), and `POST /api/v1/emails/confirmations`, to send its email
@@ -1440,9 +1441,13 @@ each app, such as `{"pleroma-fe": {…}}`, and can only be sent as JSON.
 
 - `POST /api/v1/accounts/:id/endorse` gets a 422 unless the user follows the account, as on Mastodon, and an endorsement
   ends when the follow does, including when the account moves. `/pin` and `/unpin` are the same as `/endorse` and
-  `/unendorse`. Endorsements aren't sent to other servers, and `GET /api/v1/accounts/:id/endorsements` doesn't exist.
-- `GET /api/v1/endorsements` pages by when each endorsement was made, like `/api/v1/mutes`, and leaves out suspended and
-  deleted accounts.
+  `/unendorse`. Endorsements aren't sent to other servers.
+- `GET /api/v1/endorsements` and `GET /api/v1/accounts/:id/endorsements` page by when each endorsement was made, like
+  `/api/v1/mutes`, and leave out suspended and deleted accounts.
+- `GET /api/v1/accounts/:id/endorsements` works without a token. With one, it needs `read:accounts`.
+  - If the account hides its endorsements, anyone else gets an empty list. Unlike on Mastodon, an account that hides its
+    follows hides these too, unless its owner chose otherwise at `/settings`. Clients can't read or change that choice.
+  - An account on another server gets an empty list, and a suspended one gets a 404.
 - `POST /api/v1/accounts/:id/note` reads `comment` from the query, a form, or JSON, and gets a 422 if it isn't text, is
   longer than 2,000 characters, or has a NUL character or an unpaired surrogate.
 - `GET /api/v1/accounts/:id/statuses?pinned=true` lists the pins the viewer can see, the most recently pinned first,
@@ -1783,7 +1788,8 @@ Wrong codes are limited like wrong passwords.
 
 ### Other settings
 
-People can also hide their followers and following on the `/settings` page. As on Mastodon, there's no API for automated
+People can also hide their followers and following, and choose who sees their
+[endorsements](#endorsements-notes-and-pins), on the `/settings` page. As on Mastodon, there's no API for automated
 post deletion. It's on the `/settings/post-cleanup` page, and its deletions reach clients as if the author had deleted
 each post.
 

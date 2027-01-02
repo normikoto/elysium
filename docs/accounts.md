@@ -484,7 +484,8 @@ these lookups a minute, so that nobody can use this server to flood another one 
 
 ## Blocks and mutes
 People can block, mute, endorse, or write notes about other accounts, and block whole servers, from an app. These are their own
-choices, separate from an admin's [domain blocks](#domain-blocks), and other people can't see them.
+choices, separate from an admin's [domain blocks](#domain-blocks), and other people can't see them, apart from
+endorsements, which are public by default.
 
 - **Blocking** someone ends the follows between them both ways, removes the notifications between them, and stops either
   from following the other or seeing the other's posts here. Anyone can still read public posts without signing in.
@@ -497,8 +498,9 @@ choices, separate from an admin's [domain blocks](#domain-blocks), and other peo
   they are, and the muted person isn't told. A mute can be set to end after a while.
 - **Notes** are private notes people write about an account, which only they see. Nobody else is told, including the
   account's server.
-- **Endorsing** an account someone follows lists it in their apps. Only they see it, and it ends when they stop following
-  the account. Nobody else is told, including the account's server.
+- **Endorsing** an account someone follows features it on their profile in apps that support it. It ends when they
+  stop following the account. The account isn't told, and neither are other servers. Anyone can see whom someone
+  endorses, unless they hide who they follow. People can choose to always show or always hide it at `/settings`.
 - **Blocking a server** hides its accounts and removes followers there, as blocking each of them would, but isn't sent to
   that server. Subdomains are blocked too.
 

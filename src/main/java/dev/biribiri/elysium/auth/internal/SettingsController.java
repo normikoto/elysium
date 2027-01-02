@@ -1,6 +1,7 @@
 package dev.biribiri.elysium.auth.internal;
 
 import dev.biribiri.elysium.actor.ActorService;
+import dev.biribiri.elysium.actor.EndorsementVisibility;
 import dev.biribiri.elysium.actor.ImageDescriptions;
 import dev.biribiri.elysium.actor.InstanceProperties;
 import dev.biribiri.elysium.actor.InvalidProfileException;
@@ -112,6 +113,11 @@ class SettingsController {
             .sorted(Comparator.comparing(Choice::label))
             .toList();
 
+    private static final List<Choice> ENDORSEMENT_VISIBILITIES = List.of(
+            new Choice(EndorsementVisibility.SAME_AS_FOLLOWS.value(), "Anyone, unless you hide who you follow"),
+            new Choice(EndorsementVisibility.SHOW.value(), "Anyone"),
+            new Choice(EndorsementVisibility.HIDE.value(), "Only you"));
+
     private static final List<Choice> MEDIA_DISPLAYS = List.of(
             new Choice(MediaDisplay.DEFAULT.value(), "Hide media marked as sensitive"),
             new Choice(MediaDisplay.SHOW_ALL.value(), "Always show media"),
@@ -125,6 +131,7 @@ class SettingsController {
                 .map(field -> new FieldRow(field.name(), field.value(), field.verifiedAt() != null))
                 .toList();
         show(model, accountId, profile, profile.displayName(), profile.note(), rows, actors.hidesCollections(accountId),
+                actors.endorsementVisibility(accountId),
                 profile.manuallyApprovesFollowers(), profiles.approvesFollowed(accountId), profile.indexable(),
                 profile.discoverable(), profile.bot(), profile.cat(), posting(accountId),
                 readingPreferences.find(accountId));
@@ -152,6 +159,8 @@ class SettingsController {
         var values = form.getOrDefault("fieldValue", List.of());
         var fields = ProfileChange.NewField.zip(names, values);
         var hideCollections = "true".equals(form.getFirst("hideCollections"));
+        var endorsementVisibility = choice(form, "endorsementVisibility", EndorsementVisibility::fromValue)
+                .orElseGet(() -> actors.endorsementVisibility(accountId));
         var manuallyApprovesFollowers = "true".equals(form.getFirst("manuallyApprovesFollowers"));
         var approvesFollowed = "true".equals(form.getFirst("approvesFollowed"));
         var indexable = "true".equals(form.getFirst("indexable"));
@@ -220,8 +229,8 @@ class SettingsController {
             var rows = fields.stream().map(field -> new FieldRow(field.name(), field.value(), false)).toList();
             var saved = profiles.find(accountId);
             show(model, accountId, saved, change.displayName().orElse(saved.displayName()), change.note().orElse(saved.note()),
-                    rows, hideCollections, manuallyApprovesFollowers, approvesFollowed, indexable, discoverable, bot,
-                    cat, posting, reading);
+                    rows, hideCollections, endorsementVisibility, manuallyApprovesFollowers, approvesFollowed,
+                    indexable, discoverable, bot, cat, posting, reading);
             // What was typed is shown again, rather than what's saved, so that it can be corrected.
             change.descriptions().forEach((slot, value) -> model.addAttribute(slot.key() + "Description", value));
             if (hasBadge) {
@@ -230,7 +239,8 @@ class SettingsController {
             model.addAttribute("error", Objects.requireNonNull(e.getMessage()).replaceFirst("^Validation failed: ", ""));
             return "settings";
         }
-        if (!actors.setHidesCollections(accountId, hideCollections)) {
+        if (!actors.setHidesCollections(accountId, hideCollections)
+                || !actors.setEndorsementVisibility(accountId, endorsementVisibility)) {
             throw new ResponseStatusException(HttpStatus.NOT_FOUND);
         }
         if (hasBadge) {
@@ -309,6 +319,7 @@ class SettingsController {
             String note,
             List<FieldRow> fields,
             boolean hideCollections,
+            EndorsementVisibility endorsementVisibility,
             boolean manuallyApprovesFollowers,
             boolean approvesFollowed,
             boolean indexable,
@@ -343,6 +354,8 @@ class SettingsController {
         model.addAttribute("maxFieldName", ProfileService.MAX_FIELD_NAME);
         model.addAttribute("maxFieldValue", ProfileService.MAX_FIELD_VALUE);
         model.addAttribute("hideCollections", hideCollections);
+        model.addAttribute("endorsementVisibility", endorsementVisibility.value());
+        model.addAttribute("endorsementVisibilities", ENDORSEMENT_VISIBILITIES);
         model.addAttribute("manuallyApprovesFollowers", manuallyApprovesFollowers);
         model.addAttribute("approvesFollowed", approvesFollowed);
         model.addAttribute("indexable", indexable);

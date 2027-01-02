@@ -455,6 +455,31 @@ public class ActorService {
     }
 
     /**
+     * What an account chose about showing who it endorses. {@link #hidesEndorsements} says what that comes to.
+     */
+    public EndorsementVisibility endorsementVisibility(UUID actorId) {
+        return actors.findEndorsementVisibility(actorId).orElse(EndorsementVisibility.SAME_AS_FOLLOWS);
+    }
+
+    /**
+     * Whether a local account hides who it endorses from everyone else.
+     */
+    public boolean hidesEndorsements(UUID actorId) {
+        return switch (endorsementVisibility(actorId)) {
+            case SAME_AS_FOLLOWS -> hidesCollections(actorId);
+            case SHOW -> false;
+            case HIDE -> true;
+        };
+    }
+
+    /**
+     * @return whether the account exists to be changed
+     */
+    public boolean setEndorsementVisibility(UUID actorId, EndorsementVisibility visibility) {
+        return actors.setEndorsementVisibility(actorId, visibility);
+    }
+
+    /**
      * Counts the accounts that the public can see, leaving out suspended and deleted ones.
      */
     public long countLocal() {

@@ -117,10 +117,12 @@ public class AccountsController {
     private static final long MAX_MEMO_BODY_BYTES = 64 * 1024;
 
     private static final String ENDORSE = """
-            The account appears in `GET /api/v1/endorsements` and its relationship has `endorsed` set. The user must \
-            already follow the account, as on Mastodon, or the request gets 422. The endorsement ends when the follow ends.
+            The account appears in `GET /api/v1/endorsements` and its relationship has `endorsed` set. Others \
+            can see it in `GET /api/v1/accounts/:id/endorsements`, unless the user hides endorsements. The user \
+            must already follow the account, as on Mastodon, or the request gets 422. The endorsement ends when the \
+            follow ends.
 
-            Repeating an endorsement has no additional effect. Elysium keeps endorsements local.
+            Repeating an endorsement has no additional effect. Endorsements aren't sent to other servers.
 
             """;
 
