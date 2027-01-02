@@ -481,7 +481,7 @@ public class StatusesController {
         var viewer = RequestParameters.viewer(token);
         return RequestParameters.uuid(id)
                 .flatMap(statusId -> statuses.findVisible(statusId, viewer))
-                .map(found -> responses.history(found, statuses.findHistory(found)))
+                .map(found -> responses.history(found, statuses.findHistory(found), viewer))
                 .orElseThrow(RecordNotFoundException::new);
     }
 

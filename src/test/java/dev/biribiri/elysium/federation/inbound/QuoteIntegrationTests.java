@@ -20,6 +20,7 @@ import dev.biribiri.elysium.content.RemoteStatuses;
 import dev.biribiri.elysium.content.Status;
 import dev.biribiri.elysium.content.StatusQuote;
 import dev.biribiri.elysium.content.StatusService;
+import dev.biribiri.elysium.content.StatusVersion;
 import dev.biribiri.elysium.content.Visibility;
 import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.BeforeEach;
@@ -486,6 +487,19 @@ class QuoteIntegrationTests {
         assertThat(quote(quote).state()).isEqualTo(QuoteState.ACCEPTED);
         assertThat(jdbc.sql("SELECT count(*) FROM status_edit WHERE status_id = :id").param("id", quote)
                 .query(Long.class).single()).isZero();
+    }
+
+    @Test
+    void anUpdateThatChangesTheTextAndQuoteKeepsWhatTheOldVersionQuoted() {
+        var quoted = storeRemote(author, "<p>original</p>");
+        var other = storeRemote(author, "<p>another</p>");
+        var quote = createFrom(quoter, Map.of("quote", quoted.toString()));
+
+        updates.handle(activity(quoter, "Update", note(quoter, uriOf(quote), Map.of("content", "<p>edited</p>",
+                "quote", other.toString(), "updated", Instant.now().plusSeconds(1).toString()))));
+
+        assertThat(statuses.findHistory(statuses.findStored(quote).orElseThrow()))
+                .extracting(StatusVersion::quotedUri).containsExactly(quoted, other);
     }
 
     @Test

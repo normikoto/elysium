@@ -38,6 +38,7 @@ import org.jspecify.annotations.Nullable;
 import org.springframework.http.ResponseEntity;
 import org.springframework.stereotype.Component;
 
+import java.net.URI;
 import java.nio.charset.StandardCharsets;
 import java.time.Instant;
 import java.util.Arrays;
@@ -155,9 +156,10 @@ class StatusResponses {
     }
 
     /**
+     * @param versions ending with the one the status has now
      * @throws RecordNotFoundException if the status's author can't be loaded
      */
-    List<StatusEditResponse> history(Status status, List<StatusVersion> versions) {
+    List<StatusEditResponse> history(Status status, List<StatusVersion> versions, Optional<UUID> viewer) {
         var account = actors.findById(status.actorId())
                 .filter(Actor::isActive)
                 .map(accounts::one)
@@ -168,10 +170,28 @@ class StatusResponses {
         var emojiById = emojis.findAll(versions.stream().flatMap(version -> version.emojiIds().stream()).distinct().toList())
                 .stream().collect(Collectors.toMap(CustomEmoji::id, emoji -> CustomEmojiResponse.of(emoji, instance)));
         var last = versions.size() - 1;
+        var quotedNow = versions.getLast().quotedUri();
+        var quoteNow = quotedNow != null && one(status, viewer).quote() instanceof StatusResponse.QuoteResponse quote
+                ? quote : REPLACED_QUOTE;
         return IntStream.range(0, versions.size())
                 .mapToObj(i -> StatusEditResponse.from(versions.get(i), account, i == last ? media : List.of(),
-                        versions.get(i).emojiIds().stream().map(emojiById::get).filter(Objects::nonNull).toList()))
+                        versions.get(i).emojiIds().stream().map(emojiById::get).filter(Objects::nonNull).toList(),
+                        quoteOf(versions.get(i), quotedNow, quoteNow)))
                 .toList();
+    }
+
+    /**
+     * For a version whose quote has been replaced or removed since. Its approval went with it, so its quoted author could
+     * no longer withdraw it, and the quoted status can't be shown. Mastodon calls that pending too.
+     */
+    private static final StatusResponse.QuoteResponse REPLACED_QUOTE = new StatusResponse.QuoteResponse("pending", null);
+
+    private static StatusResponse.@Nullable QuoteResponse quoteOf(
+            StatusVersion version, @Nullable URI quotedNow, StatusResponse.QuoteResponse quoteNow) {
+        if (version.quotedUri() == null) {
+            return null;
+        }
+        return version.quotedUri().equals(quotedNow) ? quoteNow : REPLACED_QUOTE;
     }
 
     private static StatusResponse only(List<Built> built) {
