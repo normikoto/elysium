@@ -1,6 +1,7 @@
 package dev.biribiri.elysium.api.web;
 
 import dev.biribiri.elysium.auth.TokenPrincipal;
+import dev.biribiri.elysium.content.FeaturedTags;
 import dev.biribiri.elysium.graph.TagFollows;
 import dev.biribiri.elysium.text.Hashtags;
 import io.swagger.v3.oas.annotations.ExternalDocumentation;
@@ -21,11 +22,11 @@ import java.util.List;
 import java.util.Optional;
 
 /**
- * Mastodon's API for viewing hashtags and following them.
+ * Mastodon's API for viewing hashtags, following them, and featuring them on the user's profile.
  */
 @RestController
 @RequestMapping("/api/v1/tags")
-@Tag(name = "Tags", description = "Viewing and following hashtags.",
+@Tag(name = "Tags", description = "Viewing, following, and featuring hashtags.",
         externalDocs = @ExternalDocumentation(url = ApiDocs.MASTODON_DOCS + "tags/"))
 public class TagsController {
 
@@ -33,10 +34,12 @@ public class TagsController {
 
     private final TagResponses tags;
     private final TagFollows follows;
+    private final FeaturedTags featured;
 
-    TagsController(TagResponses tags, TagFollows follows) {
+    TagsController(TagResponses tags, TagFollows follows, FeaturedTags featured) {
         this.tags = tags;
         this.follows = follows;
+        this.featured = featured;
     }
 
     /**
@@ -112,6 +115,53 @@ public class TagsController {
         var viewer = token.actorId().orElseThrow(InvalidRequestException::requiresUser);
         var name = Hashtags.parse(id).orElseThrow(RecordNotFoundException::new);
         follows.unfollow(viewer, name);
+        return tags.build(List.of(name), Optional.of(viewer)).getFirst();
+    }
+
+    @PostMapping("/{id}/feature")
+    @PreAuthorize("hasAuthority('SCOPE_write:accounts')")
+    @Operation(
+            operationId = "featureTagByName",
+            summary = "Feature a hashtag on the user's profile, by its name",
+            description = """
+                    Does the same as `POST /api/v1/featured_tags`, but returns a Tag. Up to\s"""
+                    + FeaturedTags.MAX_PER_ACCOUNT + """
+                     tags can be featured, as on Mastodon. Any valid tag name can be featured, even one that nothing \
+                    uses. Featuring a tag again has no additional effect.
+
+                    """ + ApiDocs.NEEDS_USER,
+            externalDocs = @ExternalDocumentation(url = ApiDocs.MASTODON_DOCS + "tags/#feature"),
+            parameters = @Parameter(name = "id", description = NAME),
+            responses = {
+                    @ApiResponse(responseCode = "200", description = "The tag, now featured."),
+                    @ApiResponse(responseCode = "404", description = "The name isn't a valid tag name."),
+                    @ApiResponse(responseCode = "422", description = """
+                            The user has featured as many tags as they can, or the token has no user.""")
+            })
+    public TagResponse feature(@AuthenticationPrincipal TokenPrincipal token, @PathVariable String id) {
+        var viewer = token.actorId().orElseThrow(InvalidRequestException::requiresUser);
+        var name = Hashtags.parse(id).orElseThrow(RecordNotFoundException::new);
+        featured.feature(viewer, name);
+        return tags.build(List.of(name), Optional.of(viewer)).getFirst();
+    }
+
+    @PostMapping("/{id}/unfeature")
+    @PreAuthorize("hasAuthority('SCOPE_write:accounts')")
+    @Operation(
+            operationId = "unfeatureTagByName",
+            summary = "Stop featuring a hashtag, by its name",
+            description = "Unfeaturing a tag that isn't featured has no effect.\n\n" + ApiDocs.NEEDS_USER,
+            externalDocs = @ExternalDocumentation(url = ApiDocs.MASTODON_DOCS + "tags/#unfeature"),
+            parameters = @Parameter(name = "id", description = NAME),
+            responses = {
+                    @ApiResponse(responseCode = "200", description = "The tag, no longer featured."),
+                    @ApiResponse(responseCode = "404", description = "The name isn't a valid tag name."),
+                    @ApiResponse(responseCode = "422", description = "The token does not identify a user.")
+            })
+    public TagResponse unfeature(@AuthenticationPrincipal TokenPrincipal token, @PathVariable String id) {
+        var viewer = token.actorId().orElseThrow(InvalidRequestException::requiresUser);
+        var name = Hashtags.parse(id).orElseThrow(RecordNotFoundException::new);
+        featured.unfeature(viewer, name);
         return tags.build(List.of(name), Optional.of(viewer)).getFirst();
     }
 }

@@ -79,6 +79,23 @@ class FeaturedTagDeliveryIntegrationTests {
     }
 
     @Test
+    void sendsARemoveForATagUnfeaturedByItsNameOnlyIfItWasFeatured() {
+        follow(remote(), alice);
+        featuredTags.unfeature(alice.id(), "byname");
+        settled();
+        assertThat(count()).isZero();
+
+        var tag = featuredTags.feature(alice.id(), "byname");
+        settled();
+        featuredTags.unfeature(alice.id(), "byname");
+        settled();
+
+        var remove = json.readTree(single("%#featured_tags/%/remove"));
+        assertThat(remove.get("id").asString()).isEqualTo(alice.uri() + "#featured_tags/" + tag.id() + "/remove");
+        assertThat(remove.get("object").get("name").asString()).isEqualTo("#byname");
+    }
+
+    @Test
     void sendsNothingWithoutRemoteFollowersOrForATagFeaturedAlready() {
         featuredTags.feature(alice.id(), "alone");
         settled();
