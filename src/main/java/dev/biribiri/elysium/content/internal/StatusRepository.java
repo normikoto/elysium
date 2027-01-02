@@ -362,7 +362,9 @@ public class StatusRepository {
                                    (SELECT array_agg(o.title ORDER BY o.position) FROM poll_option o
                                     WHERE o.status_id = status.id) AS poll_options,
                                    (SELECT array_agg(e.emoji_id) FROM status_emoji e
-                                    WHERE e.status_id = status.id) AS emoji_ids
+                                    WHERE e.status_id = status.id) AS emoji_ids,
+                                   (SELECT q.quoted_uri FROM status_quote q
+                                    WHERE q.status_id = status.id) AS quoted_uri
                             FROM status WHERE %s
                             FOR NO KEY UPDATE
                         ), replaced AS (
@@ -373,8 +375,9 @@ public class StatusRepository {
                             RETURNING old.*
                         )
                         INSERT INTO status_edit (status_id, text, content, spoiler_text, language, sensitive, created_at,
-                                                 poll_options, emoji_ids)
-                        SELECT id, text, content, spoiler_text, language, sensitive, since, poll_options, emoji_ids
+                                                 poll_options, emoji_ids, quoted_uri)
+                        SELECT id, text, content, spoiler_text, language, sensitive, since, poll_options, emoji_ids,
+                               quoted_uri
                         FROM replaced
                         RETURNING status_id
                         """.formatted(condition))
@@ -434,7 +437,8 @@ public class StatusRepository {
      */
     public List<StatusVersion> findEdits(UUID statusId) {
         return jdbc.sql("""
-                        SELECT text, content, spoiler_text, language, sensitive, created_at, poll_options, emoji_ids
+                        SELECT text, content, spoiler_text, language, sensitive, created_at, poll_options, emoji_ids,
+                               quoted_uri
                         FROM status_edit
                         WHERE status_id = :statusId ORDER BY created_at, id
                         """)
@@ -449,7 +453,8 @@ public class StatusRepository {
                         rs.getArray("poll_options") == null ? null
                                 : List.of((String[]) rs.getArray("poll_options").getArray()),
                         rs.getArray("emoji_ids") == null ? List.of()
-                                : List.of((UUID[]) rs.getArray("emoji_ids").getArray())))
+                                : List.of((UUID[]) rs.getArray("emoji_ids").getArray()),
+                        ContentRows.uriOrNull(rs.getString("quoted_uri"))))
                 .list();
     }
 

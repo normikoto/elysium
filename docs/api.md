@@ -121,6 +121,9 @@ Pleroma's clients also get these fields on every status.
     upgrade that added custom emoji.
   - An entry's `poll` only has each option's `title`, and is null for a version with no poll or from before the upgrade
     that added polls.
+  - An entry's `quote` is the same as the status's while the status still quotes what that version did. Once an edit
+    replaces or removes the quote, earlier entries have the state `pending` and no `quoted_status`, as on Mastodon. It's
+    null for a version with no quote or an earlier one from before the upgrade that added this.
 
 ### Visibility
 

@@ -41,6 +41,7 @@ import static java.util.Objects.requireNonNull;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.awaitility.Awaitility.await;
 import static org.hamcrest.Matchers.containsString;
+import static org.hamcrest.Matchers.hasSize;
 import static org.hamcrest.Matchers.startsWith;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
@@ -398,6 +399,62 @@ class QuotesIntegrationTests {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.quote.state").value("accepted"));
         assertThat(silentMentions(unquoted)).containsExactly(bob.id());
+    }
+
+    @Test
+    void theHistoryShowsAQuoteUntilItsReplacedOrRemoved() throws Exception {
+        account("qbob");
+        var quoted = createStatus("qbob", Map.of("status", "original"));
+        var other = createStatus("qbob", Map.of("status", "another"));
+        var id = createStatus("qalice", Map.of("status", "nothing yet"));
+        edit("qalice", id, Map.of("status", "quoting", "quoted_status_id", quoted)).andExpect(status().isOk());
+        edit("qalice", id, Map.of("status", "still quoting")).andExpect(status().isOk());
+        history(id, "qalice")
+                .andExpect(jsonPath("$", hasSize(3)))
+                .andExpect(jsonPath("$[0].quote").isEmpty())
+                .andExpect(jsonPath("$[1].quote.state").value("accepted"))
+                .andExpect(jsonPath("$[1].quote.quoted_status.id").value(quoted))
+                .andExpect(jsonPath("$[2].quote.state").value("accepted"))
+                .andExpect(jsonPath("$[2].quote.quoted_status.id").value(quoted));
+
+        edit("qalice", id, Map.of("status", "quoting another", "quoted_status_id", other)).andExpect(status().isOk());
+        history(id, "qalice")
+                .andExpect(jsonPath("$[0].quote").isEmpty())
+                .andExpect(jsonPath("$[1].quote.state").value("pending"))
+                .andExpect(jsonPath("$[1].quote.quoted_status").isEmpty())
+                .andExpect(jsonPath("$[2].quote.state").value("pending"))
+                .andExpect(jsonPath("$[3].quote.quoted_status.id").value(other));
+
+        edit("qalice", id, Map.of("status", "no longer quoting", "quoted_status_id", "")).andExpect(status().isOk());
+        history(id, "qalice")
+                .andExpect(jsonPath("$[3].quote.state").value("pending"))
+                .andExpect(jsonPath("$[3].quote.quoted_status").isEmpty())
+                .andExpect(jsonPath("$[4].quote").isEmpty());
+    }
+
+    @Test
+    void theHistoryHidesAQuoteAsTheStatusDoes() throws Exception {
+        var bob = account("qbob");
+        var quoted = createStatus("qbob", Map.of("status", "original"));
+        var id = createStatus("qcarol", Map.of("status", "quoting", "quoted_status_id", quoted));
+        edit("qcarol", id, Map.of("status", "edited")).andExpect(status().isOk());
+
+        mockMvc.perform(withToken(post("/api/v1/accounts/" + bob.id() + "/mute"), token("qalice")))
+                .andExpect(status().isOk());
+        history(id, "qalice").andExpect(jsonPath("$[0].quote.state").value("muted_account"));
+        mockMvc.perform(get("/api/v1/statuses/" + id + "/history"))
+                .andExpect(jsonPath("$[0].quote.state").value("accepted"));
+
+        revoke("qbob", quoted, id).andExpect(status().isOk());
+        history(id, "qcarol")
+                .andExpect(jsonPath("$[0].quote.state").value("revoked"))
+                .andExpect(jsonPath("$[0].quote.quoted_status").isEmpty())
+                .andExpect(jsonPath("$[1].quote.state").value("revoked"));
+    }
+
+    private ResultActions history(String status, String username) throws Exception {
+        return mockMvc.perform(withToken(get("/api/v1/statuses/" + status + "/history"), token(username)))
+                .andExpect(status().isOk());
     }
 
     @Test

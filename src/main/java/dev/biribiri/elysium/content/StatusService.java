@@ -957,7 +957,8 @@ public class StatusService {
         var versions = new ArrayList<>(statuses.findEdits(status.id()));
         var current = emojis.findForStatus(status.id()).stream().map(CustomEmoji::id).toList();
         versions.add(StatusVersion.current(
-                status, polls.find(status.id()).map(PollRepository.Row::titles).orElse(null), current));
+                status, polls.find(status.id()).map(PollRepository.Row::titles).orElse(null), current,
+                quotes.find(status.id()).map(StatusQuote::quotedUri).orElse(null)));
         return List.copyOf(versions);
     }
 

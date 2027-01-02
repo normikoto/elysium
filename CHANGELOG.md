@@ -36,6 +36,8 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   - If you use nginx, raise its [response header limit](docs/configuration.md#response-headers-in-nginx), or links with
     long URLs can fail to open.
 - Apps that look for Mastodon's `id` on hashtags now find one, which is the hashtag's name.
+- Apps can show what each version of an edited post quoted, with Mastodon's `quote` in `GET /api/v1/statuses/:id/history`.
+  Versions that were replaced before you upgraded don't have it.
 - Apps can feature a hashtag on someone's profile, or stop featuring it, by its name, with Mastodon's
   `POST /api/v1/tags/:id/feature` and `/unfeature`.
 - Apps can show the accounts someone endorses on their profile, with Mastodon's `GET /api/v1/accounts/:id/endorsements`.
