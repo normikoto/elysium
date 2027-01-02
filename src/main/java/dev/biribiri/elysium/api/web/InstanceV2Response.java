@@ -42,10 +42,10 @@ record InstanceV2Response(
      * @param blurhash always null, since a thumbnail's colors aren't worth decoding it again for
      * @param versions the one size there is, as {@code @1x}
      */
-    record Thumbnail(String url, @Nullable String blurhash, Map<String, String> versions) {
+    record Thumbnail(String url, String description, @Nullable String blurhash, Map<String, String> versions) {
 
-        static Thumbnail of(String url) {
-            return new Thumbnail(url, null, Map.of("@1x", url));
+        static Thumbnail of(String url, String description) {
+            return new Thumbnail(url, description, null, Map.of("@1x", url));
         }
     }
 

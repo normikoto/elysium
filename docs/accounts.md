@@ -609,7 +609,8 @@ Admins set the server's name, description, icon, and thumbnail at `/admin/brandi
   200 characters including the ellipsis. See [Using the API](api.md#instance).
 - Browsers show the icon on tabs and bookmarks, and apps show it beside the name. It's cropped to a 512-pixel square.
 - Apps show the thumbnail in server listings, and sites show it in previews of links to the front page. It's cropped to
-  1200 × 630 pixels.
+  1200 × 630 pixels. You can add alt text when uploading the thumbnail or edit it later. Replacing the image clears
+  the old alt text.
 - Images can be PNG, GIF, WebP, or JPEG of up to [`elysium.profiles.max-image-size`](configuration.md#post-and-profile-settings), which defaults
   to 8 MB. They're stored as WebP, and an animated image shows only its first frame.
 - Replacing or removing an image deletes the old one.

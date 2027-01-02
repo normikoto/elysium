@@ -9,6 +9,8 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Added
 
+- Admins can add alt text to the server thumbnail at `/admin/branding`. Apps can read it in `thumbnail.description`
+  from `GET /api/v2/instance`.
 - People get a notification when a domain block, the suspension of an account on another server, or their own block of a
   server ends their follows, in apps that support Mastodon's `severed_relationships`. It says how many followers and
   follows they lost, and names the blocked domain or the suspended account. See [Domain

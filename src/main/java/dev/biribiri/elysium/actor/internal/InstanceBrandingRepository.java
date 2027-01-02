@@ -38,7 +38,7 @@ public class InstanceBrandingRepository {
      * @param name empty if it isn't set
      */
     public record Branding(
-            String name, @Nullable StoredImage icon, @Nullable StoredImage thumbnail) {
+            String name, @Nullable StoredImage icon, @Nullable StoredImage thumbnail, String thumbnailDescription) {
     }
 
     private final JdbcClient jdbc;
@@ -50,13 +50,14 @@ public class InstanceBrandingRepository {
     public Branding find() {
         return jdbc.sql("""
                         SELECT name, icon_name, icon_static_name, thumbnail_name,
-                               thumbnail_static_name
+                               thumbnail_static_name, thumbnail_description
                         FROM instance_branding
                         """)
                 .query((rs, _) -> new Branding(
                         rs.getString("name"),
                         image(rs, Slot.ICON).orElse(null),
-                        image(rs, Slot.THUMBNAIL).orElse(null)))
+                        image(rs, Slot.THUMBNAIL).orElse(null),
+                        rs.getString("thumbnail_description")))
                 .single();
     }
 
@@ -89,14 +90,32 @@ public class InstanceBrandingRepository {
      * @throws IllegalStateException if the table's row is missing, so that the caller deletes the image it stored
      *                               rather than reporting one that wasn't saved
      */
-    public void saveImage(Slot slot, @Nullable StoredImage image, Instant at) {
-        var updated = jdbc.sql("UPDATE instance_branding SET " + slot.nameColumn + " = :name, " + slot.staticColumn
-                        + " = :staticName, updated_at = :at")
+    public void saveImage(Slot slot, @Nullable StoredImage image, String description, Instant at) {
+        var statement = switch (slot) {
+            case ICON -> jdbc.sql("""
+                    UPDATE instance_branding SET icon_name = :name, icon_static_name = :staticName, updated_at = :at
+                    """);
+            case THUMBNAIL -> jdbc.sql("""
+                    UPDATE instance_branding SET thumbnail_name = :name, thumbnail_static_name = :staticName,
+                           thumbnail_description = :description, updated_at = :at
+                    """).param("description", description);
+        };
+        var updated = statement
                 .param("name", image == null ? null : image.name())
                 .param("staticName", image == null ? null : image.staticName())
                 .param("at", OffsetDateTime.ofInstant(at, ZoneOffset.UTC))
                 .update();
         checkUpdated(updated);
+    }
+
+    public boolean saveThumbnailDescription(String description, Instant at) {
+        return jdbc.sql("""
+                        UPDATE instance_branding SET thumbnail_description = :description, updated_at = :at
+                        WHERE thumbnail_name IS NOT NULL
+                        """)
+                .param("description", description)
+                .param("at", OffsetDateTime.ofInstant(at, ZoneOffset.UTC))
+                .update() == 1;
     }
 
     private static void checkUpdated(int updated) {
