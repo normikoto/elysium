@@ -255,7 +255,8 @@ class InstanceBrandingIntegrationTests {
         var session = logIn(ADMIN);
         description.save("Described.");
 
-        mockMvc.perform(multipart(PAGE + "/thumbnail").file(image(800, 600)).session(session).with(csrf()))
+        mockMvc.perform(multipart(PAGE + "/thumbnail").file(image(800, 600))
+                        .param("description", "A snowy hill").session(session).with(csrf()))
                 .andExpect(redirectedUrl(PAGE));
         var url = Objects.requireNonNull(branding.current().thumbnailUrl());
         assertThat(size(url)).containsExactly(1200, 630);
@@ -263,6 +264,7 @@ class InstanceBrandingIntegrationTests {
                 .andExpect(jsonPath("$.thumbnail").value(url.toString()));
         mockMvc.perform(get("/api/v2/instance"))
                 .andExpect(jsonPath("$.thumbnail.url").value(url.toString()))
+                .andExpect(jsonPath("$.thumbnail.description").value("A snowy hill"))
                 .andExpect(jsonPath("$.thumbnail.blurhash").value(nullValue()))
                 .andExpect(jsonPath("$.thumbnail.versions['@1x']").value(url.toString()));
         mockMvc.perform(get("/"))
@@ -273,6 +275,36 @@ class InstanceBrandingIntegrationTests {
                 .andExpect(redirectedUrl(PAGE));
         assertThat(file(url)).doesNotExist();
         mockMvc.perform(get("/api/v2/instance")).andExpect(jsonPath("$.thumbnail").value(nullValue()));
+    }
+
+    @Test
+    void altTextCanBeEditedAndDoesNotCarryOverToANewThumbnail() throws Exception {
+        var session = logIn(ADMIN);
+        branding.replaceThumbnail(TestImages.png(64, 64), "");
+        mockMvc.perform(post(PAGE + "/thumbnail/description").param("description", "Two trees")
+                        .session(session).with(csrf()))
+                .andExpect(redirectedUrl(PAGE));
+        mockMvc.perform(get(PAGE).session(session))
+                .andExpect(content().string(containsString("alt=\"Two trees\"")));
+        mockMvc.perform(get("/api/v2/instance"))
+                .andExpect(jsonPath("$.thumbnail.description").value("Two trees"));
+
+        mockMvc.perform(multipart(PAGE + "/thumbnail").file(image(64, 64)).session(session).with(csrf()))
+                .andExpect(redirectedUrl(PAGE));
+        mockMvc.perform(get("/api/v2/instance"))
+                .andExpect(jsonPath("$.thumbnail.description").value(""));
+    }
+
+    @Test
+    void invalidAltTextLeavesTheThumbnailAndItsDescriptionIntact() throws Exception {
+        var session = logIn(ADMIN);
+        branding.replaceThumbnail(TestImages.png(64, 64), "Two trees");
+        var original = branding.current();
+        mockMvc.perform(multipart(PAGE + "/thumbnail").file(image(80, 80))
+                        .param("description", "a".repeat(InstanceBranding.MAX_DESCRIPTION_LENGTH + 1))
+                        .session(session).with(csrf()))
+                .andExpect(status().isUnprocessableContent());
+        assertThat(branding.current()).isEqualTo(original);
     }
 
     @Test

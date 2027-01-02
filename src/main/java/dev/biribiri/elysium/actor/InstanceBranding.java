@@ -56,7 +56,8 @@ public class InstanceBranding {
      * @param name      the server's name, or its domain if none is set
      * @param savedName the name as saved, empty if none is set
      */
-    public record Current(String name, String savedName, @Nullable URI iconUrl, @Nullable URI thumbnailUrl) {
+    public record Current(String name, String savedName, @Nullable URI iconUrl,
+                          @Nullable URI thumbnailUrl, String thumbnailDescription) {
     }
 
     public Current current() {
@@ -65,7 +66,8 @@ public class InstanceBranding {
                 saved.name().isEmpty() ? instance.accountDomain() : saved.name(),
                 saved.name(),
                 url(saved.icon()),
-                url(saved.thumbnail()));
+                url(saved.thumbnail()),
+                saved.thumbnailDescription());
     }
 
     /**
@@ -83,6 +85,14 @@ public class InstanceBranding {
             branding.saveName(strippedName, Instant.now());
             return;
         }
+        checkDescription(text);
+        transaction.executeWithoutResult(_ -> {
+            branding.saveName(strippedName, Instant.now());
+            description.save(text);
+        });
+    }
+
+    private static void checkDescription(String text) {
         if (text.length() > MAX_DESCRIPTION_LENGTH) {
             throw new InvalidBrandingException(
                     "The description can't be longer than %d characters.".formatted(MAX_DESCRIPTION_LENGTH));
@@ -90,10 +100,6 @@ public class InstanceBranding {
         if (text.indexOf(0) >= 0) {
             throw new InvalidBrandingException("The description contains invalid characters.");
         }
-        transaction.executeWithoutResult(_ -> {
-            branding.saveName(strippedName, Instant.now());
-            description.save(text);
-        });
     }
 
     /**
@@ -120,31 +126,39 @@ public class InstanceBranding {
      * @throws InvalidBrandingException if the image can't be used, and then the old one is kept
      */
     public void replaceIcon(byte[] image) {
-        replace(Slot.ICON, ImageKind.ICON, image);
+        replace(Slot.ICON, ImageKind.ICON, image, "");
     }
 
     /**
      * @throws InvalidBrandingException if the image can't be used, and then the old one is kept
      */
-    public void replaceThumbnail(byte[] image) {
-        replace(Slot.THUMBNAIL, ImageKind.THUMBNAIL, image);
+    public void replaceThumbnail(byte[] image, String altText) {
+        checkDescription(altText);
+        replace(Slot.THUMBNAIL, ImageKind.THUMBNAIL, image, altText.strip());
+    }
+
+    public void saveThumbnailDescription(String altText) {
+        checkDescription(altText);
+        if (!branding.saveThumbnailDescription(altText.strip(), Instant.now())) {
+            throw new InvalidBrandingException("Choose an image");
+        }
     }
 
     /**
      * Safe to repeat, and when there's no icon.
      */
     public void removeIcon() {
-        save(Slot.ICON, null).ifPresent(images::delete);
+        save(Slot.ICON, null, "").ifPresent(images::delete);
     }
 
     /**
      * Safe to repeat, and when there's no thumbnail.
      */
     public void removeThumbnail() {
-        save(Slot.THUMBNAIL, null).ifPresent(images::delete);
+        save(Slot.THUMBNAIL, null, "").ifPresent(images::delete);
     }
 
-    private void replace(Slot slot, ImageKind kind, byte[] image) {
+    private void replace(Slot slot, ImageKind kind, byte[] image, String altText) {
         StoredImage stored;
         try {
             stored = images.store(image, kind, profiles.maxImageSize());
@@ -153,7 +167,7 @@ public class InstanceBranding {
         }
         Optional<StoredImage> replaced;
         try {
-            replaced = save(slot, stored);
+            replaced = save(slot, stored, altText);
         } catch (RuntimeException e) {
             images.delete(stored);
             throw e;
@@ -161,10 +175,10 @@ public class InstanceBranding {
         replaced.ifPresent(images::delete);
     }
 
-    private Optional<StoredImage> save(Slot slot, @Nullable StoredImage image) {
+    private Optional<StoredImage> save(Slot slot, @Nullable StoredImage image, String altText) {
         return Objects.requireNonNull(transaction.execute(_ -> {
             var old = branding.lockImage(slot);
-            branding.saveImage(slot, image, Instant.now());
+            branding.saveImage(slot, image, altText, Instant.now());
             return old;
         }));
     }

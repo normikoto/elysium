@@ -344,7 +344,8 @@ public class InstanceController {
                     `title` is the server's name or its domain. `description` is a plain-text \
                     excerpt of up to\s""" + InstanceDescription.MAX_SHORT_LENGTH + """
                     \scharacters of the description set at `/admin/branding`, or empty. The thumbnail has only \
-                    `@1x`, at 1200 × 630, and no blurhash. `icon` has one 512 × 512 WebP image, or is empty.
+                    `@1x`, at 1200 × 630, and no blurhash. `thumbnail.description` is its alt text or an empty string. \
+                    `icon` has one 512 × 512 WebP image, or is empty.
 
                     `usage.users.active_month` counts the local accounts active in the last\s"""
                     + ActiveAccounts.MONTH_DAYS + """
@@ -368,7 +369,8 @@ public class InstanceController {
                 "https://github.com/normikoto/elysium",
                 InstanceDescription.shortText(description.get().html()),
                 new InstanceV2Response.Usage(new InstanceV2Response.Users(activeMonth())),
-                thumbnail == null ? null : InstanceV2Response.Thumbnail.of(thumbnail.toString()),
+                thumbnail == null ? null : InstanceV2Response.Thumbnail.of(
+                        thumbnail.toString(), current.thumbnailDescription()),
                 icon == null ? List.of() : List.of(new InstanceV2Response.Icon(
                         icon.toString(), InstanceBranding.ICON_SIZE)),
                 languages,

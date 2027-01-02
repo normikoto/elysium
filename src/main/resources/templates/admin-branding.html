@@ -48,7 +48,13 @@
         </p>
         <p th:if="${thumbnailUrl == null}">There's no thumbnail.</p>
         <th:block th:if="${thumbnailUrl != null}">
-            <img class="admin-background" th:src="${thumbnailUrl}" alt="The server's thumbnail">
+            <img class="admin-background" th:src="${thumbnailUrl}" th:alt="${thumbnailDescription}">
+            <form method="post" th:action="@{/admin/branding/thumbnail/description}">
+                <label for="thumbnail-description">Alt text</label>
+                <textarea id="thumbnail-description" name="description" th:maxlength="${maxDescriptionLength}"
+                          th:text="${thumbnailDescription}"></textarea>
+                <button type="submit">Save alt text</button>
+            </form>
             <form class="actions" method="post" th:action="@{/admin/branding/thumbnail/delete}">
                 <button type="submit">Remove</button>
             </form>
@@ -56,6 +62,8 @@
         <form method="post" enctype="multipart/form-data" th:action="@{/admin/branding/thumbnail}">
             <label for="thumbnail">Thumbnail</label>
             <input type="file" id="thumbnail" name="image" accept="image/png,image/gif,image/webp,image/jpeg" required>
+            <label for="new-thumbnail-description">Alt text for the new thumbnail (optional)</label>
+            <textarea id="new-thumbnail-description" name="description" th:maxlength="${maxDescriptionLength}"></textarea>
             <button type="submit" th:text="${thumbnailUrl == null} ? 'Set' : 'Replace'">Set</button>
         </form>
         <p><a href="/admin">Back to admin</a></p>

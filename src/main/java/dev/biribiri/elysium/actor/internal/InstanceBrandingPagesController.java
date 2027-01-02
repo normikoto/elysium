@@ -91,11 +91,22 @@ class InstanceBrandingPagesController {
 
     @PostMapping(PATH + "/thumbnail")
     String replaceThumbnail(
+            @RequestParam(name = "description", defaultValue = "") String altText,
             @RequestParam(required = false) @Nullable MultipartFile image,
             Model model,
             HttpServletResponse response) throws IOException {
         try {
-            branding.replaceThumbnail(read(image));
+            branding.replaceThumbnail(read(image), altText);
+            return "redirect:" + PATH;
+        } catch (InvalidBrandingException e) {
+            return invalid(e, model, response);
+        }
+    }
+
+    @PostMapping(PATH + "/thumbnail/description")
+    String saveThumbnailDescription(@RequestParam("description") String altText, Model model, HttpServletResponse response) {
+        try {
+            branding.saveThumbnailDescription(altText);
             return "redirect:" + PATH;
         } catch (InvalidBrandingException e) {
             return invalid(e, model, response);
@@ -145,6 +156,7 @@ class InstanceBrandingPagesController {
         model.addAttribute("loadedDescription", loadedText);
         model.addAttribute("iconUrl", current.iconUrl());
         model.addAttribute("thumbnailUrl", current.thumbnailUrl());
+        model.addAttribute("thumbnailDescription", current.thumbnailDescription());
         model.addAttribute("maxNameLength", InstanceBranding.MAX_NAME_LENGTH);
         model.addAttribute("maxDescriptionLength", InstanceBranding.MAX_DESCRIPTION_LENGTH);
         model.addAttribute("maxImageSize", branding.describeMaxImageSize());
