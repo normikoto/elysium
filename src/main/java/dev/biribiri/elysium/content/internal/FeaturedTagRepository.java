@@ -88,6 +88,17 @@ public class FeaturedTagRepository {
                 .optional();
     }
 
+    /**
+     * @return the deleted tag's ID, or empty if the account doesn't feature one with this name
+     */
+    public Optional<UUID> delete(UUID accountId, String name) {
+        return jdbc.sql("DELETE FROM featured_tag WHERE account_id = :account AND name = :name RETURNING id")
+                .param("account", accountId)
+                .param("name", name)
+                .query(UUID.class)
+                .optional();
+    }
+
     public Optional<FeaturedTag> findById(UUID accountId, UUID id) {
         return jdbc.sql(SELECT + "WHERE f.account_id = :account AND f.id = :id")
                 .param("account", accountId)

@@ -70,6 +70,16 @@ public class FeaturedTags {
     }
 
     /**
+     * Does nothing if the account doesn't feature the tag.
+     *
+     * @param name a normalized name
+     */
+    @Transactional
+    public void unfeature(UUID accountId, String name) {
+        tags.delete(accountId, name).ifPresent(id -> events.publishEvent(new TagUnfeatured(id, accountId, name)));
+    }
+
+    /**
      * @return the tag, if the account still features it
      */
     public Optional<FeaturedTag> find(UUID accountId, UUID id) {

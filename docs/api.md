@@ -485,8 +485,7 @@ Differences from Pleroma:
   token works, or none.
 - A Tag's `id` is its normalized name, the same as `name`, where Mastodon's is a number in a string.
 - `history` counts only public statuses stored here, over the last 7 days.
-- `following` and `featuring` are left out without a user token. `POST /api/v1/tags/:id/feature` and `/unfeature`
-  aren't implemented, so tags are featured through `/api/v1/featured_tags`.
+- `following` and `featuring` are left out without a user token.
 - `POST /api/v1/tags/:id/follow` and `/unfollow` take any valid tag name, even one that nothing uses, and get a 404 for
   an invalid one. Doing either again has no further effect. Other servers aren't told about tag follows, so they
   only bring in statuses that already reach this server.
@@ -495,6 +494,8 @@ Differences from Pleroma:
 - `POST /api/v1/featured_tags` takes any valid tag name, with or without its `#`, even one the user hasn't used, and
   gets a 422 for an invalid one. A user can feature up to 10 tags, which `configuration.accounts.max_featured_tags`
   says, and an eleventh gets a 422. Featuring a tag again returns it unchanged.
+- `POST /api/v1/tags/:id/feature` and `/unfeature` do the same by the tag's name, with the same limit, and return a Tag.
+  An invalid name gets a 404. Doing either again has no further effect.
 - A FeaturedTag's `statuses_count` and `last_status_at` count the account's public and unlisted statuses with the tag,
   not boosts. As Mastodon actually sends them, `statuses_count` is a string and `last_status_at` is a date, such as
   `2026-11-24`, though Mastodon's examples show a number and a time. `url` is the tag's page on this server, since

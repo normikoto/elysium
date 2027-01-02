@@ -104,6 +104,52 @@ class FeaturedTagsIntegrationTests {
     }
 
     @Test
+    void featuresAndUnfeaturesATagByItsName() throws Exception {
+        for (var i = 0; i < 2; i++) {
+            byName(alice, "Cats", "feature").andExpect(status().isOk())
+                    .andExpect(jsonPath("$.id").value("cats"))
+                    .andExpect(jsonPath("$.name").value("cats"))
+                    .andExpect(jsonPath("$.history", hasSize(7)))
+                    .andExpect(jsonPath("$.following").value(false))
+                    .andExpect(jsonPath("$.featuring").value(true));
+        }
+        byName(bob, "cats", "feature").andExpect(status().isOk());
+        mvc.perform(get("/api/v1/featured_tags").with(user(alice)))
+                .andExpect(jsonPath("$[*].name").value(contains("cats")));
+
+        for (var i = 0; i < 2; i++) {
+            byName(alice, "CATS", "unfeature").andExpect(status().isOk())
+                    .andExpect(jsonPath("$.name").value("cats"))
+                    .andExpect(jsonPath("$.featuring").value(false));
+        }
+        mvc.perform(get("/api/v1/featured_tags").with(user(alice))).andExpect(jsonPath("$", hasSize(0)));
+        mvc.perform(get("/api/v1/featured_tags").with(user(bob))).andExpect(jsonPath("$", hasSize(1)));
+    }
+
+    @Test
+    void refusesInvalidNamesAndMoreThanTheLimitByName() throws Exception {
+        byName(alice, "123", "feature").andExpect(status().isNotFound());
+        byName(alice, "123", "unfeature").andExpect(status().isNotFound());
+        for (var i = 0; i < 10; i++) {
+            byName(alice, "tag" + i, "feature").andExpect(status().isOk());
+        }
+        byName(alice, "tag10", "feature").andExpect(status().isUnprocessableContent())
+                .andExpect(jsonPath("$.error").value(containsString("maximum number of hashtags")));
+        byName(alice, "tag3", "feature").andExpect(status().isOk());
+    }
+
+    @Test
+    void featuringByNameNeedsAScopeAndAUser() throws Exception {
+        for (var action : List.of("feature", "unfeature")) {
+            var path = "/api/v1/tags/cats/" + action;
+            mvc.perform(post(path)).andExpect(status().isUnauthorized());
+            mvc.perform(post(path).with(token(alice.id(), Set.of("read:accounts", "write:follows"))))
+                    .andExpect(status().isForbidden());
+            mvc.perform(post(path).with(token(null, SCOPES))).andExpect(status().isUnprocessableContent());
+        }
+    }
+
+    @Test
     void readsTheNameFromJson() throws Exception {
         mvc.perform(post("/api/v1/featured_tags").with(user(alice))
                         .contentType(MediaType.APPLICATION_JSON).content("{\"name\": \"dogs\"}"))
@@ -212,6 +258,10 @@ class FeaturedTagsIntegrationTests {
 
     private ResultActions feature(Actor actor, String name) throws Exception {
         return mvc.perform(post("/api/v1/featured_tags").param("name", name).with(user(actor)));
+    }
+
+    private ResultActions byName(Actor actor, String name, String action) throws Exception {
+        return mvc.perform(post("/api/v1/tags/" + name + "/" + action).with(user(actor)));
     }
 
     private Status publish(Actor author, String text, Visibility visibility) {

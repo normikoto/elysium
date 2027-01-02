@@ -36,6 +36,8 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   - If you use nginx, raise its [response header limit](docs/configuration.md#response-headers-in-nginx), or links with
     long URLs can fail to open.
 - Apps that look for Mastodon's `id` on hashtags now find one, which is the hashtag's name.
+- Apps can feature a hashtag on someone's profile, or stop featuring it, by its name, with Mastodon's
+  `POST /api/v1/tags/:id/feature` and `/unfeature`.
 - Admins and moderators can warn a local account, and tell its owner why they suspended, limited, or disabled it, marked its
   media sensitive, or removed a post. See [Warnings and appeals](docs/accounts.md#warnings-and-appeals).
   - Warnings are sent from `/admin/accounts`, a report's page, or apps that support Mastodon's admin API. The buttons at
