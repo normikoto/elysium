@@ -2,6 +2,7 @@ package dev.biribiri.elysium;
 
 import dev.biribiri.elysium.actor.Actor;
 import dev.biribiri.elysium.actor.ActorService;
+import dev.biribiri.elysium.actor.EndorsementVisibility;
 import dev.biribiri.elysium.actor.RemoteActorProfile;
 import dev.biribiri.elysium.auth.TokenPrincipal;
 import dev.biribiri.elysium.graph.FollowService;
@@ -9,6 +10,8 @@ import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
@@ -65,6 +68,8 @@ class EndorsementsIntegrationTests {
         alice = local("enalice");
         bob = local("enbob");
         carol = local("encarol");
+        actors.setHidesCollections(alice.id(), false);
+        actors.setEndorsementVisibility(alice.id(), EndorsementVisibility.SAME_AS_FOLLOWS);
     }
 
     @Test
@@ -194,6 +199,76 @@ class EndorsementsIntegrationTests {
                 .andExpect(jsonPath("$", hasSize(0)));
         mvc.perform(get("/api/v1/endorsements").param("max_id", "nope").with(user(alice)))
                 .andExpect(status().isUnprocessableContent());
+    }
+
+    @Test
+    void anyoneCanListAnAccountsEndorsements() throws Exception {
+        for (var target : new Actor[]{bob, carol}) {
+            follow(alice, target);
+            endorse(alice, target, "endorse").andExpect(status().isOk());
+        }
+        var path = "/api/v1/accounts/" + alice.id() + "/endorsements";
+
+        var link = requireNonNull(mvc.perform(get(path).param("limit", "1"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$", hasSize(1)))
+                .andExpect(jsonPath("$[0].id").value(carol.id().toString()))
+                .andExpect(header().string("Link", containsString("https://elysium.example" + path + "?")))
+                .andReturn().getResponse().getHeader("Link"));
+        mvc.perform(get(link.replaceAll(".*<https://elysium.example([^>]*)>; rel=\"next\".*", "$1")))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$", hasSize(1)))
+                .andExpect(jsonPath("$[0].id").value(bob.id().toString()));
+
+        mvc.perform(get(path).with(user(bob))).andExpect(status().isOk()).andExpect(jsonPath("$", hasSize(2)));
+        mvc.perform(get(path).with(token(null, SCOPES))).andExpect(status().isOk()).andExpect(jsonPath("$", hasSize(2)));
+        mvc.perform(get(path).with(token(bob.id(), Set.of("write")))).andExpect(status().isForbidden());
+        mvc.perform(get("/api/v1/accounts/" + bob.id() + "/endorsements").with(user(alice)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$", hasSize(0)));
+        mvc.perform(get(path).param("max_id", "nope")).andExpect(status().isUnprocessableContent());
+
+        suspend(bob);
+        mvc.perform(get(path)).andExpect(jsonPath("$", hasSize(1)))
+                .andExpect(jsonPath("$[0].id").value(carol.id().toString()));
+    }
+
+    @ParameterizedTest
+    @CsvSource({
+            "SAME_AS_FOLLOWS, false, true",
+            "SAME_AS_FOLLOWS, true, false",
+            "SHOW, true, true",
+            "HIDE, false, false",
+    })
+    void theAccountChoosesWhoSeesItsEndorsements(
+            EndorsementVisibility visibility, boolean hidesFollows, boolean shown) throws Exception {
+        follow(alice, bob);
+        endorse(alice, bob, "endorse").andExpect(status().isOk());
+        actors.setHidesCollections(alice.id(), hidesFollows);
+        actors.setEndorsementVisibility(alice.id(), visibility);
+        var path = "/api/v1/accounts/" + alice.id() + "/endorsements";
+
+        mvc.perform(get(path)).andExpect(status().isOk()).andExpect(jsonPath("$", hasSize(shown ? 1 : 0)));
+        mvc.perform(get(path).with(user(bob))).andExpect(status().isOk())
+                .andExpect(jsonPath("$", hasSize(shown ? 1 : 0)));
+        mvc.perform(get(path).with(user(alice))).andExpect(status().isOk()).andExpect(jsonPath("$", hasSize(1)));
+        mvc.perform(get("/api/v1/endorsements").with(user(alice))).andExpect(jsonPath("$", hasSize(1)));
+    }
+
+    @Test
+    void endorsementsMatchFollowsByDefault() {
+        assertThat(actors.endorsementVisibility(local("endefault").id())).isEqualTo(EndorsementVisibility.SAME_AS_FOLLOWS);
+    }
+
+    @Test
+    void listsNoEndorsementsForRemoteSuspendedOrUnknownAccounts() throws Exception {
+        mvc.perform(get("/api/v1/accounts/" + remote().id() + "/endorsements"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$", hasSize(0)));
+        suspend(alice);
+        mvc.perform(get("/api/v1/accounts/" + alice.id() + "/endorsements")).andExpect(status().isNotFound());
+        mvc.perform(get("/api/v1/accounts/" + UUID.randomUUID() + "/endorsements")).andExpect(status().isNotFound());
+        mvc.perform(get("/api/v1/accounts/not-an-id/endorsements").with(user(bob))).andExpect(status().isNotFound());
     }
 
     @Test

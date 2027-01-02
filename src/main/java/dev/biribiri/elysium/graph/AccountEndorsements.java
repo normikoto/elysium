@@ -11,7 +11,8 @@ import java.util.UUID;
 /**
  * Local accounts' endorsements of accounts they follow, which Mastodon calls account pins or featured accounts. As on
  * Mastodon, an account can only endorse one it follows, and the endorsement ends with the follow, however that ends,
- * including when the followed account moves. Endorsements are shown in {@link Relationship} and never federated.
+ * including when the followed account moves. Endorsements are never federated, and
+ * {@link dev.biribiri.elysium.actor.ActorService#hidesEndorsements} says whether an account hides them from others.
  */
 @Service
 public class AccountEndorsements {

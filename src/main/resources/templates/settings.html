@@ -169,6 +169,17 @@
             <p class="hint">
                 Other people and servers still see how many there are. You can always see your own lists.
             </p>
+            <label>
+                Who can see the accounts you endorse
+                <select name="endorsementVisibility">
+                    <option th:each="choice : ${endorsementVisibilities}" th:value="${choice.value()}"
+                            th:text="${choice.label()}" th:selected="${choice.value() == endorsementVisibility}"></option>
+                </select>
+            </label>
+            <p class="hint">
+                Apps can show the accounts you endorse, or feature, on your profile. You can only endorse accounts you
+                follow, so showing them shows that you follow them.
+            </p>
             <th:block th:if="${roleBadge != null}">
                 <label>
                     <input type="checkbox" name="showRole" value="true" th:checked="${showRole}">

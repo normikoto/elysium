@@ -2,6 +2,7 @@ package dev.biribiri.elysium.actor.internal;
 
 import dev.biribiri.elysium.actor.AccountFilter;
 import dev.biribiri.elysium.actor.Actor;
+import dev.biribiri.elysium.actor.EndorsementVisibility;
 import dev.biribiri.elysium.actor.ActorSql;
 import dev.biribiri.elysium.actor.ProofPublicKeys;
 import dev.biribiri.elysium.actor.RemoteActorProfile;
@@ -568,6 +569,26 @@ public class ActorRepository {
     public boolean setHidesCollections(UUID actorId, boolean hide) {
         return jdbc.sql("UPDATE local_account SET hide_collections = :hide WHERE actor_id = :actorId")
                 .param("hide", hide)
+                .param("actorId", actorId)
+                .update() > 0;
+    }
+
+    /**
+     * @return empty if there's no such local account
+     */
+    public Optional<EndorsementVisibility> findEndorsementVisibility(UUID actorId) {
+        return jdbc.sql("SELECT endorsement_visibility FROM local_account WHERE actor_id = :actorId")
+                .param("actorId", actorId)
+                .query((rs, _) -> EndorsementVisibility.fromValue(rs.getString(1)).orElseThrow())
+                .optional();
+    }
+
+    /**
+     * @return whether the account exists to be changed
+     */
+    public boolean setEndorsementVisibility(UUID actorId, EndorsementVisibility visibility) {
+        return jdbc.sql("UPDATE local_account SET endorsement_visibility = :visibility WHERE actor_id = :actorId")
+                .param("visibility", visibility.value())
                 .param("actorId", actorId)
                 .update() > 0;
     }

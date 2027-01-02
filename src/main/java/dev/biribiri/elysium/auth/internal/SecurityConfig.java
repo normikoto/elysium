@@ -171,6 +171,7 @@ class SecurityConfig {
             "/api/v1/timelines/link", "/api/v1/tags/*",
             "/api/v1/accounts", "/api/v1/accounts/{id:[0-9a-fA-F-]+}", "/api/v1/accounts/{id:[0-9a-fA-F-]+}/followers",
             "/api/v1/accounts/{id:[0-9a-fA-F-]+}/following", "/api/v1/accounts/{id:[0-9a-fA-F-]+}/featured_tags",
+            "/api/v1/accounts/{id:[0-9a-fA-F-]+}/endorsements",
             "/api/v1/accounts/lookup", "/api/v1/accounts/search",
             "/api/v2/search", "/api/v1/directory",
             "/api/v1/trends/tags", "/api/v1/trends/statuses", "/api/v1/trends/links",
